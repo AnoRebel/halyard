@@ -6,6 +6,7 @@ import (
 	"crypto/hkdf"
 	"crypto/rand"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -56,7 +57,7 @@ func derive(shared, sid, transcript []byte) ([]byte, error) {
 // expect is non-nil, the responder must present exactly that identity key
 // (from pairing or a ticket); otherwise any key is accepted and returned.
 func Initiate(rw io.ReadWriter, self identity.Identity, sid []byte, expect ed25519.PublicKey) (Peer, error) {
-	enc, dec := json.NewEncoder(rw), json.NewDecoder(rw)
+	enc, dec := hsCodec{rw}, hsCodec{rw}
 	eph, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {
 		return Peer{}, err
@@ -103,7 +104,7 @@ func Initiate(rw io.ReadWriter, self identity.Identity, sid []byte, expect ed255
 // acceptable for the session (e.g., a paired device or a listed recipient);
 // nil accepts any key.
 func Respond(rw io.ReadWriter, self identity.Identity, allow func(sid []byte, key ed25519.PublicKey) bool) (sid []byte, p Peer, err error) {
-	enc, dec := json.NewEncoder(rw), json.NewDecoder(rw)
+	enc, dec := hsCodec{rw}, hsCodec{rw}
 	var m hsMsg
 	if err := readHS(dec, &m); err != nil {
 		return nil, Peer{}, err
@@ -150,7 +151,47 @@ func Respond(rw io.ReadWriter, self identity.Identity, allow func(sid []byte, ke
 	return m.Session, Peer{Key: ed25519.PublicKey(m.Pub), ID: identity.IDOf(m.Pub), PairKey: k}, nil
 }
 
-func readHS(dec *json.Decoder, m *hsMsg) error {
+// hsCodec frames handshake messages as length (4 bytes, big-endian) || JSON
+// and reads exactly one message at a time, so the handshake never consumes
+// bytes that belong to whatever the peer sends next.
+type hsCodec struct{ rw io.ReadWriter }
+
+const maxHS = 4096
+
+func (c hsCodec) Encode(m hsMsg) error {
+	b, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	return writeFull(c.rw, binary.BigEndian.AppendUint32(nil, uint32(len(b))), b)
+}
+
+func writeFull(w io.Writer, parts ...[]byte) error {
+	for _, p := range parts {
+		if _, err := w.Write(p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c hsCodec) Decode(m *hsMsg) error {
+	var h [4]byte
+	if _, err := io.ReadFull(c.rw, h[:]); err != nil {
+		return err
+	}
+	n := binary.BigEndian.Uint32(h[:])
+	if n > maxHS {
+		return fmt.Errorf("%w: handshake message too large", ErrAuth)
+	}
+	b := make([]byte, n)
+	if _, err := io.ReadFull(c.rw, b); err != nil {
+		return err
+	}
+	return json.Unmarshal(b, m)
+}
+
+func readHS(dec hsCodec, m *hsMsg) error {
 	if err := dec.Decode(m); err != nil {
 		return err
 	}
