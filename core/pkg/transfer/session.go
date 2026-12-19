@@ -75,16 +75,11 @@ type Sender struct {
 	Codec    *chunkcodec.Codec
 	Events   *events.Bus
 	// Seed, when set, makes this a seeding recipient: chunks come from its
-	// journal and are always sent uncompressed (see Serve).
+	// journal.
 	Seed *journal.Journal
 	Path string // transport path label for events
 	// Relay is true when the connection runs through a relay (e2e only).
 	Relay bool
-	// NoCompress disables compression. Set for a session resumed from the
-	// outbox: the nonce scheme needs a chunk's compressed bytes to never
-	// change within a session, and a restarted (maybe upgraded) encoder
-	// could produce different bytes. Raw chunks are always identical.
-	NoCompress bool
 
 	once    sync.Once
 	offsets []int64
@@ -138,7 +133,7 @@ func (s *Sender) Serve(ctx context.Context, c *wire.Conn, peer secure.Peer) erro
 	if err := secure.Mode(m.Mode).CheckPath(s.Relay); err != nil {
 		return err
 	}
-	off := offerMsg{Manifest: s.Encoded, Sig: s.Sig, Zstd: m.Compression && s.Seed == nil && !s.NoCompress}
+	off := offerMsg{Manifest: s.Encoded, Sig: s.Sig, Zstd: m.Compression}
 	if s.Key != nil {
 		w, err := s.Key.Wrap(peer.PairKey)
 		if err != nil {
@@ -178,9 +173,6 @@ func (s *Sender) Serve(ctx context.Context, c *wire.Conn, peer secure.Peer) erro
 		return fail(fmt.Errorf("transfer: unexpected %q", f.Kind))
 	}
 	emit(events.Started, nil)
-	// Seeders never compress: only the original sender's (deterministic)
-	// encoder produces compressed forms, so a nonce never covers two
-	// different compressed encodings of one chunk.
 	compress := off.Zstd && acc.Zstd
 	need := acc.Need
 	for {

@@ -85,16 +85,16 @@ func TestCompressThenEncrypt(t *testing.T) {
 	if err != nil || !bytes.HasPrefix(inner, zstdMagic) {
 		t.Fatal("encryption must wrap the compressed frame")
 	}
-	if len(sealed) != len(inner)+16 {
+	if len(sealed) != 12+len(inner)+16 { // nonce || ciphertext || tag
 		t.Fatal("ciphertext was transformed after encryption")
 	}
 	out, err := c.Open(sealed, flags, ck, 3, len(raw), merkle.HashChunk(raw))
 	if err != nil || !bytes.Equal(out, raw) {
 		t.Fatal("round trip failed")
 	}
-	// Deterministic: re-sealing gives identical bytes (nonce safety).
-	if _, again := c.Seal(raw, true, ck, 3); !bytes.Equal(again, sealed) {
-		t.Fatal("sealing is not deterministic")
+	// Each seal uses a fresh nonce.
+	if _, again := c.Seal(raw, true, ck, 3); bytes.Equal(again[:12], sealed[:12]) {
+		t.Fatal("nonce reused")
 	}
 }
 

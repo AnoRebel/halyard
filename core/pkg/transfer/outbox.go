@@ -51,8 +51,7 @@ func SaveOutbox(state string, s *Sender) error {
 	return nil
 }
 
-// LoadOutbox restores a saved session. Compression is off for the restored
-// session (see Sender.NoCompress).
+// LoadOutbox restores a saved session.
 func LoadOutbox(state, sid string, codec *chunkcodec.Codec) (*Sender, error) {
 	if !validSID(sid) {
 		return nil, errors.New("transfer: unsafe session id")
@@ -79,7 +78,7 @@ func LoadOutbox(state, sid string, codec *chunkcodec.Codec) (*Sender, error) {
 	if err := json.Unmarshal(sj, &src); err != nil {
 		return nil, err
 	}
-	s := &Sender{Manifest: m, Encoded: enc, Sig: sig, Sources: Sources{}, Codec: codec, NoCompress: true}
+	s := &Sender{Manifest: m, Encoded: enc, Sig: sig, Sources: Sources{}, Codec: codec}
 	for k, p := range src {
 		i, err := strconv.Atoi(k)
 		if err != nil {

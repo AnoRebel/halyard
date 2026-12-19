@@ -135,8 +135,8 @@ func TestContentKeyWrapAndChunks(t *testing.T) {
 	if err != nil || !bytes.Equal(got, plain) {
 		t.Fatal("round trip failed")
 	}
-	if bytes.Equal(ck.SealChunk(7, FlagCompressed, plain), sealed) {
-		t.Fatal("compressed flag must change the nonce")
+	if bytes.Equal(ck.SealChunk(7, 0, plain), sealed) || bytes.Equal(ck.SealChunk(7, 0, plain)[:12], sealed[:12]) {
+		t.Fatal("re-sealing must use a fresh nonce")
 	}
 	if _, err := r1.OpenChunk(7, FlagCompressed, sealed); err == nil {
 		t.Fatal("opened with wrong flags")
@@ -144,7 +144,7 @@ func TestContentKeyWrapAndChunks(t *testing.T) {
 	if _, err := r1.OpenChunk(8, 0, sealed); err == nil {
 		t.Fatal("opened at wrong index")
 	}
-	sealed[0] ^= 1
+	sealed[len(sealed)-1] ^= 1
 	if _, err := r1.OpenChunk(7, 0, sealed); !errors.Is(err, ErrDecrypt) {
 		t.Fatal("tampered chunk accepted")
 	}

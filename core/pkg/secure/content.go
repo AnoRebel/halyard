@@ -39,28 +39,27 @@ func contentKey(k, sid []byte) (*ContentKey, error) {
 	return &ContentKey{key: k, aead: a, sid: append([]byte(nil), sid...)}, nil
 }
 
-// Chunk flags; part of the nonce and AAD.
+// Chunk flags; bound into the AAD.
 const FlagCompressed uint32 = 1
 
-// The nonce is chunk index (8 bytes) || flags (4 bytes). A chunk may be sent
-// compressed to one recipient and raw to another; including the flag keeps
-// those two encryptions under distinct nonces. For a given (index, flags) the
-// plaintext is always the same bytes, so re-sending reuses the nonce only for
-// identical plaintext.
-func chunkNonce(index uint64, flags uint32) []byte {
-	n := make([]byte, 12)
-	binary.BigEndian.PutUint64(n, index)
-	binary.BigEndian.PutUint32(n[8:], flags)
-	return n
-}
-
+// Each sealed chunk is nonce (12 random bytes) || ciphertext. A random nonce
+// means no assumption about the plaintext ever repeating for an index (a
+// chunk may be re-compressed differently after a restart or by a seeder).
+// The AAD binds session, chunk index and flags. One content key seals far
+// fewer than 2^32 chunks, the limit for random 96-bit GCM nonces.
 func (c *ContentKey) aad(index uint64, flags uint32) []byte {
-	return append(append([]byte("halyard/chunk/v1|"), c.sid...), chunkNonce(index, flags)...)
+	b := append([]byte("halyard/chunk/v2|"), c.sid...)
+	b = binary.BigEndian.AppendUint64(b, index)
+	return binary.BigEndian.AppendUint32(b, flags)
 }
 
 // SealChunk encrypts a (possibly compressed) chunk.
 func (c *ContentKey) SealChunk(index uint64, flags uint32, plain []byte) []byte {
-	return c.aead.Seal(nil, chunkNonce(index, flags), plain, c.aad(index, flags))
+	nonce := make([]byte, c.aead.NonceSize(), c.aead.NonceSize()+len(plain)+c.aead.Overhead())
+	if _, err := rand.Read(nonce); err != nil {
+		panic(err) // crypto/rand never fails on supported platforms
+	}
+	return c.aead.Seal(nonce, nonce, plain, c.aad(index, flags))
 }
 
 // ErrDecrypt means a chunk failed authentication (corrupt or tampered).
@@ -68,7 +67,11 @@ var ErrDecrypt = errors.New("chunk failed authentication")
 
 // OpenChunk decrypts and authenticates a chunk.
 func (c *ContentKey) OpenChunk(index uint64, flags uint32, sealed []byte) ([]byte, error) {
-	p, err := c.aead.Open(nil, chunkNonce(index, flags), sealed, c.aad(index, flags))
+	n := c.aead.NonceSize()
+	if len(sealed) < n {
+		return nil, ErrDecrypt
+	}
+	p, err := c.aead.Open(nil, sealed[:n], sealed[n:], c.aad(index, flags))
 	if err != nil {
 		return nil, ErrDecrypt
 	}

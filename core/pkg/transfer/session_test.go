@@ -422,7 +422,7 @@ func TestSenderRestartResumesFromOutbox(t *testing.T) {
 	// Sender "restarts": a fresh Sender from the outbox serves the rest.
 	ids, _ := ListOutbox(sState)
 	restored, err := LoadOutbox(sState, ids[0], codec(t))
-	if err != nil || !restored.NoCompress {
+	if err != nil {
 		t.Fatal(err)
 	}
 	restored.Events = f.s.Events

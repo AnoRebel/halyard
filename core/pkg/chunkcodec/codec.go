@@ -25,8 +25,6 @@ type Codec struct {
 
 // New creates a codec. maxChunk bounds decompressed size (bomb protection).
 func New(maxChunk int) (*Codec, error) {
-	// Single-threaded encoding is deterministic: the same raw chunk always
-	// compresses to the same bytes, which the chunk nonce scheme relies on.
 	enc, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1), zstd.WithEncoderLevel(zstd.SpeedDefault))
 	if err != nil {
 		return nil, err
