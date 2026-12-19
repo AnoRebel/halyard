@@ -186,3 +186,40 @@ func TestWrongPairingCode(t *testing.T) {
 		t.Fatal("peer stored after failed pairing")
 	}
 }
+
+func TestPauseUnblocksSilentPeer(t *testing.T) {
+	a, b := newEngine(t), newEngine(t)
+	pair(t, a, b)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	// A listener that accepts and never answers.
+	ln, _ := transport.Loopback{}.Listen(ctx, "")
+	defer ln.Close()
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			defer c.Close()
+		}
+	}()
+	info, err := a.Send(ctx, SendRequest{Text: "x", To: []Target{{Peer: "b", Addr: ln.Addr().String()}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	done := make(chan error, 1)
+	go func() { done <- a.Pause(info.ID) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("Pause hung on a silent peer")
+	}
+	if s := a.Sessions(); s[0].State != StatePaused {
+		t.Fatalf("%+v", s)
+	}
+}

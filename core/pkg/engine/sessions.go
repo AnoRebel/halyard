@@ -9,6 +9,7 @@ import (
 	"net"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/journal"
@@ -22,6 +23,9 @@ import (
 // DefaultAddr is where `halyard recv` listens on the loopback transport and
 // where senders look when a peer has no known address.
 const DefaultAddr = "127.0.0.1:47474"
+
+// handshakeTimeout bounds the authenticated handshake on a new connection.
+const handshakeTimeout = 30 * time.Second
 
 // Session states.
 const (
@@ -247,7 +251,11 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 				results[r.ID] = fmt.Errorf("cannot reach %s at %s: %w", r.ID, t.Addr, err)
 				continue
 			}
+			// Pausing (cancel) must unblock reads and writes on the connection.
+			defer context.AfterFunc(rctx, func() { conn.Close() })()
+			conn.SetDeadline(time.Now().Add(handshakeTimeout))
 			peer, err := secure.Initiate(conn, e.id, []byte(m.SessionID), r.Key)
+			conn.SetDeadline(time.Time{})
 			if err != nil {
 				conn.Close()
 				results[r.ID] = err
@@ -480,6 +488,7 @@ func (e *Engine) ReceiveOnce(ctx context.Context, ln net.Listener, o ReceiveOpti
 func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, o ReceiveOptions) {
 	defer conn.Close()
 	var from peers.Peer
+	conn.SetDeadline(time.Now().Add(handshakeTimeout))
 	sid, peer, err := secure.Respond(conn, e.id, func(sid []byte, key ed25519.PublicKey) bool {
 		p, ok := e.peers.ByKey(key)
 		from = p
@@ -488,10 +497,12 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, o ReceiveOptions
 	if err != nil {
 		return
 	}
+	conn.SetDeadline(time.Time{})
 	rctx, cancel := detach(ctx)
 	defer cancel()
 	stop := context.AfterFunc(ctx, cancel)
 	defer stop()
+	defer context.AfterFunc(rctx, func() { conn.Close() })()
 	info := SessionInfo{ID: string(sid), Direction: "receive", State: StateRunning, Path: e.tr.Name(),
 		Peers: []PeerState{{ID: peer.ID, Name: from.Name, State: StateRunning}}}
 	sess, err := e.register(info, cancel)
