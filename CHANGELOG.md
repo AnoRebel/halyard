@@ -23,6 +23,7 @@ go under "Action required", which comes first in a version.
 - Documentation site with a user guide, a developer guide (embedding, wire protocol, crypto scheme with test vectors), a CLI reference, and an interactive daemon API reference; it works offline.
 - (core) LAN transport: direct QUIC between machines (`lan:HOST:PORT` addresses for `recv --listen`, `send --peer NAME@ADDRESS`, and `pair --addr`); the session handshake is bound to the QUIC TLS session.
 - (core) LAN discovery over mDNS (`_halyard._udp`), not yet used by the CLI.
+- (docs) Rendezvous, signaling, and relay protocol v1 (developer guide), with its Go types in `core/pkg/proto`.
 - (cli) `halyard peers` lists paired and discovered devices with their sources (`lan`, `tailscale`, `netbird`, `manual`); `send --source SOURCE` and `--peer @SOURCE` pick devices by source. Daemon API: `GET /v1/peers`, `source` on send targets.
 - (cli) `recv --listen lan:...` announces the device on the local network (mDNS).
 - (core) Overlay probe: Tailscale/NetBird peers are listed only when they answer a signed Halyard hello; any Halyard listener on QUIC now answers probes with its device ID.
