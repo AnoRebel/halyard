@@ -154,8 +154,8 @@ func TestUnpairedAndUnencryptedRefused(t *testing.T) {
 	pair(t, a, b)
 	// stranger knows b's key only if paired: pair stranger→b one-sidedly by
 	// copying b into stranger's store.
-	pb, _ := a.Peers().Find("b")
-	stranger.Peers().Put(pb)
+	pb, _ := a.Paired().Find("b")
+	stranger.Paired().Put(pb)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	ln, _ := b.Listen(ctx, "")
@@ -182,7 +182,7 @@ func TestWrongPairingCode(t *testing.T) {
 	if _, err := a.PairJoin(ctx, ln.Addr().String(), "0000-0000", ""); err == nil {
 		t.Fatal("wrong code paired")
 	}
-	if ps, _ := a.Peers().List(); len(ps) != 0 {
+	if ps, _ := a.Paired().List(); len(ps) != 0 {
 		t.Fatal("peer stored after failed pairing")
 	}
 }

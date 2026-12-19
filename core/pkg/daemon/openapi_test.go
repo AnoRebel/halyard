@@ -10,6 +10,7 @@ import (
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
+	"github.com/AnoRebel/halyard/core/pkg/transport"
 )
 
 // The OpenAPI document lives in core/api so the docs site can bundle it.
@@ -56,6 +57,8 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 		"SendRequest": engine.SendRequest{},
 		"Target":      engine.Target{},
 		"SessionInfo": engine.SessionInfo{},
+		"PeerView":    engine.PeerView{},
+		"Endpoint":    transport.Endpoint{},
 		"PeerState":   engine.PeerState{},
 		"InlineText":  manifest.InlineText{},
 	} {

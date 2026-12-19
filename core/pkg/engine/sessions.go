@@ -128,9 +128,13 @@ func (e *Engine) finish(s *session, f func(*SessionInfo)) {
 
 // Target is a recipient: a paired peer (name or ID) and optionally where
 // to reach it.
+//
+// Peer "@SOURCE" is a group: every paired peer found on that source. With
+// Source and no Addr, the peer's address on that source is discovered.
 type Target struct {
-	Peer string `json:"peer"`
-	Addr string `json:"addr,omitempty"`
+	Peer   string `json:"peer"`
+	Addr   string `json:"addr,omitempty"`
+	Source string `json:"source,omitempty"`
 }
 
 // SendRequest describes a new outgoing session.
@@ -164,11 +168,15 @@ func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error)
 	if (len(req.Paths) == 0) == (req.Text == "") {
 		return SessionInfo{}, errors.New("send either files/directories or text")
 	}
+	to, err := e.resolveTargets(ctx, req.To)
+	if err != nil {
+		return SessionInfo{}, err
+	}
 	targets := map[string]targetState{}
 	o := transfer.Options{Sender: manifest.Party{ID: e.id.ID(), Key: e.id.Public()}, Mode: string(mode),
 		Compression: !req.NoCompression, Seeding: req.Seeding, Params: e.cfg.Chunking,
 		Parts: req.Parts, MaxPartSize: req.PartSize}
-	for _, t := range req.To {
+	for _, t := range to {
 		p, err := e.peers.Find(t.Peer)
 		if err != nil {
 			return SessionInfo{}, err

@@ -134,6 +134,7 @@ var Routes = []string{
 	"GET /v1/sessions/{id}",
 	"POST /v1/sessions/{id}/pause",
 	"POST /v1/sessions/{id}/resume",
+	"GET /v1/peers",
 }
 
 // Handler returns the API handler; every request needs token.
@@ -150,6 +151,21 @@ func Handler(e *engine.Engine, token string) http.Handler {
 	h := map[string]http.HandlerFunc{
 		"GET /v1/version": func(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 200, map[string]string{"version": version.Version})
+		},
+		"GET /v1/peers": func(w http.ResponseWriter, r *http.Request) {
+			var o engine.PeersOptions
+			if s := r.URL.Query().Get("source"); s != "" {
+				o.Sources = strings.Split(s, ",")
+			}
+			ps, err := e.Peers(r.Context(), o)
+			if err != nil {
+				writeJSON(w, 400, apiError{err.Error()})
+				return
+			}
+			if ps == nil {
+				ps = []engine.PeerView{}
+			}
+			writeJSON(w, 200, map[string]any{"peers": ps})
 		},
 		"GET /v1/sessions": func(w http.ResponseWriter, r *http.Request) {
 			s := e.Sessions()

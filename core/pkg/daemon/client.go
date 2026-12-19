@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -103,6 +104,18 @@ func (c *Client) Sessions(ctx context.Context) ([]engine.SessionInfo, error) {
 		Sessions []engine.SessionInfo `json:"sessions"`
 	}
 	return r.Sessions, c.do(ctx, "GET", "/v1/sessions", nil, &r)
+}
+
+// Peers lists paired and discovered peers, optionally only on sources.
+func (c *Client) Peers(ctx context.Context, sources ...string) ([]engine.PeerView, error) {
+	var r struct {
+		Peers []engine.PeerView `json:"peers"`
+	}
+	path := "/v1/peers"
+	if len(sources) > 0 {
+		path += "?source=" + url.QueryEscape(strings.Join(sources, ","))
+	}
+	return r.Peers, c.do(ctx, "GET", path, nil, &r)
 }
 
 // Send starts a session in the daemon.

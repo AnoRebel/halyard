@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"syscall"
 
 	"charm.land/fang/v2"
@@ -56,7 +57,15 @@ func (a *app) state() string {
 }
 
 func (a *app) engine() (*engine.Engine, error) {
-	e, err := engine.New(engine.Config{StateDir: a.state(), FileKeyStore: a.fileStore})
+	cfg := engine.Config{StateDir: a.state(), FileKeyStore: a.fileStore}
+	if p := os.Getenv("HALYARD_PEER_PORT"); p != "" {
+		n, err := strconv.Atoi(p)
+		if err != nil || n < 1 || n > 65535 {
+			return nil, fmt.Errorf("HALYARD_PEER_PORT=%q is not a port number", p)
+		}
+		cfg.PeerPort = n
+	}
+	e, err := engine.New(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -103,7 +112,7 @@ and verify every byte before files appear at the destination.`,
 	pf.StringVar(&a.stateDir, "state", "", "state directory (identity, peers, unfinished sessions); env HALYARD_STATE; default <user config dir>/halyard")
 	pf.BoolVar(&a.jsonOut, "json", false, "print one JSON object with the result or error")
 	pf.BoolVar(&a.fileStore, "file-key-store", os.Getenv("HALYARD_FILE_KEY_STORE") == "1", "keep the device key in a 0600 file instead of the OS keychain; env HALYARD_FILE_KEY_STORE=1")
-	root.AddCommand(newSend(a), newRecv(a), newResume(a), newStatus(a), newPause(a), newPair(a), newDaemon(a), newVersion(a))
+	root.AddCommand(newSend(a), newRecv(a), newResume(a), newStatus(a), newPause(a), newPair(a), newDaemon(a), newPeers(a), newVersion(a))
 	root.AddCommand(helpTopics()...)
 	return root
 }

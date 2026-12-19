@@ -80,6 +80,22 @@
           "409": { "$ref": "#/components/responses/Error" }
         }
       }
+    },
+    "/v1/peers": {
+      "get": {
+        "operationId": "listPeers",
+        "summary": "Paired and discovered devices with their sources",
+        "description": "Merges paired devices, an mDNS browse of about 2 s, and Tailscale/NetBird peers that answer a Halyard probe. A device found on several sources is listed once.",
+        "parameters": [{ "name": "source", "in": "query", "schema": { "type": "string" }, "example": "tailscale,netbird",
+          "description": "Comma-separated sources to look at: lan, tailscale, netbird, manual (default all)" }],
+        "responses": {
+          "200": { "description": "Peers", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["peers"],
+            "properties": { "peers": { "type": "array", "items": { "$ref": "#/components/schemas/PeerView" } } } } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
     }
   },
   "components": {
@@ -98,8 +114,27 @@
       "Target": {
         "type": "object", "required": ["peer"],
         "properties": {
-          "peer": { "type": "string", "description": "Paired device: name or device ID (prefix)" },
-          "addr": { "type": "string", "description": "Where to reach it (host:port); default from the transport" }
+          "peer": { "type": "string", "description": "Paired device: name or device ID (prefix), or @SOURCE for every paired device found on that source" },
+          "addr": { "type": "string", "description": "Where to reach it: host:port (loopback) or TRANSPORT:host:port (lan, tailscale, netbird)" },
+          "source": { "type": "string", "enum": ["lan", "tailscale", "netbird"], "description": "Without addr: find the peer on this source and send over it" }
+        }
+      },
+      "Endpoint": {
+        "type": "object", "required": ["transport", "addr"],
+        "properties": {
+          "transport": { "type": "string", "description": "loopback, lan, tailscale, or netbird" },
+          "addr": { "type": "string", "description": "host:port" }
+        }
+      },
+      "PeerView": {
+        "type": "object", "required": ["id", "paired", "sources"],
+        "properties": {
+          "id": { "type": "string", "description": "Device ID" },
+          "name": { "type": "string", "description": "Paired name, else the name the source gives" },
+          "paired": { "type": "boolean" },
+          "sources": { "type": "array", "items": { "type": "string", "enum": ["lan", "tailscale", "netbird", "manual"] },
+            "description": "Where the device was found; manual is an address saved when pairing" },
+          "endpoints": { "type": "array", "items": { "$ref": "#/components/schemas/Endpoint" } }
         }
       },
       "SendRequest": {

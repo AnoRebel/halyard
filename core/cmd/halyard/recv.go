@@ -53,6 +53,11 @@ func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
 	if err != nil {
 		return fmt.Errorf("cannot listen on %s: %w", f.listen, err)
 	}
+	if stop, err := e.Announce(ln); err != nil {
+		a.progress("warning: not announced on the network (find this device by address instead): %v\n", err)
+	} else {
+		defer stop()
+	}
 	a.progress("Waiting for transfers on %s (this device: %s). Ctrl-C to stop.\n", ln.Addr(), identity.Display(e.Identity().ID()))
 	if f.keep {
 		o.OnDone = func(i engine.SessionInfo) {

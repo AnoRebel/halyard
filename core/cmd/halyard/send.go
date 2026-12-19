@@ -21,6 +21,7 @@ func newSend(a *app) *cobra.Command {
 		partSize     string
 		seeding      bool
 		noCompress   bool
+		source       string
 	)
 	c := &cobra.Command{
 		Use:   "send [paths...]",
@@ -30,8 +31,11 @@ or more paired devices. A single session is created for all recipients; each
 recipient progresses and can resume independently.
 
 Peers are named with --peer as NAME, a device ID (or unique prefix), optionally
-followed by @ADDRESS. Without an address the peer's last known address is used,
-or ` + engine.DefaultAddr + ` on the loopback transport.
+followed by @ADDRESS. With --source, the peer is looked up on that source
+(lan, tailscale, netbird; see "halyard peers") and sent to over it. --peer
+@SOURCE sends to every paired device found on that source. Otherwise the
+peer's last known address is used, or ` + engine.DefaultAddr + ` on the loopback
+transport.
 
 Use "-" as the only path to send standard input as text.`,
 		Example: `  halyard send --peer laptop ./report.pdf
@@ -40,7 +44,9 @@ Use "-" as the only path to send standard input as text.`,
   echo "secret" | halyard send --peer laptop -
   halyard send --peer laptop --parts 3 ./disk.img
   halyard send --peer laptop@127.0.0.1:47474 --encrypt=transport ./notes
-  halyard send --peer laptop@lan:192.168.1.20:47474 ./report.pdf`,
+  halyard send --peer laptop@lan:192.168.1.20:47474 ./report.pdf
+  halyard send --peer laptop --source tailscale ./report.pdf
+  halyard send --peer @netbird ./release.tar`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 1 && args[0] == "-" {
 				b, err := io.ReadAll(io.LimitReader(a.stdin, 1<<20+1))
@@ -81,7 +87,7 @@ Use "-" as the only path to send standard input as text.`,
 			}
 			for _, t := range to {
 				name, addr, _ := strings.Cut(t, "@")
-				req.To = append(req.To, engine.Target{Peer: name, Addr: addr})
+				req.To = append(req.To, engine.Target{Peer: name, Addr: addr, Source: source})
 			}
 			e, err := a.engine()
 			if err != nil {
@@ -114,6 +120,7 @@ Use "-" as the only path to send standard input as text.`,
 	f.StringVar(&partSize, "part-size", "", "split into parts of about this size (e.g. 500MB, 2GiB)")
 	f.BoolVar(&seeding, "seeding", false, "let recipients serve verified chunks to each other")
 	f.BoolVar(&noCompress, "no-compress", false, "never compress chunks")
+	f.StringVar(&source, "source", "", "find recipients without an @ADDRESS on this source: lan, tailscale, or netbird")
 	c.MarkFlagsMutuallyExclusive("parts", "part-size")
 	return c
 }

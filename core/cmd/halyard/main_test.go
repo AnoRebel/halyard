@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -251,5 +252,62 @@ func TestDaemonPauseResume(t *testing.T) {
 	recv.Wait()
 	if txt, _ := jsonObj(t, rout.String())["text"].(map[string]any); txt["data"] != "via daemon" {
 		t.Fatalf("recv: %s", rout.String())
+	}
+}
+
+// TestPeersAndSendBySource: with a (fake) Tailscale CLI listing the receiver,
+// `peers` shows it with the tailscale source and `send --source tailscale`
+// reaches it over that path.
+func TestPeersAndSendBySource(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake tailscale CLI is a shell script")
+	}
+	a, b := t.TempDir(), t.TempDir()
+	pairCLI(t, a, b)
+	port := freeAddr(t)[len("127.0.0.1:"):]
+
+	dest := t.TempDir()
+	recv := cmd(b, "recv", "--listen", "lan:127.0.0.1:"+port, "--dest", dest)
+	stderr, _ := recv.StderrPipe()
+	if err := recv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	sc := bufio.NewScanner(stderr)
+	for sc.Scan() && !strings.Contains(sc.Text(), "Waiting for transfers") {
+	}
+	go io.Copy(io.Discard, stderr)
+
+	// Only the fake tailscale on PATH: no real Tailscale or NetBird.
+	fake := t.TempDir()
+	os.WriteFile(filepath.Join(fake, "tailscale"), []byte("#!/bin/sh\n"+
+		`echo '{"BackendState": "Running", "Peer": {"nodekey:b": {"HostName": "b-host",`+
+		` "DNSName": "b-host.tail1.ts.net.", "TailscaleIPs": ["127.0.0.1"], "Online": true}}}'`+"\n"), 0o755)
+	as := func(args ...string) (string, string, int) {
+		c := cmd(a, args...)
+		c.Env = append(c.Env, "PATH="+fake, "HALYARD_PEER_PORT="+port)
+		var o, e bytes.Buffer
+		c.Stdout, c.Stderr = &o, &e
+		c.Run()
+		return o.String(), e.String(), c.ProcessState.ExitCode()
+	}
+
+	out, errOut, code := as("peers", "--source", "tailscale", "--json")
+	var ps []engine.PeerView
+	if code != 0 || json.Unmarshal([]byte(out), &ps) != nil {
+		t.Fatalf("peers: %d %s %s", code, out, errOut)
+	}
+	if len(ps) != 1 || ps[0].Name != "b" || !ps[0].Paired || strings.Join(ps[0].Sources, ",") != "tailscale" {
+		t.Fatalf("peers: %+v", ps)
+	}
+	if out, _, _ := as("peers", "--source", "tailscale"); !strings.Contains(out, "tailscale") || !strings.Contains(out, "yes") {
+		t.Fatalf("table:\n%s", out)
+	}
+
+	out, errOut, code = as("send", "--peer", "b", "--source", "tailscale", "--text", "via the tailnet", "--json")
+	if code != 0 || jsonObj(t, out)["path"] != "tailscale" {
+		t.Fatalf("send: %d %s %s", code, out, errOut)
+	}
+	if err := recv.Wait(); err != nil {
+		t.Fatal("recv:", err)
 	}
 }

@@ -67,3 +67,52 @@ func TestOverlayPeersProbe(t *testing.T) {
 		t.Fatalf("cached: %+v (source calls %d)", ps, calls)
 	}
 }
+
+// TestPeersBySource: a paired peer found on Tailscale is listed with that
+// source, and sending with Source or to the @tailscale group uses the
+// overlay path.
+func TestPeersBySource(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	b := newEngine(t)
+	ln, err := b.Listen(ctx, "lan:127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go b.Receive(ctx, ln, ReceiveOptions{Dest: t.TempDir()})
+	ts := sourceFunc(func(context.Context) ([]discovery.Peer, error) {
+		return []discovery.Peer{{Name: "b-host", Source: discovery.SourceTailscale,
+			Endpoints: []transport.Endpoint{{Transport: "tailscale", Addr: ln.Addr().String()}}}}, nil
+	})
+	a, err := New(Config{StateDir: t.TempDir(), FileKeyStore: true, Chunking: small, Overlays: []OverlaySource{ts}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	pair(t, a, b)
+
+	vs, err := a.Peers(ctx, PeersOptions{Sources: []string{"tailscale"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(vs) != 1 || vs[0].ID != b.Identity().ID() || !vs[0].Paired || vs[0].Name != "b" ||
+		len(vs[0].Sources) != 1 || vs[0].Sources[0] != "tailscale" {
+		t.Fatalf("views: %+v", vs)
+	}
+	if _, err := a.Peers(ctx, PeersOptions{Sources: []string{"bluetooth"}}); err == nil {
+		t.Fatal("unknown source accepted")
+	}
+
+	for _, to := range []Target{{Peer: "b", Source: "tailscale"}, {Peer: "@tailscale"}} {
+		info, err := a.Send(ctx, SendRequest{Text: "hi", To: []Target{to}})
+		if err != nil {
+			t.Fatal(to, err)
+		}
+		if f, _ := a.Wait(ctx, info.ID); f.State != StateCompleted || f.Path != "tailscale" {
+			t.Fatalf("%+v: %+v", to, f)
+		}
+	}
+	if _, err := a.Send(ctx, SendRequest{Text: "hi", To: []Target{{Peer: "b", Source: "netbird"}}}); err == nil {
+		t.Fatal("b is not on netbird")
+	}
+}

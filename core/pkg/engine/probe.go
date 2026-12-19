@@ -104,6 +104,11 @@ func (e *Engine) answerProbe(conn net.Conn) {
 // probe, with their proven device IDs and only the endpoints that answered.
 // A source that is not installed or not running is skipped.
 func (e *Engine) OverlayPeers(ctx context.Context) ([]discovery.Peer, error) {
+	return e.overlayPeers(ctx, func(string) bool { return true })
+}
+
+// overlayPeers probes only peers whose source want accepts.
+func (e *Engine) overlayPeers(ctx context.Context, want func(source string) bool) ([]discovery.Peer, error) {
 	var all []discovery.Peer
 	for _, src := range e.overlays {
 		ps, err := src.Peers(ctx)
@@ -113,7 +118,11 @@ func (e *Engine) OverlayPeers(ctx context.Context) ([]discovery.Peer, error) {
 		if err != nil {
 			return nil, err
 		}
-		all = append(all, ps...)
+		for _, p := range ps {
+			if want(p.Source) {
+				all = append(all, p)
+			}
+		}
 	}
 	// Probe every endpoint at once; ids[i][j] is endpoint j of peer i.
 	ids := make([][]string, len(all))

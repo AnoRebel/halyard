@@ -16,7 +16,7 @@ and **verify every byte** before a file appears at its destination.
   [developer guide](/developer-guide/embedding).
 
 ::note
-Devices connect over loopback (one machine) or directly over your local
-network with an address you give (`lan:HOST:PORT`). Automatic discovery,
-Tailscale, NetBird, and internet paths are in progress.
+Devices find each other on the local network (mDNS) and on Tailscale and
+NetBird, and connect directly over QUIC. Internet paths (rendezvous, hole
+punching, relay) are in progress.
 ::

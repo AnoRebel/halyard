@@ -151,6 +151,29 @@ Pause a session running in the daemon
   halyard pause 3dielmmeykqis3srxpre56cy
 .RE
 .TP
+\fBpeers\fP
+.RS 4
+List paired and discovered devices with where they were found
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--source\fP
+only this source: lan, tailscale, netbird, or manual (repeatable)
+.TP
+\fB--wait\fP
+how long to look for devices on this network
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard peers
+.PP
+  halyard peers --source tailscale --source netbird
+.PP
+  halyard peers --json
+.RE
+.TP
 \fBrecv\fP
 .RS 4
 Receive files or text from paired devices
@@ -240,6 +263,9 @@ recipient: NAME or device ID, optionally NAME@ADDRESS where ADDRESS is HOST:PORT
 \fB--seeding\fP
 let recipients serve verified chunks to each other
 .TP
+\fB--source\fP
+find recipients without an @ADDRESS on this source: lan, tailscale, or netbird
+.TP
 \fB--text\fP
 send this text instead of files
 .TP
@@ -262,6 +288,10 @@ confirm --encrypt=none without a prompt
   halyard send --peer laptop@127\&.0\&.0\&.1:47474 --encrypt=transport \&./notes
 .PP
   halyard send --peer laptop@lan:192\&.168\&.1\&.20:47474 \&./report\&.pdf
+.PP
+  halyard send --peer laptop --source tailscale \&./report\&.pdf
+.PP
+  halyard send --peer @netbird \&./release\&.tar
 .RE
 .TP
 \fBstatus\fP [session-id]

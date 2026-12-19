@@ -35,8 +35,11 @@ type Config struct {
 	// Chunking overrides chunk.Default (tests use small chunks).
 	Chunking chunk.Params
 	// Overlays list overlay peers to probe. Default: Tailscale and NetBird
-	// through their CLIs.
+	// through their CLIs, on PeerPort.
 	Overlays []OverlaySource
+	// PeerPort is where Halyard listens on overlay peers (default
+	// discovery.DefaultPort).
+	PeerPort int
 }
 
 // Engine is one running instance of the transfer engine.
@@ -85,7 +88,7 @@ func New(cfg Config) (*Engine, error) {
 	}
 	overlays := cfg.Overlays
 	if overlays == nil {
-		overlays = []OverlaySource{discovery.Tailscale{}, discovery.NetBird{}}
+		overlays = []OverlaySource{discovery.Tailscale{Port: cfg.PeerPort}, discovery.NetBird{Port: cfg.PeerPort}}
 	}
 	e := &Engine{cfg: cfg, id: l.Identity, warning: l.Warning, peers: peers.Open(cfg.StateDir),
 		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}}
@@ -119,8 +122,8 @@ func (e *Engine) Identity() identity.Identity { return e.id }
 // keychain; show it to the user once.
 func (e *Engine) IdentityWarning() string { return e.warning }
 
-// Peers is the paired-device store.
-func (e *Engine) Peers() *peers.Store { return e.peers }
+// Paired is the paired-device store.
+func (e *Engine) Paired() *peers.Store { return e.peers }
 
 // DialTimeout bounds each dial attempt of the default transports.
 const DialTimeout = 10 * time.Second
