@@ -4,7 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"net/netip"
 	"os/exec"
+	"strconv"
+	"strings"
+
+	"github.com/AnoRebel/halyard/core/pkg/transport"
 )
 
 // DefaultPort is where Halyard listens on overlay addresses (the probe
@@ -40,4 +46,27 @@ func firstLine(b []byte) string {
 		}
 	}
 	return string(b)
+}
+
+// overlayEndpoints turns overlay addresses ("100.64.0.2", or with a prefix
+// length, "100.64.0.2/16") into endpoints of transport tr on port. Entries
+// that do not parse are skipped.
+func overlayEndpoints(tr string, addrs []string, port int) []transport.Endpoint {
+	var eps []transport.Endpoint
+	for _, s := range addrs {
+		s, _, _ = strings.Cut(s, "/")
+		ip, err := netip.ParseAddr(s)
+		if err != nil {
+			continue
+		}
+		eps = append(eps, transport.Endpoint{Transport: tr, Addr: net.JoinHostPort(ip.String(), strconv.Itoa(port))})
+	}
+	return eps
+}
+
+// hostLabel is the first label of a DNS name ("laptop.tail1.ts.net." gives
+// "laptop"), or "" for an empty name.
+func hostLabel(fqdn string) string {
+	l, _, _ := strings.Cut(fqdn, ".")
+	return l
 }

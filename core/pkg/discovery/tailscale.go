@@ -4,17 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net"
-	"net/netip"
 	"os"
 	"os/exec"
 	"runtime"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
-
-	"github.com/AnoRebel/halyard/core/pkg/transport"
 )
 
 // TransportTailscale names endpoints on Tailscale addresses (QUIC over the
@@ -69,20 +64,13 @@ func (t Tailscale) Peers(ctx context.Context) ([]Peer, error) {
 		if p == nil || !p.Online {
 			continue
 		}
-		var eps []transport.Endpoint
-		for _, s := range p.TailscaleIPs {
-			ip, err := netip.ParseAddr(s)
-			if err != nil {
-				continue
-			}
-			eps = append(eps, transport.Endpoint{Transport: TransportTailscale, Addr: net.JoinHostPort(ip.String(), strconv.Itoa(port))})
-		}
+		eps := overlayEndpoints(TransportTailscale, p.TailscaleIPs, port)
 		if len(eps) == 0 {
 			continue
 		}
-		name := p.HostName
-		if dns, _, ok := strings.Cut(p.DNSName, "."); ok && dns != "" {
-			name = dns // unique within the tailnet, unlike HostName
+		name := hostLabel(p.DNSName) // unique within the tailnet, unlike HostName
+		if name == "" {
+			name = p.HostName
 		}
 		peers = append(peers, Peer{Name: name, Source: SourceTailscale, Endpoints: eps, Seen: now})
 	}
