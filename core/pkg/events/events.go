@@ -1,0 +1,78 @@
+// Package events is the engine's in-process session event stream. Emitting
+// costs nothing and stores nothing unless a consumer subscribes (later
+// changes attach stats or UIs as consumers).
+package events
+
+import (
+	"sync"
+	"time"
+)
+
+// Kinds of events.
+const (
+	Started   = "started"
+	Progress  = "progress"
+	Completed = "completed"
+	Failed    = "failed"
+	Declined  = "declined"
+	Paused    = "paused"
+)
+
+// Event describes something that happened in a session.
+type Event struct {
+	Time       time.Time `json:"time"`
+	Kind       string    `json:"kind"`
+	Session    string    `json:"session"`
+	Direction  string    `json:"direction"` // "send" | "receive"
+	Peer       string    `json:"peer,omitempty"`
+	Path       string    `json:"path,omitempty"` // transport path, e.g. "loopback"
+	Bytes      int64     `json:"bytes"`
+	TotalBytes int64     `json:"total_bytes"`
+	Chunks     int       `json:"chunks"`
+	Recipients int       `json:"recipients,omitempty"`
+	Error      string    `json:"error,omitempty"`
+}
+
+// Bus fans events out to subscribers. The zero value is ready to use.
+type Bus struct {
+	mu   sync.Mutex
+	subs map[chan Event]struct{}
+}
+
+// Emit delivers e to every subscriber without blocking; a subscriber whose
+// buffer is full misses the event.
+func (b *Bus) Emit(e Event) {
+	if b == nil {
+		return
+	}
+	if e.Time.IsZero() {
+		e.Time = time.Now()
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for ch := range b.subs {
+		select {
+		case ch <- e:
+		default:
+		}
+	}
+}
+
+// Subscribe returns a channel of events and a function to stop.
+func (b *Bus) Subscribe(buffer int) (<-chan Event, func()) {
+	ch := make(chan Event, buffer)
+	b.mu.Lock()
+	if b.subs == nil {
+		b.subs = map[chan Event]struct{}{}
+	}
+	b.subs[ch] = struct{}{}
+	b.mu.Unlock()
+	return ch, func() {
+		b.mu.Lock()
+		if _, ok := b.subs[ch]; ok {
+			delete(b.subs, ch)
+			close(ch)
+		}
+		b.mu.Unlock()
+	}
+}

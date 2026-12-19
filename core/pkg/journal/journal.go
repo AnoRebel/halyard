@@ -446,3 +446,26 @@ func removeIfEmpty(dir string) {
 		os.Remove(dir)
 	}
 }
+
+// ReadChunk returns stored chunk i, verified against its hash (used when
+// seeding to other recipients).
+func (j *Journal) ReadChunk(i int) ([]byte, error) {
+	if i < 0 || i >= len(j.m.Chunks) || !j.Have(i) {
+		return nil, ErrBadChunk
+	}
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	f, err := j.file(j.fileOf[i])
+	if err != nil {
+		return nil, err
+	}
+	c := j.m.Chunks[i]
+	b := make([]byte, c.Size)
+	if _, err := f.ReadAt(b, j.offset[i]); err != nil {
+		return nil, err
+	}
+	if !bytes.Equal(merkle.HashChunk(b), c.Hash) {
+		return nil, ErrBadChunk
+	}
+	return b, nil
+}

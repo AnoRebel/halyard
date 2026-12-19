@@ -1,0 +1,448 @@
+package transfer
+
+import (
+	"bytes"
+	"context"
+	"crypto/ed25519"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"sync"
+
+	"github.com/AnoRebel/halyard/core/pkg/chunkcodec"
+	"github.com/AnoRebel/halyard/core/pkg/events"
+	"github.com/AnoRebel/halyard/core/pkg/journal"
+	"github.com/AnoRebel/halyard/core/pkg/manifest"
+	"github.com/AnoRebel/halyard/core/pkg/merkle"
+	"github.com/AnoRebel/halyard/core/pkg/secure"
+	"github.com/AnoRebel/halyard/core/pkg/wire"
+)
+
+// Protocol (after the secure handshake, over wire frames):
+//
+//	S→R offer    {manifest, sig, key?, zstd}   sig = Ed25519(sender, manifestSigCtx||manifest)
+//	R→S accept   {zstd, need}  | decline {reason}
+//	S→R chunk frames for every bit set in need, then "sent"
+//	R→S need     {need}        (what is still missing, incl. corrupt chunks)
+//	… repeat …
+//	R→S complete
+//
+// need is a bitfield (bit i = chunk i), so a receiver asks only for missing
+// chunks, or only for one part's chunks.
+
+const manifestSigCtx = "halyard/manifest/v1|"
+
+type offerMsg struct {
+	Manifest json.RawMessage `json:"manifest"`
+	Sig      []byte          `json:"sig"`
+	Key      []byte          `json:"key,omitempty"` // content key wrapped for this peer (e2e)
+	Zstd     bool            `json:"zstd"`
+}
+
+type acceptMsg struct {
+	Zstd bool   `json:"zstd"`
+	Need []byte `json:"need"`
+}
+
+type needMsg struct {
+	Need []byte `json:"need"`
+}
+
+type declineMsg struct {
+	Reason string `json:"reason"`
+}
+
+var (
+	ErrDeclined      = errors.New("transfer: recipient declined")
+	ErrBadOffer      = errors.New("transfer: invalid offer")
+	ErrSourceChanged = errors.New("transfer: source file changed since the session was prepared")
+)
+
+// SignManifest returns the sender's signature over the encoded manifest.
+func SignManifest(sign func([]byte) []byte, encoded []byte) []byte {
+	return sign(append([]byte(manifestSigCtx), encoded...))
+}
+
+// Sender serves one prepared session. It is safe to Serve several
+// recipients concurrently.
+type Sender struct {
+	Manifest *manifest.Manifest
+	Encoded  []byte // manifest.Encode(Manifest)
+	Sig      []byte // SignManifest over Encoded (by the original sender)
+	Sources  Sources
+	Key      *secure.ContentKey // nil unless e2e
+	Codec    *chunkcodec.Codec
+	Events   *events.Bus
+	// Seed, when set, makes this a seeding recipient: chunks come from its
+	// journal and are always sent uncompressed (see Serve).
+	Seed *journal.Journal
+	Path string // transport path label for events
+	// Relay is true when the connection runs through a relay (e2e only).
+	Relay bool
+	// NoCompress disables compression. Set for a session resumed from the
+	// outbox: the nonce scheme needs a chunk's compressed bytes to never
+	// change within a session, and a restarted (maybe upgraded) encoder
+	// could produce different bytes. Raw chunks are always identical.
+	NoCompress bool
+
+	once    sync.Once
+	offsets []int64
+	fileOf  []int
+}
+
+func (s *Sender) index() {
+	s.once.Do(func() {
+		m := s.Manifest
+		s.offsets, s.fileOf = make([]int64, len(m.Chunks)), make([]int, len(m.Chunks))
+		for fi, f := range m.Files {
+			var off int64
+			for c := f.FirstChunk; c < f.FirstChunk+f.ChunkCount; c++ {
+				s.fileOf[c], s.offsets[c] = fi, off
+				off += int64(m.Chunks[c].Size)
+			}
+		}
+	})
+}
+
+func (s *Sender) readChunk(i int) ([]byte, error) {
+	if s.Seed != nil {
+		return s.Seed.ReadChunk(i)
+	}
+	s.index()
+	p, ok := s.Sources[s.fileOf[i]]
+	if !ok {
+		return nil, fmt.Errorf("transfer: no source for chunk %d", i)
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b := make([]byte, s.Manifest.Chunks[i].Size)
+	if _, err := f.ReadAt(b, s.offsets[i]); err != nil {
+		return nil, fmt.Errorf("%w: %s: %v", ErrSourceChanged, p, err)
+	}
+	if !bytes.Equal(merkle.HashChunk(b), s.Manifest.Chunks[i].Hash) {
+		return nil, fmt.Errorf("%w: %s", ErrSourceChanged, p)
+	}
+	return b, nil
+}
+
+// Serve runs the session with one connected, authenticated recipient.
+func (s *Sender) Serve(ctx context.Context, c *wire.Conn, peer secure.Peer) error {
+	m := s.Manifest
+	if !isRecipient(m, peer.Key) {
+		return fmt.Errorf("transfer: peer %s is not a recipient", peer.ID)
+	}
+	if err := secure.Mode(m.Mode).CheckPath(s.Relay); err != nil {
+		return err
+	}
+	off := offerMsg{Manifest: s.Encoded, Sig: s.Sig, Zstd: m.Compression && s.Seed == nil && !s.NoCompress}
+	if s.Key != nil {
+		w, err := s.Key.Wrap(peer.PairKey)
+		if err != nil {
+			return err
+		}
+		off.Key = w
+	}
+	ev := events.Event{Session: m.SessionID, Direction: "send", Peer: peer.ID, Path: s.Path,
+		TotalBytes: m.TotalSize, Recipients: len(m.Recipients)}
+	emit := func(kind string, err error) {
+		e := ev
+		e.Kind = kind
+		if err != nil {
+			e.Error = err.Error()
+		}
+		s.Events.Emit(e)
+	}
+	fail := func(err error) error { emit(events.Failed, err); return err }
+
+	if err := c.Send("offer", off); err != nil {
+		return fail(err)
+	}
+	f, err := c.Recv()
+	if err != nil {
+		return fail(err)
+	}
+	var acc acceptMsg
+	switch f.Kind {
+	case "decline":
+		emit(events.Declined, nil)
+		return ErrDeclined
+	case "accept":
+		if err := f.Decode(&acc); err != nil {
+			return fail(err)
+		}
+	default:
+		return fail(fmt.Errorf("transfer: unexpected %q", f.Kind))
+	}
+	emit(events.Started, nil)
+	// Seeders never compress: only the original sender's (deterministic)
+	// encoder produces compressed forms, so a nonce never covers two
+	// different compressed encodings of one chunk.
+	compress := off.Zstd && acc.Zstd
+	need := acc.Need
+	for {
+		for i := range m.Chunks {
+			if err := ctx.Err(); err != nil {
+				return fail(err)
+			}
+			if !bit(need, i) {
+				continue
+			}
+			raw, err := s.readChunk(i)
+			if err != nil {
+				return fail(err)
+			}
+			flags, payload := s.Codec.Seal(raw, compress, s.Key, uint64(i))
+			if err := c.SendChunk(wire.Chunk{Index: uint64(i), Flags: flags, Payload: payload}); err != nil {
+				return fail(err)
+			}
+			ev.Chunks++
+			ev.Bytes += int64(len(raw))
+			emit(events.Progress, nil)
+		}
+		if err := c.Send("sent", struct{}{}); err != nil {
+			return fail(err)
+		}
+		f, err := c.Recv()
+		if err != nil {
+			return fail(err)
+		}
+		switch f.Kind {
+		case "complete":
+			emit(events.Completed, nil)
+			return nil
+		case "need":
+			var n needMsg
+			if err := f.Decode(&n); err != nil {
+				return fail(err)
+			}
+			need = n.Need
+		default:
+			return fail(fmt.Errorf("transfer: unexpected %q", f.Kind))
+		}
+	}
+}
+
+func isRecipient(m *manifest.Manifest, key []byte) bool {
+	for _, r := range m.Recipients {
+		if bytes.Equal(r.Key, key) {
+			return true
+		}
+	}
+	return false
+}
+
+func bit(bf []byte, i int) bool { return i/8 < len(bf) && bf[i/8]&(1<<(i%8)) != 0 }
+
+// Result is what a receiver ends up with.
+type Result struct {
+	SessionID string
+	Paths     []string             // final paths, relative to the destination
+	Text      *manifest.InlineText // inline text payloads
+	Complete  bool                 // false when only a part was requested
+
+	// What a seeding recipient needs to serve this session to others
+	// (in memory only; the content key is never written to disk).
+	Manifest *manifest.Manifest
+	Encoded  []byte
+	Sig      []byte
+	Key      *secure.ContentKey
+}
+
+// Receiver accepts sessions into a destination directory.
+type Receiver struct {
+	State     string // engine state dir (journals)
+	Dest      string
+	Codec     *chunkcodec.Codec
+	Events    *events.Bus
+	Collision journal.Collision
+	Zstd      bool // this device can decompress zstd
+	// Part limits the transfer to one part (index into Manifest.Parts);
+	// -1 or no parts means everything.
+	Part int
+	// Accept is asked before anything is written; nil accepts.
+	Accept func(*manifest.Manifest) bool
+	// CheckpointEvery makes progress durable every N chunks (default 64).
+	CheckpointEvery int
+	Path            string
+	// Mode is the encryption mode negotiated for this connection; a manifest
+	// with a different mode is rejected before anything is written.
+	Mode secure.Mode
+	// Relay is true when the connection runs through a relay (e2e only).
+	Relay bool
+}
+
+// Receive runs one session with an authenticated peer: the sender, or (when
+// the manifest allows seeding) another recipient. An interrupted session is
+// resumed from its journal on the next Receive for the same session.
+func (r *Receiver) Receive(ctx context.Context, c *wire.Conn, peer secure.Peer) (*Result, error) {
+	f, err := c.Recv()
+	if err != nil {
+		return nil, err
+	}
+	var off offerMsg
+	if f.Kind != "offer" || f.Decode(&off) != nil {
+		return nil, ErrBadOffer
+	}
+	m, err := manifest.Decode(off.Manifest)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrBadOffer, err)
+	}
+	if len(m.Sender.Key) != ed25519.PublicKeySize ||
+		!ed25519.Verify(m.Sender.Key, append([]byte(manifestSigCtx), off.Manifest...), off.Sig) {
+		return nil, fmt.Errorf("%w: manifest signature", ErrBadOffer)
+	}
+	if r.Mode != "" {
+		if err := secure.CheckMatch(r.Mode, secure.Mode(m.Mode)); err != nil {
+			return nil, fmt.Errorf("%w: %v", ErrBadOffer, err)
+		}
+	}
+	if err := secure.Mode(m.Mode).CheckPath(r.Relay); err != nil {
+		return nil, err
+	}
+	fromSender := bytes.Equal(peer.Key, m.Sender.Key)
+	if !fromSender && !(m.Seeding && isRecipient(m, peer.Key)) {
+		return nil, fmt.Errorf("%w: peer %s may not serve this session", ErrBadOffer, peer.ID)
+	}
+	var ck *secure.ContentKey
+	if m.Mode == string(secure.ModeE2E) {
+		if ck, err = secure.Unwrap(peer.PairKey, []byte(m.SessionID), off.Key); err != nil {
+			return nil, fmt.Errorf("%w: content key", ErrBadOffer)
+		}
+	}
+	if r.Accept != nil && !r.Accept(m) {
+		c.Send("decline", declineMsg{Reason: "declined"})
+		return nil, ErrDeclined
+	}
+	res := &Result{SessionID: m.SessionID, Manifest: m, Encoded: off.Manifest, Sig: off.Sig, Key: ck}
+	ev := events.Event{Session: m.SessionID, Direction: "receive", Peer: peer.ID, Path: r.Path, TotalBytes: m.TotalSize}
+	emit := func(kind string, err error) {
+		e := ev
+		e.Kind = kind
+		if err != nil {
+			e.Error = err.Error()
+		}
+		r.Events.Emit(e)
+	}
+	if m.Text != nil {
+		if err := c.Send("accept", acceptMsg{}); err != nil {
+			return nil, err
+		}
+		emit(events.Started, nil)
+		if f, err := c.Recv(); err != nil || f.Kind != "sent" {
+			return nil, fmt.Errorf("transfer: text session: %v", err)
+		}
+		res.Text, res.Complete = m.Text, true
+		emit(events.Completed, nil)
+		return res, c.Send("complete", struct{}{})
+	}
+
+	j, err := journal.Open(r.State, m.SessionID)
+	if errors.Is(err, os.ErrNotExist) {
+		j, err = journal.Create(r.State, r.Dest, m)
+	} else if err == nil && !bytes.Equal(j.Manifest().MerkleRoot, m.MerkleRoot) {
+		j.Close()
+		return nil, fmt.Errorf("%w: differs from the journaled session", ErrBadOffer)
+	}
+	if err != nil {
+		return nil, err
+	}
+	defer j.Close()
+	first, count := 0, len(m.Chunks)
+	if r.Part >= 0 && r.Part < len(m.Parts) {
+		first, count = m.Parts[r.Part].FirstChunk, m.Parts[r.Part].ChunkCount
+	}
+	need := func() []byte {
+		bf := make([]byte, (len(m.Chunks)+7)/8)
+		for _, i := range j.Missing() {
+			if i >= first && i < first+count {
+				bf[i/8] |= 1 << (i % 8)
+			}
+		}
+		return bf
+	}
+	empty := func(bf []byte) bool { return bytes.Count(bf, []byte{0}) == len(bf) }
+	fail := func(err error) (*Result, error) {
+		j.Checkpoint()
+		emit(events.Failed, err)
+		return nil, err
+	}
+
+	if err := c.Send("accept", acceptMsg{Zstd: r.Zstd, Need: need()}); err != nil {
+		return fail(err)
+	}
+	emit(events.Started, nil)
+	every := r.CheckpointEvery
+	if every <= 0 {
+		every = 64
+	}
+	lastMissing, stalls := len(j.Missing())+1, 0
+	for n := 0; ; {
+		if err := ctx.Err(); err != nil {
+			return fail(err)
+		}
+		f, err := c.Recv()
+		if err != nil {
+			return fail(err)
+		}
+		if f.Chunk != nil {
+			i := int(f.Chunk.Index)
+			if i < 0 || i >= len(m.Chunks) {
+				return fail(fmt.Errorf("transfer: chunk index %d out of range", i))
+			}
+			raw, err := r.Codec.Open(f.Chunk.Payload, f.Chunk.Flags, ck, f.Chunk.Index, m.Chunks[i].Size, m.Chunks[i].Hash)
+			if err != nil {
+				continue // corrupt: stays missing and is asked for again
+			}
+			if err := j.WriteChunk(i, raw); err != nil {
+				return fail(err)
+			}
+			ev.Chunks++
+			ev.Bytes += int64(len(raw))
+			emit(events.Progress, nil)
+			if n++; n%every == 0 {
+				if err := j.Checkpoint(); err != nil {
+					return fail(err)
+				}
+			}
+			continue
+		}
+		if f.Kind != "sent" {
+			return fail(fmt.Errorf("transfer: unexpected %q", f.Kind))
+		}
+		if err := j.Checkpoint(); err != nil {
+			return fail(err)
+		}
+		if miss := len(j.Missing()); miss < lastMissing {
+			lastMissing, stalls = miss, 0
+		} else if stalls++; stalls >= 3 {
+			return fail(errors.New("transfer: no progress after 3 rounds (chunks keep failing verification)"))
+		}
+		if bf := need(); !empty(bf) {
+			if err := c.Send("need", needMsg{Need: bf}); err != nil {
+				return fail(err)
+			}
+			continue
+		}
+		if len(j.Missing()) > 0 { // only a part was requested
+			emit(events.Paused, nil)
+			return res, c.Send("complete", struct{}{})
+		}
+		paths, err := j.Finalize(r.Collision)
+		if errors.Is(err, journal.ErrIncomplete) { // corrupt on disk: refetch
+			if err := c.Send("need", needMsg{Need: need()}); err != nil {
+				return fail(err)
+			}
+			continue
+		}
+		if err != nil {
+			return fail(err)
+		}
+		res.Paths, res.Complete = paths, true
+		emit(events.Completed, nil)
+		return res, c.Send("complete", struct{}{})
+	}
+}

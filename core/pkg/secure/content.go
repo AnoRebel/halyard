@@ -115,3 +115,15 @@ func Unwrap(pairKey, sid, wrapped []byte) (*ContentKey, error) {
 	}
 	return contentKey(k, sid)
 }
+
+// Bytes returns the raw key so a sender can persist an unfinished session
+// (0600, deleted when the session ends). Never log it.
+func (c *ContentKey) Bytes() []byte { return append([]byte(nil), c.key...) }
+
+// ContentKeyFromBytes restores a key saved with Bytes.
+func ContentKeyFromBytes(k, sid []byte) (*ContentKey, error) {
+	if len(k) != 32 {
+		return nil, errors.New("content key must be 32 bytes")
+	}
+	return contentKey(append([]byte(nil), k...), sid)
+}
