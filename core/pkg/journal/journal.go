@@ -469,3 +469,31 @@ func (j *Journal) ReadChunk(i int) ([]byte, error) {
 	}
 	return b, nil
 }
+
+// Progress reads a journaled session without opening its destination:
+// the manifest and how many bytes are stored.
+func Progress(state, sid string) (*manifest.Manifest, int64, error) {
+	if !sidRE.MatchString(sid) {
+		return nil, 0, fmt.Errorf("journal: unsafe session id %q", sid)
+	}
+	dir := filepath.Join(sessionsDir(state), sid)
+	mb, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
+	if err != nil {
+		return nil, 0, err
+	}
+	m, err := manifest.Decode(mb)
+	if err != nil {
+		return nil, 0, err
+	}
+	bf, err := os.ReadFile(filepath.Join(dir, "chunks.bitfield"))
+	if err != nil {
+		return nil, 0, err
+	}
+	var have int64
+	for i, c := range m.Chunks {
+		if i/8 < len(bf) && bf[i/8]&(1<<(i%8)) != 0 {
+			have += int64(c.Size)
+		}
+	}
+	return m, have, nil
+}

@@ -1,0 +1,536 @@
+package engine
+
+import (
+	"context"
+	"crypto/ed25519"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"os"
+	"sync"
+
+	"github.com/AnoRebel/halyard/core/pkg/events"
+	"github.com/AnoRebel/halyard/core/pkg/journal"
+	"github.com/AnoRebel/halyard/core/pkg/manifest"
+	"github.com/AnoRebel/halyard/core/pkg/peers"
+	"github.com/AnoRebel/halyard/core/pkg/secure"
+	"github.com/AnoRebel/halyard/core/pkg/transfer"
+	"github.com/AnoRebel/halyard/core/pkg/wire"
+)
+
+// DefaultAddr is where `halyard recv` listens on the loopback transport and
+// where senders look when a peer has no known address.
+const DefaultAddr = "127.0.0.1:47474"
+
+// Session states.
+const (
+	StateRunning   = "running"
+	StatePaused    = "paused" // resumable (journal or outbox kept)
+	StateCompleted = "completed"
+	StateFailed    = "failed" // resumable unless declined
+	StateDeclined  = "declined"
+)
+
+// PeerState is one recipient's (or the sender's) progress in a session.
+type PeerState struct {
+	ID     string `json:"id"`
+	Name   string `json:"name,omitempty"`
+	State  string `json:"state"`
+	Bytes  int64  `json:"bytes"`
+	Chunks int    `json:"chunks"`
+	Error  string `json:"error,omitempty"`
+}
+
+// SessionInfo describes a session for status output and APIs.
+type SessionInfo struct {
+	ID         string               `json:"id"`
+	Direction  string               `json:"direction"` // send | receive
+	State      string               `json:"state"`
+	Mode       string               `json:"mode,omitempty"`
+	TotalBytes int64                `json:"total_bytes"`
+	Path       string               `json:"path,omitempty"`
+	Peers      []PeerState          `json:"peers"`
+	Paths      []string             `json:"paths,omitempty"` // received files
+	Text       *manifest.InlineText `json:"text,omitempty"`
+	Error      string               `json:"error,omitempty"`
+}
+
+type session struct {
+	info   SessionInfo
+	cancel context.CancelFunc
+	done   chan struct{}
+}
+
+func (e *Engine) peerName(id string) string {
+	if p, err := e.peers.Find(id); err == nil {
+		return p.Name
+	}
+	return ""
+}
+
+func (s *session) peer(id string) *PeerState {
+	for i := range s.info.Peers {
+		if s.info.Peers[i].ID == id {
+			return &s.info.Peers[i]
+		}
+	}
+	s.info.Peers = append(s.info.Peers, PeerState{ID: id, State: StateRunning})
+	return &s.info.Peers[len(s.info.Peers)-1]
+}
+
+// track folds the event stream into session state.
+func (e *Engine) track(ch <-chan events.Event) {
+	for ev := range ch {
+		e.mu.Lock()
+		if s := e.sessions[ev.Session]; s != nil && ev.Peer != "" {
+			p := s.peer(ev.Peer)
+			p.Bytes, p.Chunks = max(p.Bytes, ev.Bytes), max(p.Chunks, ev.Chunks)
+			switch ev.Kind {
+			case events.Completed:
+				p.State = StateCompleted
+			case events.Failed:
+				p.State, p.Error = StateFailed, ev.Error
+			case events.Declined:
+				p.State = StateDeclined
+			case events.Paused:
+				p.State = StatePaused
+			}
+		}
+		e.mu.Unlock()
+	}
+}
+
+func (e *Engine) register(info SessionInfo, cancel context.CancelFunc) (*session, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if s := e.sessions[info.ID]; s != nil && s.info.State == StateRunning {
+		return nil, fmt.Errorf("session %s is already running", info.ID)
+	}
+	s := &session{info: info, cancel: cancel, done: make(chan struct{})}
+	e.sessions[info.ID] = s
+	return s, nil
+}
+
+func (e *Engine) finish(s *session, f func(*SessionInfo)) {
+	e.mu.Lock()
+	f(&s.info)
+	e.mu.Unlock()
+	close(s.done)
+}
+
+// Target is a recipient: a paired peer (name or ID) and optionally where
+// to reach it.
+type Target struct {
+	Peer string `json:"peer"`
+	Addr string `json:"addr,omitempty"`
+}
+
+// SendRequest describes a new outgoing session.
+type SendRequest struct {
+	Paths         []string `json:"paths,omitempty"`
+	Text          string   `json:"text,omitempty"`
+	ContentType   string   `json:"content_type,omitempty"`
+	To            []Target `json:"to"`
+	Mode          string   `json:"mode,omitempty"` // e2e (default) | transport | none
+	Parts         int      `json:"parts,omitempty"`
+	PartSize      int64    `json:"part_size,omitempty"`
+	Seeding       bool     `json:"seeding,omitempty"`
+	NoCompression bool     `json:"no_compression,omitempty"`
+}
+
+type targetState struct {
+	Addr string `json:"addr"`
+	Done bool   `json:"done"`
+}
+
+// Send prepares a session, saves it so it survives restarts, and starts it
+// in the background. Use Wait to block until it ends.
+func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error) {
+	mode, err := secure.ParseMode(req.Mode)
+	if err != nil {
+		return SessionInfo{}, err
+	}
+	if err := mode.CheckPath(e.tr.Relay()); err != nil {
+		return SessionInfo{}, err
+	}
+	if len(req.To) == 0 {
+		return SessionInfo{}, errors.New("no recipients (use --to <peer>)")
+	}
+	if (len(req.Paths) == 0) == (req.Text == "") {
+		return SessionInfo{}, errors.New("send either files/directories or text")
+	}
+	targets := map[string]targetState{}
+	o := transfer.Options{Sender: manifest.Party{ID: e.id.ID(), Key: e.id.Public()}, Mode: string(mode),
+		Compression: !req.NoCompression, Seeding: req.Seeding, Params: e.cfg.Chunking,
+		Parts: req.Parts, MaxPartSize: req.PartSize}
+	for _, t := range req.To {
+		p, err := e.peers.Find(t.Peer)
+		if err != nil {
+			return SessionInfo{}, err
+		}
+		if _, dup := targets[p.ID]; dup {
+			continue
+		}
+		addr := t.Addr
+		if addr == "" && len(p.Addrs) > 0 {
+			addr = p.Addrs[0]
+		}
+		if addr == "" {
+			addr = DefaultAddr
+		}
+		targets[p.ID] = targetState{Addr: addr}
+		o.Recipients = append(o.Recipients, manifest.Party{ID: p.ID, Key: p.Key})
+	}
+	var m *manifest.Manifest
+	var src transfer.Sources
+	if req.Text != "" {
+		m, err = transfer.PrepareText(req.Text, req.ContentType, o)
+	} else {
+		m, src, _, err = transfer.Prepare(req.Paths, o)
+	}
+	if err != nil {
+		return SessionInfo{}, err
+	}
+	enc, err := manifest.Encode(m)
+	if err != nil {
+		return SessionInfo{}, err
+	}
+	s := &transfer.Sender{Manifest: m, Encoded: enc, Sig: transfer.SignManifest(e.id.Sign, enc), Sources: src}
+	if mode == secure.ModeE2E {
+		if s.Key, err = secure.NewContentKey([]byte(m.SessionID)); err != nil {
+			return SessionInfo{}, err
+		}
+	}
+	if err := transfer.SaveOutbox(e.cfg.StateDir, s); err != nil {
+		return SessionInfo{}, err
+	}
+	if err := e.saveTargets(m.SessionID, targets); err != nil {
+		return SessionInfo{}, err
+	}
+	return e.startSend(ctx, s, targets)
+}
+
+func (e *Engine) saveTargets(sid string, t map[string]targetState) error {
+	b, _ := json.Marshal(t)
+	return os.WriteFile(transfer.OutboxFile(e.cfg.StateDir, sid, "targets.json"), b, 0o600)
+}
+
+func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[string]targetState) (SessionInfo, error) {
+	m := s.Manifest
+	s.Codec, s.Events, s.Path, s.Relay = e.codec, &e.events, e.tr.Name(), e.tr.Relay()
+	info := SessionInfo{ID: m.SessionID, Direction: "send", State: StateRunning, Mode: m.Mode, TotalBytes: m.TotalSize, Path: e.tr.Name()}
+	for _, r := range m.Recipients {
+		st := StateRunning
+		if targets[r.ID].Done {
+			st = StateCompleted
+		}
+		info.Peers = append(info.Peers, PeerState{ID: r.ID, Name: e.peerName(r.ID), State: st})
+	}
+	rctx, cancel := detach(ctx)
+	sess, err := e.register(info, cancel)
+	if err != nil {
+		cancel()
+		return SessionInfo{}, err
+	}
+	go func() {
+		defer cancel()
+		results := map[string]error{}
+		var links []transfer.Link
+		for _, r := range m.Recipients {
+			t := targets[r.ID]
+			if t.Done {
+				continue
+			}
+			conn, err := e.tr.Dial(rctx, t.Addr)
+			if err != nil {
+				results[r.ID] = fmt.Errorf("cannot reach %s at %s: %w", r.ID, t.Addr, err)
+				continue
+			}
+			peer, err := secure.Initiate(conn, e.id, []byte(m.SessionID), r.Key)
+			if err != nil {
+				conn.Close()
+				results[r.ID] = err
+				continue
+			}
+			links = append(links, transfer.Link{Conn: wire.New(conn), Peer: peer})
+		}
+		for id, err := range s.SendAll(rctx, links) {
+			results[id] = err
+		}
+		for _, l := range links {
+			l.Conn.Close()
+		}
+		// A declined recipient is finished too: resuming would be declined again.
+		allDone, allDeclined := true, len(results) > 0
+		for id, err := range results {
+			declined := errors.Is(err, transfer.ErrDeclined)
+			allDeclined = allDeclined && declined
+			if err == nil || declined {
+				t := targets[id]
+				t.Done = true
+				targets[id] = t
+			} else {
+				allDone = false
+			}
+		}
+		if allDone {
+			transfer.RemoveOutbox(e.cfg.StateDir, m.SessionID)
+		} else {
+			e.saveTargets(m.SessionID, targets)
+		}
+		e.finish(sess, func(i *SessionInfo) {
+			for k := range i.Peers {
+				p := &i.Peers[k]
+				err, tried := results[p.ID]
+				switch {
+				case !tried:
+				case err == nil:
+					p.State = StateCompleted
+				case errors.Is(err, transfer.ErrDeclined):
+					p.State = StateDeclined
+				case rctx.Err() != nil:
+					p.State = StatePaused
+				default:
+					p.State, p.Error = StateFailed, err.Error()
+				}
+			}
+			switch {
+			case allDone && allDeclined:
+				i.State = StateDeclined
+			case allDone:
+				i.State = StateCompleted
+			case rctx.Err() != nil:
+				i.State = StatePaused
+			default:
+				i.State, i.Error = StateFailed, "some recipients did not finish; run halyard resume "+m.SessionID
+			}
+		})
+	}()
+	return sess.snapshot(e), nil
+}
+
+func (s *session) snapshot(e *Engine) SessionInfo {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	i := s.info
+	i.Peers = append([]PeerState(nil), s.info.Peers...)
+	return i
+}
+
+// Wait blocks until session sid ends (or ctx is done) and returns its final
+// state.
+func (e *Engine) Wait(ctx context.Context, sid string) (SessionInfo, error) {
+	e.mu.Lock()
+	s := e.sessions[sid]
+	e.mu.Unlock()
+	if s == nil {
+		return SessionInfo{}, fmt.Errorf("session %s is not running in this process", sid)
+	}
+	select {
+	case <-s.done:
+	case <-ctx.Done():
+		return s.snapshot(e), ctx.Err()
+	}
+	return s.snapshot(e), nil
+}
+
+// Pause stops a running session; its state stays on disk for Resume.
+func (e *Engine) Pause(sid string) error {
+	e.mu.Lock()
+	s := e.sessions[sid]
+	e.mu.Unlock()
+	if s == nil || s.info.State != StateRunning {
+		return fmt.Errorf("session %s is not running", sid)
+	}
+	s.cancel()
+	<-s.done
+	return nil
+}
+
+// ErrReceiveSide is returned by Resume for a session this device receives:
+// it resumes when the sender reconnects (keep `halyard recv` running).
+var ErrReceiveSide = errors.New("this device receives that session; it resumes when the sender reconnects")
+
+// Resume restarts an unfinished outgoing session from its saved state.
+func (e *Engine) Resume(ctx context.Context, sid string) (SessionInfo, error) {
+	s, err := transfer.LoadOutbox(e.cfg.StateDir, sid, e.codec)
+	if errors.Is(err, os.ErrNotExist) {
+		if _, _, jerr := journal.Progress(e.cfg.StateDir, sid); jerr == nil {
+			return SessionInfo{}, ErrReceiveSide
+		}
+		return SessionInfo{}, fmt.Errorf("no unfinished session %s", sid)
+	}
+	if err != nil {
+		return SessionInfo{}, err
+	}
+	b, err := os.ReadFile(transfer.OutboxFile(e.cfg.StateDir, sid, "targets.json"))
+	if err != nil {
+		return SessionInfo{}, err
+	}
+	targets := map[string]targetState{}
+	if err := json.Unmarshal(b, &targets); err != nil {
+		return SessionInfo{}, err
+	}
+	return e.startSend(ctx, s, targets)
+}
+
+// Sessions lists running sessions in this process plus unfinished sessions
+// saved on disk.
+func (e *Engine) Sessions() []SessionInfo {
+	e.mu.Lock()
+	var out []SessionInfo
+	seen := map[string]bool{}
+	for id, s := range e.sessions {
+		i := s.info
+		i.Peers = append([]PeerState(nil), s.info.Peers...)
+		out = append(out, i)
+		seen[id] = true
+	}
+	e.mu.Unlock()
+	ids, _ := transfer.ListOutbox(e.cfg.StateDir)
+	for _, id := range ids {
+		if seen[id] {
+			continue
+		}
+		info := SessionInfo{ID: id, Direction: "send", State: StatePaused}
+		if s, err := transfer.LoadOutbox(e.cfg.StateDir, id, e.codec); err == nil {
+			info.Mode, info.TotalBytes = s.Manifest.Mode, s.Manifest.TotalSize
+			for _, r := range s.Manifest.Recipients {
+				info.Peers = append(info.Peers, PeerState{ID: r.ID, Name: e.peerName(r.ID), State: StatePaused})
+			}
+		}
+		out = append(out, info)
+		seen[id] = true
+	}
+	jids, _ := journal.List(e.cfg.StateDir)
+	for _, id := range jids {
+		if seen[id] {
+			continue
+		}
+		info := SessionInfo{ID: id, Direction: "receive", State: StatePaused}
+		if m, have, err := journal.Progress(e.cfg.StateDir, id); err == nil {
+			info.Mode, info.TotalBytes = m.Mode, m.TotalSize
+			info.Peers = []PeerState{{ID: m.Sender.ID, Name: e.peerName(m.Sender.ID), State: StatePaused, Bytes: have}}
+		}
+		out = append(out, info)
+	}
+	return out
+}
+
+// ReceiveOptions control an incoming-session listener.
+type ReceiveOptions struct {
+	Dest      string
+	Collision journal.Collision
+	// AllowNone accepts unencrypted (mode none) sessions; off by default.
+	AllowNone bool
+	// Only accepts just this session ID (resuming a specific session).
+	Only string
+	// Accept is asked before anything is written; nil accepts.
+	Accept func(m *manifest.Manifest, from peers.Peer) bool
+	// OnDone is called when each session ends.
+	OnDone func(SessionInfo)
+}
+
+// Receive accepts sessions from paired peers on ln until ctx is done.
+// It closes ln when it returns.
+func (e *Engine) Receive(ctx context.Context, ln net.Listener, o ReceiveOptions) error {
+	stop := context.AfterFunc(ctx, func() { ln.Close() })
+	defer stop()
+	defer ln.Close()
+	for {
+		conn, err := ln.Accept()
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		go e.receiveOne(ctx, conn, o)
+	}
+}
+
+// ReceiveOnce receives until the first session ends and returns it.
+func (e *Engine) ReceiveOnce(ctx context.Context, ln net.Listener, o ReceiveOptions) (SessionInfo, error) {
+	rctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var got SessionInfo
+	var ok bool
+	var once sync.Once
+	done := o.OnDone
+	o.OnDone = func(i SessionInfo) {
+		once.Do(func() {
+			got, ok = i, true
+			if done != nil {
+				done(i)
+			}
+			cancel()
+		})
+	}
+	err := e.Receive(rctx, ln, o)
+	if !ok {
+		if err == nil {
+			err = ctx.Err()
+		}
+		return SessionInfo{}, err
+	}
+	return got, nil
+}
+
+func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, o ReceiveOptions) {
+	defer conn.Close()
+	var from peers.Peer
+	sid, peer, err := secure.Respond(conn, e.id, func(sid []byte, key ed25519.PublicKey) bool {
+		p, ok := e.peers.ByKey(key)
+		from = p
+		return ok && (o.Only == "" || string(sid) == o.Only)
+	})
+	if err != nil {
+		return
+	}
+	rctx, cancel := detach(ctx)
+	defer cancel()
+	stop := context.AfterFunc(ctx, cancel)
+	defer stop()
+	info := SessionInfo{ID: string(sid), Direction: "receive", State: StateRunning, Path: e.tr.Name(),
+		Peers: []PeerState{{ID: peer.ID, Name: from.Name, State: StateRunning}}}
+	sess, err := e.register(info, cancel)
+	if err != nil {
+		return
+	}
+	r := &transfer.Receiver{State: e.cfg.StateDir, Dest: o.Dest, Codec: e.codec, Events: &e.events,
+		Collision: o.Collision, Zstd: true, Part: -1, Path: e.tr.Name(), Relay: e.tr.Relay(),
+		Accept: func(m *manifest.Manifest) bool {
+			if m.SessionID != string(sid) {
+				return false
+			}
+			if m.Mode == string(secure.ModeNone) && !o.AllowNone {
+				return false
+			}
+			return o.Accept == nil || o.Accept(m, from)
+		}}
+	res, err := r.Receive(rctx, wire.New(conn), peer)
+	e.finish(sess, func(i *SessionInfo) {
+		p := &i.Peers[0]
+		switch {
+		case err == nil:
+			i.State, p.State = StateCompleted, StateCompleted
+			if res.Manifest != nil {
+				i.Mode, i.TotalBytes = res.Manifest.Mode, res.Manifest.TotalSize
+			}
+			i.Paths, i.Text = res.Paths, res.Text
+			if !res.Complete {
+				i.State, p.State = StatePaused, StatePaused
+			}
+		case errors.Is(err, transfer.ErrDeclined):
+			i.State, p.State = StateDeclined, StateDeclined
+		case rctx.Err() != nil:
+			i.State, p.State = StatePaused, StatePaused
+		default:
+			i.State, p.State, i.Error = StateFailed, StateFailed, err.Error()
+		}
+	})
+	if o.OnDone != nil {
+		o.OnDone(sess.snapshot(e))
+	}
+}

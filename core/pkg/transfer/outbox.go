@@ -24,6 +24,10 @@ import (
 
 func outboxDir(state, sid string) string { return filepath.Join(state, "outbox", sid) }
 
+// OutboxFile is the path of an extra file the host keeps with a saved
+// session (e.g., where to reach each recipient).
+func OutboxFile(state, sid, name string) string { return filepath.Join(outboxDir(state, sid), name) }
+
 // SaveOutbox persists s so it can be served again after a restart.
 func SaveOutbox(state string, s *Sender) error {
 	sid := s.Manifest.SessionID
