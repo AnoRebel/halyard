@@ -12,7 +12,7 @@ import (
 
 // client returns a client for a running daemon, or nil if none runs.
 func (a *app) client(ctx context.Context) (*daemon.Client, error) {
-	c, err := daemon.Connect(ctx, a.stateDir)
+	c, err := daemon.Connect(ctx, a.state())
 	if errors.Is(err, daemon.ErrNotRunning) {
 		return nil, nil
 	}
@@ -48,7 +48,7 @@ unless --unsafe-allow-remote is given.`,
 			}
 			defer e.Close()
 			if endpoint == "" {
-				endpoint = daemon.DefaultEndpoint(a.stateDir)
+				endpoint = daemon.DefaultEndpoint(a.state())
 			}
 			ln, info, err := daemon.Listen(endpoint, allowRemote)
 			if err != nil {

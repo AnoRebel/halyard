@@ -109,6 +109,7 @@ func newVersion(a *app) *cobra.Command {
 	return &cobra.Command{
 		Use:     "version",
 		Short:   "Print the Halyard version",
+		Long:    "Print the Halyard version, the Go version it was built with, and the platform.",
 		Example: "  halyard version\n  halyard version --json",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

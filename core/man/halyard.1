@@ -1,0 +1,299 @@
+.TH HALYARD 1 "2026-12-19" "halyard" "Encrypted, resumable file and text transfer between your devices"
+.SH NAME
+halyard - Encrypted, resumable file and text transfer between your devices
+.SH SYNOPSIS
+\fBhalyard\fP [\fIoptions\&.\&.\&.\fP] [\fIargument\&.\&.\&.\fP]
+.SH DESCRIPTION
+Halyard sends files, folders, and text between paired devices\&.
+.PP
+Transfers are end-to-end encrypted by default, resume after interruptions,
+.PP
+and verify every byte before files appear at the destination\&.
+.SH OPTIONS
+.TP
+\fB--file-key-store\fP
+keep the device key in a 0600 file instead of the OS keychain; env HALYARD_FILE_KEY_STORE=1
+.TP
+\fB--json\fP
+print one JSON object with the result or error
+.TP
+\fB--state\fP
+state directory (identity, peers, unfinished sessions); env HALYARD_STATE; default <user config dir>/halyard
+.SH COMMANDS
+.TP
+\fBcompletion\fP
+.RS 4
+Generate the autocompletion script for the specified shell
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBbash\fP
+.RS 4
+Generate the autocompletion script for bash
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--no-descriptions\fP
+disable completion descriptions
+.RE
+.TP
+\fBfish\fP
+.RS 4
+Generate the autocompletion script for fish
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--no-descriptions\fP
+disable completion descriptions
+.RE
+.TP
+\fBpowershell\fP
+.RS 4
+Generate the autocompletion script for powershell
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--no-descriptions\fP
+disable completion descriptions
+.RE
+.TP
+\fBzsh\fP
+.RS 4
+Generate the autocompletion script for zsh
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--no-descriptions\fP
+disable completion descriptions
+.RE
+.RE
+.TP
+\fBdaemon\fP
+.RS 4
+Run the local API that the desktop app and other clients use
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--listen\fP
+unix:PATH or tcp:HOST:PORT (default: unix socket in the state directory; loopback TCP on Windows)
+.TP
+\fB--unsafe-allow-remote\fP
+allow a non-loopback TCP address
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard daemon
+.PP
+  halyard daemon --listen tcp:127\&.0\&.0\&.1:47476
+.PP
+  curl --unix-socket ~/\&.config/halyard/daemon\&.sock \e
+.PP
+    -H "Authorization: Bearer $(cat ~/\&.config/halyard/daemon\&.token)" http://halyard/v1/sessions
+.RE
+.TP
+\fBencryption\fP
+.RS 4
+The e2e, transport, and none encryption modes
+.RE
+.TP
+\fBpair\fP [code]
+.RS 4
+Pair with another device using a short code
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--addr\fP
+address to listen on (showing a code) or connect to (entering a code)
+.TP
+\fB--name\fP
+name to remember the other device by
+.TP
+\fB--ttl\fP
+how long the code stays valid
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  # Device 1
+.PP
+  halyard pair --name phone
+.PP
+  # Device 2
+.PP
+  halyard pair 1234-5678 --name laptop
+.RE
+.TP
+\fBpairing\fP
+.RS 4
+How devices pair and why codes work only once
+.RE
+.TP
+\fBpaths\fP
+.RS 4
+Where Halyard keeps state and partial files
+.RE
+.TP
+\fBpause\fP <session-id>
+.RS 4
+Pause a session running in the daemon
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard pause 3dielmmeykqis3srxpre56cy
+.RE
+.TP
+\fBrecv\fP
+.RS 4
+Receive files or text from paired devices
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--allow-unencrypted\fP
+accept sessions sent with --encrypt=none
+.TP
+\fB-d, --dest\fP
+directory to save received files in
+.TP
+\fB--keep\fP
+keep receiving after the first session
+.TP
+\fB--listen\fP
+address to listen on (loopback only in this release)
+.TP
+\fB--on-conflict\fP
+when a file exists: rename, overwrite, or skip
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard recv
+.PP
+  halyard recv --dest ~/Downloads
+.PP
+  halyard recv --keep --on-conflict skip
+.RE
+.TP
+\fBresume\fP <session-id>
+.RS 4
+Continue an interrupted session
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--allow-unencrypted\fP
+accept sessions sent with --encrypt=none
+.TP
+\fB-d, --dest\fP
+directory to save received files in
+.TP
+\fB--listen\fP
+address to listen on (loopback only in this release)
+.TP
+\fB--on-conflict\fP
+when a file exists: rename, overwrite, or skip
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard status
+.PP
+  halyard resume 3dielmmeykqis3srxpre56cy
+.RE
+.TP
+\fBsend\fP [paths\&.\&.\&.]
+.RS 4
+Send files, folders, or text to paired devices
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--content-type\fP
+content type of --text (default text/plain; charset=utf-8)
+.TP
+\fB--encrypt\fP
+encryption: e2e (end-to-end), transport (TLS/QUIC only), or none
+.TP
+\fB--no-compress\fP
+never compress chunks
+.TP
+\fB--part-size\fP
+split into parts of about this size (e\&.g\&. 500MB, 2GiB)
+.TP
+\fB--parts\fP
+split into N parts that can be received separately
+.TP
+\fB--peer\fP
+recipient: NAME or device ID, optionally NAME@ADDRESS (repeatable)
+.TP
+\fB--seeding\fP
+let recipients serve verified chunks to each other
+.TP
+\fB--text\fP
+send this text instead of files
+.TP
+\fB--yes-unencrypted\fP
+confirm --encrypt=none without a prompt
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard send --peer laptop \&./report\&.pdf
+.PP
+  halyard send --peer laptop --peer phone \&./photos
+.PP
+  halyard send --peer laptop --text "meeting at 3"
+.PP
+  echo "secret" | halyard send --peer laptop -
+.PP
+  halyard send --peer laptop --parts 3 \&./disk\&.img
+.PP
+  halyard send --peer laptop@127\&.0\&.0\&.1:47474 --encrypt=transport \&./notes
+.RE
+.TP
+\fBstatus\fP [session-id]
+.RS 4
+List unfinished sessions
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard status
+.PP
+  halyard status --json
+.RE
+.TP
+\fBversion\fP
+.RS 4
+Print the Halyard version
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard version
+.PP
+  halyard version --json
+.RE
+.SH EXAMPLES
+.TP
+  # On the receiving device
+.PP
+  halyard pair
+.PP
+  halyard recv
+.PP
+.PP
+  # On the sending device
+.PP
+  halyard pair 1234-5678
+.PP
+  halyard send --peer laptop \&./photos

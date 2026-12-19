@@ -39,7 +39,13 @@ type app struct {
 	stdin     *os.File
 }
 
-func defaultStateDir() string {
+// state returns the state directory: --state, else HALYARD_STATE, else
+// <user config dir>/halyard. Resolved at run time so help text and generated
+// docs do not contain the current user's paths.
+func (a *app) state() string {
+	if a.stateDir != "" {
+		return a.stateDir
+	}
 	if d := os.Getenv("HALYARD_STATE"); d != "" {
 		return d
 	}
@@ -50,7 +56,7 @@ func defaultStateDir() string {
 }
 
 func (a *app) engine() (*engine.Engine, error) {
-	e, err := engine.New(engine.Config{StateDir: a.stateDir, FileKeyStore: a.fileStore})
+	e, err := engine.New(engine.Config{StateDir: a.state(), FileKeyStore: a.fileStore})
 	if err != nil {
 		return nil, err
 	}
@@ -94,10 +100,11 @@ and verify every byte before files appear at the destination.`,
 		SilenceUsage: true,
 	}
 	pf := root.PersistentFlags()
-	pf.StringVar(&a.stateDir, "state", defaultStateDir(), "state directory (identity, peers, unfinished sessions); env HALYARD_STATE")
+	pf.StringVar(&a.stateDir, "state", "", "state directory (identity, peers, unfinished sessions); env HALYARD_STATE; default <user config dir>/halyard")
 	pf.BoolVar(&a.jsonOut, "json", false, "print one JSON object with the result or error")
 	pf.BoolVar(&a.fileStore, "file-key-store", os.Getenv("HALYARD_FILE_KEY_STORE") == "1", "keep the device key in a 0600 file instead of the OS keychain; env HALYARD_FILE_KEY_STORE=1")
 	root.AddCommand(newSend(a), newRecv(a), newResume(a), newStatus(a), newPause(a), newPair(a), newDaemon(a), newVersion(a))
+	root.AddCommand(helpTopics()...)
 	return root
 }
 
