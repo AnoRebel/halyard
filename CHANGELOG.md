@@ -20,4 +20,5 @@ go under "Action required", which comes first in a version.
 - (core) Text and clipboard snippets.
 - (cli) `halyard send`, `recv`, `resume`, `status`, `pause`, `pair`, `version`, and `daemon`, with `--json` output and shell completions.
 - (cli) Local daemon API on an owner-only socket with token authentication.
+- Documentation site with a user guide, a developer guide (embedding, wire protocol, crypto scheme with test vectors), a CLI reference, and an interactive daemon API reference; it works offline.
 - (cli) `halyard help pairing|encryption|paths`, a man page, and bash/zsh/fish/PowerShell completions (`halyard completion <shell>`).

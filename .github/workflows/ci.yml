@@ -20,8 +20,8 @@ jobs:
         run: bun run vet:go && bun run test:go
       - name: Planning artifacts
         run: bun run validate:specs
-      - name: Docs build, offline check
+      - name: Docs build, offline check (loads every page, fails on any external request)
         run: |
-          bun --filter @halyard/docs test
           NUXT_APP_BASE_URL=/docs/ bun run build:docs
-          bun run check:docs-offline
+          cd apps/docs && bunx playwright install --with-deps chromium-headless-shell
+          bun run check:offline

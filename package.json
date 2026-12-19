@@ -30,6 +30,6 @@
     "test:go": "cd core && go test -race ./...",
     "vet:go": "cd core && go vet ./...",
     "build:docs": "bun --filter @halyard/docs generate",
-    "check:docs-offline": "bun apps/docs/scripts/check-offline.ts apps/docs/.output/public"
+    "check:docs-offline": "bun --filter @halyard/docs check:offline"
   }
 }

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -13,6 +14,8 @@ import (
 	"github.com/muesli/roff"
 	"github.com/spf13/cobra"
 )
+
+var manDate = regexp.MustCompile(`(?m)^(\.TH \S+ \d+ )"[0-9-]+"`)
 
 var update = flag.Bool("update", false, "rewrite generated man pages, completions, and CLI reference")
 
@@ -60,7 +63,9 @@ func generated(t *testing.T) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files[filepath.Join(manDir, "halyard.1")] = page.Build(roff.NewDocument())
+	// mango stamps today's date in the header; blank it so the file only
+	// changes when the commands do.
+	files[filepath.Join(manDir, "halyard.1")] = manDate.ReplaceAllString(page.Build(roff.NewDocument()), `$1""`)
 	for name, gen := range map[string]func(*bytes.Buffer) error{
 		"halyard.bash": func(w *bytes.Buffer) error { return root.GenBashCompletionV2(w, true) },
 		"halyard.zsh":  func(w *bytes.Buffer) error { return root.GenZshCompletion(w) },
