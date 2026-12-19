@@ -22,5 +22,7 @@ Encrypted, resumable data transfer across LAN, overlays (Tailscale/NetBird) and 
 - `e2e` encryption is AES-256-GCM only. Only `e2e` sessions may use a relay.
 - Keep the core embeddable (no global state) and the wire protocol language-neutral
   (mobile apps are planned).
-- Every change that alters behavior, CLI, APIs or protocol updates the docs (and tours for UI).
+- Every change that alters behavior, CLI, APIs or protocol updates the docs (and tours for UI)
+  and adds an entry under `## [Unreleased]` in `CHANGELOG.md` (format at the top of CHANGELOG.md; user
+  steps go in `### Action required`).
 - Private key material is never logged.

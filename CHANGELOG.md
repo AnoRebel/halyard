@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to Halyard are documented here. The format follows
+[Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) and versions
+follow [Semantic Versioning](https://semver.org/). Entries may start with a
+component tag: (cli), (desktop), (web), (server), (core). Steps users must take
+go under "Action required", which comes first in a version.
+
+## [Unreleased]
+
+### Added
+
+- (core) Device identity stored in the OS keychain, with an owner-only key file fallback; each state directory keeps its own key.
+- (core) Pairing with a one-time 8-digit code (SPAKE2) or a ticket.
+- (core) End-to-end encryption by default (AES-256-GCM, forward-secret pairwise keys, one content key per session); `transport` and `none` modes on request.
+- (core) Content-defined chunking, BLAKE3 chunk hashes with a Merkle root, and per-chunk zstd compression that skips incompressible data.
+- (core) Transfers resume after pause, disconnects, and restarts of either side, fetching only missing chunks; files appear only after every byte is verified.
+- (core) One session to several recipients, with independent progress and optional seeding between recipients.
+- (core) Optional split into parts that can be received separately.
+- (core) Text and clipboard snippets.
+- (cli) `halyard send`, `recv`, `resume`, `status`, `pause`, `pair`, `version`, and `daemon`, with `--json` output and shell completions.
+- (cli) Local daemon API on an owner-only socket with token authentication.
