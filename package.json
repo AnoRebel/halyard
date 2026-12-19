@@ -12,7 +12,10 @@
       "apps/*",
       "packages/*"
     ],
-    "catalog": {},
+    "catalog": {
+      "nuxt": "^4.7.1",
+      "typescript": "^6.0.3"
+    },
     "catalogs": {}
   },
   "devDependencies": {
@@ -25,6 +28,8 @@
     "postinstall": "lefthook install",
     "build:cli": "cd core && go build -o ../bin/halyard ./cmd/halyard",
     "test:go": "cd core && go test -race ./...",
-    "vet:go": "cd core && go vet ./..."
+    "vet:go": "cd core && go vet ./...",
+    "build:docs": "bun --filter @halyard/docs generate",
+    "check:docs-offline": "bun apps/docs/scripts/check-offline.ts apps/docs/.output/public"
   }
 }

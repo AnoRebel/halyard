@@ -1,0 +1,23 @@
+{
+  "name": "@halyard/docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --port 9010",
+    "generate": "nuxt generate",
+    "preview": "bunx serve .output/public",
+    "postinstall": "nuxt prepare",
+    "test": "bun test scripts"
+  },
+  "dependencies": {
+    "@iconify-json/lucide": "^1.2.168",
+    "@nuxt/content": "^3.17.0",
+    "docus": "^5.15.1",
+    "nuxt": "catalog:",
+    "@scalar/api-reference": "^1.89.0"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}

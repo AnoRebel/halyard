@@ -1,0 +1,153 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Halyard daemon API",
+    "version": "1",
+    "description": "Local API of `halyard daemon`. It listens on a Unix socket in the state directory (owner-only) or, on Windows, on 127.0.0.1:47476. Every request needs `Authorization: Bearer <token>` with the token from `daemon.token` in the state directory; a new token is created each time the daemon starts. `daemon.json` in the state directory names the endpoint. Errors are `{\"error\": \"...\"}`."
+  },
+  "servers": [{ "url": "http://127.0.0.1:47476", "description": "Windows default; elsewhere use the Unix socket" }],
+  "security": [{ "token": [] }],
+  "paths": {
+    "/v1/version": {
+      "get": {
+        "operationId": "getVersion",
+        "summary": "Daemon version",
+        "responses": {
+          "200": { "description": "Version", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["version"], "properties": { "version": { "type": "string" } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/sessions": {
+      "get": {
+        "operationId": "listSessions",
+        "summary": "Running and unfinished sessions",
+        "responses": {
+          "200": { "description": "Sessions", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["sessions"],
+            "properties": { "sessions": { "type": "array", "items": { "$ref": "#/components/schemas/SessionInfo" } } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "operationId": "send",
+        "summary": "Start sending files, folders, or text",
+        "description": "Starts an outgoing session to paired devices. The session runs in the daemon and is saved, so it survives restarts.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SendRequest" },
+          "example": { "paths": ["/home/me/report.pdf"], "to": [{ "peer": "laptop" }] } } } },
+        "responses": {
+          "201": { "description": "Session started", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SessionInfo" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/sessions/{id}": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "get": {
+        "operationId": "getSession",
+        "summary": "One session",
+        "responses": {
+          "200": { "description": "Session", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SessionInfo" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/sessions/{id}/pause": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "post": {
+        "operationId": "pauseSession",
+        "summary": "Pause a running session",
+        "description": "Stops the session and keeps everything verified so far; resume continues it.",
+        "responses": {
+          "200": { "description": "Paused", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SessionInfo" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/sessions/{id}/resume": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "post": {
+        "operationId": "resumeSession",
+        "summary": "Resume a paused or interrupted outgoing session",
+        "description": "Sends only the missing chunks. Fails with 409 for a session this device receives (it resumes when the sender reconnects).",
+        "responses": {
+          "200": { "description": "Resumed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SessionInfo" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "token": { "type": "http", "scheme": "bearer", "description": "Contents of daemon.token in the state directory." }
+    },
+    "parameters": {
+      "id": { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Session ID" }
+    },
+    "responses": {
+      "Error": { "description": "Error", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+      "Unauthorized": { "description": "Missing or wrong token", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+    },
+    "schemas": {
+      "Error": { "type": "object", "required": ["error"], "properties": { "error": { "type": "string" } } },
+      "Target": {
+        "type": "object", "required": ["peer"],
+        "properties": {
+          "peer": { "type": "string", "description": "Paired device: name or device ID (prefix)" },
+          "addr": { "type": "string", "description": "Where to reach it (host:port); default from the transport" }
+        }
+      },
+      "SendRequest": {
+        "type": "object", "required": ["to"],
+        "description": "Either paths or text.",
+        "properties": {
+          "paths": { "type": "array", "items": { "type": "string" }, "description": "Files and folders, absolute paths on the daemon's machine" },
+          "text": { "type": "string", "description": "Text to send instead of files (at most 1 MiB)" },
+          "content_type": { "type": "string", "description": "Content type of text, default text/plain; charset=utf-8" },
+          "to": { "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/Target" } },
+          "mode": { "type": "string", "enum": ["e2e", "transport", "none"], "default": "e2e" },
+          "parts": { "type": "integer", "minimum": 0, "description": "Split into this many parts" },
+          "part_size": { "type": "integer", "minimum": 0, "description": "Split into parts of about this many bytes" },
+          "seeding": { "type": "boolean", "description": "Recipients may serve chunks to each other" },
+          "no_compression": { "type": "boolean" }
+        }
+      },
+      "PeerState": {
+        "type": "object", "required": ["id", "state", "bytes", "chunks"],
+        "properties": {
+          "id": { "type": "string", "description": "Device ID" },
+          "name": { "type": "string" },
+          "state": { "$ref": "#/components/schemas/State" },
+          "bytes": { "type": "integer", "description": "Verified bytes" },
+          "chunks": { "type": "integer", "description": "Verified chunks" },
+          "error": { "type": "string" }
+        }
+      },
+      "InlineText": {
+        "type": "object", "required": ["content_type", "data"],
+        "properties": { "content_type": { "type": "string" }, "data": { "type": "string" } }
+      },
+      "State": { "type": "string", "enum": ["running", "paused", "completed", "failed", "declined"] },
+      "SessionInfo": {
+        "type": "object", "required": ["id", "direction", "state", "total_bytes", "peers"],
+        "properties": {
+          "id": { "type": "string" },
+          "direction": { "type": "string", "enum": ["send", "receive"] },
+          "state": { "$ref": "#/components/schemas/State" },
+          "mode": { "type": "string", "enum": ["e2e", "transport", "none"] },
+          "total_bytes": { "type": "integer" },
+          "path": { "type": "string", "description": "Transport path in use, e.g. loopback" },
+          "peers": { "type": "array", "items": { "$ref": "#/components/schemas/PeerState" } },
+          "paths": { "type": "array", "items": { "type": "string" }, "description": "Received files" },
+          "text": { "$ref": "#/components/schemas/InlineText" },
+          "error": { "type": "string" }
+        }
+      }
+    }
+  }
+}

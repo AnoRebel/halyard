@@ -1,0 +1,79 @@
+package daemon
+
+import (
+	"encoding/json"
+	"os"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/manifest"
+)
+
+// The OpenAPI document lives in core/api so the docs site can bundle it.
+const openapiFile = "../../api/daemon.openapi.json"
+
+type openapiDoc struct {
+	Paths      map[string]map[string]json.RawMessage `json:"paths"`
+	Components struct {
+		Schemas map[string]struct {
+			Properties map[string]json.RawMessage `json:"properties"`
+		} `json:"schemas"`
+	} `json:"components"`
+}
+
+// TestOpenAPIMatchesRoutes fails when a route is added, removed, or renamed
+// without updating openapi.json, or when a documented type's JSON fields
+// drift from the Go structs.
+func TestOpenAPIMatchesRoutes(t *testing.T) {
+	raw, err := os.ReadFile(openapiFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc openapiDoc
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	var documented []string
+	for path, ops := range doc.Paths {
+		for method := range ops {
+			if method == "parameters" {
+				continue
+			}
+			documented = append(documented, strings.ToUpper(method)+" "+path)
+		}
+	}
+	routes := slices.Clone(Routes)
+	slices.Sort(routes)
+	slices.Sort(documented)
+	if !slices.Equal(routes, documented) {
+		t.Errorf("daemon.openapi.json routes differ from daemon.Routes:\n spec:   %v\n routes: %v", documented, routes)
+	}
+
+	for name, v := range map[string]any{
+		"SendRequest": engine.SendRequest{},
+		"Target":      engine.Target{},
+		"SessionInfo": engine.SessionInfo{},
+		"PeerState":   engine.PeerState{},
+		"InlineText":  manifest.InlineText{},
+	} {
+		var fields []string
+		rt := reflect.TypeOf(v)
+		for i := range rt.NumField() {
+			if tag, _, _ := strings.Cut(rt.Field(i).Tag.Get("json"), ","); tag != "" && tag != "-" {
+				fields = append(fields, tag)
+			}
+		}
+		var props []string
+		for p := range doc.Components.Schemas[name].Properties {
+			props = append(props, p)
+		}
+		slices.Sort(fields)
+		slices.Sort(props)
+		if !slices.Equal(fields, props) {
+			t.Errorf("schema %s: spec has %v, Go has %v", name, props, fields)
+		}
+	}
+}

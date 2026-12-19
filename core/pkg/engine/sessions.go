@@ -159,7 +159,7 @@ func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error)
 		return SessionInfo{}, err
 	}
 	if len(req.To) == 0 {
-		return SessionInfo{}, errors.New("no recipients (use --to <peer>)")
+		return SessionInfo{}, errors.New("no recipients")
 	}
 	if (len(req.Paths) == 0) == (req.Text == "") {
 		return SessionInfo{}, errors.New("send either files/directories or text")
