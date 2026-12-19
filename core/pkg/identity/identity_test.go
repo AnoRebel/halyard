@@ -81,3 +81,33 @@ func TestIDAndDisplay(t *testing.T) {
 		t.Fatalf("bad display %q", d)
 	}
 }
+func TestTwoStateDirsKeepSeparateKeychainKeys(t *testing.T) {
+	keyring.MockInit()
+	a, b := t.TempDir(), t.TempDir()
+	la, err := LoadOrCreate(a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lb, err := LoadOrCreate(b)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ra, _ := LoadOrCreate(a)
+	rb, _ := LoadOrCreate(b)
+	if la.Identity.ID() == lb.Identity.ID() || ra.Identity.ID() != la.Identity.ID() || rb.Identity.ID() != lb.Identity.ID() {
+		t.Fatal("state dirs overwrote each other's keychain entry")
+	}
+}
+
+func TestFileOnlyNeverTouchesKeychain(t *testing.T) {
+	keyring.MockInitWithError(errors.New("must not be called"))
+	dir := t.TempDir()
+	l, err := LoadOrCreateFile(dir)
+	if err != nil || l.Backend != BackendFile || l.Warning != "" {
+		t.Fatal(l, err)
+	}
+	again, err := LoadOrCreate(dir) // marker says file
+	if err != nil || again.Identity.ID() != l.Identity.ID() {
+		t.Fatal(err)
+	}
+}

@@ -21,7 +21,7 @@ const (
 
 const (
 	keyringService = "halyard"
-	keyringUser    = "device-key"
+	keyringUser    = "device-key" // prefix; each state dir gets its own account
 	keyFile        = "identity.key"
 	backendFile    = "identity.backend"
 )
@@ -41,12 +41,27 @@ type Loaded struct {
 // stateDir. The chosen backend is recorded, so a keychain that is briefly
 // unavailable later is reported as an error instead of silently producing a
 // new identity.
-func LoadOrCreate(stateDir string) (Loaded, error) {
+func LoadOrCreate(stateDir string) (Loaded, error) { return loadOrCreate(stateDir, false) }
+
+// LoadOrCreateFile is LoadOrCreate without the OS keychain: the key always
+// lives in the 0600 file (headless setups, tests, portable profiles).
+func LoadOrCreateFile(stateDir string) (Loaded, error) { return loadOrCreate(stateDir, true) }
+
+func loadOrCreate(stateDir string, fileOnly bool) (Loaded, error) {
 	marker := filepath.Join(stateDir, backendFile)
 	b, err := os.ReadFile(marker)
 	switch {
 	case err == nil:
-		return load(stateDir, strings.TrimSpace(string(b)))
+		// Marker: "<backend> [keychain account]".
+		f := strings.Fields(string(b))
+		if len(f) == 0 {
+			return Loaded{}, errors.New("identity backend marker is empty")
+		}
+		account := keyringUser
+		if len(f) > 1 {
+			account = f[1]
+		}
+		return load(stateDir, f[0], account)
 	case !errors.Is(err, os.ErrNotExist):
 		return Loaded{}, err
 	}
@@ -56,25 +71,35 @@ func LoadOrCreate(stateDir string) (Loaded, error) {
 		return Loaded{}, err
 	}
 	l := Loaded{Identity: FromSeed(seed), Created: true, Backend: BackendKeychain}
-	if kerr := keyring.Set(keyringService, keyringUser, base64.StdEncoding.EncodeToString(seed)); kerr != nil {
+	// A random account name per state dir, so several profiles (or a demo
+	// with two state dirs) never overwrite each other's key.
+	account := keyringUser + "-" + FromSeed(seed).ID()[:16]
+	markerText := l.Backend + " " + account
+	kerr := errors.New("file key store requested")
+	if !fileOnly {
+		kerr = keyring.Set(keyringService, account, base64.StdEncoding.EncodeToString(seed))
+	}
+	if kerr != nil {
 		path := filepath.Join(stateDir, keyFile)
 		if err := writeKeyFile(path, seed); err != nil {
 			return Loaded{}, err
 		}
-		l.Backend = BackendFile
-		l.Warning = fmt.Sprintf("OS keychain unavailable (%v); device key stored in %s (owner-only permissions)", kerr, path)
+		l.Backend, markerText = BackendFile, BackendFile
+		if !fileOnly {
+			l.Warning = fmt.Sprintf("OS keychain unavailable (%v); device key stored in %s (owner-only permissions)", kerr, path)
+		}
 	}
-	if err := os.WriteFile(marker, []byte(l.Backend+"\n"), 0o600); err != nil {
+	if err := os.WriteFile(marker, []byte(markerText+"\n"), 0o600); err != nil {
 		return Loaded{}, err
 	}
 	return l, nil
 }
 
-func load(stateDir, backend string) (Loaded, error) {
+func load(stateDir, backend, account string) (Loaded, error) {
 	var seed []byte
 	switch backend {
 	case BackendKeychain:
-		s, err := keyring.Get(keyringService, keyringUser)
+		s, err := keyring.Get(keyringService, account)
 		if err != nil {
 			return Loaded{}, fmt.Errorf("device key is in the OS keychain but could not be read: %w", err)
 		}
