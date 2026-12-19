@@ -528,6 +528,9 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 			return o.Accept == nil || o.Accept(m, from)
 		}}
 	res, err := r.Receive(rctx, wire.New(conn), peer)
+	// Close before reporting the session done: callers (recv) may exit then,
+	// and closing waits until the last message has reached the sender.
+	conn.Close()
 	e.finish(sess, func(i *SessionInfo) {
 		p := &i.Peers[0]
 		switch {

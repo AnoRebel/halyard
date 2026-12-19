@@ -84,3 +84,27 @@ func TestQUICChannelBindingAndClose(t *testing.T) {
 	}
 	d.Close()
 }
+
+// TestQUICCloseWaitsForPeer: once Close returns, the data it was given has
+// reached the peer, even if the connection is torn down right after (as on
+// process exit).
+func TestQUICCloseWaitsForPeer(t *testing.T) {
+	for i := 0; i < 5; i++ {
+		d, a := quicPair(t)
+		payload := make([]byte, 1<<20)
+		rand.Read(payload)
+		go func() {
+			a.Write(payload)
+			a.Close()
+			a.(*streamConn).conn.CloseWithError(0, "process exit")
+		}()
+		got := make([]byte, len(payload))
+		if _, err := io.ReadFull(d, got); err != nil {
+			t.Fatalf("run %d: %v", i, err)
+		}
+		d.Close() // the peer closes after reading, as a session does
+		if !bytes.Equal(got, payload) {
+			t.Fatalf("run %d: payload differs", i)
+		}
+	}
+}

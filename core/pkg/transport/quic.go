@@ -154,7 +154,7 @@ func (l *quicListener) Addr() net.Addr { return l.ln.Addr() }
 type streamConn struct {
 	*quic.Stream
 	conn *quic.Conn
-	once sync.Once
+	once sync.Once // Close; sync.Once makes concurrent callers wait
 }
 
 func newStreamConn(c *quic.Conn, s *quic.Stream) *streamConn { return &streamConn{Stream: s, conn: c} }
@@ -168,20 +168,19 @@ func (c *streamConn) ChannelBinding() ([]byte, error) {
 	return st.ExportKeyingMaterial("EXPORTER-halyard-channel-binding", nil, 32)
 }
 
-// Close stops reading (unblocking a pending Read), finishes the write side
-// so queued data is still delivered, and closes the QUIC connection when the
-// peer closes it or after closeGrace.
+// Close finishes the write side (FIN after queued data), then waits up to
+// closeGrace for the peer's FIN, which it sends only after reading what it
+// needed, and only then closes the QUIC connection. So when Close returns,
+// what was written has been delivered and the process may exit (closing a
+// QUIC connection, or exiting, drops undelivered data, unlike TCP). A Read
+// blocked in another goroutine returns by the same deadline. Every call
+// waits for the first to finish.
 func (c *streamConn) Close() error {
 	c.once.Do(func() {
-		c.Stream.CancelRead(0)
 		c.Stream.Close()
-		go func() {
-			select {
-			case <-c.conn.Context().Done():
-			case <-time.After(closeGrace):
-			}
-			c.conn.CloseWithError(0, "")
-		}()
+		c.Stream.SetReadDeadline(time.Now().Add(closeGrace))
+		io.Copy(io.Discard, c.Stream) // until the peer's FIN, an error, or the grace
+		c.conn.CloseWithError(0, "")
 	})
 	return nil
 }
