@@ -115,11 +115,12 @@ func (e *Engine) Peers() *peers.Store { return e.peers }
 // DialTimeout bounds each dial attempt of the default transports.
 const DialTimeout = 10 * time.Second
 
-// DefaultTransports returns loopback and LAN QUIC.
+// DefaultTransports returns loopback, LAN QUIC, and QUIC over Tailscale.
 func DefaultTransports() *transport.Registry {
 	r := &transport.Registry{}
 	r.Add(transport.Loopback{}, DialTimeout)
 	r.Add(transport.NewQUIC("lan"), DialTimeout)
+	r.Add(transport.NewQUIC("tailscale"), DialTimeout) // QUIC to tailnet addresses
 	return r
 }
 

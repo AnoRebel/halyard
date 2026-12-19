@@ -21,8 +21,11 @@ const (
 
 // Peer is a device seen by a discovery source.
 type Peer struct {
-	// ID is the device ID the source claims (unverified until a handshake).
-	ID        string               `json:"id"`
+	// ID is the device ID the source claims (unverified until a handshake);
+	// empty for overlay peers until a Halyard probe answers.
+	ID string `json:"id,omitempty"`
+	// Name is the source's name for the device (overlay host name).
+	Name      string               `json:"name,omitempty"`
 	Source    string               `json:"source"`
 	Endpoints []transport.Endpoint `json:"endpoints"`
 	// Caps lists advertised capabilities (e.g. protocol features).
