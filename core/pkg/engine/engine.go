@@ -14,6 +14,7 @@ import (
 
 	"github.com/AnoRebel/halyard/core/pkg/chunk"
 	"github.com/AnoRebel/halyard/core/pkg/chunkcodec"
+	"github.com/AnoRebel/halyard/core/pkg/discovery"
 	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/identity"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
@@ -33,6 +34,9 @@ type Config struct {
 	Transports *transport.Registry
 	// Chunking overrides chunk.Default (tests use small chunks).
 	Chunking chunk.Params
+	// Overlays list overlay peers to probe. Default: Tailscale and NetBird
+	// through their CLIs.
+	Overlays []OverlaySource
 }
 
 // Engine is one running instance of the transfer engine.
@@ -43,6 +47,8 @@ type Engine struct {
 	peers    *peers.Store
 	codec    *chunkcodec.Codec
 	reg      *transport.Registry
+	overlays []OverlaySource
+	probes   probeCache
 	events   events.Bus
 	stopSub  func()
 	mu       sync.Mutex
@@ -77,8 +83,12 @@ func New(cfg Config) (*Engine, error) {
 	if reg == nil {
 		reg = DefaultTransports()
 	}
+	overlays := cfg.Overlays
+	if overlays == nil {
+		overlays = []OverlaySource{discovery.Tailscale{}, discovery.NetBird{}}
+	}
 	e := &Engine{cfg: cfg, id: l.Identity, warning: l.Warning, peers: peers.Open(cfg.StateDir),
-		codec: codec, reg: reg, sessions: map[string]*session{}}
+		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}}
 	ch, stop := e.events.Subscribe(4096)
 	e.stopSub = stop
 	go e.track(ch)

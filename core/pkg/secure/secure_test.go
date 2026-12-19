@@ -221,3 +221,27 @@ func TestHandshakeChannelBinding(t *testing.T) {
 		}
 	}
 }
+
+func TestHello(t *testing.T) {
+	self := newID(t)
+	for _, tc := range []struct {
+		name         string
+		cbSend, cbRd []byte
+		wantErr      error
+	}{
+		{"same connection", []byte("exp-1"), []byte("exp-1"), nil},
+		{"replayed on another connection", []byte("exp-1"), []byte("exp-2"), ErrAuth},
+		{"no binding", nil, nil, ErrNoBinding},
+	} {
+		ca, cb := net.Pipe()
+		go func() { SendHello(bound{ca, tc.cbSend}, self); ca.Close() }()
+		pub, err := ReadHello(bound{cb, tc.cbRd})
+		cb.Close()
+		if !errors.Is(err, tc.wantErr) {
+			t.Errorf("%s: err = %v, want %v", tc.name, err, tc.wantErr)
+		}
+		if err == nil && !bytes.Equal(pub, self.Public()) {
+			t.Errorf("%s: wrong key", tc.name)
+		}
+	}
+}

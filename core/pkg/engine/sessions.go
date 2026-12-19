@@ -493,6 +493,10 @@ func (e *Engine) ReceiveOnce(ctx context.Context, ln net.Listener, o ReceiveOpti
 }
 
 func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Transport, o ReceiveOptions) {
+	if transport.IsProbe(conn) {
+		e.answerProbe(conn)
+		return
+	}
 	defer conn.Close()
 	var from peers.Peer
 	conn.SetDeadline(time.Now().Add(handshakeTimeout))

@@ -1,0 +1,69 @@
+package engine
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/discovery"
+	"github.com/AnoRebel/halyard/core/pkg/transport"
+)
+
+type sourceFunc func(context.Context) ([]discovery.Peer, error)
+
+func (f sourceFunc) Peers(ctx context.Context) ([]discovery.Peer, error) { return f(ctx) }
+
+// TestOverlayPeersProbe: only overlay peers that answer the probe are listed,
+// with their proven device ID and only the endpoints that answered. No
+// pairing is needed to probe.
+func TestOverlayPeersProbe(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	b := newEngine(t)
+	ln, err := b.Listen(ctx, "lan:127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rctx, stop := context.WithCancel(ctx)
+	go b.Receive(rctx, ln, ReceiveOptions{Dest: t.TempDir()})
+	dead, _ := b.Listen(ctx, "lan:127.0.0.1:0")
+	deadAddr := dead.Addr().String()
+	dead.Close()
+
+	live := transport.Endpoint{Transport: "tailscale", Addr: ln.Addr().String()}
+	gone := transport.Endpoint{Transport: "tailscale", Addr: deadAddr}
+	calls := 0
+	src := sourceFunc(func(context.Context) ([]discovery.Peer, error) {
+		calls++
+		return []discovery.Peer{
+			{Name: "b", Source: discovery.SourceTailscale, Endpoints: []transport.Endpoint{gone, live}},
+			{Name: "ghost", Source: discovery.SourceTailscale, Endpoints: []transport.Endpoint{gone}},
+		}, nil
+	})
+	unavailable := sourceFunc(func(context.Context) ([]discovery.Peer, error) { return nil, discovery.ErrUnavailable })
+	a, err := New(Config{StateDir: t.TempDir(), FileKeyStore: true, Overlays: []OverlaySource{unavailable, src}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+
+	start := time.Now()
+	ps, err := a.OverlayPeers(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(ps) != 1 || ps[0].Name != "b" || ps[0].ID != b.Identity().ID() ||
+		len(ps[0].Endpoints) != 1 || ps[0].Endpoints[0] != live {
+		t.Fatalf("peers: %+v", ps)
+	}
+	if d := time.Since(start); d > probeTimeout+time.Second {
+		t.Fatalf("endpoints were not probed in parallel: %v", d)
+	}
+
+	// Within the TTL the result is reused: b stops answering, still listed.
+	stop()
+	ln.Close()
+	if ps, _ := a.OverlayPeers(ctx); len(ps) != 1 || calls != 2 {
+		t.Fatalf("cached: %+v (source calls %d)", ps, calls)
+	}
+}

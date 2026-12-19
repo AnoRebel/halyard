@@ -19,10 +19,13 @@ import (
 // ALPN is the QUIC application protocol of Halyard sessions.
 const ALPN = "halyard/1"
 
-// streamHeader is the first byte the dialer writes on its stream: QUIC only
-// tells the listener about a stream once data arrives, and the byte doubles
-// as a version check.
-const streamHeader = 1
+// Stream headers: the first byte the dialer writes on its stream. QUIC only
+// tells the listener about a stream once data arrives; the byte also says
+// what the stream is for and versions it.
+const (
+	streamHeader = 1 // a session
+	probeHeader  = 2 // an identity probe (see IsProbe)
+)
 
 // closeGrace is how long a closed Conn keeps its QUIC connection, so data
 // already written (and the FIN) is delivered and acknowledged. Closing a QUIC
@@ -80,8 +83,18 @@ func (q *QUIC) Listen(ctx context.Context, addr string) (net.Listener, error) {
 	return l, nil
 }
 
-// Dial connects to the UDP address addr.
+// Dial connects to the UDP address addr for a session.
 func (q *QUIC) Dial(ctx context.Context, addr string) (net.Conn, error) {
+	return q.dial(ctx, addr, streamHeader)
+}
+
+// DialProbe connects to addr for an identity probe: the listener's side of
+// the Conn reports IsProbe.
+func (q *QUIC) DialProbe(ctx context.Context, addr string) (net.Conn, error) {
+	return q.dial(ctx, addr, probeHeader)
+}
+
+func (q *QUIC) dial(ctx context.Context, addr string, header byte) (net.Conn, error) {
 	tlsConf := &tls.Config{InsecureSkipVerify: true, NextProtos: []string{ALPN}, MinVersion: tls.VersionTLS13}
 	conn, err := quic.DialAddr(ctx, addr, tlsConf, quicConfig())
 	if err != nil {
@@ -89,13 +102,20 @@ func (q *QUIC) Dial(ctx context.Context, addr string) (net.Conn, error) {
 	}
 	s, err := conn.OpenStreamSync(ctx)
 	if err == nil {
-		_, err = s.Write([]byte{streamHeader})
+		_, err = s.Write([]byte{header})
 	}
 	if err != nil {
 		conn.CloseWithError(0, "")
 		return nil, err
 	}
-	return newStreamConn(conn, s), nil
+	return newStreamConn(conn, s, false), nil
+}
+
+// IsProbe reports whether c was accepted for an identity probe rather than
+// a session.
+func IsProbe(c net.Conn) bool {
+	s, ok := c.(*streamConn)
+	return ok && s.probe
 }
 
 type quicListener struct {
@@ -122,12 +142,12 @@ func (l *quicListener) run() {
 				return
 			}
 			var h [1]byte
-			if _, err := io.ReadFull(s, h[:]); err != nil || h[0] != streamHeader {
+			if _, err := io.ReadFull(s, h[:]); err != nil || (h[0] != streamHeader && h[0] != probeHeader) {
 				c.CloseWithError(1, "unsupported stream header")
 				return
 			}
 			select {
-			case l.conns <- newStreamConn(c, s):
+			case l.conns <- newStreamConn(c, s, h[0] == probeHeader):
 			case <-l.done:
 				c.CloseWithError(0, "")
 			}
@@ -153,11 +173,14 @@ func (l *quicListener) Addr() net.Addr { return l.ln.Addr() }
 
 type streamConn struct {
 	*quic.Stream
-	conn *quic.Conn
-	once sync.Once // Close; sync.Once makes concurrent callers wait
+	conn  *quic.Conn
+	probe bool
+	once  sync.Once // Close; sync.Once makes concurrent callers wait
 }
 
-func newStreamConn(c *quic.Conn, s *quic.Stream) *streamConn { return &streamConn{Stream: s, conn: c} }
+func newStreamConn(c *quic.Conn, s *quic.Stream, probe bool) *streamConn {
+	return &streamConn{Stream: s, conn: c, probe: probe}
+}
 
 func (c *streamConn) LocalAddr() net.Addr  { return c.conn.LocalAddr() }
 func (c *streamConn) RemoteAddr() net.Addr { return c.conn.RemoteAddr() }
