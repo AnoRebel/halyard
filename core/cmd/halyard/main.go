@@ -2,17 +2,131 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
+	"path/filepath"
+	"syscall"
 
+	"charm.land/fang/v2"
+	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/version"
+	"github.com/spf13/cobra"
 )
 
-func main() {
-	if len(os.Args) > 1 && os.Args[1] == "version" {
-		fmt.Println(version.Version)
+// Exit codes.
+const (
+	exitOK      = 0
+	exitFailure = 1 // the operation failed (transfer, pairing, I/O)
+	exitUsage   = 2 // bad flags/arguments or a confirmation is required
+)
+
+// usageError marks errors caused by how the command was invoked.
+type usageError struct{ error }
+
+func usagef(format string, a ...any) error { return usageError{fmt.Errorf(format, a...)} }
+
+// app holds global flags and lazily opens the engine.
+type app struct {
+	stateDir  string
+	jsonOut   bool
+	fileStore bool
+	stdout    io.Writer
+	stderr    io.Writer
+	stdin     *os.File
+}
+
+func defaultStateDir() string {
+	if d := os.Getenv("HALYARD_STATE"); d != "" {
+		return d
+	}
+	if d, err := os.UserConfigDir(); err == nil {
+		return filepath.Join(d, "halyard")
+	}
+	return ".halyard"
+}
+
+func (a *app) engine() (*engine.Engine, error) {
+	e, err := engine.New(engine.Config{StateDir: a.stateDir, FileKeyStore: a.fileStore})
+	if err != nil {
+		return nil, err
+	}
+	if w := e.IdentityWarning(); w != "" && !a.jsonOut {
+		fmt.Fprintln(a.stderr, "warning:", w)
+	}
+	return e, nil
+}
+
+// emit prints v as one JSON object (--json) or runs human.
+func (a *app) emit(v any, human func(w io.Writer)) {
+	if a.jsonOut {
+		enc := json.NewEncoder(a.stdout)
+		enc.SetIndent("", "  ")
+		enc.Encode(v)
 		return
 	}
-	fmt.Fprintln(os.Stderr, "halyard: no commands implemented yet")
-	os.Exit(2)
+	human(a.stdout)
+}
+
+func (a *app) progress(format string, args ...any) {
+	if !a.jsonOut {
+		fmt.Fprintf(a.stderr, format, args...)
+	}
+}
+
+func newRoot(a *app) *cobra.Command {
+	root := &cobra.Command{
+		Use:   "halyard",
+		Short: "Encrypted, resumable file and text transfer between your devices",
+		Long: `Halyard sends files, folders, and text between paired devices.
+Transfers are end-to-end encrypted by default, resume after interruptions,
+and verify every byte before files appear at the destination.`,
+		Example: `  # On the receiving device
+  halyard pair
+  halyard recv
+
+  # On the sending device
+  halyard pair 1234-5678
+  halyard send --peer laptop ./photos`,
+		SilenceUsage: true,
+	}
+	pf := root.PersistentFlags()
+	pf.StringVar(&a.stateDir, "state", defaultStateDir(), "state directory (identity, peers, unfinished sessions); env HALYARD_STATE")
+	pf.BoolVar(&a.jsonOut, "json", false, "print one JSON object with the result or error")
+	pf.BoolVar(&a.fileStore, "file-key-store", os.Getenv("HALYARD_FILE_KEY_STORE") == "1", "keep the device key in a 0600 file instead of the OS keychain; env HALYARD_FILE_KEY_STORE=1")
+	root.AddCommand(newSend(a), newRecv(a), newResume(a), newStatus(a), newPair(a), newVersion(a))
+	return root
+}
+
+func run(ctx context.Context, args []string, stdin *os.File, stdout, stderr io.Writer) int {
+	a := &app{stdout: stdout, stderr: stderr, stdin: stdin}
+	root := newRoot(a)
+	root.SetArgs(args)
+	root.SetIn(stdin)
+	root.SetOut(stdout)
+	root.SetErr(stderr)
+	err := fang.Execute(ctx, root,
+		fang.WithVersion(version.Version),
+		fang.WithNotifySignal(os.Interrupt, syscall.SIGTERM),
+		fang.WithErrorHandler(func(w io.Writer, styles fang.Styles, err error) {
+			if a.jsonOut {
+				json.NewEncoder(stdout).Encode(map[string]string{"error": err.Error()})
+				return
+			}
+			fang.DefaultErrorHandler(w, styles, err)
+		}))
+	switch {
+	case err == nil:
+		return exitOK
+	case errors.As(err, new(usageError)) || isCobraUsage(err):
+		return exitUsage
+	}
+	return exitFailure
+}
+
+func main() {
+	os.Exit(run(context.Background(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }

@@ -1,0 +1,171 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"io"
+	"net"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+)
+
+var bin string
+
+func TestMain(m *testing.M) {
+	dir, _ := os.MkdirTemp("", "halyard-cli-test")
+	bin = filepath.Join(dir, "halyard")
+	if out, err := exec.Command("go", "build", "-o", bin, ".").CombinedOutput(); err != nil {
+		os.Stderr.Write(out)
+		os.Exit(1)
+	}
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
+
+func cmd(state string, args ...string) *exec.Cmd {
+	c := exec.Command(bin, append([]string{"--state", state}, args...)...)
+	c.Env = append(os.Environ(), "HALYARD_FILE_KEY_STORE=1", "NO_COLOR=1")
+	return c
+}
+
+func runCLI(t *testing.T, state string, args ...string) (stdout, stderr string, code int) {
+	t.Helper()
+	c := cmd(state, args...)
+	var o, e bytes.Buffer
+	c.Stdout, c.Stderr = &o, &e
+	err := c.Run()
+	if ee, ok := err.(*exec.ExitError); ok {
+		code = ee.ExitCode()
+	} else if err != nil {
+		t.Fatal(err)
+	}
+	return o.String(), e.String(), code
+}
+
+func jsonObj(t *testing.T, s string) map[string]any {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal([]byte(s), &m); err != nil {
+		t.Fatalf("not one JSON object: %v\n%s", err, s)
+	}
+	return m
+}
+
+func freeAddr(t *testing.T) string {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	return l.Addr().String()
+}
+
+func TestVersionJSON(t *testing.T) {
+	out, _, code := runCLI(t, t.TempDir(), "version", "--json")
+	if code != 0 || jsonObj(t, out)["version"] == "" {
+		t.Fatalf("code=%d out=%s", code, out)
+	}
+}
+
+func TestExitCodesAndJSONErrors(t *testing.T) {
+	st := t.TempDir()
+	for _, tc := range []struct {
+		args []string
+		code int
+	}{
+		{[]string{"send", "--peer", "x", "--encrypt", "none", "f"}, exitUsage}, // needs confirmation, stdin not a TTY
+		{[]string{"send", "f"}, exitUsage},                                     // no --peer
+		{[]string{"send", "--peer", "x", "--encrypt", "bogus", "f"}, exitUsage},
+		{[]string{"send", "--bogus-flag"}, exitUsage},
+		{[]string{"send", "--peer", "nobody", "f"}, exitFailure}, // unknown peer
+		{[]string{"resume", "nosuchsession"}, exitFailure},
+		{[]string{"status", "nosuchsession"}, exitFailure},
+	} {
+		out, _, code := runCLI(t, st, append(tc.args, "--json")...)
+		if code != tc.code {
+			t.Errorf("%v: exit %d, want %d", tc.args, code, tc.code)
+		}
+		if tc.args[1] != "--bogus-flag" {
+			if e, _ := jsonObj(t, out)["error"].(string); e == "" {
+				t.Errorf("%v: no JSON error: %s", tc.args, out)
+			}
+		}
+	}
+	out, _, code := runCLI(t, st, "status", "--json")
+	if code != 0 || jsonObj(t, out)["sessions"] == nil {
+		t.Fatalf("status: %d %s", code, out)
+	}
+}
+
+// TestTwoProcessTransfer pairs two state dirs and sends a file between two
+// halyard processes over the loopback transport.
+func TestTwoProcessTransfer(t *testing.T) {
+	a, b := t.TempDir(), t.TempDir()
+	pairAddr, recvAddr := freeAddr(t), freeAddr(t)
+
+	// Pair: B shows a code, A enters it.
+	offer := cmd(b, "pair", "--addr", pairAddr, "--name", "a")
+	stderr, _ := offer.StderrPipe()
+	if err := offer.Start(); err != nil {
+		t.Fatal(err)
+	}
+	code := ""
+	sc := bufio.NewScanner(stderr)
+	re := regexp.MustCompile(`\d{4}-\d{4}`)
+	for sc.Scan() {
+		if m := re.FindString(sc.Text()); m != "" {
+			code = m
+			break
+		}
+	}
+	go io.Copy(io.Discard, stderr)
+	if code == "" {
+		t.Fatal("no pairing code shown")
+	}
+	if out, errOut, c := runCLI(t, a, "pair", code, "--addr", pairAddr, "--name", "b", "--json"); c != 0 {
+		t.Fatalf("pair join: %d %s %s", c, out, errOut)
+	}
+	if err := offer.Wait(); err != nil {
+		t.Fatal("pair offer:", err)
+	}
+
+	// B receives once; A sends.
+	dest := t.TempDir()
+	recv := cmd(b, "recv", "--listen", recvAddr, "--dest", dest, "--json")
+	var rout bytes.Buffer
+	recv.Stdout = &rout
+	if err := recv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 50; i++ { // wait until it listens
+		if c, err := net.Dial("tcp", recvAddr); err == nil {
+			c.Close()
+			break
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	src := filepath.Join(t.TempDir(), "hello.txt")
+	data := []byte(strings.Repeat("halyard over loopback\n", 10_000))
+	os.WriteFile(src, data, 0o644)
+	out, errOut, c := runCLI(t, a, "send", "--peer", "b@"+recvAddr, src, "--json")
+	if c != 0 || jsonObj(t, out)["state"] != "completed" {
+		t.Fatalf("send: %d %s %s", c, out, errOut)
+	}
+	if err := recv.Wait(); err != nil {
+		t.Fatalf("recv: %v %s", err, rout.String())
+	}
+	if jsonObj(t, rout.String())["state"] != "completed" {
+		t.Fatalf("recv output: %s", rout.String())
+	}
+	got, _ := os.ReadFile(filepath.Join(dest, "hello.txt"))
+	if !bytes.Equal(got, data) {
+		t.Fatal("received file differs")
+	}
+}

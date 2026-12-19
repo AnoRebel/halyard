@@ -1,0 +1,118 @@
+package main
+
+import (
+	"bufio"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/secure"
+	"github.com/spf13/cobra"
+)
+
+func newSend(a *app) *cobra.Command {
+	var (
+		to           []string
+		text, ctype  string
+		mode         string
+		yesPlaintext bool
+		parts        int
+		partSize     string
+		seeding      bool
+		noCompress   bool
+	)
+	c := &cobra.Command{
+		Use:   "send [paths...]",
+		Short: "Send files, folders, or text to paired devices",
+		Long: `Send files and folders (recursively), or a text snippet with --text, to one
+or more paired devices. A single session is created for all recipients; each
+recipient progresses and can resume independently.
+
+Peers are named with --peer as NAME, a device ID (or unique prefix), optionally
+followed by @ADDRESS. Without an address the peer's last known address is used,
+or ` + engine.DefaultAddr + ` on the loopback transport.
+
+Use "-" as the only path to send standard input as text.`,
+		Example: `  halyard send --peer laptop ./report.pdf
+  halyard send --peer laptop --peer phone ./photos
+  halyard send --peer laptop --text "meeting at 3"
+  echo "secret" | halyard send --peer laptop -
+  halyard send --peer laptop --parts 3 ./disk.img
+  halyard send --peer laptop@127.0.0.1:47474 --encrypt=transport ./notes`,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if len(args) == 1 && args[0] == "-" {
+				b, err := io.ReadAll(io.LimitReader(a.stdin, 1<<20+1))
+				if err != nil {
+					return err
+				}
+				if len(b) > 1<<20 {
+					return usagef("standard input is larger than 1 MiB; save it to a file and send the file")
+				}
+				text, args = string(b), nil
+			}
+			if (len(args) == 0) == (text == "") {
+				return usagef("give files/folders to send, or --text")
+			}
+			if len(to) == 0 {
+				return usagef("name at least one recipient with --peer")
+			}
+			m, err := secure.ParseMode(mode)
+			if err != nil {
+				return usageError{err}
+			}
+			if m == secure.ModeNone && !yesPlaintext {
+				if !isTerminal(a.stdin) || a.jsonOut {
+					return usagef("unencrypted sending (--encrypt=none) needs confirmation: add --yes-unencrypted")
+				}
+				fmt.Fprint(a.stderr, "Send WITHOUT encryption? Anyone on the path can read it. [y/N] ")
+				ans, _ := bufio.NewReader(a.stdin).ReadString('\n')
+				if s := strings.ToLower(strings.TrimSpace(ans)); s != "y" && s != "yes" {
+					return usagef("cancelled")
+				}
+			}
+			req := engine.SendRequest{Paths: args, Text: text, ContentType: ctype, Mode: string(m),
+				Parts: parts, Seeding: seeding, NoCompression: noCompress}
+			if partSize != "" {
+				if req.PartSize, err = parseSize(partSize); err != nil {
+					return usageError{err}
+				}
+			}
+			for _, t := range to {
+				name, addr, _ := strings.Cut(t, "@")
+				req.To = append(req.To, engine.Target{Peer: name, Addr: addr})
+			}
+			e, err := a.engine()
+			if err != nil {
+				return err
+			}
+			defer e.Close()
+			info, err := e.Send(cmd.Context(), req)
+			if err != nil {
+				return err
+			}
+			a.progress("Sending session %s (%s via %s) to %d recipient(s), %s\n",
+				info.ID, info.Mode, info.Path, len(info.Peers), humanBytes(info.TotalBytes))
+			stop := watch(e, info.ID, info.TotalBytes, a.stderr, !a.jsonOut && isTerminal(stderrFile(a)))
+			final, err := e.Wait(cmd.Context(), info.ID)
+			stop()
+			if err != nil { // interrupted (Ctrl-C): state is kept
+				final.State = engine.StatePaused
+			}
+			a.emit(final, func(w io.Writer) { printSession(w, final) })
+			return sessionErr(final)
+		},
+	}
+	f := c.Flags()
+	f.StringArrayVar(&to, "peer", nil, "recipient: NAME or device ID, optionally NAME@ADDRESS (repeatable)")
+	f.StringVar(&text, "text", "", "send this text instead of files")
+	f.StringVar(&ctype, "content-type", "", "content type of --text (default text/plain; charset=utf-8)")
+	f.StringVar(&mode, "encrypt", "e2e", "encryption: e2e (end-to-end), transport (TLS/QUIC only), or none")
+	f.BoolVar(&yesPlaintext, "yes-unencrypted", false, "confirm --encrypt=none without a prompt")
+	f.IntVar(&parts, "parts", 0, "split into N parts that can be received separately")
+	f.StringVar(&partSize, "part-size", "", "split into parts of about this size (e.g. 500MB, 2GiB)")
+	f.BoolVar(&seeding, "seeding", false, "let recipients serve verified chunks to each other")
+	f.BoolVar(&noCompress, "no-compress", false, "never compress chunks")
+	c.MarkFlagsMutuallyExclusive("parts", "part-size")
+	return c
+}

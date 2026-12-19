@@ -1,0 +1,97 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/identity"
+	"github.com/AnoRebel/halyard/core/pkg/journal"
+	"github.com/spf13/cobra"
+)
+
+type recvFlags struct {
+	listen, dest, conflict string
+	allowNone, keep        bool
+}
+
+func (f *recvFlags) register(c *cobra.Command) {
+	c.Flags().StringVar(&f.listen, "listen", engine.DefaultAddr, "address to listen on (loopback only in this release)")
+	c.Flags().StringVarP(&f.dest, "dest", "d", ".", "directory to save received files in")
+	c.Flags().StringVar(&f.conflict, "on-conflict", "rename", "when a file exists: rename, overwrite, or skip")
+	c.Flags().BoolVar(&f.allowNone, "allow-unencrypted", false, "accept sessions sent with --encrypt=none")
+}
+
+func (f *recvFlags) options() (engine.ReceiveOptions, error) {
+	o := engine.ReceiveOptions{Dest: f.dest, AllowNone: f.allowNone, Collision: journal.Collision(f.conflict)}
+	switch o.Collision {
+	case journal.CollisionRename, journal.CollisionOverwrite, journal.CollisionSkip:
+	default:
+		return o, usagef("--on-conflict must be rename, overwrite, or skip")
+	}
+	if fi, err := os.Stat(f.dest); err != nil || !fi.IsDir() {
+		return o, usagef("destination %q is not a directory", f.dest)
+	}
+	return o, nil
+}
+
+// receive listens and receives one session (or keeps going with keep).
+func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
+	o, err := f.options()
+	if err != nil {
+		return err
+	}
+	o.Only = only
+	e, err := a.engine()
+	if err != nil {
+		return err
+	}
+	defer e.Close()
+	ln, err := e.Transport().Listen(cmd.Context(), f.listen)
+	if err != nil {
+		return fmt.Errorf("cannot listen on %s: %w", f.listen, err)
+	}
+	a.progress("Waiting for transfers on %s (this device: %s). Ctrl-C to stop.\n", ln.Addr(), identity.Display(e.Identity().ID()))
+	if f.keep {
+		o.OnDone = func(i engine.SessionInfo) {
+			a.emit(i, func(w io.Writer) { printSession(w, i) })
+		}
+		return e.Receive(cmd.Context(), ln, o)
+	}
+	info, err := e.ReceiveOnce(cmd.Context(), ln, o)
+	if err != nil {
+		if errors.Is(err, cmd.Context().Err()) {
+			return errors.New("stopped before any transfer arrived")
+		}
+		return err
+	}
+	a.emit(info, func(w io.Writer) {
+		printSession(w, info)
+		if info.Text != nil {
+			fmt.Fprintf(w, "--- text (%s) ---\n%s\n", info.Text.ContentType, info.Text.Data)
+		}
+	})
+	return sessionErr(info)
+}
+
+func newRecv(a *app) *cobra.Command {
+	var f recvFlags
+	c := &cobra.Command{
+		Use:   "recv",
+		Short: "Receive files or text from paired devices",
+		Long: `Wait for a paired device to send something, save it to --dest, and exit.
+Only paired devices can connect. Interrupted transfers resume automatically
+the next time the sender connects; partial data stays in --dest/.halyard-part
+and finished files appear only after every byte is verified.`,
+		Example: `  halyard recv
+  halyard recv --dest ~/Downloads
+  halyard recv --keep --on-conflict skip`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return receive(a, cmd, &f, "") },
+	}
+	f.register(c)
+	c.Flags().BoolVar(&f.keep, "keep", false, "keep receiving after the first session")
+	return c
+}
