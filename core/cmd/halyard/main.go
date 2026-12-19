@@ -97,7 +97,7 @@ and verify every byte before files appear at the destination.`,
 	pf.StringVar(&a.stateDir, "state", defaultStateDir(), "state directory (identity, peers, unfinished sessions); env HALYARD_STATE")
 	pf.BoolVar(&a.jsonOut, "json", false, "print one JSON object with the result or error")
 	pf.BoolVar(&a.fileStore, "file-key-store", os.Getenv("HALYARD_FILE_KEY_STORE") == "1", "keep the device key in a 0600 file instead of the OS keychain; env HALYARD_FILE_KEY_STORE=1")
-	root.AddCommand(newSend(a), newRecv(a), newResume(a), newStatus(a), newPair(a), newVersion(a))
+	root.AddCommand(newSend(a), newRecv(a), newResume(a), newStatus(a), newPause(a), newPair(a), newDaemon(a), newVersion(a))
 	return root
 }
 

@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net"
@@ -13,6 +14,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/daemon"
+	"github.com/AnoRebel/halyard/core/pkg/engine"
 )
 
 var bin string
@@ -108,33 +112,9 @@ func TestExitCodesAndJSONErrors(t *testing.T) {
 // halyard processes over the loopback transport.
 func TestTwoProcessTransfer(t *testing.T) {
 	a, b := t.TempDir(), t.TempDir()
-	pairAddr, recvAddr := freeAddr(t), freeAddr(t)
+	recvAddr := freeAddr(t)
 
-	// Pair: B shows a code, A enters it.
-	offer := cmd(b, "pair", "--addr", pairAddr, "--name", "a")
-	stderr, _ := offer.StderrPipe()
-	if err := offer.Start(); err != nil {
-		t.Fatal(err)
-	}
-	code := ""
-	sc := bufio.NewScanner(stderr)
-	re := regexp.MustCompile(`\d{4}-\d{4}`)
-	for sc.Scan() {
-		if m := re.FindString(sc.Text()); m != "" {
-			code = m
-			break
-		}
-	}
-	go io.Copy(io.Discard, stderr)
-	if code == "" {
-		t.Fatal("no pairing code shown")
-	}
-	if out, errOut, c := runCLI(t, a, "pair", code, "--addr", pairAddr, "--name", "b", "--json"); c != 0 {
-		t.Fatalf("pair join: %d %s %s", c, out, errOut)
-	}
-	if err := offer.Wait(); err != nil {
-		t.Fatal("pair offer:", err)
-	}
+	pairCLI(t, a, b)
 
 	// B receives once; A sends.
 	dest := t.TempDir()
@@ -167,5 +147,108 @@ func TestTwoProcessTransfer(t *testing.T) {
 	got, _ := os.ReadFile(filepath.Join(dest, "hello.txt"))
 	if !bytes.Equal(got, data) {
 		t.Fatal("received file differs")
+	}
+}
+
+// pairCLI pairs state dirs a and b with the CLI; a calls b "b", b calls a "a".
+func pairCLI(t *testing.T, a, b string) {
+	t.Helper()
+	pairAddr := freeAddr(t)
+	// Pair: B shows a code, A enters it.
+	offer := cmd(b, "pair", "--addr", pairAddr, "--name", "a")
+	stderr, _ := offer.StderrPipe()
+	if err := offer.Start(); err != nil {
+		t.Fatal(err)
+	}
+	code := ""
+	sc := bufio.NewScanner(stderr)
+	re := regexp.MustCompile(`\d{4}-\d{4}`)
+	for sc.Scan() {
+		if m := re.FindString(sc.Text()); m != "" {
+			code = m
+			break
+		}
+	}
+	go io.Copy(io.Discard, stderr)
+	if code == "" {
+		t.Fatal("no pairing code shown")
+	}
+	if out, errOut, c := runCLI(t, a, "pair", code, "--addr", pairAddr, "--name", "b", "--json"); c != 0 {
+		t.Fatalf("pair join: %d %s %s", c, out, errOut)
+	}
+	if err := offer.Wait(); err != nil {
+		t.Fatal("pair offer:", err)
+	}
+
+}
+
+func waitListening(addr string) {
+	for i := 0; i < 100; i++ {
+		if c, err := net.Dial("tcp", addr); err == nil {
+			c.Close()
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// TestDaemonPauseResume starts a session through the daemon API, then
+// pauses, inspects, and resumes it with the CLI.
+func TestDaemonPauseResume(t *testing.T) {
+	a, b := t.TempDir(), t.TempDir()
+	pairCLI(t, a, b)
+
+	d := cmd(a, "daemon")
+	if err := d.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { d.Process.Signal(os.Interrupt); d.Wait() }()
+	var c *daemon.Client
+	for i := 0; i < 100 && c == nil; i++ {
+		c, _ = daemon.Connect(context.Background(), a)
+		time.Sleep(50 * time.Millisecond)
+	}
+	if c == nil {
+		t.Fatal("daemon did not start")
+	}
+
+	// Recipient address that accepts but never answers: the session stays running.
+	silent, _ := net.Listen("tcp", "127.0.0.1:0")
+	addr := silent.Addr().String()
+	go func() {
+		for {
+			conn, err := silent.Accept()
+			if err != nil {
+				return
+			}
+			defer conn.Close()
+		}
+	}()
+	info, err := c.Send(context.Background(), engine.SendRequest{Text: "via daemon", To: []engine.Target{{Peer: "b", Addr: addr}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, _, code := runCLI(t, a, "status", "--json")
+	if code != 0 || !strings.Contains(out, info.ID) || !strings.Contains(out, `"running"`) {
+		t.Fatalf("status: %d %s", code, out)
+	}
+	if out, _, code := runCLI(t, a, "pause", info.ID, "--json"); code != 0 || jsonObj(t, out)["state"] != "paused" {
+		t.Fatalf("pause: %d %s", code, out)
+	}
+
+	// Now let the real receiver take that address, and resume via the CLI.
+	silent.Close()
+	dest := t.TempDir()
+	recv := cmd(b, "recv", "--listen", addr, "--dest", dest, "--json")
+	var rout bytes.Buffer
+	recv.Stdout = &rout
+	recv.Start()
+	waitListening(addr)
+	if out, errOut, code := runCLI(t, a, "resume", info.ID, "--json"); code != 0 || jsonObj(t, out)["state"] != "completed" {
+		t.Fatalf("resume: %d %s %s", code, out, errOut)
+	}
+	recv.Wait()
+	if txt, _ := jsonObj(t, rout.String())["text"].(map[string]any); txt["data"] != "via daemon" {
+		t.Fatalf("recv: %s", rout.String())
 	}
 }

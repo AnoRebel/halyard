@@ -1,0 +1,211 @@
+// Package daemon serves the engine over a local HTTP/JSON API, so the CLI,
+// the desktop app, and other local clients share one session store.
+//
+// The API listens on an owner-only unix socket (Unix) or loopback TCP
+// (Windows). Every request needs the token from <state>/daemon.token in an
+// "Authorization: Bearer <token>" header: loopback TCP is reachable by any
+// local process, so the address alone is not a credential.
+package daemon
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/version"
+)
+
+// Files in the state directory.
+const (
+	TokenFile = "daemon.token" // 0600, random per daemon start
+	InfoFile  = "daemon.json"  // where the running daemon listens
+)
+
+// Info tells clients where the daemon is.
+type Info struct {
+	Network string `json:"network"` // unix | tcp
+	Address string `json:"address"`
+	PID     int    `json:"pid"`
+}
+
+// DefaultEndpoint returns the default listen endpoint for stateDir:
+// "unix:<state>/daemon.sock" on Unix, "tcp:127.0.0.1:47476" on Windows.
+func DefaultEndpoint(stateDir string) string {
+	if runtime.GOOS == "windows" {
+		return "tcp:127.0.0.1:47476"
+	}
+	return "unix:" + filepath.Join(stateDir, "daemon.sock")
+}
+
+// ErrRemoteBind is returned for a non-loopback TCP address without opt-in.
+var ErrRemoteBind = errors.New("refusing to listen on a non-loopback address: the daemon API controls this device; pass --unsafe-allow-remote only behind your own authentication and TLS")
+
+// Listen opens endpoint ("unix:PATH" or "tcp:HOST:PORT").
+func Listen(endpoint string, allowRemote bool) (net.Listener, Info, error) {
+	network, addr, ok := strings.Cut(endpoint, ":")
+	if !ok || (network != "unix" && network != "tcp") {
+		return nil, Info{}, fmt.Errorf("endpoint %q: want unix:PATH or tcp:HOST:PORT", endpoint)
+	}
+	if network == "tcp" && !allowRemote {
+		host, _, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, Info{}, err
+		}
+		if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+			return nil, Info{}, ErrRemoteBind
+		}
+	}
+	if network == "unix" {
+		os.Remove(addr) // stale socket from a crashed daemon
+	}
+	ln, err := net.Listen(network, addr)
+	if err != nil {
+		return nil, Info{}, err
+	}
+	if network == "unix" {
+		if err := os.Chmod(addr, 0o600); err != nil {
+			ln.Close()
+			return nil, Info{}, err
+		}
+	}
+	return ln, Info{Network: network, Address: ln.Addr().String(), PID: os.Getpid()}, nil
+}
+
+// Serve runs the API on ln until ctx is done. It writes the token and info
+// files into the engine's state directory and removes them on return.
+func Serve(ctx context.Context, e *engine.Engine, ln net.Listener, info Info) error {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return err
+	}
+	token := hex.EncodeToString(b)
+	state := e.StateDir()
+	if err := os.WriteFile(filepath.Join(state, TokenFile), []byte(token+"\n"), 0o600); err != nil {
+		return err
+	}
+	ib, _ := json.Marshal(info)
+	if err := os.WriteFile(filepath.Join(state, InfoFile), ib, 0o600); err != nil {
+		return err
+	}
+	defer os.Remove(filepath.Join(state, InfoFile))
+	defer os.Remove(filepath.Join(state, TokenFile))
+
+	srv := &http.Server{Handler: Handler(e, token), ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		<-ctx.Done()
+		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		srv.Shutdown(sctx)
+	}()
+	if err := srv.Serve(ln); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+type apiError struct {
+	Error string `json:"error"`
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
+}
+
+// Routes lists every API route (method and pattern); the OpenAPI check in
+// CI compares the spec against it.
+var Routes = []string{
+	"GET /v1/version",
+	"GET /v1/sessions",
+	"POST /v1/sessions",
+	"GET /v1/sessions/{id}",
+	"POST /v1/sessions/{id}/pause",
+	"POST /v1/sessions/{id}/resume",
+}
+
+// Handler returns the API handler; every request needs token.
+func Handler(e *engine.Engine, token string) http.Handler {
+	mux := http.NewServeMux()
+	find := func(id string) (engine.SessionInfo, bool) {
+		for _, s := range e.Sessions() {
+			if s.ID == id {
+				return s, true
+			}
+		}
+		return engine.SessionInfo{}, false
+	}
+	h := map[string]http.HandlerFunc{
+		"GET /v1/version": func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, 200, map[string]string{"version": version.Version})
+		},
+		"GET /v1/sessions": func(w http.ResponseWriter, r *http.Request) {
+			s := e.Sessions()
+			if s == nil {
+				s = []engine.SessionInfo{}
+			}
+			writeJSON(w, 200, map[string]any{"sessions": s})
+		},
+		"POST /v1/sessions": func(w http.ResponseWriter, r *http.Request) {
+			var req engine.SendRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20+4096)).Decode(&req); err != nil {
+				writeJSON(w, 400, apiError{"invalid JSON body: " + err.Error()})
+				return
+			}
+			// The daemon outlives the request: sessions use its own context.
+			info, err := e.Send(context.WithoutCancel(r.Context()), req)
+			if err != nil {
+				writeJSON(w, 400, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 201, info)
+		},
+		"GET /v1/sessions/{id}": func(w http.ResponseWriter, r *http.Request) {
+			if s, ok := find(r.PathValue("id")); ok {
+				writeJSON(w, 200, s)
+				return
+			}
+			writeJSON(w, 404, apiError{"no such session"})
+		},
+		"POST /v1/sessions/{id}/pause": func(w http.ResponseWriter, r *http.Request) {
+			id := r.PathValue("id")
+			if err := e.Pause(id); err != nil {
+				writeJSON(w, 409, apiError{err.Error()})
+				return
+			}
+			s, _ := find(id)
+			writeJSON(w, 200, s)
+		},
+		"POST /v1/sessions/{id}/resume": func(w http.ResponseWriter, r *http.Request) {
+			info, err := e.Resume(context.WithoutCancel(r.Context()), r.PathValue("id"))
+			if err != nil {
+				writeJSON(w, 409, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 200, info)
+		},
+	}
+	for _, route := range Routes {
+		mux.HandleFunc(route, h[route])
+	}
+	want := []byte("Bearer " + token)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), want) != 1 {
+			writeJSON(w, 401, apiError{"missing or invalid API token (see " + TokenFile + " in the state directory)"})
+			return
+		}
+		mux.ServeHTTP(w, r)
+	})
+}

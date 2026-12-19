@@ -1,0 +1,145 @@
+package daemon
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/engine"
+)
+
+// ErrNotRunning means no daemon is running for the state directory.
+var ErrNotRunning = errors.New("no halyard daemon is running")
+
+// StatusError is an error response from the daemon.
+type StatusError struct {
+	Code    int
+	Message string
+}
+
+func (e *StatusError) Error() string { return e.Message }
+
+// Client talks to a running daemon.
+type Client struct {
+	http  *http.Client
+	token string
+}
+
+// Connect finds the daemon for stateDir and checks that it answers.
+func Connect(ctx context.Context, stateDir string) (*Client, error) {
+	ib, err := os.ReadFile(filepath.Join(stateDir, InfoFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, ErrNotRunning
+	}
+	if err != nil {
+		return nil, err
+	}
+	var info Info
+	if err := json.Unmarshal(ib, &info); err != nil {
+		return nil, err
+	}
+	tb, err := os.ReadFile(filepath.Join(stateDir, TokenFile))
+	if err != nil {
+		return nil, ErrNotRunning
+	}
+	c := &Client{token: strings.TrimSpace(string(tb)), http: &http.Client{
+		Timeout: 30 * time.Second,
+		Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, info.Network, info.Address)
+		}},
+	}}
+	if err := c.do(ctx, "GET", "/v1/version", nil, nil); err != nil {
+		if errors.As(err, new(*StatusError)) {
+			return nil, err // a daemon answered, but refused us
+		}
+		return nil, ErrNotRunning // stale info file from a daemon that died
+	}
+	return c, nil
+}
+
+func (c *Client) do(ctx context.Context, method, path string, body, out any) error {
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, "http://halyard"+path, rd)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		var e apiError
+		json.NewDecoder(resp.Body).Decode(&e)
+		if e.Error == "" {
+			e.Error = resp.Status
+		}
+		return &StatusError{Code: resp.StatusCode, Message: e.Error}
+	}
+	if out != nil {
+		return json.NewDecoder(resp.Body).Decode(out)
+	}
+	return nil
+}
+
+// Sessions lists sessions known to the daemon.
+func (c *Client) Sessions(ctx context.Context) ([]engine.SessionInfo, error) {
+	var r struct {
+		Sessions []engine.SessionInfo `json:"sessions"`
+	}
+	return r.Sessions, c.do(ctx, "GET", "/v1/sessions", nil, &r)
+}
+
+// Send starts a session in the daemon.
+func (c *Client) Send(ctx context.Context, req engine.SendRequest) (engine.SessionInfo, error) {
+	var i engine.SessionInfo
+	return i, c.do(ctx, "POST", "/v1/sessions", req, &i)
+}
+
+// Session returns one session.
+func (c *Client) Session(ctx context.Context, id string) (engine.SessionInfo, error) {
+	var i engine.SessionInfo
+	return i, c.do(ctx, "GET", "/v1/sessions/"+id, nil, &i)
+}
+
+// Pause pauses a running session.
+func (c *Client) Pause(ctx context.Context, id string) (engine.SessionInfo, error) {
+	var i engine.SessionInfo
+	return i, c.do(ctx, "POST", "/v1/sessions/"+id+"/pause", nil, &i)
+}
+
+// Resume resumes a paused session in the daemon.
+func (c *Client) Resume(ctx context.Context, id string) (engine.SessionInfo, error) {
+	var i engine.SessionInfo
+	return i, c.do(ctx, "POST", "/v1/sessions/"+id+"/resume", nil, &i)
+}
+
+// Wait polls until the session is no longer running.
+func (c *Client) Wait(ctx context.Context, id string) (engine.SessionInfo, error) {
+	for {
+		i, err := c.Session(ctx, id)
+		if err != nil || i.State != engine.StateRunning {
+			return i, err
+		}
+		select {
+		case <-ctx.Done():
+			return i, ctx.Err()
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+}
