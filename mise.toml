@@ -1,0 +1,5 @@
+# Development toolchain, pinned exactly so every contributor builds with the
+# same versions. Run "mise install" after cloning.
+[tools]
+go = "1.27.5"
+bun = "1.5.0"

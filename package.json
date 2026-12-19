@@ -1,0 +1,30 @@
+{
+  "name": "halyard",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.5.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "workspaces": {
+    "packages": [
+      "apps/*",
+      "packages/*"
+    ],
+    "catalog": {},
+    "catalogs": {}
+  },
+  "devDependencies": {
+    "lefthook": "^2.3.3"
+  },
+  "trustedDependencies": [
+    "lefthook"
+  ],
+  "scripts": {
+    "postinstall": "lefthook install",
+    "build:cli": "cd core && go build -o ../bin/halyard ./cmd/halyard",
+    "test:go": "cd core && go test -race ./...",
+    "vet:go": "cd core && go vet ./..."
+  }
+}

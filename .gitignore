@@ -1,8 +1,37 @@
+# Dependencies
 node_modules/
-.nuxt/
-.output/
-dist/
+
+# Build output
 bin/
+dist/
+.output/
+.nuxt/
+.nitro/
+.data/
 *.exe
+*.dll
+*.so
+*.dylib
+
+# Test and coverage
+coverage/
+*.out
+*.test
+test-results/
+playwright-report/
+
+# Environment and secrets
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+!**/testdata/**/*.key
+
+# Editor and OS
 .DS_Store
+.idea/
+*.swp
+
+# Local data
+tmp/

@@ -1,0 +1,24 @@
+# Git hooks, installed by "bun install" (postinstall). Cheap checks only;
+# slow ones belong in CI.
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: gofmt
+      glob: "*.go"
+      run: |
+        unformatted=$(gofmt -l {staged_files})
+        if [ -n "$unformatted" ]; then
+          echo "Not gofmt'd:"; echo "$unformatted"; exit 1
+        fi
+
+    - name: go vet
+      glob: "*.go"
+      run: cd core && go vet ./...
+
+pre-push:
+  parallel: true
+  jobs:
+    - name: go test
+      run: cd core && go test -race -timeout 300s ./...
+

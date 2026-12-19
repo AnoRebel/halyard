@@ -1,0 +1,26 @@
+# Halyard — agent and contributor notes
+
+Encrypted, resumable data transfer across LAN, overlays (Tailscale/NetBird) and the internet.
+
+- Branches: `dev` holds unfinished but working changes; `main` only gets complete work.
+
+## Layout
+
+- `core/` — Go module: transfer engine and the `halyard` CLI/daemon (`core/cmd/halyard`).
+- Later: `server/`, `apps/desktop`, `apps/web`, `apps/docs`, `packages/*`.
+
+## Commands
+
+- `mise install` — toolchain (Go, Bun) at the pinned versions.
+- `bun install` — JS workspace + git hooks (lefthook).
+- `bun run test:go` / `bun run vet:go` / `bun run build:cli`.
+
+## Rules
+
+- Check the latest stable version online before adding or updating a dependency.
+  JS: caret ranges in Bun catalogs. TypeScript stays on 6.x until vue-tsc supports TS 7.
+- `e2e` encryption is AES-256-GCM only. Only `e2e` sessions may use a relay.
+- Keep the core embeddable (no global state) and the wire protocol language-neutral
+  (mobile apps are planned).
+- Every change that alters behavior, CLI, APIs or protocol updates the docs (and tours for UI).
+- Private key material is never logged.

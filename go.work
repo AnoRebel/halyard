@@ -1,0 +1,6 @@
+go 1.27.5
+
+// Go modules in this repository. Later changes add ./server and
+// ./apps/desktop; the workspace lets them use ./core without replace
+// directives.
+use ./core
