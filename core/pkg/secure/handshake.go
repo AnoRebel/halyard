@@ -39,9 +39,25 @@ type hsMsg struct {
 	Error   string `json:"error,omitempty"`
 }
 
-func hsTranscript(role string, sid, pubI, ephI, pubR, ephR []byte) []byte {
+// ChannelBinder is implemented by connections whose transport has its own
+// TLS (QUIC): ChannelBinding returns a TLS exporter value both ends share.
+// The handshake signs it, so a machine in the middle that terminates the
+// TLS cannot pass the device handshake through (which would expose
+// transport-mode sessions, protected only by that TLS).
+type ChannelBinder interface {
+	ChannelBinding() ([]byte, error)
+}
+
+func channelBinding(rw io.ReadWriter) ([]byte, error) {
+	if b, ok := rw.(ChannelBinder); ok {
+		return b.ChannelBinding()
+	}
+	return nil, nil
+}
+
+func hsTranscript(role string, sid, pubI, ephI, pubR, ephR, cb []byte) []byte {
 	out := []byte("halyard/session/v1/" + role)
-	for _, p := range [][]byte{sid, pubI, ephI, pubR, ephR} {
+	for _, p := range [][]byte{sid, pubI, ephI, pubR, ephR, cb} {
 		out = append(out, byte(len(p)>>8), byte(len(p)))
 		out = append(out, p...)
 	}
@@ -58,6 +74,10 @@ func derive(shared, sid, transcript []byte) ([]byte, error) {
 // (from pairing or a ticket); otherwise any key is accepted and returned.
 func Initiate(rw io.ReadWriter, self identity.Identity, sid []byte, expect ed25519.PublicKey) (Peer, error) {
 	enc, dec := hsCodec{rw}, hsCodec{rw}
+	cb, err := channelBinding(rw)
+	if err != nil {
+		return Peer{}, err
+	}
 	eph, err := ecdh.X25519().GenerateKey(rand.Reader)
 	if err != nil {
 		return Peer{}, err
@@ -77,7 +97,7 @@ func Initiate(rw io.ReadWriter, self identity.Identity, sid []byte, expect ed255
 	if len(m.Pub) != ed25519.PublicKeySize || (expect != nil && !expect.Equal(ed25519.PublicKey(m.Pub))) {
 		return fail(ErrAuth)
 	}
-	tR := hsTranscript("R", sid, pubI, ephI, m.Pub, m.Eph)
+	tR := hsTranscript("R", sid, pubI, ephI, m.Pub, m.Eph, cb)
 	if !ed25519.Verify(m.Pub, tR, m.Sig) {
 		return fail(ErrAuth)
 	}
@@ -89,7 +109,7 @@ func Initiate(rw io.ReadWriter, self identity.Identity, sid []byte, expect ed255
 	if err != nil {
 		return fail(ErrAuth)
 	}
-	tI := hsTranscript("I", sid, pubI, ephI, m.Pub, m.Eph)
+	tI := hsTranscript("I", sid, pubI, ephI, m.Pub, m.Eph, cb)
 	if err := enc.Encode(hsMsg{V: hsVersion, Sig: self.Sign(tI)}); err != nil {
 		return Peer{}, err
 	}
@@ -105,6 +125,10 @@ func Initiate(rw io.ReadWriter, self identity.Identity, sid []byte, expect ed255
 // nil accepts any key.
 func Respond(rw io.ReadWriter, self identity.Identity, allow func(sid []byte, key ed25519.PublicKey) bool) (sid []byte, p Peer, err error) {
 	enc, dec := hsCodec{rw}, hsCodec{rw}
+	cb, err := channelBinding(rw)
+	if err != nil {
+		return nil, Peer{}, err
+	}
 	var m hsMsg
 	if err := readHS(dec, &m); err != nil {
 		return nil, Peer{}, err
@@ -132,7 +156,7 @@ func Respond(rw io.ReadWriter, self identity.Identity, allow func(sid []byte, ke
 		return fail(ErrAuth)
 	}
 	pubR, ephR := []byte(self.Public()), eph.PublicKey().Bytes()
-	tR := hsTranscript("R", m.Session, m.Pub, m.Eph, pubR, ephR)
+	tR := hsTranscript("R", m.Session, m.Pub, m.Eph, pubR, ephR, cb)
 	if err := enc.Encode(hsMsg{V: hsVersion, Pub: pubR, Eph: ephR, Sig: self.Sign(tR)}); err != nil {
 		return nil, Peer{}, err
 	}
@@ -140,7 +164,7 @@ func Respond(rw io.ReadWriter, self identity.Identity, allow func(sid []byte, ke
 	if err := readHS(dec, &m2); err != nil {
 		return nil, Peer{}, err
 	}
-	tI := hsTranscript("I", m.Session, m.Pub, m.Eph, pubR, ephR)
+	tI := hsTranscript("I", m.Session, m.Pub, m.Eph, pubR, ephR, cb)
 	if !ed25519.Verify(m.Pub, tI, m2.Sig) {
 		return fail(ErrAuth)
 	}

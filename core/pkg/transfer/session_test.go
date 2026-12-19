@@ -150,7 +150,7 @@ func (f *fixture) run(t *testing.T, r *Receiver, who identity.Identity, cut int6
 	sc, sp, rc, rp := connect(t, f.sender, who, f.m.SessionID, cut)
 	var serr error
 	var wg sync.WaitGroup
-	wg.Go(func() { serr = f.s.Serve(context.Background(), sc, sp); sc.Close() })
+	wg.Go(func() { serr = f.s.Serve(context.Background(), Link{Conn: sc, Peer: sp}); sc.Close() })
 	res, rerr := r.Receive(context.Background(), rc, rp)
 	rc.Close()
 	wg.Wait()
@@ -323,7 +323,7 @@ func TestSplitPartsAndSeeding(t *testing.T) {
 	rc := receiver(t, cState, cDest)
 	rc.Part = 0
 	sc, sp, rcConn, rp := connect(t, b, c, f.m.SessionID, 0)
-	go func() { seeder.Serve(context.Background(), sc, sp); sc.Close() }()
+	go func() { seeder.Serve(context.Background(), Link{Conn: sc, Peer: sp}); sc.Close() }()
 	if _, err := rc.Receive(context.Background(), rcConn, rp); err != nil {
 		t.Fatal("seeding:", err)
 	}
@@ -350,7 +350,7 @@ func TestSeedingRequiresOptIn(t *testing.T) {
 	// Recipient B tries to serve C without seeding enabled.
 	seeder := &Sender{Manifest: f.m, Encoded: f.s.Encoded, Sig: f.s.Sig, Sources: f.s.Sources, Codec: codec(t)}
 	sc, sp, rc, rp := connect(t, f.recipients[0], f.recipients[1], f.m.SessionID, 0)
-	go func() { seeder.Serve(context.Background(), sc, sp); sc.Close() }()
+	go func() { seeder.Serve(context.Background(), Link{Conn: sc, Peer: sp}); sc.Close() }()
 	if _, err := receiver(t, t.TempDir(), t.TempDir()).Receive(context.Background(), rc, rp); !errors.Is(err, ErrBadOffer) {
 		t.Fatalf("seeding accepted without opt-in: %v", err)
 	}

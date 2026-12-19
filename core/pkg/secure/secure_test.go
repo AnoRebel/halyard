@@ -186,3 +186,38 @@ func TestModes(t *testing.T) {
 		t.Fatal("mismatch accepted")
 	}
 }
+
+type bound struct {
+	net.Conn
+	cb []byte
+}
+
+func (b bound) ChannelBinding() ([]byte, error) { return b.cb, nil }
+
+// Each end sees its own TLS session when a machine in the middle terminates
+// TLS; differing channel bindings must fail the handshake.
+func TestHandshakeChannelBinding(t *testing.T) {
+	a, b := newID(t), newID(t)
+	for _, tc := range []struct {
+		name       string
+		cbA, cbB   []byte
+		wantFailed bool
+	}{
+		{"same binding", []byte("tls-exporter-1"), []byte("tls-exporter-1"), false},
+		{"different binding (middle)", []byte("tls-exporter-1"), []byte("tls-exporter-2"), true},
+	} {
+		ca, cb := net.Pipe()
+		ch := make(chan error, 1)
+		go func() {
+			_, _, err := Respond(bound{cb, tc.cbB}, b, nil)
+			cb.Close()
+			ch <- err
+		}()
+		_, err := Initiate(bound{ca, tc.cbA}, a, []byte("s"), b.Public())
+		ca.Close()
+		rerr := <-ch
+		if failed := err != nil || rerr != nil; failed != tc.wantFailed {
+			t.Errorf("%s: initiator %v, responder %v", tc.name, err, rerr)
+		}
+	}
+}

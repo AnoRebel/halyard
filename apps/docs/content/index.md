@@ -16,7 +16,7 @@ and **verify every byte** before a file appears at its destination.
   [developer guide](/developer-guide/embedding).
 
 ::note
-This release connects devices over the **loopback transport** only (both
-processes on one machine), for trying Halyard out and for tests. Network
-transports (LAN, Tailscale, NetBird, internet) arrive in the next release.
+Devices connect over loopback (one machine) or directly over your local
+network with an address you give (`lan:HOST:PORT`). Automatic discovery,
+Tailscale, NetBird, and internet paths are in progress.
 ::

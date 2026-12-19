@@ -21,4 +21,6 @@ go under "Action required", which comes first in a version.
 - (cli) `halyard send`, `recv`, `resume`, `status`, `pause`, `pair`, `version`, and `daemon`, with `--json` output and shell completions.
 - (cli) Local daemon API on an owner-only socket with token authentication.
 - Documentation site with a user guide, a developer guide (embedding, wire protocol, crypto scheme with test vectors), a CLI reference, and an interactive daemon API reference; it works offline.
+- (core) LAN transport: direct QUIC between machines (`lan:HOST:PORT` addresses for `recv --listen`, `send --peer NAME@ADDRESS`, and `pair --addr`); the session handshake is bound to the QUIC TLS session.
+- (core) LAN discovery over mDNS (`_halyard._udp`), not yet used by the CLI.
 - (cli) `halyard help pairing|encryption|paths`, a man page, and bash/zsh/fish/PowerShell completions (`halyard completion <shell>`).

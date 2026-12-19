@@ -6,14 +6,18 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/chunk"
 	"github.com/AnoRebel/halyard/core/pkg/chunkcodec"
 	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/identity"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
+	"github.com/AnoRebel/halyard/core/pkg/secure"
 	"github.com/AnoRebel/halyard/core/pkg/transport"
 )
 
@@ -24,8 +28,9 @@ type Config struct {
 	// FileKeyStore keeps the device key in a 0600 file instead of the OS
 	// keychain.
 	FileKeyStore bool
-	// Transport connects peers; defaults to transport.Loopback.
-	Transport transport.Transport
+	// Transports connect peers, in preference order. Default: loopback
+	// (addresses without a prefix) and LAN QUIC ("lan:host:port").
+	Transports *transport.Registry
 	// Chunking overrides chunk.Default (tests use small chunks).
 	Chunking chunk.Params
 }
@@ -37,7 +42,7 @@ type Engine struct {
 	warning  string
 	peers    *peers.Store
 	codec    *chunkcodec.Codec
-	tr       transport.Transport
+	reg      *transport.Registry
 	events   events.Bus
 	stopSub  func()
 	mu       sync.Mutex
@@ -68,12 +73,12 @@ func New(cfg Config) (*Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	tr := cfg.Transport
-	if tr == nil {
-		tr = transport.Loopback{}
+	reg := cfg.Transports
+	if reg == nil {
+		reg = DefaultTransports()
 	}
 	e := &Engine{cfg: cfg, id: l.Identity, warning: l.Warning, peers: peers.Open(cfg.StateDir),
-		codec: codec, tr: tr, sessions: map[string]*session{}}
+		codec: codec, reg: reg, sessions: map[string]*session{}}
 	ch, stop := e.events.Subscribe(4096)
 	e.stopSub = stop
 	go e.track(ch)
@@ -107,8 +112,60 @@ func (e *Engine) IdentityWarning() string { return e.warning }
 // Peers is the paired-device store.
 func (e *Engine) Peers() *peers.Store { return e.peers }
 
-// Transport returns the transport in use.
-func (e *Engine) Transport() transport.Transport { return e.tr }
+// DialTimeout bounds each dial attempt of the default transports.
+const DialTimeout = 10 * time.Second
+
+// DefaultTransports returns loopback and LAN QUIC.
+func DefaultTransports() *transport.Registry {
+	r := &transport.Registry{}
+	r.Add(transport.Loopback{}, DialTimeout)
+	r.Add(transport.NewQUIC("lan"), DialTimeout)
+	return r
+}
+
+// Transports returns the transport registry.
+func (e *Engine) Transports() *transport.Registry { return e.reg }
+
+// Endpoint parses "transport:addr"; an address without a known transport
+// prefix belongs to the first registered transport (loopback by default).
+func (e *Engine) Endpoint(s string) transport.Endpoint {
+	def := ""
+	if ts := e.reg.Transports(); len(ts) > 0 {
+		def = ts[0].Name()
+	}
+	return transport.ParseEndpoint(s, def, e.reg.Has)
+}
+
+// Listener is a net.Listener that knows its transport.
+type Listener struct {
+	net.Listener
+	Transport transport.Transport
+}
+
+// Listen listens on addr ("transport:addr", see Endpoint).
+func (e *Engine) Listen(ctx context.Context, addr string) (*Listener, error) {
+	ep := e.Endpoint(addr)
+	tr, ok := e.reg.Get(ep.Transport)
+	if !ok {
+		return nil, fmt.Errorf("unknown transport %q", ep.Transport)
+	}
+	ln, err := tr.Listen(ctx, ep.Addr)
+	if err != nil {
+		return nil, err
+	}
+	return &Listener{ln, tr}, nil
+}
+
+// dial connects to addr, refusing transports the mode may not use (relays
+// for non-e2e sessions).
+func (e *Engine) dial(ctx context.Context, addr string, mode secure.Mode) (net.Conn, transport.Transport, error) {
+	conn, tr, attempts, err := e.reg.Dial(ctx, []transport.Endpoint{e.Endpoint(addr)},
+		func(t transport.Transport) error { return mode.CheckPath(t.Relay()) })
+	if err != nil && len(attempts) > 0 && attempts[len(attempts)-1].Error != "" {
+		return nil, nil, fmt.Errorf("%s", attempts[len(attempts)-1].Error)
+	}
+	return conn, tr, err
+}
 
 // Events subscribes to session events. Call stop when done.
 func (e *Engine) Events(buffer int) (<-chan events.Event, func()) { return e.events.Subscribe(buffer) }

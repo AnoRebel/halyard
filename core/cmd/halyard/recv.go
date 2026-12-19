@@ -18,7 +18,7 @@ type recvFlags struct {
 }
 
 func (f *recvFlags) register(c *cobra.Command) {
-	c.Flags().StringVar(&f.listen, "listen", engine.DefaultAddr, "address to listen on (loopback only in this release)")
+	c.Flags().StringVar(&f.listen, "listen", engine.DefaultAddr, "address to listen on: HOST:PORT (loopback TCP) or lan:HOST:PORT (QUIC on the network, e.g. lan:0.0.0.0:47474)")
 	c.Flags().StringVarP(&f.dest, "dest", "d", ".", "directory to save received files in")
 	c.Flags().StringVar(&f.conflict, "on-conflict", "rename", "when a file exists: rename, overwrite, or skip")
 	c.Flags().BoolVar(&f.allowNone, "allow-unencrypted", false, "accept sessions sent with --encrypt=none")
@@ -49,7 +49,7 @@ func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
 		return err
 	}
 	defer e.Close()
-	ln, err := e.Transport().Listen(cmd.Context(), f.listen)
+	ln, err := e.Listen(cmd.Context(), f.listen)
 	if err != nil {
 		return fmt.Errorf("cannot listen on %s: %w", f.listen, err)
 	}
@@ -87,7 +87,8 @@ the next time the sender connects; partial data stays in --dest/.halyard-part
 and finished files appear only after every byte is verified.`,
 		Example: `  halyard recv
   halyard recv --dest ~/Downloads
-  halyard recv --keep --on-conflict skip`,
+  halyard recv --keep --on-conflict skip
+  halyard recv --listen lan:0.0.0.0:47474   # accept from other machines (QUIC)`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return receive(a, cmd, &f, "") },
 	}

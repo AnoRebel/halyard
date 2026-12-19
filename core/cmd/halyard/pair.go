@@ -39,7 +39,7 @@ A code works once: a wrong guess uses it up, and it expires after --ttl.`,
 			if len(args) == 1 {
 				p, err = e.PairJoin(cmd.Context(), addr, args[0], name)
 			} else {
-				ln, lerr := e.Transport().Listen(cmd.Context(), addr)
+				ln, lerr := e.Listen(cmd.Context(), addr)
 				if lerr != nil {
 					return fmt.Errorf("cannot listen on %s: %w", addr, lerr)
 				}

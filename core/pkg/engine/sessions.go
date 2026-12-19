@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -17,6 +19,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/peers"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
 	"github.com/AnoRebel/halyard/core/pkg/transfer"
+	"github.com/AnoRebel/halyard/core/pkg/transport"
 	"github.com/AnoRebel/halyard/core/pkg/wire"
 )
 
@@ -155,9 +158,6 @@ func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error)
 	if err != nil {
 		return SessionInfo{}, err
 	}
-	if err := mode.CheckPath(e.tr.Relay()); err != nil {
-		return SessionInfo{}, err
-	}
 	if len(req.To) == 0 {
 		return SessionInfo{}, errors.New("no recipients")
 	}
@@ -222,8 +222,8 @@ func (e *Engine) saveTargets(sid string, t map[string]targetState) error {
 
 func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[string]targetState) (SessionInfo, error) {
 	m := s.Manifest
-	s.Codec, s.Events, s.Path, s.Relay = e.codec, &e.events, e.tr.Name(), e.tr.Relay()
-	info := SessionInfo{ID: m.SessionID, Direction: "send", State: StateRunning, Mode: m.Mode, TotalBytes: m.TotalSize, Path: e.tr.Name()}
+	s.Codec, s.Events = e.codec, &e.events
+	info := SessionInfo{ID: m.SessionID, Direction: "send", State: StateRunning, Mode: m.Mode, TotalBytes: m.TotalSize}
 	for _, r := range m.Recipients {
 		st := StateRunning
 		if targets[r.ID].Done {
@@ -246,7 +246,7 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 			if t.Done {
 				continue
 			}
-			conn, err := e.tr.Dial(rctx, t.Addr)
+			conn, tr, err := e.dial(rctx, t.Addr, secure.Mode(m.Mode))
 			if err != nil {
 				results[r.ID] = fmt.Errorf("cannot reach %s at %s: %w", r.ID, t.Addr, err)
 				continue
@@ -261,8 +261,11 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 				results[r.ID] = err
 				continue
 			}
-			links = append(links, transfer.Link{Conn: wire.New(conn), Peer: peer})
+			links = append(links, transfer.Link{Conn: wire.New(conn), Peer: peer, Path: tr.Name(), Relay: tr.Relay()})
 		}
+		e.mu.Lock()
+		sess.info.Path = linkPaths(links)
+		e.mu.Unlock()
 		for id, err := range s.SendAll(rctx, links) {
 			results[id] = err
 		}
@@ -443,6 +446,10 @@ type ReceiveOptions struct {
 // Receive accepts sessions from paired peers on ln until ctx is done.
 // It closes ln when it returns.
 func (e *Engine) Receive(ctx context.Context, ln net.Listener, o ReceiveOptions) error {
+	tr := e.reg.Transports()[0]
+	if l, ok := ln.(*Listener); ok {
+		tr = l.Transport
+	}
 	stop := context.AfterFunc(ctx, func() { ln.Close() })
 	defer stop()
 	defer ln.Close()
@@ -454,7 +461,7 @@ func (e *Engine) Receive(ctx context.Context, ln net.Listener, o ReceiveOptions)
 			}
 			return err
 		}
-		go e.receiveOne(ctx, conn, o)
+		go e.receiveOne(ctx, conn, tr, o)
 	}
 }
 
@@ -485,7 +492,7 @@ func (e *Engine) ReceiveOnce(ctx context.Context, ln net.Listener, o ReceiveOpti
 	return got, nil
 }
 
-func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, o ReceiveOptions) {
+func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Transport, o ReceiveOptions) {
 	defer conn.Close()
 	var from peers.Peer
 	conn.SetDeadline(time.Now().Add(handshakeTimeout))
@@ -503,14 +510,14 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, o ReceiveOptions
 	stop := context.AfterFunc(ctx, cancel)
 	defer stop()
 	defer context.AfterFunc(rctx, func() { conn.Close() })()
-	info := SessionInfo{ID: string(sid), Direction: "receive", State: StateRunning, Path: e.tr.Name(),
+	info := SessionInfo{ID: string(sid), Direction: "receive", State: StateRunning, Path: tr.Name(),
 		Peers: []PeerState{{ID: peer.ID, Name: from.Name, State: StateRunning}}}
 	sess, err := e.register(info, cancel)
 	if err != nil {
 		return
 	}
 	r := &transfer.Receiver{State: e.cfg.StateDir, Dest: o.Dest, Codec: e.codec, Events: &e.events,
-		Collision: o.Collision, Zstd: true, Part: -1, Path: e.tr.Name(), Relay: e.tr.Relay(),
+		Collision: o.Collision, Zstd: true, Part: -1, Path: tr.Name(), Relay: tr.Relay(),
 		Accept: func(m *manifest.Manifest) bool {
 			if m.SessionID != string(sid) {
 				return false
@@ -544,4 +551,15 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, o ReceiveOptions
 	if o.OnDone != nil {
 		o.OnDone(sess.snapshot(e))
 	}
+}
+
+// linkPaths lists the distinct transports of links ("lan", "lan+relay").
+func linkPaths(links []transfer.Link) string {
+	var names []string
+	for _, l := range links {
+		if !slices.Contains(names, l.Path) {
+			names = append(names, l.Path)
+		}
+	}
+	return strings.Join(names, "+")
 }

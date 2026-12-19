@@ -1,0 +1,189 @@
+package transport
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"fmt"
+	"io"
+	"math/big"
+	"net"
+	"sync"
+	"time"
+
+	"github.com/quic-go/quic-go"
+)
+
+// ALPN is the QUIC application protocol of Halyard sessions.
+const ALPN = "halyard/1"
+
+// streamHeader is the first byte the dialer writes on its stream: QUIC only
+// tells the listener about a stream once data arrives, and the byte doubles
+// as a version check.
+const streamHeader = 1
+
+// closeGrace is how long a closed Conn keeps its QUIC connection, so data
+// already written (and the FIN) is delivered and acknowledged. Closing a QUIC
+// connection at once would drop it, unlike TCP.
+const closeGrace = 3 * time.Second
+
+// QUIC is a direct QUIC transport: one QUIC connection and one stream per
+// Conn. TLS certificates are self-signed and not verified; devices are
+// authenticated by the session handshake, which signs the TLS channel
+// binding (see secure.ChannelBinder). Name labels the path ("lan", and
+// overlay transports reuse it with their own name).
+type QUIC struct {
+	name string
+}
+
+// NewQUIC returns a QUIC transport named name.
+func NewQUIC(name string) *QUIC { return &QUIC{name: name} }
+
+func (q *QUIC) Name() string { return q.name }
+func (q *QUIC) Relay() bool  { return false }
+
+func quicConfig() *quic.Config {
+	return &quic.Config{KeepAlivePeriod: 10 * time.Second, MaxIdleTimeout: 30 * time.Second}
+}
+
+func selfSigned() (tls.Certificate, error) {
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	tmpl := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(365 * 24 * time.Hour)}
+	der, err := x509.CreateCertificate(rand.Reader, tmpl, tmpl, pub, priv)
+	if err != nil {
+		return tls.Certificate{}, err
+	}
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: priv}, nil
+}
+
+// Listen listens on the UDP address addr ("" means all interfaces, any port).
+func (q *QUIC) Listen(ctx context.Context, addr string) (net.Listener, error) {
+	if addr == "" {
+		addr = ":0"
+	}
+	cert, err := selfSigned()
+	if err != nil {
+		return nil, err
+	}
+	tlsConf := &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{ALPN}, MinVersion: tls.VersionTLS13}
+	ln, err := quic.ListenAddr(addr, tlsConf, quicConfig())
+	if err != nil {
+		return nil, fmt.Errorf("%s transport: %w", q.name, err)
+	}
+	l := &quicListener{ln: ln, conns: make(chan net.Conn), done: make(chan struct{})}
+	go l.run()
+	return l, nil
+}
+
+// Dial connects to the UDP address addr.
+func (q *QUIC) Dial(ctx context.Context, addr string) (net.Conn, error) {
+	tlsConf := &tls.Config{InsecureSkipVerify: true, NextProtos: []string{ALPN}, MinVersion: tls.VersionTLS13}
+	conn, err := quic.DialAddr(ctx, addr, tlsConf, quicConfig())
+	if err != nil {
+		return nil, err
+	}
+	s, err := conn.OpenStreamSync(ctx)
+	if err == nil {
+		_, err = s.Write([]byte{streamHeader})
+	}
+	if err != nil {
+		conn.CloseWithError(0, "")
+		return nil, err
+	}
+	return newStreamConn(conn, s), nil
+}
+
+type quicListener struct {
+	ln    *quic.Listener
+	conns chan net.Conn
+	done  chan struct{}
+	once  sync.Once
+}
+
+func (l *quicListener) run() {
+	for {
+		c, err := l.ln.Accept(context.Background())
+		if err != nil {
+			l.Close()
+			return
+		}
+		// A peer that never opens its stream must not hold up others.
+		go func() {
+			ctx, cancel := context.WithTimeout(c.Context(), 30*time.Second)
+			defer cancel()
+			s, err := c.AcceptStream(ctx)
+			if err != nil {
+				c.CloseWithError(1, "no stream")
+				return
+			}
+			var h [1]byte
+			if _, err := io.ReadFull(s, h[:]); err != nil || h[0] != streamHeader {
+				c.CloseWithError(1, "unsupported stream header")
+				return
+			}
+			select {
+			case l.conns <- newStreamConn(c, s):
+			case <-l.done:
+				c.CloseWithError(0, "")
+			}
+		}()
+	}
+}
+
+func (l *quicListener) Accept() (net.Conn, error) {
+	select {
+	case c := <-l.conns:
+		return c, nil
+	case <-l.done:
+		return nil, net.ErrClosed
+	}
+}
+
+func (l *quicListener) Close() error {
+	l.once.Do(func() { close(l.done); l.ln.Close() })
+	return nil
+}
+
+func (l *quicListener) Addr() net.Addr { return l.ln.Addr() }
+
+type streamConn struct {
+	*quic.Stream
+	conn *quic.Conn
+	once sync.Once
+}
+
+func newStreamConn(c *quic.Conn, s *quic.Stream) *streamConn { return &streamConn{Stream: s, conn: c} }
+
+func (c *streamConn) LocalAddr() net.Addr  { return c.conn.LocalAddr() }
+func (c *streamConn) RemoteAddr() net.Addr { return c.conn.RemoteAddr() }
+
+// ChannelBinding implements secure.ChannelBinder with a TLS exporter value.
+func (c *streamConn) ChannelBinding() ([]byte, error) {
+	st := c.conn.ConnectionState().TLS
+	return st.ExportKeyingMaterial("EXPORTER-halyard-channel-binding", nil, 32)
+}
+
+// Close stops reading (unblocking a pending Read), finishes the write side
+// so queued data is still delivered, and closes the QUIC connection when the
+// peer closes it or after closeGrace.
+func (c *streamConn) Close() error {
+	c.once.Do(func() {
+		c.Stream.CancelRead(0)
+		c.Stream.Close()
+		go func() {
+			select {
+			case <-c.conn.Context().Done():
+			case <-time.After(closeGrace):
+			}
+			c.conn.CloseWithError(0, "")
+		}()
+	})
+	return nil
+}
+
+var _ net.Conn = (*streamConn)(nil)

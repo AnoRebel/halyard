@@ -77,9 +77,6 @@ type Sender struct {
 	// Seed, when set, makes this a seeding recipient: chunks come from its
 	// journal.
 	Seed *journal.Journal
-	Path string // transport path label for events
-	// Relay is true when the connection runs through a relay (e2e only).
-	Relay bool
 
 	once    sync.Once
 	offsets []int64
@@ -125,12 +122,12 @@ func (s *Sender) readChunk(i int) ([]byte, error) {
 }
 
 // Serve runs the session with one connected, authenticated recipient.
-func (s *Sender) Serve(ctx context.Context, c *wire.Conn, peer secure.Peer) error {
-	m := s.Manifest
+func (s *Sender) Serve(ctx context.Context, l Link) error {
+	m, c, peer := s.Manifest, l.Conn, l.Peer
 	if !isRecipient(m, peer.Key) {
 		return fmt.Errorf("transfer: peer %s is not a recipient", peer.ID)
 	}
-	if err := secure.Mode(m.Mode).CheckPath(s.Relay); err != nil {
+	if err := secure.Mode(m.Mode).CheckPath(l.Relay); err != nil {
 		return err
 	}
 	off := offerMsg{Manifest: s.Encoded, Sig: s.Sig, Zstd: m.Compression}
@@ -141,7 +138,7 @@ func (s *Sender) Serve(ctx context.Context, c *wire.Conn, peer secure.Peer) erro
 		}
 		off.Key = w
 	}
-	ev := events.Event{Session: m.SessionID, Direction: "send", Peer: peer.ID, Path: s.Path,
+	ev := events.Event{Session: m.SessionID, Direction: "send", Peer: peer.ID, Path: l.Path,
 		TotalBytes: m.TotalSize, Recipients: len(m.Recipients)}
 	emit := func(kind string, err error) {
 		e := ev

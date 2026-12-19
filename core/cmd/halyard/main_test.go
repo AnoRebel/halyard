@@ -110,43 +110,44 @@ func TestExitCodesAndJSONErrors(t *testing.T) {
 
 // TestTwoProcessTransfer pairs two state dirs and sends a file between two
 // halyard processes over the loopback transport.
+// TestTwoProcessTransfer pairs two state dirs and sends a file between two
+// processes, over loopback TCP and over the LAN QUIC transport.
 func TestTwoProcessTransfer(t *testing.T) {
-	a, b := t.TempDir(), t.TempDir()
-	recvAddr := freeAddr(t)
+	for _, tc := range []struct{ name, prefix string }{{"loopback", ""}, {"lan", "lan:"}} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, b := t.TempDir(), t.TempDir()
+			recvAddr := tc.prefix + freeAddr(t)
+			pairCLI(t, a, b)
 
-	pairCLI(t, a, b)
+			// B receives once; A sends.
+			dest := t.TempDir()
+			recv := cmd(b, "recv", "--listen", recvAddr, "--dest", dest)
+			stderr, _ := recv.StderrPipe()
+			var rout bytes.Buffer
+			recv.Stdout = &rout
+			if err := recv.Start(); err != nil {
+				t.Fatal(err)
+			}
+			sc := bufio.NewScanner(stderr)
+			for sc.Scan() && !strings.Contains(sc.Text(), "Waiting for transfers") {
+			}
+			go io.Copy(io.Discard, stderr)
 
-	// B receives once; A sends.
-	dest := t.TempDir()
-	recv := cmd(b, "recv", "--listen", recvAddr, "--dest", dest, "--json")
-	var rout bytes.Buffer
-	recv.Stdout = &rout
-	if err := recv.Start(); err != nil {
-		t.Fatal(err)
-	}
-	for i := 0; i < 50; i++ { // wait until it listens
-		if c, err := net.Dial("tcp", recvAddr); err == nil {
-			c.Close()
-			break
-		}
-		time.Sleep(50 * time.Millisecond)
-	}
-	src := filepath.Join(t.TempDir(), "hello.txt")
-	data := []byte(strings.Repeat("halyard over loopback\n", 10_000))
-	os.WriteFile(src, data, 0o644)
-	out, errOut, c := runCLI(t, a, "send", "--peer", "b@"+recvAddr, src, "--json")
-	if c != 0 || jsonObj(t, out)["state"] != "completed" {
-		t.Fatalf("send: %d %s %s", c, out, errOut)
-	}
-	if err := recv.Wait(); err != nil {
-		t.Fatalf("recv: %v %s", err, rout.String())
-	}
-	if jsonObj(t, rout.String())["state"] != "completed" {
-		t.Fatalf("recv output: %s", rout.String())
-	}
-	got, _ := os.ReadFile(filepath.Join(dest, "hello.txt"))
-	if !bytes.Equal(got, data) {
-		t.Fatal("received file differs")
+			src := filepath.Join(t.TempDir(), "hello.txt")
+			data := []byte(strings.Repeat("halyard over "+tc.name+"\n", 10_000))
+			os.WriteFile(src, data, 0o644)
+			out, errOut, c := runCLI(t, a, "send", "--peer", "b@"+recvAddr, src, "--json")
+			if c != 0 || jsonObj(t, out)["state"] != "completed" || jsonObj(t, out)["path"] != tc.name {
+				t.Fatalf("send: %d %s %s", c, out, errOut)
+			}
+			if err := recv.Wait(); err != nil {
+				t.Fatalf("recv: %v %s", err, rout.String())
+			}
+			got, _ := os.ReadFile(filepath.Join(dest, "hello.txt"))
+			if !bytes.Equal(got, data) {
+				t.Fatal("received file differs")
+			}
+		})
 	}
 }
 

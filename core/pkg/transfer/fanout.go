@@ -12,6 +12,9 @@ import (
 type Link struct {
 	Conn *wire.Conn
 	Peer secure.Peer
+	Path string // transport path label for events
+	// Relay is true when the connection runs through a relay (e2e only).
+	Relay bool
 }
 
 // SendAll serves every recipient concurrently. Recipients progress and fail
@@ -23,7 +26,7 @@ func (s *Sender) SendAll(ctx context.Context, links []Link) map[string]error {
 	out := make(map[string]error, len(links))
 	for _, l := range links {
 		wg.Go(func() {
-			err := s.Serve(ctx, l.Conn, l.Peer)
+			err := s.Serve(ctx, l)
 			mu.Lock()
 			out[l.Peer.ID] = err
 			mu.Unlock()

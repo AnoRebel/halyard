@@ -71,7 +71,7 @@ func TestPairSendReceive(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	ln, _ := b.Transport().Listen(ctx, "")
+	ln, _ := b.Listen(ctx, "")
 	dest := t.TempDir()
 	got := make(chan SessionInfo, 1)
 	go func() {
@@ -108,7 +108,7 @@ func TestUnreachableThenResume(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	// Reserve an address with nobody listening.
-	ln, _ := b.Transport().Listen(ctx, "")
+	ln, _ := b.Listen(ctx, "")
 	addr := ln.Addr().String()
 	ln.Close()
 	info, err := a.Send(ctx, SendRequest{Text: "hi", To: []Target{{Peer: "b", Addr: addr}}})
@@ -129,7 +129,7 @@ func TestUnreachableThenResume(t *testing.T) {
 	if s := a2.Sessions(); len(s) != 1 || s[0].State != StatePaused || s[0].ID != info.ID {
 		t.Fatalf("after restart: %+v", s)
 	}
-	ln, err = b.Transport().Listen(ctx, addr)
+	ln, err = b.Listen(ctx, addr)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,7 +158,7 @@ func TestUnpairedAndUnencryptedRefused(t *testing.T) {
 	stranger.Peers().Put(pb)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	ln, _ := b.Transport().Listen(ctx, "")
+	ln, _ := b.Listen(ctx, "")
 	go b.Receive(ctx, ln, ReceiveOptions{Dest: t.TempDir()})
 	addr := ln.Addr().String()
 

@@ -7,6 +7,7 @@ import (
 
 	"github.com/AnoRebel/halyard/core/pkg/pairing"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
+	"github.com/AnoRebel/halyard/core/pkg/secure"
 )
 
 // PairOffer creates a one-time short code to show the user.
@@ -35,7 +36,7 @@ func (e *Engine) PairAccept(ctx context.Context, ln net.Listener, o *pairing.Off
 // PairJoin connects to addr and pairs using the code shown on the other
 // device.
 func (e *Engine) PairJoin(ctx context.Context, addr, code, name string) (peers.Peer, error) {
-	conn, err := e.tr.Dial(ctx, addr)
+	conn, _, err := e.dial(ctx, addr, secure.ModeE2E)
 	if err != nil {
 		return peers.Peer{}, err
 	}

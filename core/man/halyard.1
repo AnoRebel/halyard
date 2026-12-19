@@ -168,7 +168,7 @@ directory to save received files in
 keep receiving after the first session
 .TP
 \fB--listen\fP
-address to listen on (loopback only in this release)
+address to listen on: HOST:PORT (loopback TCP) or lan:HOST:PORT (QUIC on the network, e\&.g\&. lan:0\&.0\&.0\&.0:47474)
 .TP
 \fB--on-conflict\fP
 when a file exists: rename, overwrite, or skip
@@ -181,6 +181,8 @@ when a file exists: rename, overwrite, or skip
   halyard recv --dest ~/Downloads
 .PP
   halyard recv --keep --on-conflict skip
+.PP
+  halyard recv --listen lan:0\&.0\&.0\&.0:47474   # accept from other machines (QUIC)
 .RE
 .TP
 \fBresume\fP <session-id>
@@ -197,7 +199,7 @@ accept sessions sent with --encrypt=none
 directory to save received files in
 .TP
 \fB--listen\fP
-address to listen on (loopback only in this release)
+address to listen on: HOST:PORT (loopback TCP) or lan:HOST:PORT (QUIC on the network, e\&.g\&. lan:0\&.0\&.0\&.0:47474)
 .TP
 \fB--on-conflict\fP
 when a file exists: rename, overwrite, or skip
@@ -233,7 +235,7 @@ split into parts of about this size (e\&.g\&. 500MB, 2GiB)
 split into N parts that can be received separately
 .TP
 \fB--peer\fP
-recipient: NAME or device ID, optionally NAME@ADDRESS (repeatable)
+recipient: NAME or device ID, optionally NAME@ADDRESS where ADDRESS is HOST:PORT (loopback) or lan:HOST:PORT (repeatable)
 .TP
 \fB--seeding\fP
 let recipients serve verified chunks to each other
@@ -258,6 +260,8 @@ confirm --encrypt=none without a prompt
   halyard send --peer laptop --parts 3 \&./disk\&.img
 .PP
   halyard send --peer laptop@127\&.0\&.0\&.1:47474 --encrypt=transport \&./notes
+.PP
+  halyard send --peer laptop@lan:192\&.168\&.1\&.20:47474 \&./report\&.pdf
 .RE
 .TP
 \fBstatus\fP [session-id]

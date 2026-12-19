@@ -39,7 +39,8 @@ Use "-" as the only path to send standard input as text.`,
   halyard send --peer laptop --text "meeting at 3"
   echo "secret" | halyard send --peer laptop -
   halyard send --peer laptop --parts 3 ./disk.img
-  halyard send --peer laptop@127.0.0.1:47474 --encrypt=transport ./notes`,
+  halyard send --peer laptop@127.0.0.1:47474 --encrypt=transport ./notes
+  halyard send --peer laptop@lan:192.168.1.20:47474 ./report.pdf`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 1 && args[0] == "-" {
 				b, err := io.ReadAll(io.LimitReader(a.stdin, 1<<20+1))
@@ -104,7 +105,7 @@ Use "-" as the only path to send standard input as text.`,
 		},
 	}
 	f := c.Flags()
-	f.StringArrayVar(&to, "peer", nil, "recipient: NAME or device ID, optionally NAME@ADDRESS (repeatable)")
+	f.StringArrayVar(&to, "peer", nil, "recipient: NAME or device ID, optionally NAME@ADDRESS where ADDRESS is HOST:PORT (loopback) or lan:HOST:PORT (repeatable)")
 	f.StringVar(&text, "text", "", "send this text instead of files")
 	f.StringVar(&ctype, "content-type", "", "content type of --text (default text/plain; charset=utf-8)")
 	f.StringVar(&mode, "encrypt", "e2e", "encryption: e2e (end-to-end), transport (TLS/QUIC only), or none")
