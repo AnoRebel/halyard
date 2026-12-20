@@ -1,0 +1,160 @@
+package hub
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"errors"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/identity"
+	"github.com/AnoRebel/halyard/core/pkg/proto"
+	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
+	"github.com/AnoRebel/halyard/server/internal/config"
+	"github.com/AnoRebel/halyard/server/internal/store"
+)
+
+// syncBuf is a log sink tests can read.
+type syncBuf struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuf) Write(p []byte) (int, error) { s.mu.Lock(); defer s.mu.Unlock(); return s.b.Write(p) }
+func (s *syncBuf) String() string              { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }
+
+type env struct {
+	hub  *Hub
+	st   *store.Store
+	url  string
+	logs *syncBuf
+}
+
+func start(t *testing.T, cfg config.Config) *env {
+	t.Helper()
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	logs := &syncBuf{}
+	h := New(cfg, st, slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+	mux := http.NewServeMux()
+	h.Register(mux)
+	srv := httptest.NewServer(mux)
+	t.Cleanup(func() { h.Close(); srv.Close(); st.Close() })
+	return &env{hub: h, st: st, url: "ws" + strings.TrimPrefix(srv.URL, "http") + "/v1/ws", logs: logs}
+}
+
+func newID() identity.Identity {
+	seed := make([]byte, 32)
+	rand.Read(seed)
+	return identity.FromSeed(seed)
+}
+
+func dial(t *testing.T, ctx context.Context, url string, id identity.Identity, token string) *rendezvous.Client {
+	t.Helper()
+	c, err := rendezvous.Dial(ctx, url, id, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { c.Close() })
+	return c
+}
+
+func code(err error) string {
+	var se *rendezvous.ServerError
+	if errors.As(err, &se) {
+		return se.Code
+	}
+	return ""
+}
+
+// Registration, lookup, tickets (with expiry), and unknown tickets.
+func TestRegisterLookupTickets(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	e := start(t, config.Defaults(config.SelfHost))
+	a, b := dial(t, ctx, e.url, newID(), ""), dial(t, ctx, e.url, newID(), "")
+	if _, err := b.Register(ctx, []string{"lan:192.0.2.7:47474"}); err != nil {
+		t.Fatal(err)
+	}
+	p, err := a.Lookup(ctx, b.DeviceID())
+	if err != nil || !p.Online || len(p.Endpoints) != 1 {
+		t.Fatalf("lookup: %+v %v", p, err)
+	}
+	if _, err := a.Lookup(ctx, "nobody"); code(err) != proto.CodeNotFound {
+		t.Fatalf("unknown device: %v", err)
+	}
+	tk, err := b.IssueTicket(ctx, 5) // clamped up to the minimum
+	if err != nil || time.Until(tk.Expires) < 50*time.Second {
+		t.Fatalf("ticket: %+v %v", tk, err)
+	}
+	if p, err := a.RedeemTicket(ctx, tk.Ticket); err != nil || p.DeviceID != b.DeviceID() {
+		t.Fatalf("redeem: %+v %v", p, err)
+	}
+	if _, err := a.RedeemTicket(ctx, "made-up"); code(err) != proto.CodeNotFound {
+		t.Fatalf("unknown ticket: %v", err)
+	}
+	// Expiry: after its time the ticket fails, and Expire removes it.
+	e.hub.mu.Lock()
+	e.hub.now = func() time.Time { return time.Now().Add(2 * time.Hour) }
+	e.hub.mu.Unlock()
+	if _, err := a.RedeemTicket(ctx, tk.Ticket); code(err) != proto.CodeNotFound {
+		t.Fatalf("expired ticket: %v", err)
+	}
+	e.hub.Expire()
+	e.hub.mu.Lock()
+	n := len(e.hub.tickets)
+	e.hub.mu.Unlock()
+	if n != 0 {
+		t.Fatalf("%d tickets left after expiry", n)
+	}
+}
+
+// Signals reach the addressed device with From set by the server; their
+// data is never logged.
+func TestSignalingNoPayloadLogged(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	e := start(t, config.Defaults(config.SelfHost))
+	a, b := dial(t, ctx, e.url, newID(), ""), dial(t, ctx, e.url, newID(), "")
+	const secret = "v=0 a=fingerprint:sha-256 SECRET-SDP-MARKER"
+	if err := a.Signal(ctx, b.DeviceID(), proto.SignalOffer, proto.SDPData{Session: "s1", SDP: secret}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case s := <-b.Signals(proto.SignalOffer):
+		if s.From != a.DeviceID() || !strings.Contains(string(s.Data), "SECRET-SDP-MARKER") {
+			t.Fatalf("%+v", s)
+		}
+	case <-ctx.Done():
+		t.Fatal("signal not delivered")
+	}
+	if l := e.logs.String(); strings.Contains(l, "MARKER") || !strings.Contains(l, "kind=offer") {
+		t.Fatalf("logs:\n%s", l)
+	}
+}
+
+// Wrong signature, missing token, and banned devices are refused.
+func TestAuthRefusals(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cfg := config.Defaults(config.SelfHost)
+	cfg.Token = "letmein"
+	e := start(t, cfg)
+	if _, err := rendezvous.Dial(ctx, e.url, newID(), ""); code(err) != proto.CodeUnauthorized {
+		t.Fatalf("no token: %v", err)
+	}
+	dial(t, ctx, e.url, newID(), "letmein")
+	banned := newID()
+	e.st.AddBan(ctx, banned.ID(), "abuse")
+	if _, err := rendezvous.Dial(ctx, e.url, banned, "letmein"); code(err) != proto.CodeForbidden {
+		t.Fatalf("banned: %v", err)
+	}
+}

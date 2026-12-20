@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -18,6 +19,8 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/version"
 	"github.com/AnoRebel/halyard/server/internal/config"
 	"github.com/AnoRebel/halyard/server/internal/server"
+	"github.com/AnoRebel/halyard/server/internal/store"
+	"github.com/AnoRebel/halyard/server/internal/stunsrv"
 )
 
 func main() {
@@ -80,8 +83,27 @@ func upper(k string) string {
 
 // serve runs the HTTP server until ctx ends.
 func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
-	srv := &http.Server{Addr: cfg.Listen, Handler: server.New(cfg), ReadHeaderTimeout: 10 * time.Second}
-	errc := make(chan error, 1)
+	st, err := store.Open(cfg.DataDir)
+	if err != nil {
+		return err
+	}
+	defer st.Close()
+	s := server.New(cfg, st, log)
+	defer s.Hub.Close()
+	go s.Hub.Run(ctx)
+	errc := make(chan error, 2)
+	if cfg.STUNListen != "" {
+		pc, err := net.ListenPacket("udp", cfg.STUNListen)
+		if err != nil {
+			return fmt.Errorf("stun_listen: %w", err)
+		}
+		go func() {
+			if err := stunsrv.Serve(ctx, pc); err != nil {
+				errc <- fmt.Errorf("stun: %w", err)
+			}
+		}()
+	}
+	srv := &http.Server{Addr: cfg.Listen, Handler: s, ReadHeaderTimeout: 10 * time.Second}
 	go func() { errc <- srv.ListenAndServe() }()
 	log.Info("halyard-server listening", "addr", cfg.Listen, "profile", cfg.Profile, "version", version.Version)
 	select {

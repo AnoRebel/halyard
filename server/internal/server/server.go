@@ -3,22 +3,27 @@ package server
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/version"
 	"github.com/AnoRebel/halyard/server/internal/config"
+	"github.com/AnoRebel/halyard/server/internal/hub"
+	"github.com/AnoRebel/halyard/server/internal/store"
 )
 
 // Server serves the HTTP API.
 type Server struct {
 	cfg config.Config
 	mux *http.ServeMux
+	Hub *hub.Hub
 }
 
-// New builds the server for cfg.
-func New(cfg config.Config) *Server {
-	s := &Server{cfg: cfg, mux: http.NewServeMux()}
+// New builds the server for cfg; st holds its state.
+func New(cfg config.Config, st *store.Store, log *slog.Logger) *Server {
+	s := &Server{cfg: cfg, mux: http.NewServeMux(), Hub: hub.New(cfg, st, log)}
+	s.Hub.Register(s.mux)
 	s.mux.HandleFunc("GET /healthz", s.health)
 	s.mux.HandleFunc("GET /version", s.version)
 	s.mux.HandleFunc("GET /v1/config", s.publicConfig)
