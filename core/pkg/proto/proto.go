@@ -238,3 +238,11 @@ func Decode(b []byte) (Envelope, Message, error) {
 	}
 	return env, m, nil
 }
+
+// SDPData is a Signal of kind "offer" or "answer": a complete WebRTC session
+// description (non-trickle: every ICE candidate is in the SDP), for the
+// signaling session Session.
+type SDPData struct {
+	Session string `json:"session"`
+	SDP     string `json:"sdp"`
+}

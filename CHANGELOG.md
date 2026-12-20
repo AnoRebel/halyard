@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (core) WebRTC data-channel transport (`webrtc:DEVICE-ID`, pion/webrtc v4) signaled through the rendezvous server, for browser peers; `recv --server` accepts it. The session handshake binds to the DTLS fingerprints in the SDP.
 - (core) A link that breaks mid-transfer is re-dialed over any path for up to a minute; the recipient asks only for missing chunks.
 - (cli) `--auto-resume` / `HALYARD_AUTO_RESUME=1`: keep retrying unreachable recipients (peer state `waiting`) until a path returns. Daemon API: peer state `waiting`.
 - (core) Connection migration: a sending device that changes networks moves its direct QUIC connection to the new addresses without restarting the transfer.

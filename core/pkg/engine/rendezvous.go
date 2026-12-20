@@ -13,8 +13,8 @@ import (
 const PunchTimeout = 5 * time.Second
 
 // UseRendezvous connects to the rendezvous server at url (wss://host/v1/ws)
-// with the optional instance token, and adds hole-punched QUIC ("quic") and
-// relay ("relay") transports after the direct ones. Call it once, before
+// with the optional instance token, and adds hole-punched QUIC ("quic"),
+// WebRTC ("webrtc") and relay ("relay") transports after the direct ones. Call it once, before
 // sending or receiving; Close disconnects.
 func (e *Engine) UseRendezvous(ctx context.Context, url, token string) error {
 	c, err := rendezvous.Dial(ctx, url, e.id, token)
@@ -28,6 +28,7 @@ func (e *Engine) UseRendezvous(ctx context.Context, url, token string) error {
 	}
 	h := transport.NewUDPHost(pc)
 	e.reg.Add(rendezvous.NewPunch(c, h), PunchTimeout)
+	e.reg.Add(rendezvous.NewWebRTC(c), DialTimeout) // explicit webrtc:ID only (browser peers)
 	e.reg.Add(rendezvous.RelayTransport{Client: c}, DialTimeout)
 	e.closers = append(e.closers, h.Close, c.Close)
 	return nil

@@ -54,7 +54,7 @@ func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
 	// Server listeners first: once the main address accepts, all are ready.
 	var lns []net.Listener
 	if a.server != "" {
-		for _, t := range []string{rendezvous.TransportPunch, rendezvous.TransportRelay} {
+		for _, t := range []string{rendezvous.TransportPunch, rendezvous.TransportWebRTC, rendezvous.TransportRelay} {
 			l, err := e.Listen(cmd.Context(), t+":")
 			if err != nil {
 				return fmt.Errorf("cannot listen through the rendezvous server (%s): %w", t, err)
@@ -74,7 +74,7 @@ func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
 	}
 	a.progress("Waiting for transfers on %s (this device: %s). Ctrl-C to stop.\n", ln.Addr(), identity.Display(e.Identity().ID()))
 	if a.server != "" {
-		a.progress("Also reachable through %s (hole punching, relay).\n", a.server)
+		a.progress("Also reachable through %s (hole punching, WebRTC, relay).\n", a.server)
 	}
 	if f.keep {
 		o.OnDone = func(i engine.SessionInfo) {
