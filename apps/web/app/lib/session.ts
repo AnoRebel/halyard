@@ -205,6 +205,7 @@ export interface Manifest {
   recipients: { id: string; key: string }[];
   mode: string;
   compression: boolean;
+  drop?: boolean;
   chunking: { algorithm: string; polynomial: number; min: number; avg: number; max: number };
   files?: { path: string; type: string; size: number; mode: number; mtime: number; first_chunk: number; chunk_count: number }[];
   chunks?: { hash: string; size: number }[];
@@ -213,18 +214,20 @@ export interface Manifest {
   merkle_root?: string;
 }
 
-const CHUNK = 1 << 20; // the browser cuts fixed-size chunks; receivers only check hashes
+export const CHUNK = 1 << 20; // the browser cuts fixed-size chunks; receivers only check hashes
 
 /** A source the browser sends: files (with relative paths) or text. */
 export type Outgoing = { files: { path: string; file: File }[] } | { text: string; contentType?: string };
 
-export async function buildManifest(self: wc.Identity, to: Uint8Array, out: Outgoing, onHash?: (done: number, total: number) => void): Promise<Manifest> {
+/** to is the recipient's key, or null for a link drop (no recipients). */
+export async function buildManifest(self: wc.Identity, to: Uint8Array | null, out: Outgoing, onHash?: (done: number, total: number) => void): Promise<Manifest> {
   const party = async (k: Uint8Array) => ({ id: await wc.deviceId(k), key: b64(k) });
   const m: Manifest = {
     schema_version: 1,
     session_id: b64url(randomBytes(16)),
     sender: await party(self.publicKey),
-    recipients: [await party(to)],
+    recipients: to ? [await party(to)] : [],
+    ...(to ? {} : { drop: true }),
     mode: "e2e",
     compression: false,
     chunking: { algorithm: "fixed", polynomial: 0, min: 1, avg: CHUNK, max: CHUNK },

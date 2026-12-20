@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { codeFromLink, formatBytes, useCodeTransfer } from "~/composables/useCodeTransfer";
+import { createDrop, discardUpload, pendingUpload, resumeUpload } from "~/lib/drop";
 import type { Outgoing } from "~/lib/session";
 
 const { $t } = useI18n();
@@ -8,7 +9,12 @@ const text = ref("");
 const initial = ref("");
 const busy = ref(false);
 const t = useCodeTransfer("receive");
-onMounted(() => (initial.value = codeFromLink()));
+const dropLink = ref("");
+const pending = ref(false);
+onMounted(() => {
+  initial.value = codeFromLink();
+  pending.value = !!pendingUpload();
+});
 
 const total = computed(() => files.value.reduce((n, f) => n + f.size, 0));
 const ready = computed(() => files.value.length > 0 || text.value.trim() !== "");
@@ -30,6 +36,25 @@ async function start(mode: "show" | "join", code = "") {
   t.done();
   busy.value = false;
 }
+
+/** A link drop: upload now, the recipient downloads later. */
+async function drop(resume = false) {
+  busy.value = true;
+  t.error.value = "";
+  try {
+    dropLink.value = resume ? await resumeUpload((p) => t.onProgress("transferring", p)) : await createDrop(outgoing(), t.onProgress);
+    t.onProgress("done");
+  } catch (e) {
+    t.fail(e);
+  }
+  pending.value = !!pendingUpload();
+  busy.value = false;
+}
+
+function discard() {
+  discardUpload();
+  pending.value = false;
+}
 </script>
 
 <template>
@@ -46,6 +71,18 @@ async function start(mode: "show" | "join", code = "") {
       <textarea v-model="text" rows="4" class="rounded border p-2" :disabled="busy" data-testid="text" />
     </label>
     <CodeChoice :disabled="busy || !ready" :initial="initial" @show="start('show')" @join="(c) => start('join', c)" />
+    <div v-if="pending && !busy" class="flex flex-wrap items-center gap-2 rounded border border-sail p-3" role="status">
+      <span>{{ $t("drop.pending") }}</span>
+      <button type="button" class="rounded bg-sail px-3 py-1 text-sail-ink" data-testid="resume-upload" @click="drop(true)">{{ $t("drop.resume") }}</button>
+      <button type="button" class="rounded border px-3 py-1" @click="discard">{{ $t("drop.discard") }}</button>
+    </div>
+    <div class="flex flex-col gap-1">
+      <button type="button" class="self-start rounded-lg border px-4 py-2 disabled:opacity-60" :disabled="busy || !ready" data-testid="create-link" @click="drop()">{{ $t("drop.create") }}</button>
+      <p class="text-sm opacity-75">{{ $t("drop.createHint") }}</p>
+    </div>
+    <p v-if="dropLink" class="break-all rounded border border-sail p-3">
+      {{ $t("drop.link") }}: <a :href="dropLink" class="underline" data-testid="drop-link">{{ dropLink }}</a>
+    </p>
     <CodeStatus v-bind="{ stage: t.stage.value, code: t.code.value, link: t.link.value, progress: t.progress.value, error: t.error.value }" other="halyard recv --join CODE" />
     <p class="text-sm opacity-75">{{ $t("common.encrypted") }}</p>
   </main>

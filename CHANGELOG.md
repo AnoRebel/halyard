@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (web) Link drops in the browser: open a drop link (`/d/ID#KEY`) to download and verify it, or create one from Send with **Create a link instead**. Uploads (tus) and downloads (Range) continue after a page reload.
 - (web) Send and receive in the browser with one-shot codes: create a code or link, or enter one, to transfer files or text with a CLI device or another browser over WebRTC. Every chunk is checked against its BLAKE3 hash and the manifest's Merkle root; zstd chunks are decoded when the optional zstd WASM module loads.
 - (cli) One-shot codes: `halyard send --code` / `recv --code` show a code (`17-4821-7703`) through the server, and `--join CODE` uses one, to transfer with a device or browser you have not paired with; the code works once and the trust lasts for that run only.
 - (server) One-shot code slots: `ticket_issue` with `code: true` returns a short number that locates the device until it disconnects; `register` and `peer` carry the transports a device accepts.

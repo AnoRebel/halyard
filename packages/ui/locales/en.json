@@ -24,7 +24,8 @@
     "exchanging": "Checking the code…",
     "preparing": "Preparing files…",
     "transferring": "Transferring…",
-    "done": "Done."
+    "done": "Done.",
+    "uploading": "Uploading…"
   },
   "send": {
     "title": "Send",
@@ -39,5 +40,17 @@
   },
   "common": {
     "encrypted": "End-to-end encrypted: the server only passes on ciphertext. Received files stay in this tab's memory until you download them."
+  },
+  "drop": {
+    "title": "Download a drop",
+    "downloading": "Downloading and checking…",
+    "retry": "Try again",
+    "note": "The key is in the part of the link after #, which never reaches the server. The server holds only ciphertext and deletes it when it expires. An interrupted download continues where it stopped when you open the link again.",
+    "create": "Create a link instead",
+    "createHint": "For someone who is not online now: the encrypted files wait on the server until they expire.",
+    "link": "Share this link",
+    "resume": "Finish the unfinished upload",
+    "discard": "Discard it",
+    "pending": "An upload you started has not finished."
   }
 }

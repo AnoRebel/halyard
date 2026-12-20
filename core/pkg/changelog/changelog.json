@@ -6,6 +6,11 @@
         {
           "type": "added",
           "component": "web",
+          "text": "Link drops in the browser: open a drop link (`/d/ID#KEY`) to download and verify it, or create one from Send with **Create a link instead**. Uploads (tus) and downloads (Range) continue after a page reload."
+        },
+        {
+          "type": "added",
+          "component": "web",
           "text": "Send and receive in the browser with one-shot codes: create a code or link, or enter one, to transfer files or text with a CLI device or another browser over WebRTC. Every chunk is checked against its BLAKE3 hash and the manifest's Merkle root; zstd chunks are decoded when the optional zstd WASM module loads."
         },
         {

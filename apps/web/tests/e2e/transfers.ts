@@ -73,7 +73,10 @@ const codeOn = async (p: Page) => (await p.getByTestId("code").textContent({ tim
 /** Compressible data (zstd pays off) with some random runs. */
 function sample(size: number): Buffer {
   const b = Buffer.alloc(size);
-  for (let o = 0; o < size; o += 4096) (o / 4096) % 3 ? b.fill(`halyard ${o} `, o, Math.min(o + 4096, size)) : randomBytes(Math.min(4096, size - o)).copy(b, o);
+  for (let o = 0; o < size; o += 4096) {
+    if ((o / 4096) % 3) b.fill(`halyard ${o} `, o, Math.min(o + 4096, size));
+    else randomBytes(Math.min(4096, size - o)).copy(b, o);
+  }
   return b;
 }
 
@@ -139,6 +142,87 @@ await check("wrong code fails on both sides", async () => {
   if (!/wrong code/i.test(go.err() + go.out())) throw new Error("Go error: " + go.err());
   const err = await p.getByTestId("error").textContent({ timeout: 10000 });
   if (!/wrong code/i.test(err ?? "")) throw new Error("browser error: " + err);
+  await p.context().close();
+});
+
+
+// ---- Link drops (tus upload / Range download), interrupted and resumed ----
+
+const opfsSize = (p: Page, name: string) =>
+  p.evaluate(async (n) => (await (await (await navigator.storage.getDirectory()).getFileHandle(n)).getFile()).size, name);
+
+await check("Go drop → browser, download interrupted and resumed after reload", async () => {
+  const data = randomBytes(10 * 1024 * 1024 + 99); // incompressible: the drop is about this big
+  const file = join(tmp, "drop-go.bin");
+  writeFileSync(file, data);
+  const go = run("halyard", ["--state", join(tmp, "gd"), "drop", "send", "--json", "--server", ws, file]);
+  if ((await go.done) !== 0) throw new Error("halyard drop send failed: " + go.err() + go.out());
+  const link = JSON.parse(go.out()).link as string;
+  const id = new URL(link).pathname.split("/").pop()!;
+  const p = await (await browser.newContext({ acceptDownloads: true })).newPage();
+  // The first download stops after 5 MiB, as a dropped connection would.
+  await p.route("**/v1/drops/*", async (route) => {
+    const r = await route.fetch();
+    await route.fulfill({ status: 200, headers: { "content-type": "application/octet-stream" }, body: (await r.body()).subarray(0, 5 << 20) });
+  });
+  await p.goto(link);
+  await p.getByTestId("error").waitFor({ timeout: 30000 });
+  const kept = await opfsSize(p, `drop-down-${id}`);
+  if (kept < 4 << 20) throw new Error(`only ${kept} bytes kept after the interruption`);
+  await p.unroute("**/v1/drops/*");
+  const ranges: string[] = [];
+  p.on("request", (r) => r.url().includes("/v1/drops/") && ranges.push(r.headers()["range"] ?? ""));
+  await p.reload();
+  const dl = p.waitForEvent("download", { timeout: 60000 });
+  await p.getByTestId("download").first().click({ timeout: 60000 });
+  const got = readFileSync((await (await dl).path())!);
+  if (!got.equals(data)) throw new Error(`received ${got.length} bytes, want ${data.length} identical`);
+  if (ranges[0] !== `bytes=${kept}-`) throw new Error(`after the reload the browser asked for ${JSON.stringify(ranges[0])}, want bytes=${kept}-`);
+  await p.context().close();
+});
+
+await check("compressed Go drop opens in the browser", async () => {
+  const data = sample(2 * 1024 * 1024);
+  const file = join(tmp, "drop-z.bin");
+  writeFileSync(file, data);
+  const go = run("halyard", ["--state", join(tmp, "gd"), "drop", "send", "--json", "--server", ws, file]);
+  if ((await go.done) !== 0) throw new Error("halyard drop send failed: " + go.err());
+  const p = await page(new URL(JSON.parse(go.out()).link).pathname + new URL(JSON.parse(go.out()).link).hash);
+  const dl = p.waitForEvent("download", { timeout: 60000 });
+  await p.getByTestId("download").first().click({ timeout: 60000 });
+  if (!readFileSync((await (await dl).path())!).equals(data)) throw new Error("content differs");
+  if (!(Number(await p.locator("[data-compressed]").getAttribute("data-compressed")) > 0)) throw new Error("no compressed chunks");
+  await p.context().close();
+});
+
+await check("browser drop → Go, upload interrupted and resumed after reload", async () => {
+  const data = randomBytes(10 * 1024 * 1024 + 5);
+  const p = await page("/send");
+  await p.getByTestId("files").setInputFiles({ name: "browser-drop.bin", mimeType: "application/octet-stream", buffer: data });
+  // The second upload request hangs, as on a stalled connection; then the page reloads.
+  let patches = 0;
+  let stalled!: () => void;
+  const stall = new Promise<void>((r) => (stalled = r));
+  await p.route("**/v1/drops/*", async (route) => {
+    if (route.request().method() === "PATCH" && ++patches === 2) {
+      stalled();
+      return; // never answered
+    }
+    await route.continue();
+  });
+  await p.getByTestId("create-link").click();
+  await stall;
+  await p.unrouteAll({ behavior: "ignoreErrors" });
+  const offsets: string[] = [];
+  p.on("request", (r) => r.method() === "PATCH" && offsets.push(r.headers()["upload-offset"] ?? ""));
+  await p.reload();
+  await p.getByTestId("resume-upload").click({ timeout: 10000 });
+  const link = (await p.getByTestId("drop-link").textContent({ timeout: 60000 }))!.trim();
+  if (!(Number(offsets[0]) > 0)) throw new Error(`the resumed upload started at offset ${offsets[0]}`);
+  const dest = mkdtempSync(join(tmp, "drop-dest-"));
+  const go = run("halyard", ["--state", join(tmp, "gg"), "drop", "get", "--dest", dest, link]);
+  if ((await go.done) !== 0) throw new Error("halyard drop get failed: " + go.err() + go.out());
+  if (!readFileSync(join(dest, "browser-drop.bin")).equals(data)) throw new Error("Go received different bytes");
   await p.context().close();
 });
 
