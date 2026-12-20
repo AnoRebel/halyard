@@ -55,9 +55,11 @@ export class Rendezvous {
       const ws = new WebSocket(url);
       this.ws = ws;
       let stage: "challenge" | "welcome" | "ready" = "challenge";
-      ws.onerror = () => reject(new Error(`cannot connect to the server (${url})`));
+      const unreachable = new Error(`cannot reach the Halyard server (${url}). The browser needs it to find the other side: it cannot transfer over the local network alone. Try again later, or use the CLI or desktop app, which can.`);
+      ws.onerror = () => reject(unreachable);
       ws.onclose = (ev) => {
-        this.closed = new Error(ev.reason || "the server connection closed");
+        // Closed before the server said anything: as good as unreachable.
+        this.closed = stage === "challenge" ? unreachable : new Error(ev.reason || "the server connection closed");
         if (stage !== "ready") reject(this.closed);
         for (const p of this.pending.values()) p.fail(this.closed);
         this.pending.clear();

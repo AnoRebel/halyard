@@ -146,6 +146,46 @@ await check("wrong code fails on both sides", async () => {
 });
 
 
+// ---- What the UI tells users ----
+
+await check("self-host server: no demo limits, honest browser limits", async () => {
+  const p = await page("/");
+  await p.getByTestId("browser-limits").click();
+  const enc = await p.getByTestId("encryption").textContent();
+  if (!/always end-to-end/.test(enc ?? "") || !/Unencrypted mode is not available/.test(enc ?? "")) throw new Error("encryption copy: " + enc);
+  if (await p.getByTestId("demo-limits").count()) throw new Error("demo limits shown on a self-hosted server");
+  if (await p.getByTestId("server-unreachable").count()) throw new Error("server reported unreachable");
+  await p.context().close();
+});
+
+await check("demo server: limits shown", async () => {
+  const dport = await freePort();
+  run("halyard-server", ["-profile", "demo", "-listen", `127.0.0.1:${dport}`, "-stun_listen", `127.0.0.1:${await freePort()}`, "-data_dir", join(tmp, "demo"), "-web_dir", join(root, "apps/web/.output/public")]);
+  for (let i = 0; !(await fetch(`http://127.0.0.1:${dport}/healthz`).then((r) => r.ok, () => false)); i++) {
+    if (i > 100) throw new Error("demo server did not start");
+    await Bun.sleep(100);
+  }
+  const p = await (await browser.newContext()).newPage();
+  await p.goto(`http://127.0.0.1:${dport}/send`);
+  const text = await p.getByTestId("demo-limits").textContent({ timeout: 10000 });
+  if (!/demo server/.test(text ?? "") || !/per transfer/.test(text ?? "")) throw new Error("demo copy: " + text);
+  await p.context().close();
+});
+
+await check("unreachable server explained, no LAN-only mode", async () => {
+  const ctx = await browser.newContext();
+  await ctx.route("**/v1/config", (r) => r.abort());
+  await ctx.routeWebSocket(/\/v1\/ws/, (ws) => ws.close());
+  const p = await ctx.newPage();
+  await p.goto(origin + "/receive");
+  const banner = await p.getByTestId("server-unreachable").textContent({ timeout: 10000 });
+  if (!/cannot transfer over the local network alone/.test(banner ?? "")) throw new Error("banner: " + banner);
+  await p.getByTestId("show-code").click();
+  const err = await p.getByTestId("error").textContent({ timeout: 10000 });
+  if (!/cannot reach the Halyard server/.test(err ?? "")) throw new Error("error: " + err);
+  await ctx.close();
+});
+
 // ---- Link drops (tus upload / Range download), interrupted and resumed ----
 
 const opfsSize = (p: Page, name: string) =>

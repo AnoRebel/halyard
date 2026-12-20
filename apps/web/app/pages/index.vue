@@ -19,5 +19,6 @@ const { $t } = useI18n();
         <Download :size="18" aria-hidden="true" />{{ $t("home.receive") }}
       </NuxtLink>
     </div>
+    <ServerNotice />
   </main>
 </template>

@@ -18,6 +18,11 @@ export function serverUrl(): string {
   return `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/v1/ws`;
 }
 
+/** The server's HTTP base (for /v1/config), matching serverUrl(). */
+export function serverBase(): string {
+  return serverUrl().replace(/^ws/, "http").replace(/\/v1\/ws$/, "");
+}
+
 /** Splits a code into its slot and its secret (the last 8 digits). */
 export function parseCode(code: string): { slot: string; secret: string } {
   const d = code.replace(/\D/g, "");

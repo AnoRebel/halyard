@@ -52,5 +52,18 @@
     "resume": "Finish the unfinished upload",
     "discard": "Discard it",
     "pending": "An upload you started has not finished."
+  },
+  "notice": {
+    "unreachable": "Can't reach the Halyard server. The browser needs it to find the other side and cannot transfer over the local network alone. Try again later, or use the CLI or desktop app, which can.",
+    "demo": "This is a demo server with limits:",
+    "session": "up to {size} per transfer through the relay",
+    "day": "up to {size} per day",
+    "dropTtl": "links (drops) are deleted after {hours} hours",
+    "selfHost": "Running your own server removes them.",
+    "limitsTitle": "What the browser can and can't do",
+    "encryption": "Encryption: always end-to-end (AES-256-GCM); on top of that the connection itself is always encrypted (WebRTC DTLS or HTTPS). Unencrypted mode is not available in the browser.",
+    "noLan": "It finds the other side through this server: it cannot discover devices on your local network or transfer without the server.",
+    "memory": "Received files stay in this tab's memory until you download them, so very large transfers are better received with the CLI or desktop app.",
+    "anonymous": "No account and no saved identity: each visit uses a new, temporary identity."
   }
 }

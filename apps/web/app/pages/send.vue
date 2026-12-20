@@ -85,5 +85,6 @@ function discard() {
     </p>
     <CodeStatus v-bind="{ stage: t.stage.value, code: t.code.value, link: t.link.value, progress: t.progress.value, error: t.error.value }" other="halyard recv --join CODE" />
     <p class="text-sm opacity-75">{{ $t("common.encrypted") }}</p>
+    <ServerNotice />
   </main>
 </template>

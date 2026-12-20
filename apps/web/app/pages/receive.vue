@@ -49,5 +49,6 @@ onBeforeUnmount(() => urls.value.forEach((u) => URL.revokeObjectURL(u)));
       <pre class="whitespace-pre-wrap rounded border p-3" data-testid="received-text">{{ got.text.data }}</pre>
     </section>
     <p class="text-sm opacity-75">{{ $t("common.encrypted") }}</p>
+    <ServerNotice />
   </main>
 </template>

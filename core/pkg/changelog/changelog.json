@@ -6,6 +6,11 @@
         {
           "type": "added",
           "component": "web",
+          "text": "The web app shows a demo server's limits, says what the browser can and cannot do (always end-to-end encrypted, no unencrypted mode, no local-network-only transfers, files held in memory), and explains when the server cannot be reached."
+        },
+        {
+          "type": "added",
+          "component": "web",
           "text": "Link drops in the browser: open a drop link (`/d/ID#KEY`) to download and verify it, or create one from Send with **Create a link instead**. Uploads (tus) and downloads (Range) continue after a page reload."
         },
         {
