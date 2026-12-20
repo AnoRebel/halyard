@@ -6,11 +6,14 @@ package main
 import (
 	"embed"
 	"log"
+	"os"
 	"runtime"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/AnoRebel/halyard/apps/desktop/internal/about"
+	"github.com/AnoRebel/halyard/apps/desktop/internal/core"
+	"github.com/AnoRebel/halyard/core/pkg/engine"
 )
 
 // The generated frontend. `all:` is required: Nuxt puts its chunks in _nuxt
@@ -40,12 +43,26 @@ const trayName = "Halyard"
 const appID = "net.anorebel.halyard"
 
 func main() {
+	state, err := core.DefaultStateDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	// The engine, or the running `halyard daemon` (internal/core).
+	// As in the CLI: HALYARD_FILE_KEY_STORE=1 keeps the device key in a 0600
+	// file instead of the OS keychain. Auto-resume: a setting later (off).
+	sessions := core.NewService(state, engine.Config{FileKeyStore: os.Getenv("HALYARD_FILE_KEY_STORE") == "1"})
+
 	var window application.Window
 	app := application.New(application.Options{
 		Name:        "Halyard",
 		Description: "Encrypted, resumable transfers between your devices.",
 		Assets:      application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
-		Services:    []application.Service{application.NewService(&about.Service{})},
+		Services: []application.Service{
+			application.NewService(&about.Service{}),
+			application.NewService(sessions),
+		},
+		// Sessions stay resumable; an attached daemon keeps running.
+		OnShutdown: sessions.Close,
 		// Launching it again shows the running one: two copies would mean two
 		// engines over one session store.
 		SingleInstance: &application.SingleInstanceOptions{

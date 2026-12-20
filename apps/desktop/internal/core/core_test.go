@@ -1,0 +1,204 @@
+package core
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/daemon"
+	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/transport"
+)
+
+var cli string // the real halyard CLI, built once
+
+func TestMain(m *testing.M) {
+	dir, _ := os.MkdirTemp("", "halyard-desktop-core")
+	cli = filepath.Join(dir, "halyard")
+	if out, err := exec.Command("go", "build", "-o", cli, "github.com/AnoRebel/halyard/core/cmd/halyard").CombinedOutput(); err != nil {
+		os.Stderr.Write(out)
+		os.Exit(1)
+	}
+	code := m.Run()
+	os.RemoveAll(dir)
+	os.Exit(code)
+}
+
+func halyard(state string, args ...string) *exec.Cmd {
+	c := exec.Command(cli, append([]string{"--state", state}, args...)...)
+	c.Env = append(os.Environ(), "HALYARD_FILE_KEY_STORE=1", "NO_COLOR=1")
+	return c
+}
+
+var fileKeys = engine.Config{FileKeyStore: true}
+
+// pairStates pairs fresh state directories a and b ("b" and "a" to each other)
+// and closes both engines, so the states are free again.
+func pairStates(t *testing.T) (a, b string) {
+	t.Helper()
+	a, b = t.TempDir(), t.TempDir()
+	ea, err := engine.New(engine.Config{StateDir: a, FileKeyStore: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ea.Close()
+	eb, err := engine.New(engine.Config{StateDir: b, FileKeyStore: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer eb.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ln, err := transport.Loopback{}.Listen(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	o, _ := eb.PairOffer(time.Minute)
+	errc := make(chan error, 1)
+	go func() { _, err := eb.PairAccept(ctx, ln, o, "a"); errc <- err }()
+	if _, err := ea.PairJoin(ctx, ln.Addr().String(), o.Code, "b"); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-errc; err != nil {
+		t.Fatal(err)
+	}
+	return a, b
+}
+
+// silentAddr accepts connections and never answers, so a session to it
+// stays running until paused.
+func silentAddr(t *testing.T) (addr string, close func()) {
+	ln, err := transport.Loopback{}.Listen(context.Background(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			defer c.Close()
+		}
+	}()
+	return ln.Addr().String(), func() { ln.Close() }
+}
+
+// A session started with the CLI while the desktop app runs the engine shows
+// in the app, which can pause and resume it.
+func TestInProcessSharesSessionsWithCLI(t *testing.T) {
+	a, b := pairStates(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	c, err := Start(ctx, a, fileKeys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	if c.Mode != ModeInProcess {
+		t.Fatalf("mode %q", c.Mode)
+	}
+
+	addr, closeSilent := silentAddr(t)
+	send := halyard(a, "send", "--peer", "b@"+addr, "--text", "from the CLI", "--json")
+	if err := send.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { send.Process.Kill(); send.Wait() }()
+
+	var id string
+	for id == "" && ctx.Err() == nil {
+		list, err := c.Sessions(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, s := range list {
+			if s.State == engine.StateRunning {
+				id = s.ID
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if id == "" {
+		t.Fatal("the CLI's session never showed in the app")
+	}
+	if s, err := c.Pause(ctx, id); err != nil || s.State != engine.StatePaused {
+		t.Fatalf("pause: %+v %v", s, err)
+	}
+
+	// The real recipient takes the address; the app resumes the session.
+	closeSilent()
+	eb, err := engine.New(engine.Config{StateDir: b, FileKeyStore: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer eb.Close()
+	ln, err := eb.Listen(ctx, addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := make(chan engine.SessionInfo, 1)
+	go func() { i, _ := eb.ReceiveOnce(ctx, ln, engine.ReceiveOptions{Dest: t.TempDir()}); got <- i }()
+	if _, err := c.Resume(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if f, err := c.Wait(ctx, id); err != nil || f.State != engine.StateCompleted {
+		t.Fatalf("resume: %+v %v", f, err)
+	}
+	if ri := <-got; ri.Text == nil || ri.Text.Data != "from the CLI" {
+		t.Fatalf("received %+v", ri)
+	}
+}
+
+// With `halyard daemon` running, the app attaches to it and leaves it
+// running on Close.
+func TestAttachesToRunningDaemon(t *testing.T) {
+	state := t.TempDir()
+	d := halyard(state, "daemon")
+	if err := d.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { d.Process.Signal(os.Interrupt); d.Wait() }()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	for {
+		if _, err := daemon.Connect(ctx, state); err == nil {
+			break
+		}
+		if ctx.Err() != nil {
+			t.Fatal("daemon did not start")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	c, err := Start(ctx, state, fileKeys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Mode != ModeAttached {
+		t.Fatalf("mode %q", c.Mode)
+	}
+	c.Close()
+	if _, err := daemon.Connect(ctx, state); err != nil {
+		t.Fatalf("daemon gone after the app closed: %v", err)
+	}
+}
+
+// Closing an in-process core frees the state for the next one.
+func TestInProcessCloseFreesState(t *testing.T) {
+	state := t.TempDir()
+	ctx := context.Background()
+	c, err := Start(ctx, state, fileKeys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+	c2, err := Start(ctx, state, fileKeys)
+	if err != nil || c2.Mode != ModeInProcess {
+		t.Fatalf("restart: %v", err)
+	}
+	c2.Close()
+}

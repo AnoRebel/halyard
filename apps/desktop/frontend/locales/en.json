@@ -2,6 +2,11 @@
   "desktop": {
     "tagline": "Encrypted, resumable transfers between your devices.",
     "version": "Version {version}",
-    "appearance": "Appearance"
+    "appearance": "Appearance",
+    "engine": {
+      "in-process": "Transfers run in this app.",
+      "attached": "Transfers run in halyard daemon.",
+      "failed": "Transfers are unavailable: {error}"
+    }
   }
 }

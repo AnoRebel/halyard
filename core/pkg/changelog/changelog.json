@@ -10,6 +10,11 @@
         },
         {
           "type": "added",
+          "component": "desktop",
+          "text": "The desktop app runs transfers itself, or uses `halyard daemon` when one is running; sessions started with the CLI show in it and can be paused and resumed there."
+        },
+        {
+          "type": "added",
           "component": "server",
           "text": "Self-hosting guide (Docker, Compose, systemd, configuration, limits, reverse proxy, administration) and an OpenAPI description of the server's HTTP API, checked against its routes and types."
         },
