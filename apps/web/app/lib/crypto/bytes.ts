@@ -49,3 +49,24 @@ export function base32(b: Uint8Array): string {
 
 /** WebCrypto wants a BufferSource backed by an ArrayBuffer. */
 export const buf = (b: Uint8Array): Uint8Array<ArrayBuffer> => new Uint8Array(b);
+
+/** Standard base64 (how Go's encoding/json writes []byte). */
+export function b64(b: Uint8Array): string {
+  let s = "";
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+export function unb64(s: string | null | undefined): Uint8Array {
+  if (!s) return new Uint8Array(0);
+  return Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+}
+
+export function randomBytes(n: number): Uint8Array {
+  return globalThis.crypto.getRandomValues(new Uint8Array(n));
+}
+
+/** Unpadded base64url (session and signaling IDs). */
+export function b64url(b: Uint8Array): string {
+  return b64(b).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}

@@ -23,3 +23,9 @@ jobs:
           NUXT_APP_BASE_URL=/docs/ bun run build:docs
           cd apps/docs && bunx playwright install --with-deps chromium-headless-shell
           bun run check:offline
+      - name: Web app checks, and browser ↔ Go transfers through a real server
+        run: |
+          bun run typecheck && bun run lint && bun run test
+          bun run build:web && bun run build:cli && bun run build:server
+          cd apps/web && bunx playwright install --with-deps chromium-headless-shell
+          bun run test:e2e

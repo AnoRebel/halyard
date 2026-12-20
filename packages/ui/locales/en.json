@@ -5,7 +5,39 @@
   },
   "home": {
     "send": "Send",
-    "receive": "Receive",
-    "soon": "Transfers in the browser are coming in the next release."
+    "receive": "Receive"
+  },
+  "code": {
+    "show": "Create a code",
+    "join": "Connect",
+    "input": "Code",
+    "placeholder": "Code from the other side, e.g. 17-4821-7703",
+    "yours": "Your code",
+    "hint": "Enter it on the other side in Halyard, open the link below, or run: {cmd}",
+    "copy": "Copy code",
+    "copied": "Copied",
+    "waiting": "Waiting for the other side. The code works once and for 10 minutes."
+  },
+  "stage": {
+    "connecting": "Connecting to the server…",
+    "waiting": "Waiting for the other side…",
+    "exchanging": "Checking the code…",
+    "preparing": "Preparing files…",
+    "transferring": "Transferring…",
+    "done": "Done."
+  },
+  "send": {
+    "title": "Send",
+    "files": "Files",
+    "chosen": "{n} file(s), {size}",
+    "text": "Or text"
+  },
+  "receive": {
+    "title": "Receive",
+    "files": "Received files",
+    "text": "Received text"
+  },
+  "common": {
+    "encrypted": "End-to-end encrypted: the server only passes on ciphertext. Received files stay in this tab's memory until you download them."
   }
 }

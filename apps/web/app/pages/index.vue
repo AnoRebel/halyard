@@ -12,13 +12,12 @@ const { $t } = useI18n();
     </header>
     <p>{{ $t("app.tagline") }}</p>
     <div class="flex gap-3">
-      <button type="button" disabled class="flex items-center gap-2 rounded-lg bg-sail px-4 py-2 text-sail-ink opacity-60">
+      <NuxtLink to="/send" class="flex items-center gap-2 rounded-lg bg-sail px-4 py-2 text-sail-ink">
         <Send :size="18" aria-hidden="true" />{{ $t("home.send") }}
-      </button>
-      <button type="button" disabled class="flex items-center gap-2 rounded-lg border border-sail px-4 py-2 opacity-60">
+      </NuxtLink>
+      <NuxtLink to="/receive" class="flex items-center gap-2 rounded-lg border border-sail px-4 py-2">
         <Download :size="18" aria-hidden="true" />{{ $t("home.receive") }}
-      </button>
+      </NuxtLink>
     </div>
-    <p class="text-sm opacity-75">{{ $t("home.soon") }}</p>
   </main>
 </template>
