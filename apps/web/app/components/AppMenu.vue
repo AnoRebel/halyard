@@ -12,6 +12,7 @@ const changelog = useChangelog();
 const version = useBuildVersion();
 const items = computed(() => [
   { label: String($t("menu.changelog")), onSelect: () => (changelogOpen.value = true) },
+  { label: String($t("menu.appearance")), onSelect: () => navigateTo("/settings") },
   { label: String($t("menu.help")), onSelect: () => navigateTo("/help") },
   { label: String($t("menu.docs")), onSelect: () => (location.href = "/docs/") },
   { separator: true as const },

@@ -16,4 +16,5 @@ export default defineNuxtPlugin(() => {
     s('[data-testid="browser-limits"]', "encryption"),
   ]);
   registerTour("receive", [s('[data-testid="show-code"]', "receive-code"), s("#join-code", "receive-join")]);
+  registerTour("appearance", [s('[data-tour="looks"]', "appearance-looks"), s('[data-tour="mode"]', "appearance-mode"), s('[data-tour="new-look"]', "appearance-new")]);
 });

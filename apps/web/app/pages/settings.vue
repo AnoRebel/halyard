@@ -1,0 +1,15 @@
+<script setup lang="ts">
+const { $t } = useI18n();
+onMounted(() => useTour()("appearance"));
+</script>
+
+<template>
+  <main class="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 p-6">
+    <NuxtLink to="/" class="flex items-center gap-2 text-sail-text no-underline!"><HalyardMark :size="28" /><span class="font-semibold">{{ $t("app.name") }}</span></NuxtLink>
+    <h1 class="text-2xl font-semibold">{{ $t("settings.title") }}</h1>
+    <section id="appearance" class="flex flex-col gap-4">
+      <h2 class="text-xl font-semibold">{{ $t("settings.appearance") }}</h2>
+      <AppearanceSettings />
+    </section>
+  </main>
+</template>

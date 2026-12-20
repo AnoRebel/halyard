@@ -115,7 +115,8 @@
     "changelog": "Changelog",
     "docs": "Documentation",
     "version": "Version {version}",
-    "help": "Help"
+    "help": "Help",
+    "appearance": "Appearance"
   },
   "update": {
     "available": "Update available",
@@ -191,6 +192,95 @@
     "receive-join": {
       "title": "Enter a code",
       "text": "Or enter the code the sender shows you."
+    },
+    "appearance-looks": {
+      "title": "Looks",
+      "text": "Pick how Halyard looks. Each look is a Crystal Neuo material or one built on it; Details shows its colours."
+    },
+    "appearance-mode": {
+      "title": "Mode",
+      "text": "System follows your device's light or dark setting; High contrast works with every look."
+    },
+    "appearance-new": {
+      "title": "Your own looks",
+      "text": "Duplicate a look or start a new one, then change its colours, corners, and type. Export a look to use it on another device."
+    }
+  },
+  "settings": {
+    "title": "Settings",
+    "appearance": "Appearance"
+  },
+  "appearance": {
+    "look": "Look",
+    "basedOn": "Based on {base}",
+    "details": "Details",
+    "edit": "Edit",
+    "duplicate": "Duplicate",
+    "export": "Export",
+    "delete": "Delete",
+    "confirmDelete": "Delete: are you sure?",
+    "newLook": "New look",
+    "copyOf": "{name} copy",
+    "import": "Import a look",
+    "importFailed": "Could not import: {reason}",
+    "close": "Close",
+    "cancel": "Cancel",
+    "save": "Save",
+    "modeLabel": "Mode",
+    "densityLabel": "Density",
+    "platformLabel": "Platform style",
+    "textSizeLabel": "Text size",
+    "mode": {
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark",
+      "high-contrast": "High contrast"
+    },
+    "density": {
+      "compact": "Compact",
+      "comfortable": "Comfortable",
+      "spacious": "Spacious"
+    },
+    "platform": {
+      "auto": "Automatic",
+      "web": "Web",
+      "ios": "iOS",
+      "android": "Android",
+      "windows": "Windows",
+      "macos": "macOS"
+    },
+    "font": {
+      "system": "System",
+      "humanist": "Humanist",
+      "rounded": "Rounded",
+      "serif": "Serif",
+      "mono": "Monospace"
+    },
+    "role": {
+      "canvas": "Background",
+      "surface": "Surface",
+      "ink": "Text",
+      "ink-2": "Secondary text",
+      "line": "Borders",
+      "accent": "Accent",
+      "accent-text": "Accent text",
+      "on-accent": "Text on accent",
+      "success-text": "Success",
+      "warning-text": "Warning",
+      "danger-text": "Danger"
+    },
+    "editor": {
+      "title": "Edit look",
+      "name": "Name",
+      "base": "Material",
+      "sample": "Secondary text sample",
+      "button": "Button",
+      "colours": "Colours in {mode} mode",
+      "radius": "Corner radius",
+      "font": "Type face",
+      "fontBase": "The material's own",
+      "errors": "Below WCAG AA: fix these to save",
+      "warnings": "Below AAA ({n}), allowed"
     }
   }
 }

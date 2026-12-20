@@ -171,6 +171,69 @@ await check("a chosen look, mode, and text size apply from the first paint after
   await p.close();
 });
 
+await check("Appearance: pick a look and mode, make, export, delete, and import a look", async () => {
+  const c2 = await browser.newContext({ serviceWorkers: "block" });
+  await c2.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
+  const p = await c2.newPage();
+  await p.goto(origin + "/");
+  await menuButton(p).click();
+  await p.getByRole("menuitem", { name: "Appearance" }).click();
+  await p.locator(".driver-popover-progress-text").filter({ hasText: "1 of 3" }).waitFor(); // its tour, first visit
+  await p.keyboard.press("Escape");
+  await p.locator(".driver-popover").waitFor({ state: "detached" });
+  const attr = (k: string) => p.evaluate((k) => document.documentElement.dataset[k], k);
+
+  await p.getByTestId("look-ember").click();
+  await p.getByRole("radio", { name: "Dark", exact: true }).check();
+  if ((await attr("material")) !== "ember" || (await attr("theme")) !== "dark") throw new Error("not applied at once");
+
+  // Duplicate Kelp, change its accent; a failing colour blocks saving first.
+  await p.getByTestId("look-copy-kelp").click();
+  const editor = p.locator('[data-testid="look-editor"][open]');
+  await editor.waitFor();
+  await p.getByTestId("look-name").fill("Deep kelp");
+  await p.getByTestId("look-light-ink").fill("#eeeeee");
+  await p.getByTestId("look-errors").waitFor();
+  if (!(await p.getByTestId("look-save").isDisabled())) throw new Error("saving allowed below AA");
+  if (!/:1/.test((await p.getByTestId("look-errors").textContent()) ?? "")) throw new Error("no ratio shown");
+  await p.getByTestId("look-light-ink").fill("#111111");
+  await p.getByTestId("look-light-accent").fill("#14532d");
+  await p.getByTestId("look-errors").waitFor({ state: "detached" });
+  await p.getByTestId("look-save").click();
+  await editor.waitFor({ state: "detached" });
+  const card = p.locator('[data-testid^="look-custom-"]').filter({ hasText: "Deep kelp" });
+  await card.click();
+  const id = (await attr("material")) ?? "";
+  if (!/^custom-/.test(id)) throw new Error("custom look not applied: " + id);
+  const accent = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent-primary-base").trim().toLowerCase());
+  await p.getByRole("radio", { name: "Light", exact: true }).check();
+  if ((await accent()) !== "#14532d") throw new Error("accent " + (await accent()));
+
+  // Reload: applied before first paint, from its stored stylesheet.
+  await p.addInitScript(() => {
+    const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+    new MutationObserver((ms) => ms.forEach((m) => m.target === document.documentElement && seen.push(String(m.attributeName)))).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-material"] });
+  });
+  await p.reload();
+  await card.waitFor();
+  if ((await p.evaluate(() => (window as unknown as { seen: string[] }).seen.length)) !== 1 || (await attr("material")) !== id) throw new Error("not applied once before paint");
+  if ((await accent()) !== "#14532d") throw new Error("accent after reload " + (await accent()));
+
+  // Export, delete (active: Harbor takes over), import: the same look again.
+  const [dl] = await Promise.all([p.waitForEvent("download"), p.getByTestId(`look-export-${id}`).click()]);
+  const file = join(tmp, "look.json");
+  await dl.saveAs(file);
+  await p.getByTestId(`look-delete-${id}`).click();
+  await p.getByTestId(`look-delete-${id}`).click();
+  await card.waitFor({ state: "detached" });
+  if ((await attr("material")) !== "harbor") throw new Error("after deleting the active look: " + (await attr("material")));
+  await p.getByTestId("look-import").setInputFiles(file);
+  await card.waitFor();
+  await card.click();
+  if ((await accent()) !== "#14532d") throw new Error("imported accent " + (await accent()));
+  await c2.close();
+});
+
 await check("a new build is shown with its changes and applied after acknowledgement", async () => {
   deploy("1.1.0", {
     versions: [
