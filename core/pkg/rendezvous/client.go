@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 
 	"github.com/coder/websocket"
@@ -32,9 +33,33 @@ func (e *ServerError) Error() string {
 // ErrClosed is returned once the connection to the server is gone.
 var ErrClosed = errors.New("rendezvous: connection closed")
 
+// frames is a control connection: a WebSocket, or an HTTP stream when
+// WebSockets are blocked.
+type frames interface {
+	ReadFrame(ctx context.Context) ([]byte, error)
+	WriteFrame(ctx context.Context, b []byte) error
+	Close() error
+}
+
+type wsFrames struct{ ws *websocket.Conn }
+
+func (w wsFrames) ReadFrame(ctx context.Context) ([]byte, error) {
+	typ, b, err := w.ws.Read(ctx)
+	if err == nil && typ != websocket.MessageText {
+		err = errors.New("binary frame on the control connection")
+	}
+	return b, err
+}
+func (w wsFrames) WriteFrame(ctx context.Context, b []byte) error {
+	return w.ws.Write(ctx, websocket.MessageText, b)
+}
+func (w wsFrames) Close() error { return w.ws.Close(websocket.StatusNormalClosure, "") }
+
 // Client is an authenticated connection to a rendezvous server.
 type Client struct {
-	ws       *websocket.Conn
+	conn     frames
+	hc       *http.Client
+	httpOnly bool // control runs over HTTP; relays do too
 	deviceID string
 	stun     string
 
@@ -48,19 +73,36 @@ type Client struct {
 	done    chan struct{}
 }
 
-// Dial connects to url (wss://SERVER/v1/ws) and authenticates as self.
-// token is the instance token, needed only if the server requires one.
+// Options tune Dial.
+type Options struct {
+	// HTTPClient makes the requests (default http.DefaultClient, which honors
+	// HTTPS_PROXY).
+	HTTPClient *http.Client
+}
+
+// Dial connects to url and authenticates as self. token is the instance
+// token, needed only if the server requires one. A ws(s)://SERVER/v1/ws URL
+// tries a WebSocket and falls back to HTTP-only mode if that fails; an
+// http(s)://SERVER URL uses HTTP-only mode.
 func Dial(ctx context.Context, url string, self identity.Identity, token string) (*Client, error) {
-	ws, _, err := websocket.Dial(ctx, url, &websocket.DialOptions{HTTPHeader: http.Header{}})
-	if err != nil {
-		return nil, fmt.Errorf("rendezvous: %w", err)
+	return DialWith(ctx, url, self, token, Options{})
+}
+
+// DialWith is Dial with options.
+func DialWith(ctx context.Context, url string, self identity.Identity, token string, o Options) (*Client, error) {
+	hc := o.HTTPClient
+	if hc == nil {
+		hc = http.DefaultClient
 	}
-	ws.SetReadLimit(proto.MaxMessage)
-	fail := func(err error) (*Client, error) {
-		ws.Close(websocket.StatusPolicyViolation, "")
+	conn, httpOnly, err := connect(ctx, url, hc)
+	if err != nil {
 		return nil, err
 	}
-	m, err := read(ctx, ws)
+	fail := func(err error) (*Client, error) {
+		conn.Close()
+		return nil, err
+	}
+	m, err := read(ctx, conn)
 	if err != nil {
 		return fail(err)
 	}
@@ -72,10 +114,10 @@ func Dial(ctx context.Context, url string, self identity.Identity, token string)
 		return fail(&ServerError{proto.CodeUnauthorized, "this server needs an instance token"})
 	}
 	sig := self.Sign(append([]byte(proto.AuthLabel), ch.Nonce...))
-	if err := write(ctx, ws, proto.Auth{Key: self.Public(), Sig: sig, Token: token}, ""); err != nil {
+	if err := write(ctx, conn, proto.Auth{Key: self.Public(), Sig: sig, Token: token}, ""); err != nil {
 		return fail(err)
 	}
-	m, err = read(ctx, ws)
+	m, err = read(ctx, conn)
 	if err != nil {
 		return fail(err)
 	}
@@ -86,7 +128,7 @@ func Dial(ctx context.Context, url string, self identity.Identity, token string)
 	if w.DeviceID != self.ID() {
 		return fail(fmt.Errorf("rendezvous: server named this device %q", w.DeviceID))
 	}
-	c := &Client{ws: ws, deviceID: w.DeviceID, stun: w.STUN, pending: map[string]chan proto.Message{},
+	c := &Client{conn: conn, hc: hc, httpOnly: httpOnly, deviceID: w.DeviceID, stun: w.STUN, pending: map[string]chan proto.Message{},
 		signals: map[string]chan proto.Signal{}, relays: make(chan proto.RelayReady, 16), done: make(chan struct{})}
 	for _, k := range []string{proto.SignalOffer, proto.SignalAnswer, proto.SignalCandidate, proto.SignalPunch} {
 		c.signals[k] = make(chan proto.Signal, 64)
@@ -95,13 +137,36 @@ func Dial(ctx context.Context, url string, self identity.Identity, token string)
 	return c, nil
 }
 
-func read(ctx context.Context, ws *websocket.Conn) (proto.Message, error) {
-	typ, b, err := ws.Read(ctx)
+// connect opens the control connection: WebSocket first for ws(s) URLs,
+// HTTP-only mode for http(s) URLs or when the WebSocket fails.
+func connect(ctx context.Context, raw string, hc *http.Client) (frames, bool, error) {
+	open, err := toHTTP(raw, "/v1/http/ws")
+	if err != nil {
+		return nil, false, err
+	}
+	var wsErr error
+	if strings.HasPrefix(raw, "ws") {
+		ws, _, err := websocket.Dial(ctx, raw, &websocket.DialOptions{HTTPClient: hc})
+		if err == nil {
+			ws.SetReadLimit(proto.MaxMessage)
+			return wsFrames{ws}, false, nil
+		}
+		wsErr = err
+	}
+	s, err := openHTTPStream(ctx, hc, open, nil)
+	if err != nil {
+		if wsErr != nil {
+			return nil, false, fmt.Errorf("rendezvous: websocket: %v; https: %w", wsErr, err)
+		}
+		return nil, false, fmt.Errorf("rendezvous: %w", err)
+	}
+	return s, true, nil
+}
+
+func read(ctx context.Context, conn frames) (proto.Message, error) {
+	b, err := conn.ReadFrame(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("rendezvous: %w", err)
-	}
-	if typ != websocket.MessageText {
-		return nil, errors.New("rendezvous: binary frame on the control connection")
 	}
 	_, m, err := proto.Decode(b)
 	if err != nil {
@@ -113,18 +178,18 @@ func read(ctx context.Context, ws *websocket.Conn) (proto.Message, error) {
 	return m, nil
 }
 
-func write(ctx context.Context, ws *websocket.Conn, m proto.Message, id string) error {
+func write(ctx context.Context, conn frames, m proto.Message, id string) error {
 	b, err := proto.Encode(m, id)
 	if err != nil {
 		return err
 	}
-	return ws.Write(ctx, websocket.MessageText, b)
+	return conn.WriteFrame(ctx, b)
 }
 
 func (c *Client) readLoop() {
 	defer close(c.done)
 	for {
-		_, b, err := c.ws.Read(context.Background())
+		b, err := c.conn.ReadFrame(context.Background())
 		if err != nil {
 			c.mu.Lock()
 			c.err = fmt.Errorf("%w: %v", ErrClosed, err)
@@ -181,7 +246,7 @@ func (c *Client) request(ctx context.Context, m proto.Message) (proto.Message, e
 	ch := make(chan proto.Message, 1)
 	c.pending[id] = ch
 	c.mu.Unlock()
-	if err := write(ctx, c.ws, m, id); err != nil {
+	if err := write(ctx, c.conn, m, id); err != nil {
 		return nil, fmt.Errorf("rendezvous: %w", err)
 	}
 	select {
@@ -264,7 +329,7 @@ func (c *Client) Signal(ctx context.Context, to, kind string, data any) error {
 	if err != nil {
 		return err
 	}
-	return write(ctx, c.ws, proto.Signal{To: to, Kind: kind, Data: b}, "")
+	return write(ctx, c.conn, proto.Signal{To: to, Kind: kind, Data: b}, "")
 }
 
 // Signals delivers signaling messages of one kind (proto.Signal*) from
@@ -294,7 +359,7 @@ func (c *Client) Done() <-chan struct{} { return c.done }
 
 // Close ends the connection.
 func (c *Client) Close() error {
-	err := c.ws.Close(websocket.StatusNormalClosure, "")
+	err := c.conn.Close()
 	<-c.done
 	return err
 }

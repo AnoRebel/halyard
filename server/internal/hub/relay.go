@@ -19,9 +19,9 @@ const relayJoinTimeout = 30 * time.Second
 // proto.MaxRelayFrame per direction.
 type relaySide struct {
 	session string
-	opener  *device              // counts its open relays
-	peer    string               // the other side's token
-	conn    chan *websocket.Conn // this side's connection, once joined
+	opener  *device        // counts its open relays
+	peer    string         // the other side's token
+	conn    chan frameConn // this side's connection, once joined
 	joined  bool
 	joinBy  time.Time
 	done    chan struct{} // closed when the relay is dropped
@@ -30,7 +30,7 @@ type relaySide struct {
 // openRelay allocates a relay between d and m.Peer. The relay cannot read
 // the manifest, so it trusts the mode the device declares and refuses
 // anything but e2e (devices check the same rule themselves).
-func (h *Hub) openRelay(ctx context.Context, r *http.Request, d *device, m *proto.RelayOpen) proto.Message {
+func (h *Hub) openRelay(ctx context.Context, d *device, m *proto.RelayOpen) proto.Message {
 	if m.Mode != "e2e" {
 		h.log.Info("relay refused: not e2e", "device", short(d.id), "mode", m.Mode)
 		return errMsg(proto.CodeForbidden, "the relay carries end-to-end encrypted (e2e) sessions only")
@@ -41,16 +41,16 @@ func (h *Hub) openRelay(ctx context.Context, r *http.Request, d *device, m *prot
 		h.mu.Unlock()
 		return errMsg(proto.CodeNotFound, "peer not connected")
 	}
-	ready := proto.RelayReady{Session: m.Session, URL: wsURL(r) + "/v1/relay"}
+	ready := proto.RelayReady{Session: m.Session, URL: d.via.wsBase + "/v1/relay"}
 	other := ready
 	ready.Token, other.Token = random(), random()
 	joinBy := h.now().Add(relayJoinTimeout)
-	h.relays[ready.Token] = &relaySide{session: m.Session, opener: d, peer: other.Token, conn: make(chan *websocket.Conn, 1), joinBy: joinBy, done: make(chan struct{})}
-	h.relays[other.Token] = &relaySide{session: m.Session, opener: d, peer: ready.Token, conn: make(chan *websocket.Conn, 1), joinBy: joinBy, done: make(chan struct{})}
+	h.relays[ready.Token] = &relaySide{session: m.Session, opener: d, peer: other.Token, conn: make(chan frameConn, 1), joinBy: joinBy, done: make(chan struct{})}
+	h.relays[other.Token] = &relaySide{session: m.Session, opener: d, peer: ready.Token, conn: make(chan frameConn, 1), joinBy: joinBy, done: make(chan struct{})}
 	d.relays++
 	h.mu.Unlock()
 	h.log.Info("relay opened", "from", short(d.id), "to", short(to.id))
-	send(ctx, to.ws, other, "")
+	send(ctx, to.conn, other, "")
 	return &ready
 }
 
@@ -71,38 +71,52 @@ func (h *Hub) dropRelayLocked(k string, r *relaySide) {
 // there, it forwards binary frames unchanged in both directions until
 // either side closes. Bytes are counted, never inspected.
 func (h *Hub) serveRelay(w http.ResponseWriter, r *http.Request) {
-	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	h.mu.Lock()
-	me := h.relays[token]
-	var peer *relaySide
-	if me != nil {
-		peer = h.relays[me.peer]
-	}
-	if me == nil || peer == nil || me.joined {
-		h.mu.Unlock()
-		http.Error(w, "unknown or used relay token", http.StatusUnauthorized)
+	me, peer, ok := h.joinRelay(w, r)
+	if !ok {
 		return
 	}
-	me.joined = true
-	h.mu.Unlock()
-
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
 	if err != nil {
 		return
 	}
 	defer ws.CloseNow()
 	ws.SetReadLimit(proto.MaxRelayFrame)
-	ctx, cancel := context.WithCancel(r.Context())
+	h.splice(r.Context(), me, peer, wsConn{ws, websocket.MessageBinary})
+}
+
+// joinRelay claims the relay side named by the request's bearer token; on
+// failure it has answered the request.
+func (h *Hub) joinRelay(w http.ResponseWriter, r *http.Request) (me, peer *relaySide, ok bool) {
+	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	h.mu.Lock()
+	me = h.relays[token]
+	if me != nil {
+		peer = h.relays[me.peer]
+	}
+	if me == nil || peer == nil || me.joined {
+		h.mu.Unlock()
+		http.Error(w, "unknown or used relay token", http.StatusUnauthorized)
+		return nil, nil, false
+	}
+	me.joined = true
+	h.mu.Unlock()
+	return me, peer, true
+}
+
+// splice forwards conn's frames to the other side until either ends.
+func (h *Hub) splice(ctx context.Context, me, peer *relaySide, conn frameConn) {
+	token := peer.peer
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	go func() { // dropped (TTL, admin, the other side) → close
 		select {
 		case <-me.done:
-			ws.Close(websocket.StatusGoingAway, "relay closed")
+			conn.Close("relay closed")
 		case <-ctx.Done():
 		}
 	}()
-	me.conn <- ws
-	var other *websocket.Conn
+	me.conn <- conn
+	var other frameConn
 	select {
 	case other = <-peer.conn:
 		peer.conn <- other // leave it for the peer's own handler
@@ -119,12 +133,12 @@ func (h *Hub) serveRelay(w http.ResponseWriter, r *http.Request) {
 		h.mu.Unlock()
 	}()
 	for {
-		typ, b, err := ws.Read(ctx)
+		b, err := conn.Read(ctx)
 		if err != nil {
-			other.Close(websocket.StatusNormalClosure, "")
+			other.Close("")
 			return
 		}
-		if err := other.Write(ctx, typ, b); err != nil {
+		if err := other.Write(ctx, b); err != nil {
 			return
 		}
 	}

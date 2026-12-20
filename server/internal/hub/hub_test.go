@@ -37,7 +37,10 @@ type env struct {
 	dir  string // the store's directory
 }
 
-func start(t *testing.T, cfg config.Config) *env {
+func start(t *testing.T, cfg config.Config) *env { t.Helper(); return startWith(t, cfg, nil) }
+
+// startWith starts a hub behind wrap (nil: none).
+func startWith(t *testing.T, cfg config.Config, wrap func(http.Handler) http.Handler) *env {
 	t.Helper()
 	dir := t.TempDir()
 	st, err := store.Open(dir)
@@ -48,7 +51,11 @@ func start(t *testing.T, cfg config.Config) *env {
 	h := New(cfg, st, slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	mux := http.NewServeMux()
 	h.Register(mux)
-	srv := httptest.NewServer(mux)
+	var hd http.Handler = mux
+	if wrap != nil {
+		hd = wrap(mux)
+	}
+	srv := httptest.NewServer(hd)
 	t.Cleanup(func() { h.Close(); srv.Close(); st.Close() })
 	return &env{hub: h, st: st, url: "ws" + strings.TrimPrefix(srv.URL, "http") + "/v1/ws", logs: logs, dir: dir}
 }

@@ -44,12 +44,20 @@ type Hub struct {
 	devices map[string]*device // by device ID, while connected
 	tickets map[string]ticket
 	relays  map[string]*relaySide // by join token
+	streams map[string]*stream    // HTTP-only mode, by ID
+}
+
+// via is how a device reached the server, for the addresses it is given.
+type via struct {
+	wsBase string // ws(s)://host
+	stun   string // host:port, or ""
 }
 
 type device struct {
 	id        string
 	key       ed25519.PublicKey
-	ws        *websocket.Conn
+	conn      frameConn
+	via       via
 	endpoints []string
 	relays    int // open relays (quota)
 }
@@ -62,13 +70,18 @@ type ticket struct {
 // New returns a hub.
 func New(cfg config.Config, st *store.Store, log *slog.Logger) *Hub {
 	return &Hub{cfg: cfg, store: st, log: log, now: time.Now,
-		devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}}
+		devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}, streams: map[string]*stream{}}
 }
 
 // Register adds the hub's routes to mux.
 func (h *Hub) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/ws", h.serveWS)
 	mux.HandleFunc("GET /v1/relay", h.serveRelay)
+	mux.HandleFunc("POST /v1/http/ws", h.serveHTTPControl)
+	mux.HandleFunc("POST /v1/http/relay", h.serveHTTPRelay)
+	mux.HandleFunc("POST /v1/http/s/{id}", h.streamPost)
+	mux.HandleFunc("GET /v1/http/s/{id}", h.streamGet)
+	mux.HandleFunc("DELETE /v1/http/s/{id}", h.streamDelete)
 }
 
 // Run removes expired tickets and unjoined relays until ctx ends.
@@ -100,6 +113,7 @@ func (h *Hub) Expire() {
 			h.dropRelayLocked(k, r)
 		}
 	}
+	h.expireStreamsLocked(now)
 }
 
 // Close disconnects every device.
@@ -107,7 +121,10 @@ func (h *Hub) Close() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for _, d := range h.devices {
-		d.ws.CloseNow()
+		d.conn.Close("server shutting down")
+	}
+	for _, s := range h.streams {
+		s.closeLocked()
 	}
 }
 
@@ -125,12 +142,12 @@ func short(id string) string {
 	return id
 }
 
-func send(ctx context.Context, ws *websocket.Conn, m proto.Message, id string) error {
+func send(ctx context.Context, c frameConn, m proto.Message, id string) error {
 	b, err := proto.Encode(m, id)
 	if err != nil {
 		return err
 	}
-	return ws.Write(ctx, websocket.MessageText, b)
+	return c.Write(ctx, b)
 }
 
 func errMsg(code, msg string) *proto.Error { return &proto.Error{Code: code, Message: msg} }
@@ -143,6 +160,8 @@ func wsURL(r *http.Request) string {
 	}
 	return scheme + "://" + r.Host
 }
+
+func (h *Hub) viaOf(r *http.Request) via { return via{wsBase: wsURL(r), stun: h.stunAddr(r)} }
 
 // stunAddr is the STUN address to announce: the host clients used, on the
 // STUN port.
@@ -168,48 +187,51 @@ func (h *Hub) serveWS(w http.ResponseWriter, r *http.Request) {
 	}
 	defer ws.CloseNow()
 	ws.SetReadLimit(proto.MaxMessage)
-	ctx := r.Context()
+	h.control(r.Context(), h.viaOf(r), wsConn{ws, websocket.MessageText})
+}
 
-	d, err := h.authenticate(ctx, r, ws)
+// control runs one device's control connection until it ends.
+func (h *Hub) control(ctx context.Context, v via, c frameConn) {
+	d, err := h.authenticate(ctx, v, c)
 	if err != nil || d == nil {
 		return
 	}
 	defer h.disconnect(d)
 	for {
-		_, b, err := ws.Read(ctx)
+		b, err := c.Read(ctx)
 		if err != nil {
 			return
 		}
 		env, m, err := proto.Decode(b)
 		if err != nil {
-			send(ctx, ws, errMsg(proto.CodeBadRequest, err.Error()), env.ID)
+			send(ctx, c, errMsg(proto.CodeBadRequest, err.Error()), env.ID)
 			continue
 		}
-		if reply := h.handle(ctx, r, d, m); reply != nil {
-			send(ctx, ws, reply, env.ID)
+		if reply := h.handle(ctx, d, m); reply != nil {
+			send(ctx, c, reply, env.ID)
 		}
 	}
 }
 
 // authenticate runs challenge → auth → welcome; nil means refused (the
 // reason was sent).
-func (h *Hub) authenticate(ctx context.Context, r *http.Request, ws *websocket.Conn) (*device, error) {
+func (h *Hub) authenticate(ctx context.Context, v via, c frameConn) (*device, error) {
 	actx, cancel := context.WithTimeout(ctx, authTimeout)
 	defer cancel()
 	nonce := make([]byte, 32)
 	rand.Read(nonce)
-	if err := send(actx, ws, proto.Challenge{Nonce: nonce, TokenRequired: h.cfg.Token != ""}, ""); err != nil {
+	if err := send(actx, c, proto.Challenge{Nonce: nonce, TokenRequired: h.cfg.Token != ""}, ""); err != nil {
 		return nil, err
 	}
-	_, b, err := ws.Read(actx)
+	b, err := c.Read(actx)
 	if err != nil {
 		return nil, err
 	}
 	_, m, err := proto.Decode(b)
 	a, ok := m.(*proto.Auth)
 	refuse := func(code, msg string) (*device, error) {
-		send(actx, ws, errMsg(code, msg), "")
-		ws.Close(websocket.StatusPolicyViolation, msg)
+		send(actx, c, errMsg(code, msg), "")
+		c.Close(msg)
 		return nil, nil
 	}
 	switch {
@@ -229,15 +251,15 @@ func (h *Hub) authenticate(ctx context.Context, r *http.Request, ws *websocket.C
 		h.log.Info("refused banned device", "device", short(id))
 		return refuse(proto.CodeForbidden, "this device is banned on this server")
 	}
-	d := &device{id: id, key: a.Key, ws: ws}
+	d := &device{id: id, key: a.Key, conn: c, via: v}
 	h.mu.Lock()
 	if old := h.devices[id]; old != nil { // the same device reconnected
-		old.ws.Close(websocket.StatusNormalClosure, "replaced by a new connection")
+		old.conn.Close("replaced by a new connection")
 	}
 	h.devices[id] = d
 	h.mu.Unlock()
 	h.log.Info("device connected", "device", short(id))
-	return d, send(ctx, ws, proto.Welcome{DeviceID: id, STUN: h.stunAddr(r)}, "")
+	return d, send(ctx, c, proto.Welcome{DeviceID: id, STUN: v.stun}, "")
 }
 
 func (h *Hub) disconnect(d *device) {
@@ -257,7 +279,7 @@ func (h *Hub) peerLocked(id string) proto.Message {
 	return &proto.Peer{DeviceID: d.id, Key: d.key, Online: true, Endpoints: d.endpoints}
 }
 
-func (h *Hub) handle(ctx context.Context, r *http.Request, d *device, m proto.Message) proto.Message {
+func (h *Hub) handle(ctx context.Context, d *device, m proto.Message) proto.Message {
 	switch m := m.(type) {
 	case *proto.Register:
 		h.mu.Lock()
@@ -296,10 +318,10 @@ func (h *Hub) handle(ctx context.Context, r *http.Request, d *device, m proto.Me
 		m.From = d.id
 		// Only metadata is logged: never m.Data.
 		h.log.Debug("signal", "kind", m.Kind, "from", short(d.id), "to", short(m.To))
-		send(ctx, to.ws, m, "")
+		send(ctx, to.conn, m, "")
 		return nil
 	case *proto.RelayOpen:
-		return h.openRelay(ctx, r, d, m)
+		return h.openRelay(ctx, d, m)
 	}
 	return errMsg(proto.CodeBadRequest, "unexpected "+proto.Type(m))
 }

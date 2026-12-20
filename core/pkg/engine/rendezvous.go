@@ -12,7 +12,8 @@ import (
 // PunchTimeout bounds a hole-punch attempt before the relay is tried.
 const PunchTimeout = 5 * time.Second
 
-// UseRendezvous connects to the rendezvous server at url (wss://host/v1/ws)
+// UseRendezvous connects to the rendezvous server at url (wss://host/v1/ws,
+// or https://host for HTTP-only mode)
 // with the optional instance token, and adds hole-punched QUIC ("quic"),
 // WebRTC ("webrtc") and relay ("relay") transports after the direct ones. Call it once, before
 // sending or receiving; Close disconnects.

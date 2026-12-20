@@ -38,7 +38,7 @@ func (t RelayTransport) Dial(ctx context.Context, peerID string) (net.Conn, erro
 	if err != nil {
 		return nil, err
 	}
-	return JoinRelay(ctx, r)
+	return t.Client.joinRelay(ctx, r)
 }
 
 // Listen accepts relays other devices open with this one. addr is ignored.
@@ -65,7 +65,7 @@ func (l *relayListener) run() {
 				return
 			}
 			go func() {
-				c, err := JoinRelay(context.Background(), r)
+				c, err := l.c.joinRelay(context.Background(), r)
 				if err != nil {
 					return
 				}
@@ -112,6 +112,31 @@ func JoinRelay(ctx context.Context, r proto.RelayReady) (net.Conn, error) {
 	}
 	ws.SetReadLimit(proto.MaxRelayFrame)
 	return relayConn{websocket.NetConn(context.Background(), ws, websocket.MessageBinary)}, nil
+}
+
+// joinRelay joins r over a WebSocket, or over HTTP when the control
+// connection is HTTP-only or the WebSocket fails.
+func (c *Client) joinRelay(ctx context.Context, r proto.RelayReady) (net.Conn, error) {
+	var wsErr error
+	if !c.httpOnly {
+		conn, err := JoinRelay(ctx, r)
+		if err == nil {
+			return conn, nil
+		}
+		wsErr = err
+	}
+	open, err := toHTTP(r.URL, "/v1/http/relay")
+	if err != nil {
+		return nil, err
+	}
+	s, err := openHTTPStream(ctx, c.hc, open, http.Header{"Authorization": {"Bearer " + r.Token}})
+	if err != nil {
+		if wsErr != nil {
+			return nil, fmt.Errorf("%w; https: %v", wsErr, err)
+		}
+		return nil, fmt.Errorf("relay: https: %w", err)
+	}
+	return &streamConn{s: s}, nil
 }
 
 // relayConn splits writes into relay-sized frames.
