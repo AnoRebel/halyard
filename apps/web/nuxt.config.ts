@@ -37,8 +37,15 @@ export default defineNuxtConfig({
         { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
       ],
     },
-    generateSW: { globPatterns: ["**/*.{js,css,html,svg,png,woff2,json}"], navigateFallback: "/" },
-    client: { installPrompt: true },
+    generateSW: {
+      globPatterns: ["**/*.{js,css,html,svg,png,woff2,json}"],
+      navigateFallback: "/",
+      // nuxt-i18n-micro asks for translations with ?v=<hash>; without this the
+      // precached copies never match and offline pages show raw keys.
+      ignoreURLParametersMatching: [/^v$/, /^utm_/, /^fbclid$/],
+    },
+    // A tab left open checks for a new build hourly; an update is shown before it applies.
+    client: { installPrompt: true, periodicSyncForUpdates: 3600 },
   },
   eslint: { config: { stylistic: false } },
 });

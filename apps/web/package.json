@@ -6,14 +6,14 @@
   "type": "module",
   "scripts": {
     "dev": "nuxt dev --port 9020",
-    "build": "nuxt build",
-    "generate": "nuxt generate",
+    "build": "bun scripts/build-info.ts && nuxt build",
+    "generate": "bun scripts/build-info.ts && nuxt generate",
     "preview": "bunx serve .output/public",
     "postinstall": "nuxt prepare",
     "typecheck": "nuxt typecheck",
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",
-    "test:e2e": "bun tests/e2e/transfers.ts"
+    "test:e2e": "bun tests/e2e/transfers.ts && bun tests/e2e/updates.ts"
   },
   "dependencies": {
     "@halyard/types": "workspace:*",
@@ -24,7 +24,8 @@
     "vue-router": "catalog:vue",
     "@noble/curves": "^2.5.1",
     "hash-wasm": "^4.13.0",
-    "@bokuweb/zstd-wasm": "^0.0.28"
+    "@bokuweb/zstd-wasm": "^0.0.28",
+    "reka-ui": "^2.12.0"
   },
   "devDependencies": {
     "@nuxt/eslint": "catalog:tooling",

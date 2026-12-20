@@ -12,6 +12,8 @@ const props = defineProps<{
   mode: "full" | "update";
   current?: string;
   next?: string;
+  // Where focus goes on close, when the opener is gone (a menu item, say).
+  returnFocus?: HTMLElement | null;
 }>();
 const open = defineModel<boolean>("open", { default: false });
 const emit = defineEmits<{ apply: [] }>();
@@ -40,6 +42,12 @@ const update = computed(() => updateRange(props.changelog, props.current ?? "", 
 const term = computed(() => (props.mode === "full" ? search.value : ""));
 const canApply = computed(() => !update.value.actions.length || acknowledged.value);
 
+function onCloseAutoFocus(e: Event) {
+  if (!props.returnFocus) return;
+  e.preventDefault();
+  props.returnFocus.focus();
+}
+
 function apply() {
   if (!canApply.value) return;
   emit("apply");
@@ -54,6 +62,7 @@ function apply() {
       <DialogContent
         class="fixed inset-4 m-auto flex max-h-[90dvh] max-w-2xl flex-col gap-4 overflow-hidden rounded-xl bg-white p-6 text-black shadow-xl dark:bg-neutral-900 dark:text-white"
         data-testid="changelog-modal"
+        @close-auto-focus="onCloseAutoFocus"
       >
         <DialogTitle class="text-xl font-semibold">
           {{ mode === "update" ? $t("changelog.updateTitle", { current: current ?? "", next: next ?? "" }) : $t("changelog.title") }}

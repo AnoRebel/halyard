@@ -109,5 +109,15 @@
       "server": "Server",
       "core": "Core"
     }
+  },
+  "menu": {
+    "open": "Menu",
+    "changelog": "Changelog",
+    "docs": "Documentation",
+    "version": "Version {version}"
+  },
+  "update": {
+    "available": "Update available",
+    "unknown": "a new version"
   }
 }

@@ -10,6 +10,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (web) A menu on every page with **Changelog** (the whole changelog, searchable and filterable, offline), the documentation, and the running version.
+- (web) Updates are shown before they apply: when a new version is deployed, the web app lists its changes, required actions first, and reloads into it only when you choose **Update now** (after acknowledging any required actions).
 - (server) Serves the documentation at `/docs/` (built in with `bun run embed:docs`, or from `docs_dir`); `/docs/a/b` serves the page `a/b`.
 - (cli) `send --join` is repeatable and combines with `--peer`, to send one session to several recipients that are not paired.
 - (web) Send to several recipients at once by entering their codes; each recipient has its own connection and progress, and a browser can be one recipient of a multi-recipient session.

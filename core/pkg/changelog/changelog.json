@@ -5,6 +5,16 @@
       "entries": [
         {
           "type": "added",
+          "component": "web",
+          "text": "A menu on every page with **Changelog** (the whole changelog, searchable and filterable, offline), the documentation, and the running version."
+        },
+        {
+          "type": "added",
+          "component": "web",
+          "text": "Updates are shown before they apply: when a new version is deployed, the web app lists its changes, required actions first, and reloads into it only when you choose **Update now** (after acknowledging any required actions)."
+        },
+        {
+          "type": "added",
           "component": "server",
           "text": "Serves the documentation at `/docs/` (built in with `bun run embed:docs`, or from `docs_dir`); `/docs/a/b` serves the page `a/b`."
         },
