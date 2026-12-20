@@ -11,7 +11,13 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium } from "playwright";
+import { chromium, type Page } from "playwright";
+
+// The app menu (Crystal Neuo's Menu): its trigger button and its version line.
+const menuButton = (p: Page) => p.getByRole("button", { name: "Menu", exact: true });
+const version = (p: Page) => p.getByRole("menu").getByText(/^Version /);
+// The open changelog window (closed <dialog>s stay in the page).
+const openModal = (p: Page) => p.locator('[data-testid="changelog-modal"][open]');
 
 const root = resolve(import.meta.dir, "../../../..");
 const tmp = mkdtempSync(join(tmpdir(), "halyard-update-"));
@@ -78,11 +84,11 @@ await check("the first-run tour runs once, by keyboard, and replays from Help", 
   await press("ArrowRight", at(total));
   await press("ArrowRight", async () => !(await pop.count())); // past the last step: done
   await p.reload();
-  await p.getByTestId("app-menu").waitFor();
+  await menuButton(p).waitFor();
   await Bun.sleep(1000);
   if (await pop.count()) throw new Error("the tour ran again");
-  await p.getByTestId("app-menu").click();
-  await p.getByTestId("menu-help").click();
+  await menuButton(p).click();
+  await p.getByRole("menuitem", { name: "Help" }).click();
   await p.getByTestId("replay-tour").click();
   await progress.filter({ hasText: `1 of ${total}` }).waitFor();
   await press("Escape", async () => !(await pop.count()));
@@ -97,20 +103,23 @@ await check("the changelog opens offline from the menu, searchable, keyboard-clo
   await ctx.setOffline(true);
   try {
   await page.reload();
-  const menu = page.getByTestId("app-menu");
+  const menu = menuButton(page);
   await menu.click();
-  const shown = (await page.getByTestId("app-version").textContent()) ?? "";
+  const shown = (await version(page).textContent()) ?? "";
   if (!/1\.0\.0/.test(shown)) throw new Error("version shown: " + shown);
-  await page.getByTestId("menu-changelog").click();
+  await page.getByRole("menuitem", { name: "Changelog" }).click();
   await page.getByTestId("changelog-search").fill("browser");
   // The viewer shows the changelog built into the app (the repository's).
   const count = Number(/^(\d+) result/.exec((await page.getByTestId("changelog-count").textContent()) ?? "")?.[1]);
   const entries = await page.getByTestId("changelog-entry").count();
   if (!count || count !== entries) throw new Error(`count ${count}, entries shown ${entries}`);
-  if ((await page.locator('[data-testid="changelog-modal"] mark').count()) < count) throw new Error("matches not highlighted");
-  await page.keyboard.press("Escape");
-  await page.getByTestId("changelog-modal").waitFor({ state: "detached" });
-  if (!(await menu.evaluate((el) => el === document.activeElement))) throw new Error("focus did not return to the menu");
+  if ((await openModal(page).locator("mark").count()) < count) throw new Error("matches not highlighted");
+  await page.keyboard.press("Escape"); // clears the search field (the browser's own behaviour)
+  await page.keyboard.press("Escape"); // closes
+  await openModal(page).waitFor({ state: "detached" });
+  await page.waitForFunction(() => document.activeElement?.matches('[data-testid="app-menu"] > button'), null, { timeout: 2000 }).catch(() => {
+    throw new Error("focus did not return to the menu");
+  });
   } finally {
     await ctx.setOffline(false);
   }
@@ -132,30 +141,6 @@ await check("Help works offline, and saved documentation opens offline", async (
   await page.goto(origin + "/");
 });
 
-await check("Crystal Neuo's stylesheet loads only while one of its themes is active", async () => {
-  const p = await ctx.newPage();
-  const crystal: string[] = [];
-  p.on("request", (r) => /crystal-neuo/.test(r.url()) && crystal.push(r.url()));
-  await p.goto(origin + "/");
-  await p.getByTestId("app-menu").waitFor();
-  await Bun.sleep(1000);
-  if (crystal.length) throw new Error("loaded without being chosen: " + crystal[0]);
-  await p.evaluate(() => localStorage.setItem("halyard.theme", "crystal-bloom"));
-  await p.reload();
-  await p.locator("link#halyard-material").waitFor({ state: "attached" });
-  if (!crystal.length) throw new Error("no Crystal Neuo request");
-  const [material, bg] = await p.evaluate(() => [document.documentElement.dataset.material, getComputedStyle(document.body).backgroundColor]);
-  if (material !== "bloom" || bg !== "rgb(251, 243, 248)") throw new Error(`material ${material}, background ${bg}`);
-  await p.evaluate(() => {
-    localStorage.removeItem("halyard.theme");
-    localStorage.removeItem("halyard.theme-css");
-  });
-  await p.reload();
-  await p.getByTestId("app-menu").waitFor();
-  if (await p.locator("link#halyard-material").count()) throw new Error("still loaded after switching back");
-  await p.close();
-});
-
 await check("a new build is shown with its changes and applied after acknowledgement", async () => {
   deploy("1.1.0", {
     versions: [
@@ -172,7 +157,7 @@ await check("a new build is shown with its changes and applied after acknowledge
   const sw = join(site, "sw.js");
   writeFileSync(sw, readFileSync(sw, "utf8").replace(/(url:[`"]build\.json[`"],revision:[`"])[^`"]*/, "$1deployed-1.1.0"));
   await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r?.update()));
-  const modal = page.getByTestId("changelog-modal");
+  const modal = openModal(page);
   await modal.waitFor({ timeout: 20000 });
   const text = (await modal.textContent()) ?? "";
   if (!/Update from 1\.0\.0 to 1\.1\.0/.test(text)) throw new Error("title: " + text.slice(0, 80));
@@ -182,8 +167,8 @@ await check("a new build is shown with its changes and applied after acknowledge
   await page.getByTestId("changelog-ack").check();
   await apply.click();
   await page.waitForEvent("load", { timeout: 20000 });
-  await page.getByTestId("app-menu").click();
-  const v = await page.getByTestId("app-version").textContent({ timeout: 10000 });
+  await menuButton(page).click();
+  const v = await version(page).textContent({ timeout: 10000 });
   if (!/1\.1\.0/.test(v ?? "")) throw new Error("still running " + v);
 });
 

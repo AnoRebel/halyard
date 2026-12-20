@@ -289,6 +289,11 @@
           "text": "`halyard help pairing|encryption|paths`, a man page, and bash/zsh/fish/PowerShell completions (`halyard completion \u003cshell\u003e`)."
         },
         {
+          "type": "changed",
+          "component": "web",
+          "text": "The interface is built on the Crystal Neuo design system: its buttons, fields, menus, dialogs, and notices, in light or dark mode following the system setting. Its looks, modes, density, and platform styles become choices in Appearance."
+        },
+        {
           "type": "fixed",
           "component": "web",
           "text": "The changelog showed Markdown marks (`**`, backticks) in entries, and searching across them found nothing."

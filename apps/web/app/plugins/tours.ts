@@ -9,7 +9,7 @@ export default defineNuxtPlugin(() => {
     s('[data-testid="app-menu"]', "menu"),
   ]);
   registerTour("send", [
-    s('[data-testid="files"]', "send-what"),
+    s('[data-tour="files"]', "send-what"),
     s('[data-testid="show-code"]', "show-code"),
     s("#join-code", "join-code"),
     s('[data-testid="create-link"]', "link"),

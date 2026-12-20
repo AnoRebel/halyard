@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { Button } from "@crystal-neuo/vue";
+import { NuxtLink } from "#components";
 import { docsSaved, saveDocs } from "~/lib/offline-docs";
 
 const { $t } = useI18n();
@@ -25,7 +27,7 @@ async function save() {
   <main class="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-6 p-6">
     <h1 class="text-2xl font-semibold">{{ $t("help.title") }}</h1>
     <section class="flex flex-col gap-2">
-      <NuxtLink to="/?tour=1" class="self-start rounded-lg bg-sail px-4 py-2 text-sail-ink" data-testid="replay-tour">{{ $t("tour.replay") }}</NuxtLink>
+      <Button href="/?tour=1" :link-as="NuxtLink" variant="primary" class="self-start" data-testid="replay-tour">{{ $t("tour.replay") }}</Button>
     </section>
     <section class="flex flex-col gap-2">
       <h2 class="font-semibold">{{ $t("help.docs") }}</h2>
@@ -35,10 +37,10 @@ async function save() {
         <li><a href="/docs/user-guide/encryption" class="underline">{{ $t("help.encryption") }}</a></li>
         <li><a href="/docs/" class="underline" data-testid="docs-link">{{ $t("help.all") }}</a></li>
       </ul>
-      <p class="text-sm opacity-75">{{ $t("help.offline") }}</p>
-      <button type="button" class="self-start rounded-lg border px-4 py-2 disabled:opacity-60" :disabled="!!saving" data-testid="save-docs" @click="save">
+      <p class="text-sm text-muted">{{ $t("help.offline") }}</p>
+      <Button class="self-start" :loading="!!saving" data-testid="save-docs" @click="save">
         {{ saved ? $t("help.saveAgain") : $t("help.save") }}
-      </button>
+      </Button>
       <p aria-live="polite" class="text-sm" data-testid="save-docs-status">
         <template v-if="saving">{{ $t("help.saving", { done: saving.done, total: saving.total }) }}</template>
         <template v-else-if="error">{{ $t("help.saveFailed", { error }) }}</template>

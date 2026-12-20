@@ -69,6 +69,10 @@ go under "Action required", which comes first in a version.
 - (core) Tailscale peer list from `tailscale status --json` (Tailscale cloud and Headscale) and a `tailscale` QUIC transport for tailnet addresses; not yet used by the CLI.
 - (cli) `halyard help pairing|encryption|paths`, a man page, and bash/zsh/fish/PowerShell completions (`halyard completion <shell>`).
 
+### Changed
+
+- (web) The interface is built on the Crystal Neuo design system: its buttons, fields, menus, dialogs, and notices, in light or dark mode following the system setting. Its looks, modes, density, and platform styles become choices in Appearance.
+
 ### Fixed
 
 - (web) The changelog showed Markdown marks (`**`, backticks) in entries, and searching across them found nothing.

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // A new build is waiting (the service worker found it): show what it changes,
 // read from the new build itself, and apply it only when the user agrees.
+import { Button } from "@crystal-neuo/vue";
 import type { Changelog } from "@halyard/ui/app/utils/changelog";
 
 const { $pwa } = useNuxtApp();
@@ -31,9 +32,9 @@ const apply = () => $pwa?.updateServiceWorker(true);
 
 <template>
   <div>
-    <button v-if="$pwa?.needRefresh && !open" type="button" class="fixed bottom-4 right-4 rounded bg-sail px-3 py-2 text-sail-ink shadow" data-testid="update-available" @click="open = true">
+    <Button v-if="$pwa?.needRefresh && !open" variant="primary" class="fixed right-4 bottom-4" data-testid="update-available" @click="open = true">
       {{ $t("update.available") }}
-    </button>
+    </Button>
     <ChangelogModal v-model:open="open" :changelog="changelog" mode="update" :current="current" :next="next" @apply="apply" />
   </div>
 </template>

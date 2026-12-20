@@ -1,3 +1,6 @@
-// The pre-paint script applied the stored CSS; re-apply from the current
-// definition so a built-in changed by an update takes effect.
-export default defineNuxtPlugin(() => applyTheme(activeTheme()));
+import { watchSystemTheme } from "@crystal-neuo/tokens/runtime";
+
+// System mode (the default) follows the OS while the app runs.
+export default defineNuxtPlugin(() => {
+  watchSystemTheme();
+});

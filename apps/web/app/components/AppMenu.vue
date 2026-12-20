@@ -1,34 +1,27 @@
 <script setup lang="ts">
-// The menu on every page: the changelog, the documentation, and this build's version.
-import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuSeparator, DropdownMenuTrigger } from "reka-ui";
+// The menu on every page: the changelog, help, the documentation, and this build's version.
+import { Menu } from "@crystal-neuo/vue";
 
 const { $t } = useI18n();
 const changelogOpen = ref(false);
+// The dialog returns focus to what had it on opening: here a menu item, hidden
+// once the menu closes. On its close event (after that), send it to the menu button.
+const root = useTemplateRef<{ $el: HTMLElement }>("menu");
+const focusMenu = () => root.value?.$el.querySelector("button")?.focus();
 const changelog = useChangelog();
 const version = useBuildVersion();
-const trigger = useTemplateRef<{ $el: HTMLElement }>("trigger");
+const items = computed(() => [
+  { label: String($t("menu.changelog")), onSelect: () => (changelogOpen.value = true) },
+  { label: String($t("menu.help")), onSelect: () => navigateTo("/help") },
+  { label: String($t("menu.docs")), onSelect: () => (location.href = "/docs/") },
+  { separator: true as const },
+  { type: "heading" as const, label: String($t("menu.version", { version: version.value })) },
+]);
 </script>
 
 <template>
   <div>
-    <DropdownMenuRoot>
-      <DropdownMenuTrigger ref="trigger" class="rounded border px-3 py-1 text-sm" data-testid="app-menu">{{ $t("menu.open") }}</DropdownMenuTrigger>
-      <DropdownMenuPortal>
-        <DropdownMenuContent align="end" class="z-50 flex min-w-44 flex-col rounded border bg-surface p-1 text-sm text-fg shadow">
-          <DropdownMenuItem class="cursor-pointer rounded px-2 py-1 data-[highlighted]:bg-sail data-[highlighted]:text-sail-ink" data-testid="menu-changelog" @select="changelogOpen = true">
-            {{ $t("menu.changelog") }}
-          </DropdownMenuItem>
-          <DropdownMenuItem as-child>
-            <NuxtLink to="/help" class="rounded px-2 py-1 data-[highlighted]:bg-sail data-[highlighted]:text-sail-ink" data-testid="menu-help">{{ $t("menu.help") }}</NuxtLink>
-          </DropdownMenuItem>
-          <DropdownMenuItem as-child>
-            <a href="/docs/" class="rounded px-2 py-1 data-[highlighted]:bg-sail data-[highlighted]:text-sail-ink">{{ $t("menu.docs") }}</a>
-          </DropdownMenuItem>
-          <DropdownMenuSeparator class="my-1 h-px bg-line" />
-          <p class="px-2 py-1 text-xs text-muted" data-testid="app-version">{{ $t("menu.version", { version }) }}</p>
-        </DropdownMenuContent>
-      </DropdownMenuPortal>
-    </DropdownMenuRoot>
-    <ChangelogModal v-model:open="changelogOpen" :changelog="changelog" mode="full" :return-focus="trigger?.$el" />
+    <Menu ref="menu" :label="String($t('menu.open'))" :items="items" trigger-variant="ghost" data-testid="app-menu" />
+    <ChangelogModal v-model:open="changelogOpen" :changelog="changelog" mode="full" @close="focusMenu" />
   </div>
 </template>

@@ -1,4 +1,3 @@
 # Written by scripts/build-info.ts before each build.
 /public/build.json
 /public/changelog.json
-/public/themes/

@@ -3,7 +3,7 @@
 // the rest. Nothing here may reach for a transport.
 import tailwindcss from "@tailwindcss/vite";
 import { fileURLToPath } from "node:url";
-import { PREPAINT } from "./app/utils/themes.ts";
+import { PREPAINT } from "./app/utils/appearance.ts";
 
 // Relative paths in a layer's config resolve against the extending app.
 const here = fileURLToPath(new URL(".", import.meta.url));
@@ -12,7 +12,7 @@ export default defineNuxtConfig({
   $meta: { name: "ui" },
   modules: ["nuxt-i18n-micro"],
   css: [`${here}app/assets/css/main.css`],
-  // The theme, before anything paints (utils/themes.ts).
+  // The look, before anything paints (utils/appearance.ts).
   app: { head: { script: [{ innerHTML: PREPAINT, tagPriority: "critical" }] } },
   vite: { plugins: [tailwindcss()] },
   alias: { "@halyard/types": fileURLToPath(new URL("../types/src", import.meta.url)) },

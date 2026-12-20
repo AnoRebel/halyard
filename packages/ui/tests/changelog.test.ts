@@ -75,7 +75,7 @@ describe("changelog filters", () => {
 const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
 
 function open(props: Record<string, unknown>) {
-  return mount(ChangelogModal, { props: { changelog: cl, open: true, ...props }, global: { mocks: { $t } }, attachTo: document.body });
+  return mount(ChangelogModal, { props: { changelog: cl, open: true, ...props }, global: { config: { globalProperties: { $t } } }, attachTo: document.body });
 }
 
 const body = () => document.body;
@@ -142,25 +142,6 @@ describe("changelog modal", () => {
     await flushPromises();
     expect(q("changelog-ack")).toBeNull();
     expect((q("changelog-apply") as HTMLButtonElement).disabled).toBe(false);
-    w.unmount();
-  });
-
-  it("moves focus into the modal, closes on Escape, and returns focus", async () => {
-    const opener = document.createElement("button");
-    document.body.appendChild(opener);
-    opener.focus();
-    const w = mount(ChangelogModal, { props: { changelog: cl, mode: "full", open: false }, global: { mocks: { $t } }, attachTo: document.body });
-    await w.setProps({ open: true });
-    await flushPromises();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(q("changelog-modal")!.contains(document.activeElement)).toBe(true);
-    document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-    await flushPromises();
-    expect(w.emitted("update:open")?.at(-1)).toEqual([false]);
-    await w.setProps({ open: false });
-    await flushPromises();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(document.activeElement).toBe(opener);
     w.unmount();
   });
 });

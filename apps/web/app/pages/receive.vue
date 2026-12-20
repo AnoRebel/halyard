@@ -35,7 +35,7 @@ onMounted(() => useTour()("receive"));
 
 <template>
   <main class="mx-auto flex min-h-dvh max-w-xl flex-col gap-6 p-6">
-    <NuxtLink to="/" class="flex items-center gap-2 text-sail"><HalyardMark :size="28" /><span class="font-semibold">{{ $t("app.name") }}</span></NuxtLink>
+    <NuxtLink to="/" class="flex items-center gap-2 text-sail-text no-underline!"><HalyardMark :size="28" /><span class="font-semibold">{{ $t("app.name") }}</span></NuxtLink>
     <h1 class="text-2xl font-semibold">{{ $t("receive.title") }}</h1>
     <CodeChoice :disabled="busy" :initial="initial" @show="start('show')" @join="(c) => start('join', c)" />
     <CodeStatus v-bind="{ stage: t.stage.value, code: t.code.value, link: t.link.value, progress: t.progress.value, error: t.error.value }" other="halyard send --join CODE FILE" />
@@ -47,9 +47,9 @@ onMounted(() => useTour()("receive"));
     </section>
     <section v-if="got?.text" class="flex flex-col gap-2">
       <h2 class="font-semibold">{{ $t("receive.text") }}</h2>
-      <pre class="whitespace-pre-wrap rounded border p-3" data-testid="received-text">{{ got.text.data }}</pre>
+      <pre class="rounded-md border border-line bg-surface p-3 whitespace-pre-wrap" data-testid="received-text">{{ got.text.data }}</pre>
     </section>
-    <p class="text-sm opacity-75">{{ $t("common.encrypted") }}</p>
+    <p class="text-sm text-muted">{{ $t("common.encrypted") }}</p>
     <ServerNotice />
   </main>
 </template>

@@ -2,6 +2,7 @@
 import { formatBytes } from "~/composables/useCodeTransfer";
 import { fetchDrop } from "~/lib/drop";
 import type { Progress, Received } from "~/lib/session";
+import { Alert, Button, Progress as ProgressBar } from "@crystal-neuo/vue";
 
 const { $t } = useI18n();
 const got = ref<Received | null>(null);
@@ -29,16 +30,16 @@ const pct = computed(() => (progress.value?.total ? Math.floor((100 * progress.v
 
 <template>
   <main class="mx-auto flex min-h-dvh max-w-xl flex-col gap-6 p-6">
-    <NuxtLink to="/" class="flex items-center gap-2 text-sail"><HalyardMark :size="28" /><span class="font-semibold">{{ $t("app.name") }}</span></NuxtLink>
+    <NuxtLink to="/" class="flex items-center gap-2 text-sail-text no-underline!"><HalyardMark :size="28" /><span class="font-semibold">{{ $t("app.name") }}</span></NuxtLink>
     <h1 class="text-2xl font-semibold">{{ $t("drop.title") }}</h1>
     <section aria-live="polite" class="flex flex-col gap-2">
       <template v-if="busy">
         <p data-testid="status">{{ $t("drop.downloading") }}</p>
-        <progress v-if="progress" class="w-full" :value="pct" max="100">{{ pct }}%</progress>
-        <p v-if="progress" class="text-sm opacity-75" data-testid="progress">{{ formatBytes(progress.bytes) }} / {{ formatBytes(progress.total) }}</p>
+        <ProgressBar v-if="progress" :value="pct" :max="100" :label="String($t('drop.downloading'))" />
+        <p v-if="progress" class="text-sm text-muted" data-testid="progress">{{ formatBytes(progress.bytes) }} / {{ formatBytes(progress.total) }}</p>
       </template>
-      <p v-if="error" role="alert" class="rounded border-l-4 border-danger bg-surface p-3 text-fg" data-testid="error">{{ error }}</p>
-      <button v-if="error && !busy" type="button" class="self-start rounded border px-3 py-1" @click="open">{{ $t("drop.retry") }}</button>
+      <Alert v-if="error" variant="danger" live data-testid="error">{{ error }}</Alert>
+      <Button v-if="error && !busy" class="self-start" @click="open">{{ $t("drop.retry") }}</Button>
     </section>
     <section v-if="got?.files.length" class="flex flex-col gap-2" :data-compressed="got.compressed">
       <h2 class="font-semibold">{{ $t("receive.files") }}</h2>
@@ -48,8 +49,8 @@ const pct = computed(() => (progress.value?.total ? Math.floor((100 * progress.v
     </section>
     <section v-if="got?.text" class="flex flex-col gap-2">
       <h2 class="font-semibold">{{ $t("receive.text") }}</h2>
-      <pre class="whitespace-pre-wrap rounded border p-3" data-testid="received-text">{{ got.text.data }}</pre>
+      <pre class="rounded-md border border-line bg-surface p-3 whitespace-pre-wrap" data-testid="received-text">{{ got.text.data }}</pre>
     </section>
-    <p class="text-sm opacity-75">{{ $t("drop.note") }}</p>
+    <p class="text-sm text-muted">{{ $t("drop.note") }}</p>
   </main>
 </template>

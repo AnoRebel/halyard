@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Alert, Button, Card, Progress as ProgressBar } from "@crystal-neuo/vue";
 import type { Progress } from "~/lib/session";
 import { formatBytes } from "~/composables/useCodeTransfer";
 
@@ -14,17 +15,17 @@ async function copy() {
 
 <template>
   <section class="flex flex-col gap-3" aria-live="polite">
-    <div v-if="code && stage === 'waiting'" class="rounded-lg border border-sail p-4">
-      <p class="text-sm opacity-75">{{ $t("code.yours") }}</p>
+    <Card v-if="code && stage === 'waiting'" variant="raised">
+      <p class="text-sm text-muted">{{ $t("code.yours") }}</p>
       <p class="font-mono text-3xl tracking-wider" data-testid="code">{{ code }}</p>
       <p class="mt-2 text-sm">{{ $t("code.hint", { cmd: other.replace("CODE", code) }) }}</p>
       <p class="mt-1 break-all text-sm"><a :href="link" class="underline">{{ link }}</a></p>
-      <button type="button" class="mt-2 rounded border px-3 py-1 text-sm" @click="copy">{{ copied ? $t("code.copied") : $t("code.copy") }}</button>
-      <p class="mt-2 text-sm opacity-75">{{ $t("code.waiting") }}</p>
-    </div>
+      <Button size="sm" class="mt-2" @click="copy">{{ copied ? $t("code.copied") : $t("code.copy") }}</Button>
+      <p class="mt-2 text-sm text-muted">{{ $t("code.waiting") }}</p>
+    </Card>
     <p v-if="stage !== 'idle' && stage !== 'error' && stage !== 'waiting'" data-testid="status">{{ $t(`stage.${stage}`) }}</p>
-    <progress v-if="progress && (stage === 'transferring' || stage === 'preparing')" class="w-full" :value="pct" max="100">{{ pct }}%</progress>
-    <p v-if="progress && stage === 'transferring'" class="text-sm opacity-75">{{ formatBytes(progress.bytes) }} / {{ formatBytes(progress.total) }}</p>
-    <p v-if="error" role="alert" class="rounded border-l-4 border-danger bg-surface p-3 text-fg" data-testid="error">{{ error }}</p>
+    <ProgressBar v-if="progress && (stage === 'transferring' || stage === 'preparing')" :value="pct" :max="100" :label="String($t(`stage.${stage}`))" />
+    <p v-if="progress && stage === 'transferring'" class="text-sm text-muted">{{ formatBytes(progress.bytes) }} / {{ formatBytes(progress.total) }}</p>
+    <Alert v-if="error" variant="danger" live data-testid="error">{{ error }}</Alert>
   </section>
 </template>

@@ -3,8 +3,8 @@
 // whole changelog with search and filters. mode "update": the versions an
 // update brings (after `current`, up to `next`), required actions first; when
 // there are any, "apply" stays disabled until the user acknowledges them.
-import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
-import { computed, ref, watch } from "vue";
+import { Button, Checkbox, Input, Modal, Select } from "@crystal-neuo/vue";
+import { computed, getCurrentInstance, ref, watch } from "vue";
 import { COMPONENTS, TYPES, filterChangelog, highlight, plain, updateRange, type Changelog } from "../utils/changelog";
 
 const props = defineProps<{
@@ -12,8 +12,6 @@ const props = defineProps<{
   mode: "full" | "update";
   current?: string;
   next?: string;
-  // Where focus goes on close, when the opener is gone (a menu item, say).
-  returnFocus?: HTMLElement | null;
 }>();
 const open = defineModel<boolean>("open", { default: false });
 const emit = defineEmits<{ apply: [] }>();
@@ -42,10 +40,15 @@ const update = computed(() => updateRange(props.changelog, props.current ?? "", 
 const term = computed(() => (props.mode === "full" ? search.value : ""));
 const canApply = computed(() => !update.value.actions.length || acknowledged.value);
 
-function onCloseAutoFocus(e: Event) {
-  if (!props.returnFocus) return;
-  e.preventDefault();
-  props.returnFocus.focus();
+// $t from the instance: the app's i18n, or a test's mock.
+const proxy = getCurrentInstance()!.proxy!;
+const t = (key: string, params?: Record<string, string>) => String(proxy.$t(key, params));
+const versionOptions = computed(() => [{ value: "", label: t("changelog.any") }, ...versionNames.value.map((v) => ({ value: v, label: v }))]);
+const title = computed(() => (props.mode === "update" ? t("changelog.updateTitle", { current: props.current ?? "", next: props.next ?? "" }) : t("changelog.title")));
+function toggle(list: string[], value: string, on: boolean) {
+  const i = list.indexOf(value);
+  if (on && i < 0) list.push(value);
+  else if (!on && i >= 0) list.splice(i, 1);
 }
 
 function apply() {
@@ -56,98 +59,63 @@ function apply() {
 </script>
 
 <template>
-  <DialogRoot v-model:open="open">
-    <DialogPortal>
-      <DialogOverlay class="fixed inset-0 bg-black/50" />
-      <DialogContent
-        class="fixed inset-4 m-auto flex max-h-[90dvh] max-w-2xl flex-col gap-4 overflow-hidden rounded-xl bg-surface p-6 text-fg shadow-xl"
-        data-testid="changelog-modal"
-        @close-auto-focus="onCloseAutoFocus"
-      >
-        <DialogTitle class="text-xl font-semibold">
-          {{ mode === "update" ? $t("changelog.updateTitle", { current: current ?? "", next: next ?? "" }) : $t("changelog.title") }}
-        </DialogTitle>
-        <DialogDescription class="text-sm opacity-75">
-          {{ mode === "update" ? $t("changelog.updateDescription") : $t("changelog.description") }}
-        </DialogDescription>
+  <Modal v-model:open="open" :title="title" size="lg" data-testid="changelog-modal">
+    <div class="flex max-h-[75dvh] flex-col gap-4">
+      <p class="text-sm text-muted">
+        {{ mode === "update" ? $t("changelog.updateDescription") : $t("changelog.description") }}
+      </p>
 
-        <form v-if="mode === 'full'" class="flex flex-col gap-2" role="search" @submit.prevent>
-          <label class="flex flex-col gap-1 text-sm">
-            <span>{{ $t("changelog.search") }}</span>
-            <input v-model="search" type="search" class="rounded border px-2 py-1" data-testid="changelog-search" >
-          </label>
-          <fieldset class="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-            <legend class="sr-only">{{ $t("changelog.types") }}</legend>
-            <label v-for="ty in TYPES" :key="ty" class="flex items-center gap-1">
-              <input v-model="types" type="checkbox" :value="ty" :data-testid="`type-${ty}`" >{{ $t(`changelog.type.${ty}`) }}
-            </label>
-          </fieldset>
-          <fieldset class="flex flex-wrap gap-x-3 gap-y-1 text-sm">
-            <legend class="sr-only">{{ $t("changelog.components") }}</legend>
-            <label v-for="c in COMPONENTS" :key="c" class="flex items-center gap-1">
-              <input v-model="components" type="checkbox" :value="c" :data-testid="`component-${c}`" >{{ $t(`changelog.component.${c}`) }}
-            </label>
-          </fieldset>
-          <div class="flex flex-wrap items-center gap-3 text-sm">
-            <label class="flex items-center gap-1">
-              {{ $t("changelog.since") }}
-              <select v-model="since" class="rounded border px-1" data-testid="changelog-since">
-                <option value="">{{ $t("changelog.any") }}</option>
-                <option v-for="v in versionNames" :key="v" :value="v">{{ v }}</option>
-              </select>
-            </label>
-            <label class="flex items-center gap-1">
-              {{ $t("changelog.until") }}
-              <select v-model="until" class="rounded border px-1" data-testid="changelog-until">
-                <option value="">{{ $t("changelog.any") }}</option>
-                <option v-for="v in versionNames" :key="v" :value="v">{{ v }}</option>
-              </select>
-            </label>
-            <label class="flex items-center gap-1">
-              <input v-model="actionsOnly" type="checkbox" data-testid="changelog-actions-only" >{{ $t("changelog.actionsOnly") }}
-            </label>
-          </div>
-          <p class="text-sm" aria-live="polite" data-testid="changelog-count">{{ $t("changelog.count", { n: full.count }) }}</p>
-        </form>
-
-        <div class="flex-1 overflow-y-auto" tabindex="0" :aria-label="String($t('changelog.list'))">
-          <section v-if="mode === 'update' && update.actions.length" class="mb-4 rounded border-2 border-warning p-3" data-testid="changelog-actions">
-            <h3 class="font-semibold">{{ $t("changelog.actionsTitle") }}</h3>
-            <ul class="list-disc pl-5">
-              <li v-for="(a, i) in update.actions" :key="i">
-                <span class="font-mono text-xs">{{ a.version }}</span> {{ plain(a.text) }}
-              </li>
-            </ul>
-          </section>
-          <section v-for="v in mode === 'full' ? full.versions : update.versions" :key="v.version" class="mb-4" :data-version="v.version">
-            <h3 class="font-semibold">
-              {{ v.version }} <span v-if="v.date" class="text-sm font-normal opacity-75">{{ v.date }}</span>
-            </h3>
-            <ul class="flex flex-col gap-1 pl-1">
-              <li v-for="(e, i) in mode === 'full' ? v.actions : []" :key="`a${i}`" class="border-l-4 border-warning pl-2" data-testid="changelog-entry">
-                <strong>{{ $t("changelog.actionRequired") }}</strong>
-                <template v-for="(s, j) in highlight(plain(e.text), term)" :key="j"><mark v-if="s.match">{{ s.text }}</mark><span v-else>{{ s.text }}</span></template>
-              </li>
-              <li v-for="(e, i) in v.entries" :key="i" data-testid="changelog-entry">
-                <span class="mr-1 rounded border px-1 text-xs">{{ $t(`changelog.type.${e.type}`) }}</span>
-                <span v-if="e.component" class="mr-1 text-xs opacity-75">{{ $t(`changelog.component.${e.component}`) }}</span>
-                <template v-for="(s, j) in highlight(plain(e.text), term)" :key="j"><mark v-if="s.match">{{ s.text }}</mark><span v-else>{{ s.text }}</span></template>
-              </li>
-            </ul>
-          </section>
-          <p v-if="mode === 'full' && !full.count" class="opacity-75">{{ $t("changelog.none") }}</p>
+      <form v-if="mode === 'full'" class="flex flex-col gap-2" role="search" @submit.prevent>
+        <Input v-model="search" type="search" size="sm" :label="String($t('changelog.search'))" data-testid="changelog-search" />
+        <fieldset class="flex flex-wrap gap-x-3 gap-y-1">
+          <legend class="sr-only">{{ $t("changelog.types") }}</legend>
+          <Checkbox v-for="ty in TYPES" :key="ty" size="sm" :label="String($t(`changelog.type.${ty}`))" :checked="types.includes(ty)" :data-testid="`type-${ty}`" @update:checked="(on) => toggle(types, ty, on)" />
+        </fieldset>
+        <fieldset class="flex flex-wrap gap-x-3 gap-y-1">
+          <legend class="sr-only">{{ $t("changelog.components") }}</legend>
+          <Checkbox v-for="c in COMPONENTS" :key="c" size="sm" :label="String($t(`changelog.component.${c}`))" :checked="components.includes(c)" :data-testid="`component-${c}`" @update:checked="(on) => toggle(components, c, on)" />
+        </fieldset>
+        <div class="flex flex-wrap items-end gap-3">
+          <Select v-model="since" size="sm" :label="String($t('changelog.since'))" :options="versionOptions" data-testid="changelog-since" />
+          <Select v-model="until" size="sm" :label="String($t('changelog.until'))" :options="versionOptions" data-testid="changelog-until" />
+          <Checkbox v-model:checked="actionsOnly" size="sm" :label="String($t('changelog.actionsOnly'))" data-testid="changelog-actions-only" />
         </div>
+        <p class="text-sm" aria-live="polite" data-testid="changelog-count">{{ $t("changelog.count", { n: full.count }) }}</p>
+      </form>
 
-        <div class="flex flex-wrap items-center justify-end gap-3">
-          <label v-if="mode === 'update' && update.actions.length" class="mr-auto flex items-center gap-2 text-sm">
-            <input v-model="acknowledged" type="checkbox" data-testid="changelog-ack" >{{ $t("changelog.acknowledge") }}
-          </label>
-          <DialogClose class="rounded border px-3 py-1">{{ mode === "update" ? $t("changelog.later") : $t("changelog.close") }}</DialogClose>
-          <button v-if="mode === 'update'" type="button" class="rounded bg-sail px-3 py-1 text-sail-ink disabled:opacity-50" :disabled="!canApply" data-testid="changelog-apply" @click="apply">
-            {{ $t("changelog.apply") }}
-          </button>
-        </div>
-      </DialogContent>
-    </DialogPortal>
-  </DialogRoot>
+      <div class="min-h-0 flex-1 overflow-y-auto" tabindex="0" :aria-label="String($t('changelog.list'))">
+        <section v-if="mode === 'update' && update.actions.length" class="mb-4 rounded-md border-2 border-warning p-3" data-testid="changelog-actions">
+          <h3 class="font-semibold">{{ $t("changelog.actionsTitle") }}</h3>
+          <ul class="list-disc pl-5">
+            <li v-for="(a, i) in update.actions" :key="i">
+              <span class="font-mono text-xs">{{ a.version }}</span> {{ plain(a.text) }}
+            </li>
+          </ul>
+        </section>
+        <section v-for="v in mode === 'full' ? full.versions : update.versions" :key="v.version" class="mb-4" :data-version="v.version">
+          <h3 class="font-semibold">
+            {{ v.version }} <span v-if="v.date" class="text-sm font-normal text-muted">{{ v.date }}</span>
+          </h3>
+          <ul class="flex flex-col gap-1 pl-1">
+            <li v-for="(e, i) in mode === 'full' ? v.actions : []" :key="`a${i}`" class="border-l-4 border-warning pl-2" data-testid="changelog-entry">
+              <strong>{{ $t("changelog.actionRequired") }}</strong>
+              <template v-for="(s, j) in highlight(plain(e.text), term)" :key="j"><mark v-if="s.match">{{ s.text }}</mark><span v-else>{{ s.text }}</span></template>
+            </li>
+            <li v-for="(e, i) in v.entries" :key="i" data-testid="changelog-entry">
+              <span class="mr-1 rounded-sm border border-line px-1 text-xs">{{ $t(`changelog.type.${e.type}`) }}</span>
+              <span v-if="e.component" class="mr-1 text-xs text-muted">{{ $t(`changelog.component.${e.component}`) }}</span>
+              <template v-for="(s, j) in highlight(plain(e.text), term)" :key="j"><mark v-if="s.match">{{ s.text }}</mark><span v-else>{{ s.text }}</span></template>
+            </li>
+          </ul>
+        </section>
+        <p v-if="mode === 'full' && !full.count" class="text-muted">{{ $t("changelog.none") }}</p>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-3">
+        <Checkbox v-if="mode === 'update' && update.actions.length" v-model:checked="acknowledged" class="mr-auto" :label="String($t('changelog.acknowledge'))" data-testid="changelog-ack" />
+        <Button @click="open = false">{{ mode === "update" ? $t("changelog.later") : $t("changelog.close") }}</Button>
+        <Button v-if="mode === 'update'" variant="primary" :disabled="!canApply" data-testid="changelog-apply" @click="apply">{{ $t("changelog.apply") }}</Button>
+      </div>
+    </div>
+  </Modal>
 </template>

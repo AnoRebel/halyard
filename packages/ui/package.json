@@ -9,10 +9,11 @@
     "@halyard/types": "workspace:*",
     "@lucide/vue": "^1.94.0",
     "nuxt-i18n-micro": "^4.1.7",
-    "reka-ui": "^2.12.0",
     "vue": "catalog:vue",
     "driver.js": "^1.14.0",
-    "crystal-neuo": "^4.12.0"
+    "@crystal-neuo/vue": "^4.12.0",
+    "@crystal-neuo/tokens": "^4.12.0",
+    "@crystal-neuo/css": "^4.12.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -20,11 +21,9 @@
     "vitest": "catalog:testing",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vue/test-utils": "catalog:testing",
-    "happy-dom": "catalog:testing",
-    "@crystal-neuo/tokens": "^4.12.0"
+    "happy-dom": "catalog:testing"
   },
   "scripts": {
-    "test": "vitest run",
-    "gen:crystal": "bun scripts/crystal-themes.ts"
+    "test": "vitest run"
   }
 }
