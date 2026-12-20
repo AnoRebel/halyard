@@ -37,7 +37,7 @@ const pct = computed(() => (progress.value?.total ? Math.floor((100 * progress.v
         <progress v-if="progress" class="w-full" :value="pct" max="100">{{ pct }}%</progress>
         <p v-if="progress" class="text-sm opacity-75" data-testid="progress">{{ formatBytes(progress.bytes) }} / {{ formatBytes(progress.total) }}</p>
       </template>
-      <p v-if="error" role="alert" class="rounded bg-red-100 p-3 text-red-900" data-testid="error">{{ error }}</p>
+      <p v-if="error" role="alert" class="rounded border-l-4 border-danger bg-surface p-3 text-fg" data-testid="error">{{ error }}</p>
       <button v-if="error && !busy" type="button" class="self-start rounded border px-3 py-1" @click="open">{{ $t("drop.retry") }}</button>
     </section>
     <section v-if="got?.files.length" class="flex flex-col gap-2" :data-compressed="got.compressed">

@@ -38,6 +38,9 @@ export function compareVersions(a: string, b: string): number {
   return pa < pb ? -1 : 1;
 }
 
+/** Entry text without its Markdown emphasis and code marks, as shown and searched. */
+export const plain = (text: string) => text.replace(/\*\*|__|`/g, "");
+
 export interface Filter {
   search?: string;
   types?: string[]; // empty: all
@@ -55,7 +58,7 @@ export interface Filtered {
 export function filterChangelog(cl: Changelog, f: Filter): Filtered {
   const term = f.search?.trim().toLowerCase() ?? "";
   const keep = (e: Entry) =>
-    (!term || e.text.toLowerCase().includes(term)) &&
+    (!term || plain(e.text).toLowerCase().includes(term)) &&
     (!f.components?.length || (e.component !== undefined && f.components.includes(e.component)));
   let count = 0;
   const versions: Version[] = [];

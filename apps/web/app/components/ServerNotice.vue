@@ -8,7 +8,7 @@ const hours = (s: number) => Math.round(s / 3600);
 
 <template>
   <section class="flex flex-col gap-2 text-sm">
-    <p v-if="!reachable" role="alert" class="rounded bg-amber-100 p-3 text-amber-950" data-testid="server-unreachable">{{ $t("notice.unreachable") }}</p>
+    <p v-if="!reachable" role="alert" class="rounded border-l-4 border-warning bg-surface p-3 text-fg" data-testid="server-unreachable">{{ $t("notice.unreachable") }}</p>
     <div v-if="info?.profile === 'demo'" class="rounded border p-3" data-testid="demo-limits">
       <p class="font-semibold">{{ $t("notice.demo") }}</p>
       <ul class="list-disc pl-5">

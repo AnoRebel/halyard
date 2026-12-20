@@ -71,4 +71,5 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (web) The changelog showed Markdown marks (`**`, backticks) in entries, and searching across them found nothing.
 - (cli) `--json` printed a second object (the error) after the session result when a session did not complete; it now prints only the result, which carries the error.

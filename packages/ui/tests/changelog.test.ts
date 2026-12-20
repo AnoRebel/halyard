@@ -2,7 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 import ChangelogModal from "../app/components/ChangelogModal.vue";
-import { compareVersions, filterChangelog, highlight, updateRange, type Changelog } from "../app/utils/changelog";
+import { compareVersions, filterChangelog, highlight, plain, updateRange, type Changelog } from "../app/utils/changelog";
 
 const cl: Changelog = {
   versions: [
@@ -53,6 +53,12 @@ describe("changelog filters", () => {
     expect(u.versions.map((v) => v.version)).toEqual(["1.2.0", "1.1.0"]);
     expect(u.actions.map((a) => a.version)).toEqual(["1.2.0"]);
     expect(updateRange(cl, "1.1.0", "1.1.0").versions).toEqual([]);
+  });
+
+  it("shows and searches entries without Markdown marks", () => {
+    const md: Changelog = { versions: [{ version: "1.0.0", entries: [{ type: "added", text: "Choose **Save the docs** with `halyard x`" }] }] };
+    expect(plain(md.versions[0]!.entries[0]!.text)).toBe("Choose Save the docs with halyard x");
+    expect(filterChangelog(md, { search: "save the docs with halyard" }).count).toBe(1);
   });
 
   it("highlights every match", () => {

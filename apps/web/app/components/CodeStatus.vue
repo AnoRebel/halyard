@@ -25,6 +25,6 @@ async function copy() {
     <p v-if="stage !== 'idle' && stage !== 'error' && stage !== 'waiting'" data-testid="status">{{ $t(`stage.${stage}`) }}</p>
     <progress v-if="progress && (stage === 'transferring' || stage === 'preparing')" class="w-full" :value="pct" max="100">{{ pct }}%</progress>
     <p v-if="progress && stage === 'transferring'" class="text-sm opacity-75">{{ formatBytes(progress.bytes) }} / {{ formatBytes(progress.total) }}</p>
-    <p v-if="error" role="alert" class="rounded bg-red-100 p-3 text-red-900" data-testid="error">{{ error }}</p>
+    <p v-if="error" role="alert" class="rounded border-l-4 border-danger bg-surface p-3 text-fg" data-testid="error">{{ error }}</p>
   </section>
 </template>

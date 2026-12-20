@@ -2,11 +2,42 @@
 /* Apps build from their own folder; Tailwind scans that, so also scan this layer's components. */
 @source "../..";
 
-@theme {
-  --color-sail: oklch(0.55 0.13 235);
-  --color-sail-ink: oklch(0.98 0.01 235);
+/* The active theme sets the --hy-* variables (utils/themes.ts, applied before
+   the first paint); these tokens make every utility follow it. */
+@theme inline {
+  --color-canvas: var(--hy-background);
+  --color-surface: var(--hy-surface);
+  --color-fg: var(--hy-text);
+  --color-muted: var(--hy-muted);
+  --color-line: var(--hy-border);
+  --color-sail: var(--hy-accent);
+  --color-sail-ink: var(--hy-accent-text);
+  --color-success: var(--hy-success);
+  --color-warning: var(--hy-warning);
+  --color-danger: var(--hy-danger);
+  --font-sans: var(--hy-font);
+  --spacing: var(--hy-spacing);
+  --radius-xs: calc(var(--hy-radius) * 0.25);
+  --radius-sm: calc(var(--hy-radius) * 0.5);
+  --radius-md: calc(var(--hy-radius) * 0.75);
+  --radius-lg: var(--hy-radius);
+  --radius-xl: calc(var(--hy-radius) * 1.5);
+  --radius-2xl: calc(var(--hy-radius) * 2);
 }
 
-:root {
-  color-scheme: light dark;
+@layer base {
+  html {
+    font-size: var(--hy-text-size);
+  }
+  body {
+    background: var(--hy-background);
+    color: var(--hy-text);
+  }
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--hy-border);
+  }
 }

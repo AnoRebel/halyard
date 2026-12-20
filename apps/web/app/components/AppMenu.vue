@@ -14,18 +14,18 @@ const trigger = useTemplateRef<{ $el: HTMLElement }>("trigger");
     <DropdownMenuRoot>
       <DropdownMenuTrigger ref="trigger" class="rounded border px-3 py-1 text-sm" data-testid="app-menu">{{ $t("menu.open") }}</DropdownMenuTrigger>
       <DropdownMenuPortal>
-        <DropdownMenuContent align="end" class="z-50 flex min-w-44 flex-col rounded border bg-white p-1 text-sm text-black shadow dark:bg-neutral-900 dark:text-white">
-          <DropdownMenuItem class="cursor-pointer rounded px-2 py-1 data-[highlighted]:bg-neutral-200 dark:data-[highlighted]:bg-neutral-700" data-testid="menu-changelog" @select="changelogOpen = true">
+        <DropdownMenuContent align="end" class="z-50 flex min-w-44 flex-col rounded border bg-surface p-1 text-sm text-fg shadow">
+          <DropdownMenuItem class="cursor-pointer rounded px-2 py-1 data-[highlighted]:bg-sail data-[highlighted]:text-sail-ink" data-testid="menu-changelog" @select="changelogOpen = true">
             {{ $t("menu.changelog") }}
           </DropdownMenuItem>
           <DropdownMenuItem as-child>
-            <NuxtLink to="/help" class="rounded px-2 py-1 data-[highlighted]:bg-neutral-200 dark:data-[highlighted]:bg-neutral-700" data-testid="menu-help">{{ $t("menu.help") }}</NuxtLink>
+            <NuxtLink to="/help" class="rounded px-2 py-1 data-[highlighted]:bg-sail data-[highlighted]:text-sail-ink" data-testid="menu-help">{{ $t("menu.help") }}</NuxtLink>
           </DropdownMenuItem>
           <DropdownMenuItem as-child>
-            <a href="/docs/" class="rounded px-2 py-1 data-[highlighted]:bg-neutral-200 dark:data-[highlighted]:bg-neutral-700">{{ $t("menu.docs") }}</a>
+            <a href="/docs/" class="rounded px-2 py-1 data-[highlighted]:bg-sail data-[highlighted]:text-sail-ink">{{ $t("menu.docs") }}</a>
           </DropdownMenuItem>
-          <DropdownMenuSeparator class="my-1 h-px bg-neutral-300" />
-          <p class="px-2 py-1 text-xs opacity-75" data-testid="app-version">{{ $t("menu.version", { version }) }}</p>
+          <DropdownMenuSeparator class="my-1 h-px bg-line" />
+          <p class="px-2 py-1 text-xs text-muted" data-testid="app-version">{{ $t("menu.version", { version }) }}</p>
         </DropdownMenuContent>
       </DropdownMenuPortal>
     </DropdownMenuRoot>

@@ -5,7 +5,7 @@
 // there are any, "apply" stays disabled until the user acknowledges them.
 import { DialogClose, DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from "reka-ui";
 import { computed, ref, watch } from "vue";
-import { COMPONENTS, TYPES, filterChangelog, highlight, updateRange, type Changelog } from "../utils/changelog";
+import { COMPONENTS, TYPES, filterChangelog, highlight, plain, updateRange, type Changelog } from "../utils/changelog";
 
 const props = defineProps<{
   changelog: Changelog;
@@ -58,9 +58,9 @@ function apply() {
 <template>
   <DialogRoot v-model:open="open">
     <DialogPortal>
-      <DialogOverlay class="fixed inset-0 bg-black/40" />
+      <DialogOverlay class="fixed inset-0 bg-black/50" />
       <DialogContent
-        class="fixed inset-4 m-auto flex max-h-[90dvh] max-w-2xl flex-col gap-4 overflow-hidden rounded-xl bg-white p-6 text-black shadow-xl dark:bg-neutral-900 dark:text-white"
+        class="fixed inset-4 m-auto flex max-h-[90dvh] max-w-2xl flex-col gap-4 overflow-hidden rounded-xl bg-surface p-6 text-fg shadow-xl"
         data-testid="changelog-modal"
         @close-auto-focus="onCloseAutoFocus"
       >
@@ -111,11 +111,11 @@ function apply() {
         </form>
 
         <div class="flex-1 overflow-y-auto" tabindex="0" :aria-label="String($t('changelog.list'))">
-          <section v-if="mode === 'update' && update.actions.length" class="mb-4 rounded border-2 border-amber-500 p-3" data-testid="changelog-actions">
+          <section v-if="mode === 'update' && update.actions.length" class="mb-4 rounded border-2 border-warning p-3" data-testid="changelog-actions">
             <h3 class="font-semibold">{{ $t("changelog.actionsTitle") }}</h3>
             <ul class="list-disc pl-5">
               <li v-for="(a, i) in update.actions" :key="i">
-                <span class="font-mono text-xs">{{ a.version }}</span> {{ a.text }}
+                <span class="font-mono text-xs">{{ a.version }}</span> {{ plain(a.text) }}
               </li>
             </ul>
           </section>
@@ -124,14 +124,14 @@ function apply() {
               {{ v.version }} <span v-if="v.date" class="text-sm font-normal opacity-75">{{ v.date }}</span>
             </h3>
             <ul class="flex flex-col gap-1 pl-1">
-              <li v-for="(e, i) in mode === 'full' ? v.actions : []" :key="`a${i}`" class="border-l-4 border-amber-500 pl-2" data-testid="changelog-entry">
+              <li v-for="(e, i) in mode === 'full' ? v.actions : []" :key="`a${i}`" class="border-l-4 border-warning pl-2" data-testid="changelog-entry">
                 <strong>{{ $t("changelog.actionRequired") }}</strong>
-                <template v-for="(s, j) in highlight(e.text, term)" :key="j"><mark v-if="s.match">{{ s.text }}</mark><span v-else>{{ s.text }}</span></template>
+                <template v-for="(s, j) in highlight(plain(e.text), term)" :key="j"><mark v-if="s.match">{{ s.text }}</mark><span v-else>{{ s.text }}</span></template>
               </li>
               <li v-for="(e, i) in v.entries" :key="i" data-testid="changelog-entry">
-                <span class="mr-1 rounded bg-neutral-200 px-1 text-xs dark:bg-neutral-700">{{ $t(`changelog.type.${e.type}`) }}</span>
+                <span class="mr-1 rounded border px-1 text-xs">{{ $t(`changelog.type.${e.type}`) }}</span>
                 <span v-if="e.component" class="mr-1 text-xs opacity-75">{{ $t(`changelog.component.${e.component}`) }}</span>
-                <template v-for="(s, j) in highlight(e.text, term)" :key="j"><mark v-if="s.match">{{ s.text }}</mark><span v-else>{{ s.text }}</span></template>
+                <template v-for="(s, j) in highlight(plain(e.text), term)" :key="j"><mark v-if="s.match">{{ s.text }}</mark><span v-else>{{ s.text }}</span></template>
               </li>
             </ul>
           </section>

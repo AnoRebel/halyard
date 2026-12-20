@@ -290,6 +290,11 @@
         },
         {
           "type": "fixed",
+          "component": "web",
+          "text": "The changelog showed Markdown marks (`**`, backticks) in entries, and searching across them found nothing."
+        },
+        {
+          "type": "fixed",
           "component": "cli",
           "text": "`--json` printed a second object (the error) after the session result when a session did not complete; it now prints only the result, which carries the error."
         }
