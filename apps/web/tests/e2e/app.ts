@@ -1,8 +1,10 @@
-// The changelog offline, and the update prompt for a newly deployed build
-// (server-and-web-app 5.3). Serves a copy of the web build from
-// halyard-server, then "deploys" a new version by changing build.json,
-// changelog.json, and sw.js in place.
-// Needs bin/halyard-server and the web build (bun run build:server build:web).
+// The app shell: the first-run tour and its replay, Help and the docs
+// offline (server-and-web-app 6.2), the changelog offline, and the update
+// prompt for a newly deployed build (5.3). Serves a copy of the web build and
+// the docs build from halyard-server; "deploys" a new version by changing
+// build.json, changelog.json, and sw.js in place.
+// Needs bin/halyard-server, the web build, and the docs build with
+// NUXT_APP_BASE_URL=/docs/ (bun run build:server build:web build:docs).
 // HALYARD_CHROMIUM=/path/to/chrome uses an installed browser.
 import { spawn } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -29,7 +31,7 @@ const port = await new Promise<number>((ok) => {
     s.close(() => ok(p));
   });
 });
-const server = spawn(join(root, "bin/halyard-server"), ["-listen", `127.0.0.1:${port}`, "-stun_listen", "", "-data_dir", join(tmp, "data"), "-web_dir", site]);
+const server = spawn(join(root, "bin/halyard-server"), ["-listen", `127.0.0.1:${port}`, "-stun_listen", "", "-data_dir", join(tmp, "data"), "-web_dir", site, "-docs_dir", join(root, "apps/docs/.output/public")]);
 process.on("exit", () => server.kill());
 const origin = `http://127.0.0.1:${port}`;
 for (let i = 0; !(await fetch(origin + "/healthz").then((r) => r.ok, () => false)); i++) {
@@ -38,7 +40,9 @@ for (let i = 0; !(await fetch(origin + "/healthz").then((r) => r.ok, () => false
 }
 
 const browser = await chromium.launch({ executablePath: process.env.HALYARD_CHROMIUM || undefined });
+const fresh = await browser.newContext(); // a first visit: tours run
 const ctx = await browser.newContext();
+await ctx.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
 const page = await ctx.newPage();
 let failures = 0;
 async function check(name: string, fn: () => Promise<void>) {
@@ -50,6 +54,40 @@ async function check(name: string, fn: () => Promise<void>) {
     console.log(`FAIL ${name}: ${e instanceof Error ? e.message : e}`);
   }
 }
+
+await check("the first-run tour runs once, by keyboard, and replays from Help", async () => {
+  const p = await fresh.newPage();
+  await p.goto(origin + "/");
+  const pop = p.locator(".driver-popover");
+  const progress = p.locator(".driver-popover-progress-text");
+  await pop.waitFor();
+  if (!/Welcome to Halyard/.test((await pop.textContent()) ?? "")) throw new Error("not the welcome step");
+  const total = Number(/of (\d+)/.exec((await progress.textContent()) ?? "")?.[1]);
+  if (total !== 5) throw new Error(`${total} steps, want 5`);
+  // driver.js ignores keys while a step is still animating in; press again until it moves.
+  const press = async (key: string, until: () => Promise<boolean>) => {
+    for (let i = 0; i < 20 && !(await until()); i++) {
+      await p.keyboard.press(key);
+      await Bun.sleep(250);
+    }
+    if (!(await until())) throw new Error(`${key} did not move the tour`);
+  };
+  const at = (i: number) => async () => (await progress.textContent().catch(() => "")) === `${i} of ${total}`;
+  for (let i = 2; i <= total; i++) await press("ArrowRight", at(i));
+  await press("ArrowLeft", at(total - 1));
+  await press("ArrowRight", at(total));
+  await press("ArrowRight", async () => !(await pop.count())); // past the last step: done
+  await p.reload();
+  await p.getByTestId("app-menu").waitFor();
+  await Bun.sleep(1000);
+  if (await pop.count()) throw new Error("the tour ran again");
+  await p.getByTestId("app-menu").click();
+  await p.getByTestId("menu-help").click();
+  await p.getByTestId("replay-tour").click();
+  await progress.filter({ hasText: `1 of ${total}` }).waitFor();
+  await press("Escape", async () => !(await pop.count()));
+  await p.close();
+});
 
 await page.goto(origin + "/");
 await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
@@ -76,6 +114,22 @@ await check("the changelog opens offline from the menu, searchable, keyboard-clo
   } finally {
     await ctx.setOffline(false);
   }
+});
+
+await check("Help works offline, and saved documentation opens offline", async () => {
+  await page.goto(origin + "/help");
+  await page.getByTestId("save-docs").click();
+  await page.getByTestId("save-docs-status").filter({ hasText: /saved/ }).waitFor({ timeout: 120000 });
+  await ctx.setOffline(true);
+  try {
+    await page.goto(origin + "/help");
+    await page.getByTestId("replay-tour").waitFor();
+    await page.goto(origin + "/docs/user-guide/codes");
+    await page.getByText("One-shot codes").first().waitFor({ timeout: 10000 });
+  } finally {
+    await ctx.setOffline(false);
+  }
+  await page.goto(origin + "/");
 });
 
 await check("a new build is shown with its changes and applied after acknowledgement", async () => {

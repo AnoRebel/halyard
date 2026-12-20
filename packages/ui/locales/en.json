@@ -114,7 +114,8 @@
     "open": "Menu",
     "changelog": "Changelog",
     "docs": "Documentation",
-    "version": "Version {version}"
+    "version": "Version {version}",
+    "help": "Help"
   },
   "update": {
     "available": "Update available",
@@ -127,5 +128,69 @@
     "done": "Done",
     "close": "Close the tour",
     "replay": "Take the tour"
+  },
+  "help": {
+    "title": "Help",
+    "docs": "Documentation",
+    "codes": "Codes and links",
+    "drops": "Link drops",
+    "encryption": "Encryption",
+    "all": "All documentation",
+    "offline": "Pages you read are kept for offline use. To keep all of them (about 13 MB), save the documentation.",
+    "save": "Save the documentation for offline use",
+    "saveAgain": "Update the saved documentation",
+    "saving": "Saving… {done} of {total}",
+    "saved": "The documentation is saved and works offline.",
+    "saveFailed": "Could not save the documentation: {error}"
+  },
+  "tours": {
+    "welcome": {
+      "title": "Welcome to Halyard",
+      "text": "Send files and text between browsers and devices, encrypted from end to end. This short tour shows the basics; you can replay it from Help."
+    },
+    "home-send": {
+      "title": "Send",
+      "text": "Choose files or write text, then share a one-time code or a link with the recipient."
+    },
+    "home-receive": {
+      "title": "Receive",
+      "text": "Enter the sender's code, or show your own code for them to enter."
+    },
+    "limits": {
+      "title": "What the browser can do",
+      "text": "In the browser every transfer is end-to-end encrypted, and the server is needed to find the other side. The CLI and desktop app can do more, such as local-network transfers."
+    },
+    "menu": {
+      "title": "Menu",
+      "text": "Help, this tour, the changelog, and the documentation are here."
+    },
+    "send-what": {
+      "title": "What to send",
+      "text": "Pick one or more files, or switch to text."
+    },
+    "show-code": {
+      "title": "Show a code",
+      "text": "Get a one-time code and give it to the recipient. It works once, and only while this page is open."
+    },
+    "join-code": {
+      "title": "Enter their code",
+      "text": "If the recipient showed you a code, enter it here. Enter several codes, separated by spaces, to send to several people at once."
+    },
+    "link": {
+      "title": "Or create a link",
+      "text": "A link drop uploads the files, encrypted, so the recipient can download them later even when you are gone. The key is in the link, so share it like a password."
+    },
+    "encryption": {
+      "title": "Encryption",
+      "text": "Browser transfers are always end-to-end encrypted. Devices can also choose transport-only encryption on networks they trust; the documentation explains the modes."
+    },
+    "receive-code": {
+      "title": "Show a code",
+      "text": "Give this one-time code to the sender, and the transfer starts when they enter it."
+    },
+    "receive-join": {
+      "title": "Enter a code",
+      "text": "Or enter the code the sender shows you."
+    }
   }
 }

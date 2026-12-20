@@ -63,6 +63,7 @@ function discard() {
   discardUpload();
   pending.value = false;
 }
+onMounted(() => useTour()("send"));
 </script>
 
 <template>

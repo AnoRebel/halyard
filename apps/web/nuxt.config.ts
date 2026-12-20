@@ -43,6 +43,16 @@ export default defineNuxtConfig({
       // nuxt-i18n-micro asks for translations with ?v=<hash>; without this the
       // precached copies never match and offline pages show raw keys.
       ignoreURLParametersMatching: [/^v$/, /^utm_/, /^fbclid$/],
+      // The docs are a separate site: not the app's fallback page, and cached
+      // as they are read (Help can also save all of them, see lib/offline-docs.ts).
+      navigateFallbackDenylist: [/^\/docs(\/|$)/, /^\/v1\//],
+      runtimeCaching: [
+        {
+          urlPattern: ({ url }) => url.pathname.startsWith("/docs/"),
+          handler: "StaleWhileRevalidate",
+          options: { cacheName: "halyard-docs" },
+        },
+      ],
     },
     // A tab left open checks for a new build hourly; an update is shown before it applies.
     client: { installPrompt: true, periodicSyncForUpdates: 3600 },

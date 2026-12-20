@@ -6,6 +6,16 @@
         {
           "type": "added",
           "component": "web",
+          "text": "Guided tours: a first-run tour and short tours for Send and Receive, keyboard-operable, shown once and replayable from Help."
+        },
+        {
+          "type": "added",
+          "component": "web",
+          "text": "A Help page (Menu → Help) that works offline, with **Save the documentation for offline use**; documentation pages you read are kept offline too."
+        },
+        {
+          "type": "added",
+          "component": "web",
           "text": "A menu on every page with **Changelog** (the whole changelog, searchable and filterable, offline), the documentation, and the running version."
         },
         {

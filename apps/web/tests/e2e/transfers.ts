@@ -49,6 +49,13 @@ for (let i = 0; ; i++) {
 }
 
 const browser = await chromium.launch({ executablePath: process.env.HALYARD_CHROMIUM || undefined });
+// Tours are tested in app.ts; here they would cover the controls.
+const newContext = browser.newContext.bind(browser);
+browser.newContext = async (o) => {
+  const c = await newContext(o);
+  await c.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
+  return c;
+};
 let failures = 0;
 
 async function check(name: string, fn: () => Promise<void>) {

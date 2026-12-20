@@ -10,6 +10,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (web) Guided tours: a first-run tour and short tours for Send and Receive, keyboard-operable, shown once and replayable from Help.
+- (web) A Help page (Menu → Help) that works offline, with **Save the documentation for offline use**; documentation pages you read are kept offline too.
 - (web) A menu on every page with **Changelog** (the whole changelog, searchable and filterable, offline), the documentation, and the running version.
 - (web) Updates are shown before they apply: when a new version is deployed, the web app lists its changes, required actions first, and reloads into it only when you choose **Update now** (after acknowledging any required actions).
 - (server) Serves the documentation at `/docs/` (built in with `bun run embed:docs`, or from `docs_dir`); `/docs/a/b` serves the page `a/b`.

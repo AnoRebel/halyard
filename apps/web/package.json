@@ -13,7 +13,7 @@
     "typecheck": "nuxt typecheck",
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",
-    "test:e2e": "bun tests/e2e/transfers.ts && bun tests/e2e/updates.ts"
+    "test:e2e": "bun tests/e2e/transfers.ts && bun tests/e2e/app.ts"
   },
   "dependencies": {
     "@halyard/types": "workspace:*",

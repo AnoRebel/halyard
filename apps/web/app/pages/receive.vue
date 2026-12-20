@@ -30,6 +30,7 @@ onMounted(() => {
   if (initial.value) start("join", initial.value); // opened from a code link
 });
 onBeforeUnmount(() => urls.value.forEach((u) => URL.revokeObjectURL(u)));
+onMounted(() => useTour()("receive"));
 </script>
 
 <template>

@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "nuxt dev --port 9010",
-    "generate": "nuxt generate",
+    "generate": "nuxt generate && bun scripts/offline-list.ts .output/public",
     "preview": "bunx serve .output/public",
     "postinstall": "nuxt prepare",
     "check:offline": "bun scripts/check-offline-runtime.ts .output/public"
