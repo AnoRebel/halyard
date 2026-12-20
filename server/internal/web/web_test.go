@@ -60,3 +60,43 @@ func TestServesBuild(t *testing.T) {
 		t.Fatal("POST:", rec.Code)
 	}
 }
+
+func getDocs(t *testing.T, dir, path string) (int, string, string) {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	DocsHandler(dir).ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+	b, _ := io.ReadAll(rec.Body)
+	return rec.Code, string(b), rec.Header().Get("Cache-Control")
+}
+
+func TestServesDocs(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "user-guide"), 0o755)
+	os.MkdirAll(filepath.Join(dir, "_nuxt"), 0o755)
+	os.WriteFile(filepath.Join(dir, "index.html"), []byte("<p>docs home</p>"), 0o644)
+	os.WriteFile(filepath.Join(dir, "user-guide", "codes.html"), []byte("<p>codes</p>"), 0o644)
+	os.WriteFile(filepath.Join(dir, "_nuxt", "x1.js"), []byte("js"), 0o644)
+	os.WriteFile(filepath.Join(dir, "404.html"), []byte("<p>missing</p>"), 0o644)
+	for _, c := range []struct{ path, body string }{
+		{"/docs/", "<p>docs home</p>"},
+		{"/docs/user-guide/codes", "<p>codes</p>"},
+		{"/docs/user-guide/codes.html", "<p>codes</p>"},
+		{"/docs/_nuxt/x1.js", "js"},
+	} {
+		if code, body, _ := getDocs(t, dir, c.path); code != 200 || body != c.body {
+			t.Errorf("%s: %d %q", c.path, code, body)
+		}
+	}
+	if _, _, cache := getDocs(t, dir, "/docs/_nuxt/x1.js"); !strings.Contains(cache, "immutable") {
+		t.Errorf("asset cache: %q", cache)
+	}
+	if code, body, _ := getDocs(t, dir, "/docs/nope"); code != 404 || body != "<p>missing</p>" {
+		t.Errorf("missing page: %d %q", code, body)
+	}
+	if code, _, _ := getDocs(t, dir, "/docs/../index.html"); code != 200 {
+		t.Errorf("cleaned path: %d", code) // path.Clean keeps it inside the docs
+	}
+	if code, body, _ := getDocs(t, t.TempDir(), "/docs/"); code != 404 || !strings.Contains(body, "built without the documentation") {
+		t.Errorf("no docs build: %d %q", code, body)
+	}
+}

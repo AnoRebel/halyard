@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "server",
+          "text": "Serves the documentation at `/docs/` (built in with `bun run embed:docs`, or from `docs_dir`); `/docs/a/b` serves the page `a/b`."
+        },
+        {
+          "type": "added",
           "component": "cli",
           "text": "`send --join` is repeatable and combines with `--peer`, to send one session to several recipients that are not paired."
         },

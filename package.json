@@ -54,6 +54,7 @@
     "build:web": "bun --filter @halyard/web generate",
     "typecheck": "bun --filter @halyard/web --filter @halyard/types typecheck",
     "lint": "bun --filter @halyard/web lint",
-    "test": "bun --filter @halyard/web --filter @halyard/ui test"
+    "test": "bun --filter @halyard/web --filter @halyard/ui test",
+    "embed:docs": "find server/internal/web/docs -mindepth 1 ! -name .gitkeep -delete && cp -R apps/docs/.output/public/. server/internal/web/docs/"
   }
 }

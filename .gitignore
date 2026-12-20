@@ -41,3 +41,6 @@ halyard-data/
 # Web build embedded into halyard-server (bun run embed:web); the folder itself stays.
 /server/internal/web/site/*
 !/server/internal/web/site/.gitkeep
+# Docs build embedded into halyard-server (bun run embed:docs).
+/server/internal/web/docs/*
+!/server/internal/web/docs/.gitkeep

@@ -36,7 +36,7 @@ func run(args []string, getenv func(string) string, stdout, stderr io.Writer) in
 	check := fs.Bool("check-config", false, "validate the configuration, print it (tokens hidden), and exit")
 	showVersion := fs.Bool("version", false, "print the version and exit")
 	set := map[string]*string{}
-	for _, k := range []string{"profile", "listen", "stun_listen", "data_dir", "web_dir"} {
+	for _, k := range []string{"profile", "listen", "stun_listen", "data_dir", "web_dir", "docs_dir"} {
 		set[k] = fs.String(k, "", "overrides the "+k+" setting (env "+config.EnvPrefix+upper(k)+")")
 	}
 	if err := fs.Parse(args); err != nil {

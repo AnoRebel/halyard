@@ -33,6 +33,7 @@ type Config struct {
 	Token      string `toml:"token"`       // instance token devices must present; "" = open
 	AdminToken string `toml:"admin_token"` // admin API bearer token; "" = admin API off
 	WebDir     string `toml:"web_dir"`     // serve the web app from this directory instead of the embedded build
+	DocsDir    string `toml:"docs_dir"`    // serve the docs at /docs/ from this directory instead of the embedded build
 	// TrustForwardedFor takes the client address from the last
 	// X-Forwarded-For entry; set it only behind a reverse proxy that sets it.
 	TrustForwardedFor bool `toml:"trust_forwarded_for"`
