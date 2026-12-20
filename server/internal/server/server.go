@@ -11,6 +11,7 @@ import (
 	"github.com/AnoRebel/halyard/server/internal/config"
 	"github.com/AnoRebel/halyard/server/internal/hub"
 	"github.com/AnoRebel/halyard/server/internal/store"
+	"github.com/AnoRebel/halyard/server/internal/web"
 )
 
 // Server serves the HTTP API.
@@ -28,6 +29,7 @@ func New(cfg config.Config, st *store.Store, log *slog.Logger) *Server {
 	s.mux.HandleFunc("GET /version", s.version)
 	s.mux.HandleFunc("GET /v1/config", s.publicConfig)
 	s.mux.Handle("/v1/admin/", s.admin(st))
+	s.mux.Handle("/", web.Handler(cfg.WebDir))
 	return s
 }
 

@@ -37,3 +37,7 @@ playwright-report/
 tmp/
 
 halyard-data/
+
+# Web build embedded into halyard-server (bun run embed:web); the folder itself stays.
+/server/internal/web/site/*
+!/server/internal/web/site/.gitkeep

@@ -31,6 +31,7 @@
     "test:go": "go test -race ./core/... ./server/...",
     "vet:go": "go vet ./core/... ./server/...",
     "build:docs": "bun --filter @halyard/docs generate",
-    "check:docs-offline": "bun --filter @halyard/docs check:offline"
+    "check:docs-offline": "bun --filter @halyard/docs check:offline",
+    "embed:web": "find server/internal/web/site -mindepth 1 ! -name .gitkeep -delete && cp -R apps/web/.output/public/. server/internal/web/site/"
   }
 }
