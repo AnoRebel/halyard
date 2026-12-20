@@ -74,10 +74,12 @@ go under "Action required", which comes first in a version.
 
 ### Changed
 
-- (server) The log names devices by their full ID, and the admin ban routes accept the ID as shown by `halyard pair` and `halyard peers` (grouped with dashes, any case). Before, the log showed only 8 characters, too few to ban a device.
+- (server) The log names devices by their full ID, and the admin ban routes also accept the ID as `halyard pair` shows it (grouped with dashes, any case). Before, the log showed only 8 characters, too few to ban a device.
 - (web) The interface is built on the Crystal Neuo design system: its buttons, fields, menus, dialogs, and notices, in light or dark mode following the system setting. Its looks, modes, density, and platform styles become choices in Appearance.
 
 ### Fixed
 
+- (server) When a relay hit a limit, the sending device saw only the connection end, not why. Both devices now get the reason.
+- (core) A relayed transfer that went over a server limit kept reconnecting, through a new relay each time, and never showed the error. It now stops with the limit named.
 - (web) The changelog showed Markdown marks (`**`, backticks) in entries, and searching across them found nothing.
 - (cli) `--json` printed a second object (the error) after the session result when a session did not complete; it now prints only the result, which carries the error.

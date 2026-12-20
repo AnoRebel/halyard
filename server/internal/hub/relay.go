@@ -162,12 +162,23 @@ func (h *Hub) splice(ctx context.Context, me, peer *relaySide, conn frameConn) {
 	for {
 		b, err := conn.Read(ctx)
 		if err != nil {
-			other.Close("")
+			// The relay may have been dropped with a reason (quota, TTL,
+			// admin): pass it on, so the other device doesn't take a bare
+			// close for a dropped network and retry.
+			h.mu.Lock()
+			reason := peer.reason
+			h.mu.Unlock()
+			other.Close(reason)
 			return
 		}
 		if err := h.charge(ctx, me, len(b)); err != nil {
 			if q, ok := err.(quotaError); ok {
 				h.log.Info("relay closed: quota", "device", me.dev, "limit", q.msg)
+				h.mu.Lock()
+				if h.relays[token] != nil {
+					h.dropRelayLocked(token, me, q.Error()) // both sides get the reason before any close
+				}
+				h.mu.Unlock()
 				other.Close(q.Error()) // the reader first: a close waits for the peer's answer
 				conn.Close(q.Error())
 			}

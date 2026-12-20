@@ -3,6 +3,7 @@ package hub
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"io"
 	"net"
 	"strings"
@@ -75,6 +76,13 @@ func TestQuotaSessionBytes(t *testing.T) {
 	wantQuota(t, err, "per-session limit")
 	if got > 256<<10 {
 		t.Fatalf("%d bytes passed a 256 KiB limit", got)
+	}
+	// The sender learns why too, not just that the relay ended: a bare EOF
+	// looks like a dropped network and makes it retry.
+	_, err = ca.Read(make([]byte, 1))
+	wantQuota(t, err, "per-session limit")
+	if !errors.Is(err, rendezvous.ErrClosedByServer) {
+		t.Fatalf("not recognisable as final: %v", err)
 	}
 	// The limit is per relay: a new one works.
 	ca2, cb2 := relayBetween(t, ctx, a, b)

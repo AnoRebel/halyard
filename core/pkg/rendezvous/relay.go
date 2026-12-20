@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -139,8 +140,22 @@ func (c *Client) joinRelay(ctx context.Context, r proto.RelayReady) (net.Conn, e
 	return &streamConn{s: s}, nil
 }
 
-// relayConn splits writes into relay-sized frames.
+// ErrClosedByServer: the server ended a relay on purpose (a limit, a ban)
+// and said why. Reconnecting would meet the same answer.
+var ErrClosedByServer = errors.New("closed by the server")
+
+// relayConn splits writes into relay-sized frames, and reports a relay the
+// server ended with a reason as ErrClosedByServer.
 type relayConn struct{ net.Conn }
+
+func (c relayConn) Read(p []byte) (int, error) {
+	n, err := c.Conn.Read(p)
+	var ce websocket.CloseError
+	if errors.As(err, &ce) && ce.Code == websocket.StatusPolicyViolation {
+		err = fmt.Errorf("%w: %s", ErrClosedByServer, ce.Reason)
+	}
+	return n, err
+}
 
 func (c relayConn) Write(p []byte) (int, error) {
 	n := 0

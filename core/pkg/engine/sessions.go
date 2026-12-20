@@ -17,6 +17,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/journal"
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
+	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
 	"github.com/AnoRebel/halyard/core/pkg/transfer"
 	"github.com/AnoRebel/halyard/core/pkg/transport"
@@ -116,7 +117,8 @@ func (e *Engine) deliver(ctx context.Context, sess *session, s *transfer.Sender,
 		if linked {
 			deadline, backoff = time.Now().Add(reconnectWindow), retryMin
 		}
-		if err == nil || ctx.Err() != nil || errors.Is(err, transfer.ErrDeclined) || errors.Is(err, secure.ErrRelayNeedsE2E) {
+		if err == nil || ctx.Err() != nil || errors.Is(err, transfer.ErrDeclined) || errors.Is(err, secure.ErrRelayNeedsE2E) ||
+			errors.Is(err, rendezvous.ErrClosedByServer) { // a limit or a ban: retrying meets the same answer
 			return err
 		}
 		if !e.cfg.AutoResume && (deadline.IsZero() || time.Now().After(deadline)) {
