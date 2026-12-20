@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (docs) User guide: Networks (LAN, Tailscale/Headscale, NetBird cloud and self-hosted, internet through a server, changing networks, troubleshooting).
 - (core) WebRTC data-channel transport (`webrtc:DEVICE-ID`, pion/webrtc v4) signaled through the rendezvous server, for browser peers; `recv --server` accepts it. The session handshake binds to the DTLS fingerprints in the SDP.
 - (core) A link that breaks mid-transfer is re-dialed over any path for up to a minute; the recipient asks only for missing chunks.
 - (cli) `--auto-resume` / `HALYARD_AUTO_RESUME=1`: keep retrying unreachable recipients (peer state `waiting`) until a path returns. Daemon API: peer state `waiting`.
