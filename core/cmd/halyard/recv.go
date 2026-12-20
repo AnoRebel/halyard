@@ -4,11 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"os"
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/identity"
 	"github.com/AnoRebel/halyard/core/pkg/journal"
+	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
 	"github.com/spf13/cobra"
 )
 
@@ -49,23 +51,38 @@ func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
 		return err
 	}
 	defer e.Close()
+	// Server listeners first: once the main address accepts, all are ready.
+	var lns []net.Listener
+	if a.server != "" {
+		for _, t := range []string{rendezvous.TransportPunch, rendezvous.TransportRelay} {
+			l, err := e.Listen(cmd.Context(), t+":")
+			if err != nil {
+				return fmt.Errorf("cannot listen through the rendezvous server (%s): %w", t, err)
+			}
+			lns = append(lns, l)
+		}
+	}
 	ln, err := e.Listen(cmd.Context(), f.listen)
 	if err != nil {
 		return fmt.Errorf("cannot listen on %s: %w", f.listen, err)
 	}
+	lns = append([]net.Listener{ln}, lns...)
 	if stop, err := e.Announce(ln); err != nil {
 		a.progress("warning: not announced on the network (find this device by address instead): %v\n", err)
 	} else {
 		defer stop()
 	}
 	a.progress("Waiting for transfers on %s (this device: %s). Ctrl-C to stop.\n", ln.Addr(), identity.Display(e.Identity().ID()))
+	if a.server != "" {
+		a.progress("Also reachable through %s (hole punching, relay).\n", a.server)
+	}
 	if f.keep {
 		o.OnDone = func(i engine.SessionInfo) {
 			a.emit(i, func(w io.Writer) { printSession(w, i) })
 		}
-		return e.Receive(cmd.Context(), ln, o)
+		return e.ReceiveOn(cmd.Context(), lns, o)
 	}
-	info, err := e.ReceiveOnce(cmd.Context(), ln, o)
+	info, err := e.ReceiveOnceOn(cmd.Context(), lns, o)
 	if err != nil {
 		if errors.Is(err, cmd.Context().Err()) {
 			return errors.New("stopped before any transfer arrived")

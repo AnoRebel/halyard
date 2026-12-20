@@ -17,6 +17,12 @@ keep the device key in a 0600 file instead of the OS keychain; env HALYARD_FILE_
 \fB--json\fP
 print one JSON object with the result or error
 .TP
+\fB--server\fP
+rendezvous server for internet transfers (hole punching, relay), e\&.g\&. wss://halyard\&.example\&.com/v1/ws; env HALYARD_SERVER
+.TP
+\fB--server-token\fP
+instance token, if the server requires one; env HALYARD_SERVER_TOKEN
+.TP
 \fB--state\fP
 state directory (identity, peers, unfinished sessions); env HALYARD_STATE; default <user config dir>/halyard
 .SH COMMANDS

@@ -33,8 +33,7 @@ func dial(t *testing.T, ctx context.Context, url string, id identity.Identity, t
 func TestClientAgainstStub(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	srv := rvstub.New()
-	srv.Token, srv.STUN = "letmein", "127.0.0.1:3478"
+	srv := rvstub.New(rvstub.Options{Token: "letmein", STUN: "127.0.0.1:3478"})
 	defer srv.Close()
 	ida, idb := newID(t), newID(t)
 

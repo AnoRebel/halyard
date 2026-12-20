@@ -13,9 +13,11 @@ import (
 	"regexp"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/AnoRebel/halyard/core/internal/rvstub"
 	"github.com/AnoRebel/halyard/core/pkg/daemon"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 )
@@ -311,3 +313,58 @@ func TestPeersAndSendBySource(t *testing.T) {
 		t.Fatal("recv:", err)
 	}
 }
+
+// TestSendThroughServer: with --server, an unpinned send hole-punches, and a
+// send pinned to the relay goes through it; recv accepts on both.
+func TestSendThroughServer(t *testing.T) {
+	stunAddr, stop, err := rvstub.STUN()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	srv := rvstub.New(rvstub.Options{STUN: stunAddr})
+	defer srv.Close()
+	a, b := t.TempDir(), t.TempDir()
+	pairCLI(t, a, b)
+
+	listen := freeAddr(t)
+	recv := cmd(b, "recv", "--server", srv.URL(), "--listen", listen, "--dest", t.TempDir(), "--keep", "--json")
+	var recvOut syncBuffer
+	recv.Stdout = &recvOut
+	if err := recv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer recv.Process.Kill()
+	waitListening(listen) // server listeners open before this one
+
+	var sent engine.SessionInfo
+	out, errOut, code := runCLI(t, a, "send", "--server", srv.URL(), "--peer", "b", "--text", "punched", "--json")
+	if code != 0 || json.Unmarshal([]byte(out), &sent) != nil || sent.Peers[0].Path != "quic" {
+		t.Fatalf("punched send: %d %s %s", code, out, errOut)
+	}
+	before := len(srv.Carried())
+	out, errOut, code = runCLI(t, a, "send", "--server", srv.URL(), "--peer", "b@relay:"+sent.Peers[0].ID, "--text", "relayed", "--json")
+	if code != 0 || json.Unmarshal([]byte(out), &sent) != nil || sent.Peers[0].Path != "relay" || len(srv.Carried()) == before {
+		t.Fatalf("relay send: %d %s %s", code, out, errOut)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for !strings.Contains(recvOut.String(), "relayed") && time.Now().Before(deadline) {
+		time.Sleep(50 * time.Millisecond)
+	}
+	if s := recvOut.String(); !strings.Contains(s, "punched") || !strings.Contains(s, "relayed") {
+		t.Fatalf("recv output:\n%s", s)
+	}
+}
+
+// syncBuffer is a bytes.Buffer safe to read while a process writes to it.
+type syncBuffer struct {
+	mu sync.Mutex
+	b  bytes.Buffer
+}
+
+func (s *syncBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.b.Write(p)
+}
+func (s *syncBuffer) String() string { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }

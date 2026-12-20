@@ -36,14 +36,13 @@ func withRendezvous(t *testing.T, ctx context.Context, e *Engine, srv *rvstub.Se
 func TestPathSelection(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	srv := rvstub.New()
-	defer srv.Close()
 	stunAddr, stop, err := rvstub.STUN()
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer stop()
-	srv.STUN = stunAddr
+	srv := rvstub.New(rvstub.Options{STUN: stunAddr})
+	defer srv.Close()
 
 	a, b := newEngine(t), newEngine(t)
 	pair(t, a, b) // pairing saves no address; case 1 adds one

@@ -19,12 +19,15 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/proto"
 )
 
+// Options configure a stub; they are fixed once it runs.
+type Options struct {
+	Token string // instance token devices must present; "" = none
+	STUN  string // announced in welcome
+}
+
 // Server is a running stub.
 type Server struct {
-	// Token, if set, is the instance token devices must present.
-	Token string
-	// STUN is announced in welcome.
-	STUN string
+	Options
 
 	srv *httptest.Server
 
@@ -55,8 +58,8 @@ type ticket struct {
 }
 
 // New starts a stub; Close stops it.
-func New() *Server {
-	s := &Server{devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}}
+func New(o Options) *Server {
+	s := &Server{Options: o, devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/ws", s.serveWS)
 	mux.HandleFunc("/v1/relay", s.serveRelay)

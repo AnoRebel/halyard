@@ -56,6 +56,7 @@ type Engine struct {
 	stopSub  func()
 	mu       sync.Mutex
 	sessions map[string]*session
+	closers  []func() error // rendezvous connection, UDP socket
 }
 
 // New creates an Engine: it creates StateDir (0700) and loads or creates the
@@ -109,6 +110,9 @@ func (e *Engine) Close() error {
 	}
 	e.mu.Unlock()
 	e.stopSub()
+	for _, c := range e.closers {
+		c()
+	}
 	return nil
 }
 

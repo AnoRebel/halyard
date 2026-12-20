@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"syscall"
+	"time"
 
 	"charm.land/fang/v2"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
@@ -35,6 +36,8 @@ type app struct {
 	stateDir  string
 	jsonOut   bool
 	fileStore bool
+	server    string // rendezvous URL; "" = none
+	token     string // its instance token
 	stdout    io.Writer
 	stderr    io.Writer
 	stdin     *os.File
@@ -71,6 +74,22 @@ func (a *app) engine() (*engine.Engine, error) {
 	}
 	if w := e.IdentityWarning(); w != "" && !a.jsonOut {
 		fmt.Fprintln(a.stderr, "warning:", w)
+	}
+	// Environment defaults resolve here, not as flag defaults, so generated
+	// docs never contain a machine's settings.
+	if a.server == "" {
+		a.server = os.Getenv("HALYARD_SERVER")
+	}
+	if a.token == "" {
+		a.token = os.Getenv("HALYARD_SERVER_TOKEN")
+	}
+	if a.server != "" {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		if err := e.UseRendezvous(ctx, a.server, a.token); err != nil {
+			e.Close()
+			return nil, fmt.Errorf("cannot connect to the rendezvous server %s: %w", a.server, err)
+		}
 	}
 	return e, nil
 }
@@ -111,6 +130,8 @@ and verify every byte before files appear at the destination.`,
 	pf := root.PersistentFlags()
 	pf.StringVar(&a.stateDir, "state", "", "state directory (identity, peers, unfinished sessions); env HALYARD_STATE; default <user config dir>/halyard")
 	pf.BoolVar(&a.jsonOut, "json", false, "print one JSON object with the result or error")
+	pf.StringVar(&a.server, "server", "", "rendezvous server for internet transfers (hole punching, relay), e.g. wss://halyard.example.com/v1/ws; env HALYARD_SERVER")
+	pf.StringVar(&a.token, "server-token", "", "instance token, if the server requires one; env HALYARD_SERVER_TOKEN")
 	pf.BoolVar(&a.fileStore, "file-key-store", os.Getenv("HALYARD_FILE_KEY_STORE") == "1", "keep the device key in a 0600 file instead of the OS keychain; env HALYARD_FILE_KEY_STORE=1")
 	root.AddCommand(newSend(a), newRecv(a), newResume(a), newStatus(a), newPause(a), newPair(a), newDaemon(a), newPeers(a), newVersion(a))
 	root.AddCommand(helpTopics()...)

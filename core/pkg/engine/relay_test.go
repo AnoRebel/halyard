@@ -19,7 +19,7 @@ import (
 func TestRelayOnly(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	srv := rvstub.New()
+	srv := rvstub.New(rvstub.Options{})
 	defer srv.Close()
 	a, b := newEngine(t), newEngine(t)
 	pair(t, a, b)

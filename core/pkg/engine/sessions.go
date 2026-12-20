@@ -484,6 +484,30 @@ type ReceiveOptions struct {
 // Receive accepts sessions from paired peers on ln until ctx is done.
 // It closes ln when it returns.
 func (e *Engine) Receive(ctx context.Context, ln net.Listener, o ReceiveOptions) error {
+	return e.ReceiveOn(ctx, []net.Listener{ln}, o)
+}
+
+// ReceiveOn accepts on every listener (e.g. LAN, punched QUIC, relay) until
+// ctx is done or all of them stop; it returns the first listener error, if
+// ctx did not end. It closes the listeners.
+func (e *Engine) ReceiveOn(ctx context.Context, lns []net.Listener, o ReceiveOptions) error {
+	errc := make(chan error, len(lns))
+	for _, ln := range lns {
+		go func() { errc <- e.accept(ctx, ln, o) }()
+	}
+	var first error
+	for range lns {
+		if err := <-errc; err != nil && first == nil {
+			first = err
+		}
+	}
+	if ctx.Err() != nil {
+		return nil
+	}
+	return first
+}
+
+func (e *Engine) accept(ctx context.Context, ln net.Listener, o ReceiveOptions) error {
 	tr := e.reg.Transports()[0]
 	if l, ok := ln.(*Listener); ok {
 		tr = l.Transport
@@ -505,6 +529,11 @@ func (e *Engine) Receive(ctx context.Context, ln net.Listener, o ReceiveOptions)
 
 // ReceiveOnce receives until the first session ends and returns it.
 func (e *Engine) ReceiveOnce(ctx context.Context, ln net.Listener, o ReceiveOptions) (SessionInfo, error) {
+	return e.ReceiveOnceOn(ctx, []net.Listener{ln}, o)
+}
+
+// ReceiveOnceOn is ReceiveOnce on several listeners.
+func (e *Engine) ReceiveOnceOn(ctx context.Context, lns []net.Listener, o ReceiveOptions) (SessionInfo, error) {
 	rctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var got SessionInfo
@@ -520,7 +549,7 @@ func (e *Engine) ReceiveOnce(ctx context.Context, ln net.Listener, o ReceiveOpti
 			cancel()
 		})
 	}
-	err := e.Receive(rctx, ln, o)
+	err := e.ReceiveOn(rctx, lns, o)
 	if !ok {
 		if err == nil {
 			err = ctx.Err()
