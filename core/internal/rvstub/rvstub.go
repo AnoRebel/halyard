@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -46,10 +47,11 @@ type relaySide struct {
 }
 
 type device struct {
-	id        string
-	key       ed25519.PublicKey
-	ws        *websocket.Conn
-	endpoints []string
+	id         string
+	key        ed25519.PublicKey
+	ws         *websocket.Conn
+	endpoints  []string
+	transports []string
 }
 
 type ticket struct {
@@ -163,14 +165,14 @@ func (s *Server) peer(id string) (proto.Message, bool) {
 	if d == nil {
 		return proto.Error{Code: proto.CodeNotFound, Message: "device not connected"}, false
 	}
-	return &proto.Peer{DeviceID: d.id, Key: d.key, Online: true, Endpoints: d.endpoints}, true
+	return &proto.Peer{DeviceID: d.id, Key: d.key, Online: true, Endpoints: d.endpoints, Transports: d.transports}, true
 }
 
 func (s *Server) handle(ctx context.Context, d *device, m proto.Message) (proto.Message, error) {
 	switch m := m.(type) {
 	case *proto.Register:
 		s.mu.Lock()
-		d.endpoints = m.Endpoints
+		d.endpoints, d.transports = m.Endpoints, m.Transports
 		s.mu.Unlock()
 		p, _ := s.peer(d.id)
 		return p, nil
@@ -180,6 +182,9 @@ func (s *Server) handle(ctx context.Context, d *device, m proto.Message) (proto.
 	case *proto.TicketIssue:
 		t := proto.Ticket{Ticket: random(), Expires: time.Now().Add(10 * time.Minute).UTC().Truncate(time.Second)}
 		s.mu.Lock()
+		if m.Code { // a short numeric code slot
+			t.Ticket = strconv.Itoa(len(s.tickets) + 1)
+		}
 		s.tickets[t.Ticket] = ticket{d.id, t.Expires}
 		s.mu.Unlock()
 		return &t, nil

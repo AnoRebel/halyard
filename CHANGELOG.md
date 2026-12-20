@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) One-shot codes: `halyard send --code` / `recv --code` show a code (`17-4821-7703`) through the server, and `--join CODE` uses one, to transfer with a device or browser you have not paired with; the code works once and the trust lasts for that run only.
 - (server) One-shot code slots: `ticket_issue` with `code: true` returns a short number that locates the device until it disconnects; `register` and `peer` carry the transports a device accepts.
 - (web) Browser cryptography matching the core (WebCrypto Ed25519, X25519, HKDF, AES-256-GCM; SPAKE2 on `@noble/curves`), checked against published test vectors.
 - (core) Test vectors for the handshake, content-key wrapping, chunks, drops, and manifest signatures (`core/pkg/secure/testdata/vectors.json`).

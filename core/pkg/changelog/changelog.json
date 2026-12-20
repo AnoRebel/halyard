@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "cli",
+          "text": "One-shot codes: `halyard send --code` / `recv --code` show a code (`17-4821-7703`) through the server, and `--join CODE` uses one, to transfer with a device or browser you have not paired with; the code works once and the trust lasts for that run only."
+        },
+        {
+          "type": "added",
           "component": "server",
           "text": "One-shot code slots: `ticket_issue` with `code: true` returns a short number that locates the device until it disconnects; `register` and `peer` carry the transports a device accepts."
         },

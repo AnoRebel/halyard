@@ -547,6 +547,9 @@ type ReceiveOptions struct {
 	Accept func(m *manifest.Manifest, from peers.Peer) bool
 	// OnDone is called when each session ends.
 	OnDone func(SessionInfo)
+	// Code, if set, is a one-shot code this device waits on: its exchange
+	// arrives on the same listeners as sessions.
+	Code *Code
 }
 
 // Receive accepts sessions from paired peers on ln until ctx is done.
@@ -633,6 +636,13 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 		return
 	}
 	defer conn.Close()
+	if o.Code != nil {
+		var code bool
+		if code, conn = isCode(conn); code {
+			e.answerCode(conn, tr, o.Code)
+			return
+		}
+	}
 	var from peers.Peer
 	conn.SetDeadline(time.Now().Add(handshakeTimeout))
 	sid, peer, err := secure.Respond(conn, e.id, func(sid []byte, key ed25519.PublicKey) bool {

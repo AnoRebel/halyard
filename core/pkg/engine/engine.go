@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -207,6 +208,9 @@ func (e *Engine) dialAny(ctx context.Context, addrs []string, mode secure.Mode) 
 // its saved addresses, then every device-addressed transport (punch, relay).
 func (e *Engine) candidates(p peers.Peer) []string {
 	addrs := append([]string(nil), p.Addrs...)
+	if len(addrs) == 1 && strings.HasPrefix(addrs[0], rendezvous.TransportWebRTC+":") {
+		return addrs // a browser (from a code exchange): it takes nothing else
+	}
 	for _, t := range e.reg.Transports() {
 		if d, ok := t.(transport.ByDevice); ok && d.ByDevice() {
 			addrs = append(addrs, t.Name()+":"+p.ID)

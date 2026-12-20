@@ -2,12 +2,14 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"github.com/AnoRebel/halyard/core/pkg/units"
 	"io"
 	"strings"
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/peers"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
 	"github.com/spf13/cobra"
 )
@@ -23,6 +25,8 @@ func newSend(a *app) *cobra.Command {
 		seeding      bool
 		noCompress   bool
 		source       string
+		code         bool
+		join         string
 	)
 	c := &cobra.Command{
 		Use:   "send [paths...]",
@@ -38,6 +42,10 @@ followed by @ADDRESS. With --source, the peer is looked up on that source
 peer's last known address is used, or ` + engine.DefaultAddr + ` on the loopback
 transport.
 
+A recipient that is not paired can use a one-shot code instead (needs
+--server): --code shows a code for it to join with; --join uses the code it
+shows. The code works once and the trust lasts for this run only.
+
 Use "-" as the only path to send standard input as text.`,
 		Example: `  halyard send --peer laptop ./report.pdf
   halyard send --peer laptop --peer phone ./photos
@@ -47,7 +55,9 @@ Use "-" as the only path to send standard input as text.`,
   halyard send --peer laptop@127.0.0.1:47474 --encrypt=transport ./notes
   halyard send --peer laptop@lan:192.168.1.20:47474 ./report.pdf
   halyard send --peer laptop --source tailscale ./report.pdf
-  halyard send --peer @netbird ./release.tar`,
+  halyard send --peer @netbird ./release.tar
+  halyard send --server wss://halyard.example.com/v1/ws --code ./report.pdf   # show a one-shot code
+  halyard send --server wss://halyard.example.com/v1/ws --join 17-4821-7703 ./report.pdf`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 1 && args[0] == "-" {
 				b, err := io.ReadAll(io.LimitReader(a.stdin, 1<<20+1))
@@ -62,8 +72,10 @@ Use "-" as the only path to send standard input as text.`,
 			if (len(args) == 0) == (text == "") {
 				return usagef("give files/folders to send, or --text")
 			}
-			if len(to) == 0 {
-				return usagef("name at least one recipient with --peer")
+			if n := len(to); (code || join != "") && n > 0 {
+				return usagef("use --peer, --code, or --join, not several")
+			} else if n == 0 && !code && join == "" {
+				return usagef("name at least one recipient with --peer (or use a one-shot --code)")
 			}
 			m, err := secure.ParseMode(mode)
 			if err != nil {
@@ -95,6 +107,13 @@ Use "-" as the only path to send standard input as text.`,
 				return err
 			}
 			defer e.Close()
+			if code || join != "" {
+				p, err := codePeer(cmd.Context(), a, e, code, join)
+				if err != nil {
+					return err
+				}
+				req.To = []engine.Target{{Peer: p.ID}}
+			}
 			info, err := e.Send(cmd.Context(), req)
 			if err != nil {
 				return err
@@ -122,6 +141,33 @@ Use "-" as the only path to send standard input as text.`,
 	f.BoolVar(&seeding, "seeding", false, "let recipients serve verified chunks to each other")
 	f.BoolVar(&noCompress, "no-compress", false, "never compress chunks")
 	f.StringVar(&source, "source", "", "find recipients without an @ADDRESS on this source: lan, tailscale, or netbird")
+	f.BoolVar(&code, "code", false, "show a one-shot code for a recipient that is not paired (needs --server)")
+	f.StringVar(&join, "join", "", "send to the recipient that shows this one-shot code (needs --server)")
 	c.MarkFlagsMutuallyExclusive("parts", "part-size")
+	c.MarkFlagsMutuallyExclusive("code", "join")
 	return c
+}
+
+// codePeer runs a one-shot code exchange (showing a code, or using the
+// other side's) and returns the peer it trusts for this run.
+func codePeer(ctx context.Context, a *app, e *engine.Engine, code bool, join string) (peers.Peer, error) {
+	if a.server == "" {
+		return peers.Peer{}, usageError{engine.ErrCodeNeedsServer}
+	}
+	if join != "" {
+		return e.JoinCode(ctx, join)
+	}
+	lns, err := serverListeners(ctx, e)
+	if err != nil {
+		return peers.Peer{}, err
+	}
+	c, err := e.NewCode(ctx)
+	if err != nil {
+		for _, l := range lns {
+			l.Close()
+		}
+		return peers.Peer{}, err
+	}
+	showCode(a, c, "halyard recv --join "+c.Code)
+	return e.AwaitCode(ctx, lns, c)
 }

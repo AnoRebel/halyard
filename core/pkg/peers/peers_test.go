@@ -42,3 +42,24 @@ func TestStore(t *testing.T) {
 		t.Fatal("mode", fi.Mode())
 	}
 }
+
+// Trusted peers are found by name/ID and key but never saved or listed.
+func TestTrust(t *testing.T) {
+	dir := t.TempDir()
+	s := Open(dir)
+	key := make(ed25519.PublicKey, ed25519.PublicKeySize)
+	key[0] = 7
+	s.Trust(Peer{ID: "abcdef", Key: key})
+	if p, err := s.Find("abc"); err != nil || p.ID != "abcdef" {
+		t.Fatalf("find: %+v %v", p, err)
+	}
+	if _, ok := s.ByKey(key); !ok {
+		t.Fatal("by key")
+	}
+	if ps, _ := s.List(); len(ps) != 0 {
+		t.Fatalf("listed: %+v", ps)
+	}
+	if _, ok := Open(dir).ByKey(key); ok {
+		t.Fatal("trust was saved")
+	}
+}

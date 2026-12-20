@@ -1,0 +1,128 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/AnoRebel/halyard/core/internal/rvstub"
+)
+
+var codeRE = regexp.MustCompile(`"code":"([0-9-]+)"`)
+
+// waitCode reads the one-shot code a process prints (as JSON on stderr).
+func waitCode(t *testing.T, out *syncBuffer) string {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for time.Now().Before(deadline) {
+		if m := codeRE.FindStringSubmatch(out.String()); m != nil {
+			return m[1]
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	t.Fatalf("no code printed:\n%s", out.String())
+	return ""
+}
+
+// TestCodeTransfers: two devices that never paired swap files with one-shot
+// codes, the code on either side, and neither pairs the other; a wrong code
+// fails on both sides.
+func TestCodeTransfers(t *testing.T) {
+	stunAddr, stop, err := rvstub.STUN()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	srv := rvstub.New(rvstub.Options{STUN: stunAddr})
+	defer srv.Close()
+	a, b := t.TempDir(), t.TempDir()
+	src := filepath.Join(t.TempDir(), "report.txt")
+	data := bytes.Repeat([]byte("one-shot code transfer\n"), 5000)
+	os.WriteFile(src, data, 0o644)
+
+	check := func(dest string) {
+		t.Helper()
+		got, err := os.ReadFile(filepath.Join(dest, "report.txt"))
+		if err != nil || !bytes.Equal(got, data) {
+			t.Fatalf("received file differs: %v", err)
+		}
+	}
+
+	// The receiver shows the code.
+	dest := t.TempDir()
+	recv := cmd(b, "recv", "--server", srv.URL(), "--code", "--dest", dest, "--json")
+	var recvErr syncBuffer
+	recv.Stderr = &recvErr
+	if err := recv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer recv.Process.Kill()
+	code := waitCode(t, &recvErr)
+	if out, errOut, rc := runCLI(t, a, "send", "--server", srv.URL(), "--join", code, src, "--json"); rc != 0 || jsonObj(t, out)["state"] != "completed" {
+		t.Fatalf("send --join: %d %s %s", rc, out, errOut)
+	}
+	if err := recv.Wait(); err != nil {
+		t.Fatalf("recv --code: %v\n%s", err, recvErr.String())
+	}
+	check(dest)
+
+	// The sender shows the code.
+	dest = t.TempDir()
+	send := cmd(a, "send", "--server", srv.URL(), "--code", src, "--json")
+	var sendErr, sendOut syncBuffer
+	send.Stderr, send.Stdout = &sendErr, &sendOut
+	if err := send.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer send.Process.Kill()
+	code = waitCode(t, &sendErr)
+	if out, errOut, rc := runCLI(t, b, "recv", "--server", srv.URL(), "--join", code, "--dest", dest, "--json"); rc != 0 {
+		t.Fatalf("recv --join: %d %s %s", rc, out, errOut)
+	}
+	if err := send.Wait(); err != nil {
+		t.Fatalf("send --code: %v\n%s", err, sendErr.String())
+	}
+	check(dest)
+
+	// Neither side paired the other.
+	for _, st := range []string{a, b} {
+		var ps []map[string]any
+		out, _, _ := runCLI(t, st, "peers", "--json")
+		json.Unmarshal([]byte(out), &ps)
+		for _, p := range ps {
+			if p["paired"] == true {
+				t.Fatalf("a code paired a device: %s", out)
+			}
+		}
+	}
+
+	// A wrong code fails on both sides and burns the code.
+	recv = cmd(b, "recv", "--server", srv.URL(), "--code", "--dest", t.TempDir(), "--json")
+	var recvOut syncBuffer
+	recvErr = syncBuffer{}
+	recv.Stderr, recv.Stdout = &recvErr, &recvOut
+	if err := recv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer recv.Process.Kill()
+	code = waitCode(t, &recvErr)
+	slot, _, _ := strings.Cut(code, "-")
+	wrong := slot + "-0000-0000"
+	if wrong == code {
+		wrong = slot + "-0000-0001"
+	}
+	if _, errOut, rc := runCLI(t, a, "send", "--server", srv.URL(), "--join", wrong, "--text", "x"); rc == 0 || !strings.Contains(strings.ToLower(errOut), "wrong code") {
+		t.Fatalf("wrong code accepted: %d %s", rc, errOut)
+	}
+	if err := recv.Wait(); err == nil || !strings.Contains(strings.ToLower(recvOut.String()), "wrong code") {
+		t.Fatalf("receiver after a wrong code: %v\n%s%s", err, recvOut.String(), recvErr.String())
+	}
+	if _, errOut, rc := runCLI(t, a, "send", "--server", srv.URL(), "--join", code, "--text", "x"); rc == 0 {
+		t.Fatalf("a burnt code still works: %s", errOut)
+	}
+}

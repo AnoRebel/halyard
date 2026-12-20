@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -30,6 +31,7 @@ var ErrNotFound = errors.New("peer not found (pair with it first: halyard pair)"
 type Store struct {
 	mu   sync.Mutex
 	path string
+	temp []Peer // trusted for this process only (one-shot codes); never saved
 }
 
 // Open returns the store in stateDir.
@@ -117,12 +119,23 @@ func (s *Store) Find(ref string) (Peer, error) {
 	if err != nil {
 		return Peer{}, err
 	}
-	return find(ps, ref)
+	return find(append(ps, s.temp...), ref)
+}
+
+// Trust makes p known for the life of this Store without saving it (a
+// one-shot code exchange): Find and ByKey see it, List does not.
+func (s *Store) Trust(p Peer) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.temp = append(slices.DeleteFunc(s.temp, func(q Peer) bool { return q.ID == p.ID }), p)
 }
 
 // ByKey returns the peer with key, if paired.
 func (s *Store) ByKey(key ed25519.PublicKey) (Peer, bool) {
 	ps, _ := s.List()
+	s.mu.Lock()
+	ps = append(ps, s.temp...)
+	s.mu.Unlock()
 	for _, p := range ps {
 		if p.Key.Equal(key) {
 			return p, true

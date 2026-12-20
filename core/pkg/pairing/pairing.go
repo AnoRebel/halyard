@@ -24,6 +24,8 @@ import (
 
 const version = 1
 
+const maxLine = 4096
+
 var (
 	ErrExpired          = errors.New("pairing: code or ticket expired")
 	ErrUsed             = errors.New("pairing: code or ticket already used")
@@ -100,20 +102,37 @@ type msg struct {
 }
 
 type wire struct {
+	rw  io.ReadWriter
 	enc *json.Encoder
-	dec *json.Decoder
 }
 
-func newWire(rw io.ReadWriter) *wire { return &wire{json.NewEncoder(rw), json.NewDecoder(rw)} }
+func newWire(rw io.ReadWriter) *wire { return &wire{rw, json.NewEncoder(rw)} }
 
 func (w *wire) send(m msg) error { m.V = version; return w.enc.Encode(m) }
 
 func (w *wire) fail(err error) error { _ = w.send(msg{Error: err.Error()}); return err }
 
+// recv reads exactly one line (byte by byte, no read-ahead), so whatever
+// the peer sends after the exchange (a session handshake) stays unread.
 func (w *wire) recv() (msg, error) {
 	var m msg
-	if err := w.dec.Decode(&m); err != nil {
-		return m, err
+	var line []byte
+	for b := make([]byte, 1); ; {
+		n, err := w.rw.Read(b)
+		if n == 1 {
+			if b[0] == '\n' {
+				break
+			}
+			if line = append(line, b[0]); len(line) > maxLine {
+				return m, fmt.Errorf("%w: message too long", ErrProtocol)
+			}
+		}
+		if err != nil {
+			return m, err
+		}
+	}
+	if err := json.Unmarshal(line, &m); err != nil {
+		return m, fmt.Errorf("%w: %v", ErrProtocol, err)
 	}
 	if m.V != version {
 		return m, fmt.Errorf("%w: unsupported version %d", ErrProtocol, m.V)

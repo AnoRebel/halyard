@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -15,8 +17,8 @@ import (
 )
 
 type recvFlags struct {
-	listen, dest, conflict string
-	allowNone, keep        bool
+	listen, dest, conflict, join string
+	allowNone, keep, code        bool
 }
 
 func (f *recvFlags) register(c *cobra.Command) {
@@ -51,18 +53,19 @@ func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
 		return err
 	}
 	defer e.Close()
+	if (f.code || f.join != "") && a.server == "" {
+		return usageError{engine.ErrCodeNeedsServer}
+	}
+	ctx, cancel := context.WithCancelCause(cmd.Context())
+	defer cancel(nil)
 	// Server listeners first: once the main address accepts, all are ready.
 	var lns []net.Listener
 	if a.server != "" {
-		for _, t := range []string{rendezvous.TransportPunch, rendezvous.TransportWebRTC, rendezvous.TransportRelay} {
-			l, err := e.Listen(cmd.Context(), t+":")
-			if err != nil {
-				return fmt.Errorf("cannot listen through the rendezvous server (%s): %w", t, err)
-			}
-			lns = append(lns, l)
+		if lns, err = serverListeners(ctx, e); err != nil {
+			return err
 		}
 	}
-	ln, err := e.Listen(cmd.Context(), f.listen)
+	ln, err := e.Listen(ctx, f.listen)
 	if err != nil {
 		return fmt.Errorf("cannot listen on %s: %w", f.listen, err)
 	}
@@ -76,15 +79,38 @@ func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
 	if a.server != "" {
 		a.progress("Also reachable through %s (hole punching, WebRTC, relay).\n", a.server)
 	}
+	switch {
+	case f.code:
+		c, err := e.NewCode(ctx)
+		if err != nil {
+			return err
+		}
+		o.Code = c
+		showCode(a, c, "halyard send --join "+c.Code+" FILE")
+		go func() {
+			if _, err := c.Wait(ctx); err != nil {
+				cancel(err)
+			}
+		}()
+	case f.join != "":
+		p, err := e.JoinCode(ctx, f.join)
+		if err != nil {
+			return err
+		}
+		a.progress("Code accepted (device %s); waiting for it to send.\n", identity.Display(p.ID))
+	}
 	if f.keep {
 		o.OnDone = func(i engine.SessionInfo) {
 			a.emit(i, func(w io.Writer) { printSession(w, i) })
 		}
-		return e.ReceiveOn(cmd.Context(), lns, o)
+		return e.ReceiveOn(ctx, lns, o)
 	}
-	info, err := e.ReceiveOnceOn(cmd.Context(), lns, o)
+	info, err := e.ReceiveOnceOn(ctx, lns, o)
 	if err != nil {
-		if errors.Is(err, cmd.Context().Err()) {
+		if cause := context.Cause(ctx); cause != nil && !errors.Is(cause, context.Canceled) && cmd.Context().Err() == nil {
+			return cause
+		}
+		if errors.Is(err, ctx.Err()) {
 			return errors.New("stopped before any transfer arrived")
 		}
 		return err
@@ -104,11 +130,14 @@ func newRecv(a *app) *cobra.Command {
 		Use:   "recv",
 		Short: "Receive files or text from paired devices",
 		Long: `Wait for a paired device to send something, save it to --dest, and exit.
-Only paired devices can connect. Interrupted transfers resume automatically
+Only paired devices can connect, or, with --code or --join, the one party that
+uses the one-shot code (trusted for this run only, not paired). Interrupted transfers resume automatically
 the next time the sender connects; partial data stays in --dest/.halyard-part
 and finished files appear only after every byte is verified.`,
 		Example: `  halyard recv
   halyard recv --dest ~/Downloads
+  halyard recv --server wss://halyard.example.com/v1/ws --code       # show a one-shot code
+  halyard recv --server wss://halyard.example.com/v1/ws --join 17-4821-7703
   halyard recv --keep --on-conflict skip
   halyard recv --listen lan:0.0.0.0:47474   # accept from other machines (QUIC)`,
 		Args: cobra.NoArgs,
@@ -116,5 +145,36 @@ and finished files appear only after every byte is verified.`,
 	}
 	f.register(c)
 	c.Flags().BoolVar(&f.keep, "keep", false, "keep receiving after the first session")
+	c.Flags().BoolVar(&f.code, "code", false, "show a one-shot code for a sender that is not paired (needs --server)")
+	c.Flags().StringVar(&f.join, "join", "", "receive from the sender that shows this one-shot code (needs --server)")
+	c.MarkFlagsMutuallyExclusive("code", "join")
 	return c
+}
+
+// showCode prints a one-shot code even with --json (as a JSON line on
+// stderr then, so stdout stays one JSON document).
+func showCode(a *app, c *engine.Code, other string) {
+	if a.jsonOut {
+		b, _ := json.Marshal(map[string]any{"code": c.Code, "expires": c.Expires})
+		fmt.Fprintf(a.stderr, "%s\n", b)
+		return
+	}
+	fmt.Fprintf(a.stderr, "Code: %s (valid until %s, one try)\nOn the other side: %s\n", c.Code, c.Expires.Local().Format("15:04"), other)
+}
+
+// serverListeners accepts through the rendezvous server: hole punching,
+// WebRTC, and the relay.
+func serverListeners(ctx context.Context, e *engine.Engine) ([]net.Listener, error) {
+	var lns []net.Listener
+	for _, t := range []string{rendezvous.TransportPunch, rendezvous.TransportWebRTC, rendezvous.TransportRelay} {
+		l, err := e.Listen(ctx, t+":")
+		if err != nil {
+			for _, l := range lns {
+				l.Close()
+			}
+			return nil, fmt.Errorf("cannot listen through the rendezvous server (%s): %w", t, err)
+		}
+		lns = append(lns, l)
+	}
+	return lns, nil
 }

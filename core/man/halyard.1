@@ -326,8 +326,14 @@ Receive files or text from paired devices
 \fB--allow-unencrypted\fP
 accept sessions sent with --encrypt=none
 .TP
+\fB--code\fP
+show a one-shot code for a sender that is not paired (needs --server)
+.TP
 \fB-d, --dest\fP
 directory to save received files in
+.TP
+\fB--join\fP
+receive from the sender that shows this one-shot code (needs --server)
 .TP
 \fB--keep\fP
 keep receiving after the first session
@@ -344,6 +350,10 @@ when a file exists: rename, overwrite, or skip
   halyard recv
 .PP
   halyard recv --dest ~/Downloads
+.PP
+  halyard recv --server wss://halyard\&.example\&.com/v1/ws --code       # show a one-shot code
+.PP
+  halyard recv --server wss://halyard\&.example\&.com/v1/ws --join 17-4821-7703
 .PP
   halyard recv --keep --on-conflict skip
 .PP
@@ -384,11 +394,17 @@ Send files, folders, or text to paired devices
 .TP
 \fBOPTIONS\fP
 .RS 4
+\fB--code\fP
+show a one-shot code for a recipient that is not paired (needs --server)
+.TP
 \fB--content-type\fP
 content type of --text (default text/plain; charset=utf-8)
 .TP
 \fB--encrypt\fP
 encryption: e2e (end-to-end), transport (TLS/QUIC only), or none
+.TP
+\fB--join\fP
+send to the recipient that shows this one-shot code (needs --server)
 .TP
 \fB--no-compress\fP
 never compress chunks
@@ -434,6 +450,10 @@ confirm --encrypt=none without a prompt
   halyard send --peer laptop --source tailscale \&./report\&.pdf
 .PP
   halyard send --peer @netbird \&./release\&.tar
+.PP
+  halyard send --server wss://halyard\&.example\&.com/v1/ws --code \&./report\&.pdf   # show a one-shot code
+.PP
+  halyard send --server wss://halyard\&.example\&.com/v1/ws --join 17-4821-7703 \&./report\&.pdf
 .RE
 .TP
 \fBstatus\fP [session-id]
