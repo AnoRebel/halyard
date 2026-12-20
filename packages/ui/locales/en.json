@@ -222,7 +222,8 @@
   },
   "settings": {
     "title": "Settings",
-    "appearance": "Appearance"
+    "appearance": "Appearance",
+    "workspace": "Workspace"
   },
   "appearance": {
     "look": "Look",
@@ -324,6 +325,10 @@
     "dropped": "Dropped.",
     "cancelled": "Cancelled.",
     "at": "{panel}: column {col}, row {row}, {w} columns wide, {h} rows tall.",
-    "atFree": "{panel}: {x} by {y} pixels from the top left, {w} by {h} pixels."
+    "atFree": "{panel}: {x} by {y} pixels from the top left, {w} by {h} pixels.",
+    "layoutLabel": "Layout",
+    "openToLabel": "Open to",
+    "openWorkspace": "The workspace",
+    "settingsHint": "Saved on this device. Opening to one panel shows it full size; Back to the workspace returns to all of them."
   }
 }

@@ -106,4 +106,8 @@ describe("layout engine", () => {
     expect(s).toEqual({ v: 1, mode: "free", openTo: "workspace", grid: [{ id: "transfers", x: 0, y: 0, w: 12, h: 5 }], free: [{ id: "transfers", x: 10, y: 10, w: 400, h: 300 }] });
     expect(load(JSON.stringify({ v: 1, grid: [], openTo: "send" }), sizes)).toMatchObject({ grid: [], openTo: "send", mode: "grid" });
   });
+
+  it("keeps the mode and first page saved before any layout, with the default grid", () => {
+    expect(load(JSON.stringify({ v: 1, mode: "free", openTo: "receive" }), sizes)).toEqual({ ...defaultState(sizes), mode: "free", openTo: "receive" });
+  });
 });

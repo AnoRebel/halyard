@@ -1,5 +1,6 @@
 <script setup lang="ts">
 const { $t } = useI18n();
+const panels = computed(() => ["send", "receive", "transfers"].map((id) => ({ id, title: String($t(`home.${id}`)) })));
 onMounted(() => useTour()("appearance"));
 </script>
 
@@ -10,6 +11,10 @@ onMounted(() => useTour()("appearance"));
     <section id="appearance" class="flex flex-col gap-4">
       <h2 class="text-xl font-semibold">{{ $t("settings.appearance") }}</h2>
       <AppearanceSettings />
+    </section>
+    <section id="workspace" class="flex flex-col gap-4">
+      <h2 class="text-xl font-semibold">{{ $t("settings.workspace") }}</h2>
+      <WorkspaceSettings app="web" :panels="panels" />
     </section>
   </main>
 </template>

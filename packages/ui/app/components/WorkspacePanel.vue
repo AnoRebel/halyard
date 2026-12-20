@@ -12,6 +12,7 @@ const props = defineProps<{
   narrow?: boolean; // one column: no dragging, Move up/down instead
   first?: boolean;
   last?: boolean;
+  solo?: boolean; // shown full size: no handle, no menu (Back returns)
 }>();
 const emit = defineEmits<{
   move: [e: PointerEvent];
@@ -70,7 +71,7 @@ function fromHeader(e: PointerEvent) {
       <!-- Crystal Neuo styles headings unlayered, above Tailwind utilities: hence the ! -->
       <h2 :id="titleId" class="m-0! min-w-0 flex-1 truncate text-[0.9375rem]! font-semibold! tracking-normal!">{{ panel.title }}</h2>
       <span :id="`${titleId}-help`" class="sr-only">{{ $t("workspace.keys") }}</span>
-      <Menu :items="items" trigger-variant="ghost" class="ws-menu" data-testid="panel-menu">
+      <Menu v-if="!solo" :items="items" trigger-variant="ghost" class="ws-menu" data-testid="panel-menu">
         <template #trigger>
           <Ellipsis :size="16" :stroke-width="1.75" aria-hidden="true" /><span class="sr-only">{{ $t("workspace.panelMenu", { panel: panel.title }) }}</span>
         </template>

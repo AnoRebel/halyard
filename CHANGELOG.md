@@ -10,7 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
-- (web) The start page is a workspace: Send, Receive and this tab's Transfers as panels you can drag, resize, hide and add back, on a snapping grid or placed freely (Arrange → Tidy snaps them back), with Simple, Standard and Power presets and Reset; by keyboard, focus a panel's handle and press Space, then the arrow keys (Shift resizes). The layout is kept on this device; narrow screens show one column with Move up and Move down. `/send` and `/receive` still open those pages.
+- (web) The start page is a workspace: Send, Receive and this tab's Transfers as panels you can drag, resize, hide and add back, on a snapping grid or placed freely (Arrange → Tidy snaps them back), with Simple, Standard and Power presets and Reset; by keyboard, focus a panel's handle and press Space, then the arrow keys (Shift resizes). The layout is kept on this device; narrow screens show one column with Move up and Move down. Settings → Workspace sets the layout mode and what opens first (the workspace, or one panel full size). `/send` and `/receive` still open those pages.
 - (core) The daemon API streams session events at `GET /v1/events` (`Client.Events` in Go), so other programs can follow transfers as they happen.
 - (desktop) The desktop app's first build: Halyard in its own window, with a tray icon, one running copy at a time, and the Appearance area.
 - (desktop) A tray menu with running transfers (pause or resume all), quick actions, Do not disturb, updates, About and Quit; closing the window asks once whether to keep running in the tray, and Halyard can open at login, optionally in the tray only.

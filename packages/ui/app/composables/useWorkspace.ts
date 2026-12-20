@@ -11,6 +11,26 @@ export interface PanelDef extends PanelSize {
 
 export const workspaceKey = (app: string) => `halyard.workspace.v1.${app}`;
 
+/** Change the saved mode or first page without touching the layout (Settings). */
+export function patchWorkspace(app: string, patch: Partial<Pick<WorkspaceState, "mode" | "openTo">>) {
+  let s: Record<string, unknown> = {};
+  try {
+    s = JSON.parse(localStorage.getItem(workspaceKey(app)) ?? "{}") ?? {};
+  } catch {
+    /* corrupt: start over, load() repairs the rest */
+  }
+  localStorage.setItem(workspaceKey(app), JSON.stringify({ ...s, v: 1, ...patch }));
+}
+
+export function readWorkspace(app: string): Pick<WorkspaceState, "mode" | "openTo"> {
+  try {
+    const s = JSON.parse(localStorage.getItem(workspaceKey(app)) ?? "{}") ?? {};
+    return { mode: s.mode === "free" ? "free" : "grid", openTo: typeof s.openTo === "string" ? s.openTo : "workspace" };
+  } catch {
+    return { mode: "grid", openTo: "workspace" };
+  }
+}
+
 export function useWorkspace(app: string, panels: () => PanelDef[]) {
   const sizes = () => panels().map(({ id, w, h, minW, minH }) => ({ id, w, h, minW, minH }));
   const state = ref<WorkspaceState>(defaultState(sizes()));

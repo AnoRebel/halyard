@@ -241,6 +241,21 @@ await check("workspace: drag, keyboard move, hide and add, saved per device, one
   await c.close();
 });
 
+await check("Settings: open to one panel full size, and free placement, kept per device", async () => {
+  const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
+  await c.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive","appearance"]'));
+  const p = await c.newPage();
+  await p.goto(origin + "/settings");
+  await p.getByLabel("Open to").selectOption("send");
+  await p.getByTestId("workspace-mode").getByRole("radio", { name: "Free placement" }).check();
+  await p.goto(origin + "/");
+  await p.getByTestId("workspace-full").locator('[data-panel="send"]').waitFor();
+  if (await p.locator('[data-panel="receive"]').count()) throw new Error("other panels shown when opening to Send");
+  await p.getByTestId("back-to-workspace").click();
+  await p.locator('[data-mode="free"] [data-panel="receive"]').waitFor();
+  await c.close();
+});
+
 await check("a chosen look, mode, and text size apply from the first paint after a reload", async () => {
   const p = await ctx.newPage();
   await p.goto(origin + "/");

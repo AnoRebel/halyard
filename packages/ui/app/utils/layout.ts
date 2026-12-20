@@ -202,7 +202,9 @@ export function load(raw: string | null, sizes: PanelSize[]): WorkspaceState {
   } catch {
     return fallback;
   }
-  if (!s || s.v !== 1 || !Array.isArray(s.grid)) return fallback;
+  if (!s || s.v !== 1) return fallback;
+  // Settings can save the mode and first page before any layout exists: the default grid then.
+  if (!Array.isArray(s.grid)) s.grid = fallback.grid;
   const known = new Set(sizes.map((p) => p.id));
   const seen = new Set<string>();
   const keep = (list: unknown) =>

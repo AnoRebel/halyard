@@ -249,7 +249,7 @@ watch(
       <Button variant="ghost" size="sm" class="self-start" data-testid="back-to-workspace" @click="full = null">
         <ArrowLeft :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("workspace.back") }}
       </Button>
-      <WorkspacePanel :panel="fullPanel" narrow first last class="flex-1" @hide="full = null" @full="full = null" />
+      <WorkspacePanel :panel="fullPanel" narrow solo class="flex-1" />
     </div>
 
     <template v-else>
