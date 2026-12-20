@@ -1,0 +1,52 @@
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { presentSteps, registerTour, startTour, tourSeen } from "../app/utils/tour";
+
+const t = (k: string) => k;
+
+beforeAll(() => {
+  // Reduced motion on, to check tours honor it.
+  globalThis.matchMedia = ((q: string) => ({ matches: q.includes("reduce"), media: q })) as unknown as typeof matchMedia;
+  document.body.innerHTML = '<button id="send">Send</button><button id="receive">Receive</button>';
+  registerTour("welcome", [
+    { title: "t.hello", text: "t.hello.text" },
+    { element: "#send", title: "t.send", text: "t.send.text" },
+    { element: "#gone", title: "t.gone", text: "t.gone.text" },
+    { element: "#receive", title: "t.receive", text: "t.receive.text" },
+  ]);
+  registerTour("only-missing", [{ element: "#nowhere", title: "x", text: "y" }]);
+});
+
+afterEach(() => document.querySelectorAll(".driver-popover, .driver-overlay").forEach((e) => e.remove()));
+
+describe("tours", () => {
+  it("leaves out steps whose element is not on the page", () => {
+    expect(presentSteps([{ element: "#gone", title: "", text: "" }, { title: "", text: "" }])).toHaveLength(1);
+    const d = startTour("welcome", t)!;
+    expect(d.getConfig().steps!.map((s) => s.popover!.title)).toEqual(["t.hello", "t.send", "t.receive"]);
+    expect(d.getConfig().animate).toBe(false); // reduced motion
+    d.destroy();
+  });
+
+  it("runs once: finishing or skipping marks it seen", () => {
+    localStorage.clear();
+    const d = startTour("welcome", t)!;
+    expect(d.isActive()).toBe(true);
+    expect(tourSeen("welcome")).toBe(false);
+    d.destroy(); // the close button and Escape end here too
+    expect(tourSeen("welcome")).toBe(true);
+    expect(startTour("welcome", t)).toBeNull();
+  });
+
+  it("replays from the start", () => {
+    const d = startTour("welcome", t, { replay: true })!;
+    expect(d.isActive()).toBe(true);
+    expect(d.getActiveIndex()).toBe(0);
+    d.destroy();
+  });
+
+  it("does not run a tour with no steps on the page, or one never registered", () => {
+    localStorage.clear();
+    expect(startTour("only-missing", t)).toBeNull();
+    expect(startTour("grants", t)).toBeNull();
+  });
+});

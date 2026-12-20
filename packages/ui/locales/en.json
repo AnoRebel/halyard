@@ -119,5 +119,13 @@
   "update": {
     "available": "Update available",
     "unknown": "a new version"
+  },
+  "tour": {
+    "progress": "{current} of {total}",
+    "next": "Next",
+    "back": "Back",
+    "done": "Done",
+    "close": "Close the tour",
+    "replay": "Take the tour"
   }
 }
