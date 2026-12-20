@@ -31,6 +31,15 @@ type Server struct {
 	mu      sync.Mutex
 	devices map[string]*device // by device ID, while connected
 	tickets map[string]ticket
+	relays  map[string]*relaySide // by token
+	carried [][]byte              // every relayed frame, for tests
+}
+
+// relaySide is one device's end of an allocated relay.
+type relaySide struct {
+	peer string               // the other side's token
+	ws   chan *websocket.Conn // this side's connection, once joined
+	done chan struct{}        // closed when the splice ends
 }
 
 type device struct {
@@ -47,9 +56,10 @@ type ticket struct {
 
 // New starts a stub; Close stops it.
 func New() *Server {
-	s := &Server{devices: map[string]*device{}, tickets: map[string]ticket{}}
+	s := &Server{devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/ws", s.serveWS)
+	mux.HandleFunc("/v1/relay", s.serveRelay)
 	s.srv = httptest.NewServer(mux)
 	return s
 }
@@ -201,8 +211,67 @@ func (s *Server) handle(ctx context.Context, d *device, m proto.Message) (proto.
 		ready := proto.RelayReady{Session: m.Session, URL: strings.TrimSuffix(s.URL(), "/ws") + "/relay"}
 		other := ready
 		ready.Token, other.Token = random(), random()
+		s.mu.Lock()
+		s.relays[ready.Token] = &relaySide{peer: other.Token, ws: make(chan *websocket.Conn, 1), done: make(chan struct{})}
+		s.relays[other.Token] = &relaySide{peer: ready.Token, ws: make(chan *websocket.Conn, 1), done: make(chan struct{})}
+		s.mu.Unlock()
 		send(ctx, to.ws, other, "")
 		return &ready, nil
 	}
 	return proto.Error{Code: proto.CodeBadRequest, Message: "unexpected " + proto.Type(m)}, nil
+}
+
+// Carried returns every frame the relay forwarded.
+func (s *Server) Carried() [][]byte {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([][]byte(nil), s.carried...)
+}
+
+// serveRelay joins one side of an allocated relay; once both sides are
+// there, it forwards binary frames unchanged in both directions.
+func (s *Server) serveRelay(w http.ResponseWriter, r *http.Request) {
+	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	s.mu.Lock()
+	me := s.relays[token]
+	var peer *relaySide
+	if me != nil {
+		peer = s.relays[me.peer]
+	}
+	s.mu.Unlock()
+	if me == nil || peer == nil {
+		http.Error(w, "unknown relay token", http.StatusUnauthorized)
+		return
+	}
+	ws, err := websocket.Accept(w, r, nil)
+	if err != nil {
+		return
+	}
+	defer ws.CloseNow()
+	ws.SetReadLimit(proto.MaxRelayFrame)
+	s.mu.Lock()
+	s.devices["relay:"+token] = &device{ws: ws} // closed with the server
+	s.mu.Unlock()
+	me.ws <- ws
+	var other *websocket.Conn
+	select {
+	case other = <-peer.ws:
+		peer.ws <- other // leave it for the peer's own handler
+	case <-r.Context().Done():
+		return
+	}
+	// Forward this side's frames to the other side, in order.
+	for {
+		typ, b, err := ws.Read(r.Context())
+		if err != nil {
+			other.Close(websocket.StatusNormalClosure, "")
+			return
+		}
+		s.mu.Lock()
+		s.carried = append(s.carried, b)
+		s.mu.Unlock()
+		if other.Write(r.Context(), typ, b) != nil {
+			return
+		}
+	}
 }

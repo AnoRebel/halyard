@@ -1,0 +1,131 @@
+package rendezvous
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"fmt"
+	"net"
+	"net/http"
+	"sync"
+
+	"github.com/coder/websocket"
+
+	"github.com/AnoRebel/halyard/core/pkg/proto"
+	"github.com/AnoRebel/halyard/core/pkg/secure"
+)
+
+// TransportRelay names relay endpoints; the address is the peer's device ID.
+const TransportRelay = "relay"
+
+// RelayTransport carries sessions through the server's ciphertext relay.
+// Only e2e sessions may use it: the engine refuses other modes before
+// dialing (its dial policy) and the receiver checks again.
+type RelayTransport struct {
+	Client *Client
+}
+
+func (RelayTransport) Name() string { return TransportRelay }
+func (RelayTransport) Relay() bool  { return true }
+
+// Dial allocates a relay with the device peerID and joins it. The peer joins
+// through its listener (Listen).
+func (t RelayTransport) Dial(ctx context.Context, peerID string) (net.Conn, error) {
+	id := make([]byte, 16)
+	rand.Read(id)
+	r, err := t.Client.OpenRelay(ctx, base64.RawURLEncoding.EncodeToString(id), peerID, secure.ModeE2E)
+	if err != nil {
+		return nil, err
+	}
+	return JoinRelay(ctx, r)
+}
+
+// Listen accepts relays other devices open with this one. addr is ignored.
+// Only one listener should use a Client.
+func (t RelayTransport) Listen(ctx context.Context, _ string) (net.Listener, error) {
+	l := &relayListener{c: t.Client, conns: make(chan net.Conn), done: make(chan struct{})}
+	go l.run()
+	return l, nil
+}
+
+type relayListener struct {
+	c     *Client
+	conns chan net.Conn
+	done  chan struct{}
+	once  sync.Once
+}
+
+func (l *relayListener) run() {
+	for {
+		select {
+		case r, ok := <-l.c.Relays():
+			if !ok {
+				l.Close()
+				return
+			}
+			go func() {
+				c, err := JoinRelay(context.Background(), r)
+				if err != nil {
+					return
+				}
+				select {
+				case l.conns <- c:
+				case <-l.done:
+					c.Close()
+				}
+			}()
+		case <-l.done:
+			return
+		}
+	}
+}
+
+func (l *relayListener) Accept() (net.Conn, error) {
+	select {
+	case c := <-l.conns:
+		return c, nil
+	case <-l.done:
+		return nil, net.ErrClosed
+	}
+}
+
+func (l *relayListener) Close() error {
+	l.once.Do(func() { close(l.done) })
+	return nil
+}
+
+func (l *relayListener) Addr() net.Addr { return relayAddr("relay") }
+
+type relayAddr string
+
+func (a relayAddr) Network() string { return TransportRelay }
+func (a relayAddr) String() string  { return string(a) }
+
+// JoinRelay connects to an allocated relay. Bytes written go out as binary
+// frames of at most proto.MaxRelayFrame bytes.
+func JoinRelay(ctx context.Context, r proto.RelayReady) (net.Conn, error) {
+	ws, _, err := websocket.Dial(ctx, r.URL, &websocket.DialOptions{
+		HTTPHeader: http.Header{"Authorization": {"Bearer " + r.Token}}})
+	if err != nil {
+		return nil, fmt.Errorf("relay: %w", err)
+	}
+	ws.SetReadLimit(proto.MaxRelayFrame)
+	return relayConn{websocket.NetConn(context.Background(), ws, websocket.MessageBinary)}, nil
+}
+
+// relayConn splits writes into relay-sized frames.
+type relayConn struct{ net.Conn }
+
+func (c relayConn) Write(p []byte) (int, error) {
+	n := 0
+	for len(p) > 0 {
+		k := min(len(p), proto.MaxRelayFrame)
+		w, err := c.Conn.Write(p[:k])
+		n += w
+		if err != nil {
+			return n, err
+		}
+		p = p[k:]
+	}
+	return n, nil
+}
