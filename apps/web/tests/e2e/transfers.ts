@@ -146,6 +146,77 @@ await check("wrong code fails on both sides", async () => {
 });
 
 
+// ---- Several recipients in one session ----
+
+/** Starts `halyard recv --code` and returns its code and process. */
+async function goCodeReceiver(state: string, dest: string) {
+  const r = run("halyard", ["--state", join(tmp, state), "recv", "--json", "--server", ws, "--code", "--listen", "127.0.0.1:0", "--dest", dest]);
+  for (let i = 0; !/"code"/.test(r.err()); i++) {
+    if (i > 200) throw new Error("no code from halyard recv: " + r.err());
+    await Bun.sleep(50);
+  }
+  return { code: JSON.parse(r.err().split("\n").find((l) => l.includes('"code"'))!).code as string, ...r };
+}
+
+await check("Go → two browsers + a device; one browser fails, the others finish", async () => {
+  const data = sample(3 * 1024 * 1024 + 3);
+  const file = join(tmp, "multi.bin");
+  writeFileSync(file, data);
+  const b1 = await page("/receive");
+  const ctx2 = await browser.newContext();
+  // The second browser's session connection fails (its code exchange works).
+  await ctx2.addInitScript(() => {
+    const orig = RTCPeerConnection.prototype.setRemoteDescription;
+    let n = 0;
+    RTCPeerConnection.prototype.setRemoteDescription = function (...a: Parameters<typeof orig>) {
+      if (++n === 2) return Promise.reject(new Error("test: this recipient's connection fails"));
+      return orig.apply(this, a);
+    };
+  });
+  const b2 = await ctx2.newPage();
+  await b2.goto(origin + "/receive");
+  await b1.getByTestId("show-code").click();
+  await b2.getByTestId("show-code").click();
+  const dest = mkdtempSync(join(tmp, "multi-dest-"));
+  const dev = await goCodeReceiver("mr", dest);
+  const go = run("halyard", ["--state", join(tmp, "ms"), "send", "--json", "--server", ws, "--join", await codeOn(b1), "--join", await codeOn(b2), "--join", dev.code, file]);
+  const dl = b1.waitForEvent("download", { timeout: 90000 });
+  await b1.getByTestId("download").first().click({ timeout: 90000 });
+  if (!readFileSync((await (await dl).path())!).equals(data)) throw new Error("browser 1 received different bytes");
+  if ((await dev.done) !== 0) throw new Error("device recv failed: " + dev.err() + dev.out());
+  if (!readFileSync(join(dest, "multi.bin")).equals(data)) throw new Error("the device received different bytes");
+  await b2.getByTestId("error").waitFor({ timeout: 30000 });
+  if ((await go.done) === 0) throw new Error("the sender reported success although a recipient failed");
+  let parsed: { peers: { state: string }[] };
+  try {
+    parsed = JSON.parse(go.out());
+  } catch {
+    throw new Error("sender output: " + go.out() + go.err());
+  }
+  const states = parsed.peers.map((p) => p.state).sort();
+  if (states.filter((st) => st === "completed").length !== 2 || states.length !== 3) throw new Error("recipient states: " + states.join(", "));
+  await b1.context().close();
+  await ctx2.close();
+});
+
+await check("browser → two devices with two codes", async () => {
+  const data = sample(1024 * 1024 + 11);
+  const d1 = mkdtempSync(join(tmp, "bm1-"));
+  const d2 = mkdtempSync(join(tmp, "bm2-"));
+  const r1 = await goCodeReceiver("bm1", d1);
+  const r2 = await goCodeReceiver("bm2", d2);
+  const p = await page("/send");
+  await p.getByTestId("files").setInputFiles({ name: "two.bin", mimeType: "application/octet-stream", buffer: data });
+  await p.getByTestId("code-input").fill(`${r1.code} ${r2.code}`);
+  await p.getByTestId("join").click();
+  for (const [r, d] of [[r1, d1], [r2, d2]] as const) {
+    if ((await r.done) !== 0) throw new Error("recv failed: " + r.err());
+    if (!readFileSync(join(d, "two.bin")).equals(data)) throw new Error("a device received different bytes");
+  }
+  await p.locator('[data-testid="recipient"][data-state="done"]').nth(1).waitFor({ timeout: 10000 });
+  await p.context().close();
+});
+
 // ---- What the UI tells users ----
 
 await check("self-host server: no demo limits, honest browser limits", async () => {

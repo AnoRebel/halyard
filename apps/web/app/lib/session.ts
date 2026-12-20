@@ -219,14 +219,14 @@ export const CHUNK = 1 << 20; // the browser cuts fixed-size chunks; receivers o
 /** A source the browser sends: files (with relative paths) or text. */
 export type Outgoing = { files: { path: string; file: File }[] } | { text: string; contentType?: string };
 
-/** to is the recipient's key, or null for a link drop (no recipients). */
-export async function buildManifest(self: wc.Identity, to: Uint8Array | null, out: Outgoing, onHash?: (done: number, total: number) => void): Promise<Manifest> {
+/** to holds the recipients' keys, or is null for a link drop (no recipients). */
+export async function buildManifest(self: wc.Identity, to: Uint8Array[] | null, out: Outgoing, onHash?: (done: number, total: number) => void): Promise<Manifest> {
   const party = async (k: Uint8Array) => ({ id: await wc.deviceId(k), key: b64(k) });
   const m: Manifest = {
     schema_version: 1,
     session_id: b64url(randomBytes(16)),
     sender: await party(self.publicKey),
-    recipients: to ? [await party(to)] : [],
+    recipients: to ? await Promise.all(to.map(party)) : [],
     ...(to ? {} : { drop: true }),
     mode: "e2e",
     compression: false,
@@ -265,10 +265,9 @@ export interface Progress {
 
 const bit = (bf: Uint8Array, i: number) => i >> 3 < bf.length && (bf[i >> 3]! & (1 << (i & 7))) !== 0;
 
-/** Serves a session to peer: offer, then the chunks it asks for. */
-export async function serve(c: Conn, peer: Peer, m: Manifest, signed: string, sig: Uint8Array, out: Outgoing, onProgress?: (p: Progress) => void) {
+/** Serves a session to peer: offer, then the chunks it asks for. ck is the session's content key (one for all recipients). */
+export async function serve(c: Conn, peer: Peer, m: Manifest, signed: string, sig: Uint8Array, out: Outgoing, ck: Uint8Array, onProgress?: (p: Progress) => void) {
   const sid = utf8(m.session_id);
-  const ck = randomBytes(32);
   const key = b64(await wc.wrapContentKey(peer.pairKey, sid, ck));
   await sendControl(c, "offer", `{"manifest":${signed},"sig":${JSON.stringify(b64(sig))},"key":${JSON.stringify(key)},"zstd":false}`);
   const f = await recvFrame(c);

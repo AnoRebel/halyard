@@ -3,7 +3,7 @@
 // redeems the slot, connects over WebRTC, and both run the SPAKE2 code
 // exchange with the last 8 digits. The session then runs on a second
 // connection: the sender dials the receiver. The identity is throwaway.
-import { randomBytes, utf8 } from "./crypto/bytes";
+import { equal, randomBytes, utf8 } from "./crypto/bytes";
 import * as wc from "./crypto/webcrypto";
 import { accept, dial, Rendezvous, ServerError, type PeerInfo } from "./net";
 import { acceptWithCode, buildManifest, initiate, joinWithCode, receive, respond, serve, type Outgoing, type Progress, type Received } from "./session";
@@ -39,6 +39,14 @@ function secretDigits(): string {
 
 export type Stage = "connecting" | "waiting" | "exchanging" | "preparing" | "transferring" | "done";
 
+/** One recipient of a browser send; each has its own connection and progress. */
+export interface Recipient {
+  id: string;
+  state: "transferring" | "done" | "failed";
+  progress: Progress;
+  error?: string;
+}
+
 /** A browser side of one code transfer. */
 export class CodeTransfer {
   private constructor(
@@ -46,8 +54,8 @@ export class CodeTransfer {
     private id: wc.Identity,
   ) {}
 
-  peerKey: Uint8Array | null = null;
-  peerId = "";
+  /** The parties of the code exchanges: one when showing a code, one per joined code. */
+  peers: { key: Uint8Array; id: string }[] = [];
 
   static async open(): Promise<CodeTransfer> {
     const id = await wc.newIdentity();
@@ -64,8 +72,7 @@ export class CodeTransfer {
     const used = (async () => {
       const { conn, from } = await accept(this.rv, "", CODE_TTL_MS);
       try {
-        this.peerKey = await acceptWithCode(conn, this.id, secret); // one try: the code is burnt either way
-        this.peerId = from;
+        this.peers = [{ key: await acceptWithCode(conn, this.id, secret), id: from }]; // one try: the code is burnt either way
       } finally {
         await conn.close();
       }
@@ -86,36 +93,59 @@ export class CodeTransfer {
     if (p.transports?.length && !p.transports.includes("webrtc")) throw new Error("the other side cannot take WebRTC connections");
     const conn = await dial(this.rv, p.device_id);
     try {
-      this.peerKey = await joinWithCode(conn, this.id, secret);
-      this.peerId = p.device_id;
+      this.peers.push({ key: await joinWithCode(conn, this.id, secret), id: p.device_id });
     } finally {
       await conn.close();
     }
   }
 
-  /** Sends to the peer of the exchange. */
-  async send(out: Outgoing, onProgress: (stage: Stage, p?: Progress) => void): Promise<void> {
+  /**
+   * Sends one session to every peer of the exchanges: one signed manifest
+   * and content key, one connection per recipient. A recipient that fails
+   * does not stop the others; the call fails if any did.
+   */
+  async send(out: Outgoing, onProgress: (stage: Stage, p?: Progress) => void, onRecipient?: (r: Recipient) => void): Promise<void> {
     onProgress("preparing");
-    const m = await buildManifest(this.id, this.peerKey!, out, (bytes, total) => onProgress("preparing", { bytes, total }));
+    const m = await buildManifest(this.id, this.peers.map((p) => p.key), out, (bytes, total) => onProgress("preparing", { bytes, total }));
     const signed = JSON.stringify(m);
     const sig = await this.id.sign(utf8(wc.MANIFEST_SIG_CONTEXT + signed));
-    const conn = await dial(this.rv, this.peerId);
-    try {
-      const peer = await initiate(conn, this.id, utf8(m.session_id), this.peerKey!);
-      onProgress("transferring", { bytes: 0, total: m.total_size });
-      await serve(conn, peer, m, signed, sig, out, (p) => onProgress("transferring", p));
-    } finally {
-      await conn.close();
-    }
+    const ck = randomBytes(32);
+    const sent = new Map<string, number>();
+    const total = m.total_size * this.peers.length;
+    onProgress("transferring", { bytes: 0, total });
+    const results = await Promise.allSettled(
+      this.peers.map(async ({ key, id }) => {
+        const report = (r: Omit<Recipient, "id">) => onRecipient?.({ id, ...r });
+        const conn = await dial(this.rv, id);
+        try {
+          const peer = await initiate(conn, this.id, utf8(m.session_id), key);
+          report({ state: "transferring", progress: { bytes: 0, total: m.total_size } });
+          await serve(conn, peer, m, signed, sig, out, ck, (p) => {
+            sent.set(id, p.bytes);
+            report({ state: "transferring", progress: p });
+            onProgress("transferring", { bytes: [...sent.values()].reduce((a, b) => a + b, 0), total });
+          });
+          report({ state: "done", progress: { bytes: m.total_size, total: m.total_size } });
+        } catch (e) {
+          report({ state: "failed", progress: { bytes: sent.get(id) ?? 0, total: m.total_size }, error: e instanceof Error ? e.message : String(e) });
+          throw e;
+        } finally {
+          await conn.close();
+        }
+      }),
+    );
+    const failed = results.filter((r) => r.status === "rejected").length;
+    if (failed) throw new Error(failed === results.length ? (results[0] as PromiseRejectedResult).reason?.message : `${failed} of ${results.length} recipients did not receive it`);
     onProgress("done");
   }
 
   /** Receives one session from the peer of the exchange. */
   async receive(onProgress: (stage: Stage, p?: Progress) => void): Promise<Received> {
     const zstd = await loadZstd();
-    const { conn } = await accept(this.rv, this.peerId, CODE_TTL_MS);
+    const from = this.peers[0]!;
+    const { conn } = await accept(this.rv, from.id, CODE_TTL_MS);
     try {
-      const { peer } = await respond(conn, this.id, (k) => k.length === this.peerKey!.length && k.every((b, i) => b === this.peerKey![i]));
+      const { peer } = await respond(conn, this.id, (k) => equal(k, from.key));
       const r = await receive(conn, peer, zstd, (p) => onProgress("transferring", p));
       onProgress("done");
       return r;

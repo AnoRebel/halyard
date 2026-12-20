@@ -95,8 +95,22 @@ func printSession(w io.Writer, i engine.SessionInfo) {
 	}
 }
 
-// sessionErr turns a non-completed final state into an error (exit 1).
+// reportedError is an error whose details were already printed (the final
+// session, under --json): it sets the exit code without a second JSON object.
+type reportedError struct{ error }
+
+func (e reportedError) Unwrap() error { return e.error }
+
+// sessionErr turns a non-completed final state into an error (exit 1). Call
+// it after emitting the session: under --json the error is not printed again.
 func sessionErr(i engine.SessionInfo) error {
+	if err := sessionState(i); err != nil {
+		return reportedError{err}
+	}
+	return nil
+}
+
+func sessionState(i engine.SessionInfo) error {
 	switch i.State {
 	case engine.StateCompleted:
 		return nil

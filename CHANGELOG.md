@@ -10,6 +10,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) `send --join` is repeatable and combines with `--peer`, to send one session to several recipients that are not paired.
+- (web) Send to several recipients at once by entering their codes; each recipient has its own connection and progress, and a browser can be one recipient of a multi-recipient session.
 - (web) The web app shows a demo server's limits, says what the browser can and cannot do (always end-to-end encrypted, no unencrypted mode, no local-network-only transfers, files held in memory), and explains when the server cannot be reached.
 - (web) Link drops in the browser: open a drop link (`/d/ID#KEY`) to download and verify it, or create one from Send with **Create a link instead**. Uploads (tus) and downloads (Range) continue after a page reload.
 - (web) Send and receive in the browser with one-shot codes: create a code or link, or enter one, to transfer files or text with a CLI device or another browser over WebRTC. Every chunk is checked against its BLAKE3 hash and the manifest's Merkle root; zstd chunks are decoded when the optional zstd WASM module loads.
@@ -61,3 +63,7 @@ go under "Action required", which comes first in a version.
 - (core) NetBird peer list from `netbird status --json` (NetBird cloud and self-hosted) and a `netbird` QUIC transport; not yet used by the CLI.
 - (core) Tailscale peer list from `tailscale status --json` (Tailscale cloud and Headscale) and a `tailscale` QUIC transport for tailnet addresses; not yet used by the CLI.
 - (cli) `halyard help pairing|encryption|paths`, a man page, and bash/zsh/fish/PowerShell completions (`halyard completion <shell>`).
+
+### Fixed
+
+- (cli) `--json` printed a second object (the error) after the session result when a session did not complete; it now prints only the result, which carries the error.

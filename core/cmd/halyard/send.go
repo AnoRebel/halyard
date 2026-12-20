@@ -26,7 +26,7 @@ func newSend(a *app) *cobra.Command {
 		noCompress   bool
 		source       string
 		code         bool
-		join         string
+		join         []string
 	)
 	c := &cobra.Command{
 		Use:   "send [paths...]",
@@ -44,7 +44,8 @@ transport.
 
 A recipient that is not paired can use a one-shot code instead (needs
 --server): --code shows a code for it to join with; --join uses the code it
-shows. The code works once and the trust lasts for this run only.
+shows; repeat --join, also alongside --peer, to send one session to several
+recipients. A code works once and the trust lasts for this run only.
 
 Use "-" as the only path to send standard input as text.`,
 		Example: `  halyard send --peer laptop ./report.pdf
@@ -57,7 +58,8 @@ Use "-" as the only path to send standard input as text.`,
   halyard send --peer laptop --source tailscale ./report.pdf
   halyard send --peer @netbird ./release.tar
   halyard send --server wss://halyard.example.com/v1/ws --code ./report.pdf   # show a one-shot code
-  halyard send --server wss://halyard.example.com/v1/ws --join 17-4821-7703 ./report.pdf`,
+  halyard send --server wss://halyard.example.com/v1/ws --join 17-4821-7703 ./report.pdf
+  halyard send --server wss://halyard.example.com/v1/ws --peer laptop --join 17-4821-7703 --join 52-1290-3374 ./report.pdf`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) == 1 && args[0] == "-" {
 				b, err := io.ReadAll(io.LimitReader(a.stdin, 1<<20+1))
@@ -72,9 +74,9 @@ Use "-" as the only path to send standard input as text.`,
 			if (len(args) == 0) == (text == "") {
 				return usagef("give files/folders to send, or --text")
 			}
-			if n := len(to); (code || join != "") && n > 0 {
-				return usagef("use --peer, --code, or --join, not several")
-			} else if n == 0 && !code && join == "" {
+			if n := len(to); code && (n > 0 || len(join) > 0) {
+				return usagef("--code is for one recipient: use --peer and --join together instead")
+			} else if n == 0 && !code && len(join) == 0 {
 				return usagef("name at least one recipient with --peer (or use a one-shot --code)")
 			}
 			m, err := secure.ParseMode(mode)
@@ -107,12 +109,19 @@ Use "-" as the only path to send standard input as text.`,
 				return err
 			}
 			defer e.Close()
-			if code || join != "" {
-				p, err := codePeer(cmd.Context(), a, e, code, join)
+			if code {
+				p, err := codePeer(cmd.Context(), a, e, true, "")
 				if err != nil {
 					return err
 				}
 				req.To = []engine.Target{{Peer: p.ID}}
+			}
+			for _, j := range join { // each code adds one recipient to the same session
+				p, err := codePeer(cmd.Context(), a, e, false, j)
+				if err != nil {
+					return err
+				}
+				req.To = append(req.To, engine.Target{Peer: p.ID})
 			}
 			info, err := e.Send(cmd.Context(), req)
 			if err != nil {
@@ -142,9 +151,8 @@ Use "-" as the only path to send standard input as text.`,
 	f.BoolVar(&noCompress, "no-compress", false, "never compress chunks")
 	f.StringVar(&source, "source", "", "find recipients without an @ADDRESS on this source: lan, tailscale, or netbird")
 	f.BoolVar(&code, "code", false, "show a one-shot code for a recipient that is not paired (needs --server)")
-	f.StringVar(&join, "join", "", "send to the recipient that shows this one-shot code (needs --server)")
+	f.StringArrayVar(&join, "join", nil, "send to the recipient that shows this one-shot code (needs --server; repeatable, and combines with --peer)")
 	c.MarkFlagsMutuallyExclusive("parts", "part-size")
-	c.MarkFlagsMutuallyExclusive("code", "join")
 	return c
 }
 

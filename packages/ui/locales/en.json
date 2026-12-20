@@ -31,7 +31,8 @@
     "title": "Send",
     "files": "Files",
     "chosen": "{n} file(s), {size}",
-    "text": "Or text"
+    "text": "Or text",
+    "several": "To send to several recipients at once, enter each of their codes, separated by spaces."
   },
   "receive": {
     "title": "Receive",
@@ -65,5 +66,10 @@
     "noLan": "It finds the other side through this server: it cannot discover devices on your local network or transfer without the server.",
     "memory": "Received files stay in this tab's memory until you download them, so very large transfers are better received with the CLI or desktop app.",
     "anonymous": "No account and no saved identity: each visit uses a new, temporary identity."
+  },
+  "recipient": {
+    "transferring": "sending",
+    "done": "received",
+    "failed": "failed"
   }
 }

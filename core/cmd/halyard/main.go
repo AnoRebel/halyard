@@ -153,6 +153,9 @@ func run(ctx context.Context, args []string, stdin *os.File, stdout, stderr io.W
 		fang.WithNotifySignal(os.Interrupt, syscall.SIGTERM),
 		fang.WithErrorHandler(func(w io.Writer, styles fang.Styles, err error) {
 			if a.jsonOut {
+				if errors.As(err, new(reportedError)) {
+					return // the result, with its error, is already on stdout
+				}
 				json.NewEncoder(stdout).Encode(map[string]string{"error": err.Error()})
 				return
 			}

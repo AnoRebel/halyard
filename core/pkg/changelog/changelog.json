@@ -5,6 +5,16 @@
       "entries": [
         {
           "type": "added",
+          "component": "cli",
+          "text": "`send --join` is repeatable and combines with `--peer`, to send one session to several recipients that are not paired."
+        },
+        {
+          "type": "added",
+          "component": "web",
+          "text": "Send to several recipients at once by entering their codes; each recipient has its own connection and progress, and a browser can be one recipient of a multi-recipient session."
+        },
+        {
+          "type": "added",
           "component": "web",
           "text": "The web app shows a demo server's limits, says what the browser can and cannot do (always end-to-end encrypted, no unencrypted mode, no local-network-only transfers, files held in memory), and explains when the server cannot be reached."
         },
@@ -252,6 +262,11 @@
           "type": "added",
           "component": "cli",
           "text": "`halyard help pairing|encryption|paths`, a man page, and bash/zsh/fish/PowerShell completions (`halyard completion \u003cshell\u003e`)."
+        },
+        {
+          "type": "fixed",
+          "component": "cli",
+          "text": "`--json` printed a second object (the error) after the session result when a session did not complete; it now prints only the result, which carries the error."
         }
       ]
     }

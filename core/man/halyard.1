@@ -404,7 +404,7 @@ content type of --text (default text/plain; charset=utf-8)
 encryption: e2e (end-to-end), transport (TLS/QUIC only), or none
 .TP
 \fB--join\fP
-send to the recipient that shows this one-shot code (needs --server)
+send to the recipient that shows this one-shot code (needs --server; repeatable, and combines with --peer)
 .TP
 \fB--no-compress\fP
 never compress chunks
@@ -454,6 +454,8 @@ confirm --encrypt=none without a prompt
   halyard send --server wss://halyard\&.example\&.com/v1/ws --code \&./report\&.pdf   # show a one-shot code
 .PP
   halyard send --server wss://halyard\&.example\&.com/v1/ws --join 17-4821-7703 \&./report\&.pdf
+.PP
+  halyard send --server wss://halyard\&.example\&.com/v1/ws --peer laptop --join 17-4821-7703 --join 52-1290-3374 \&./report\&.pdf
 .RE
 .TP
 \fBstatus\fP [session-id]

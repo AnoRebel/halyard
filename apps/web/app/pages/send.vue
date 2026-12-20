@@ -2,6 +2,7 @@
 import { codeFromLink, formatBytes, useCodeTransfer } from "~/composables/useCodeTransfer";
 import { createDrop, discardUpload, pendingUpload, resumeUpload } from "~/lib/drop";
 import type { Outgoing } from "~/lib/session";
+import type { Recipient } from "~/lib/transfer";
 
 const { $t } = useI18n();
 const files = ref<File[]>([]);
@@ -10,6 +11,7 @@ const initial = ref("");
 const busy = ref(false);
 const t = useCodeTransfer("receive");
 const dropLink = ref("");
+const recipients = ref<Recipient[]>([]);
 const pending = ref(false);
 onMounted(() => {
   initial.value = codeFromLink();
@@ -31,8 +33,14 @@ function outgoing(): Outgoing {
 async function start(mode: "show" | "join", code = "") {
   const out = outgoing();
   busy.value = true;
+  recipients.value = [];
   const tr = await t.pair(mode, code);
-  if (tr) await tr.send(out, t.onProgress).catch(t.fail);
+  const track = (r: Recipient) => {
+    const i = recipients.value.findIndex((x) => x.id === r.id);
+    if (i < 0) recipients.value.push(r);
+    else recipients.value[i] = r;
+  };
+  if (tr) await tr.send(out, t.onProgress, tr.peers.length > 1 ? track : undefined).catch(t.fail);
   t.done();
   busy.value = false;
 }
@@ -70,6 +78,7 @@ function discard() {
       <span>{{ $t("send.text") }}</span>
       <textarea v-model="text" rows="4" class="rounded border p-2" :disabled="busy" data-testid="text" />
     </label>
+    <p class="text-sm opacity-75">{{ $t("send.several") }}</p>
     <CodeChoice :disabled="busy || !ready" :initial="initial" @show="start('show')" @join="(c) => start('join', c)" />
     <div v-if="pending && !busy" class="flex flex-wrap items-center gap-2 rounded border border-sail p-3" role="status">
       <span>{{ $t("drop.pending") }}</span>
@@ -84,6 +93,12 @@ function discard() {
       {{ $t("drop.link") }}: <a :href="dropLink" class="underline" data-testid="drop-link">{{ dropLink }}</a>
     </p>
     <CodeStatus v-bind="{ stage: t.stage.value, code: t.code.value, link: t.link.value, progress: t.progress.value, error: t.error.value }" other="halyard recv --join CODE" />
+    <ul v-if="recipients.length" class="flex flex-col gap-1 text-sm" aria-live="polite">
+      <li v-for="r in recipients" :key="r.id" data-testid="recipient" :data-state="r.state">
+        <span class="font-mono">{{ r.id.slice(0, 9) }}</span>: {{ $t(`recipient.${r.state}`) }}
+        ({{ formatBytes(r.progress.bytes) }} / {{ formatBytes(r.progress.total) }})<span v-if="r.error"> — {{ r.error }}</span>
+      </li>
+    </ul>
     <p class="text-sm opacity-75">{{ $t("common.encrypted") }}</p>
     <ServerNotice />
   </main>

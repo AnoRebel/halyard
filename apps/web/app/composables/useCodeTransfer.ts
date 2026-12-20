@@ -30,7 +30,8 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
         await r.used;
       } else {
         stage.value = "exchanging";
-        await t.joinCode(joinCode);
+        // Several codes (separated by spaces or commas) make several recipients of one session.
+        for (const c of joinCode.split(/[\s,]+/).filter(Boolean)) await t.joinCode(c);
       }
       return t;
     } catch (e) {
