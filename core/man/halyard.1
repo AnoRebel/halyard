@@ -30,6 +30,43 @@ instance token, if the server requires one; env HALYARD_SERVER_TOKEN
 state directory (identity, peers, unfinished sessions); env HALYARD_STATE; default <user config dir>/halyard
 .SH COMMANDS
 .TP
+\fBchangelog\fP
+.RS 4
+Show what changed between versions
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--actions\fP
+only the steps users must take
+.TP
+\fB--component\fP
+only these components: cli, desktop, web, server, core
+.TP
+\fB--search\fP
+only entries containing this text (any case)
+.TP
+\fB--since\fP
+only versions newer than this one
+.TP
+\fB--type\fP
+only these kinds: added, changed, deprecated, removed, fixed, security, action
+.TP
+\fB--until\fP
+only versions up to and including this one
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard changelog --since 1\&.2\&.0
+.PP
+  halyard changelog --actions
+.PP
+  halyard changelog --type fixed,security --component cli
+.PP
+  halyard changelog --search pairing --json
+.RE
+.TP
 \fBcompletion\fP
 .RS 4
 Generate the autocompletion script for the specified shell

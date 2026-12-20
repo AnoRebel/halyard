@@ -120,3 +120,52 @@ func TestRepositoryChangelog(t *testing.T) {
 		t.Fatal("embedded changelog differs")
 	}
 }
+
+func TestCompare(t *testing.T) {
+	order := []string{"1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0", "1.0.1", "1.2.0", "1.10.0", "2.0.0", "Unreleased"}
+	for i := range order {
+		for j := range order {
+			want := cmpInt(i, j)
+			if got := Compare(order[i], order[j]); got != want {
+				t.Errorf("Compare(%s, %s) = %d, want %d", order[i], order[j], got, want)
+			}
+		}
+	}
+}
+
+func TestFilter(t *testing.T) {
+	c, _ := Parse(sample)
+	texts := func(q Query) string {
+		f, err := c.Filter(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, v := range f.Versions {
+			for _, e := range append(v.Actions, v.Entries...) {
+				out = append(out, v.Version+":"+e.Text)
+			}
+		}
+		return strings.Join(out, "|")
+	}
+	for name, tc := range map[string]struct {
+		q    Query
+		want string
+	}{
+		"since":     {Query{Since: "1.2.0-rc.1"}, "Unreleased:Re-pair your phone: the pairing format changed.|Unreleased:First.|Unreleased:Untagged second."},
+		"until":     {Query{Until: "1.2.0-rc.1", Types: []string{"fixed"}}, "1.2.0-rc.1:Fixed one."},
+		"type":      {Query{Types: []string{"security", "removed"}}, "1.2.0-rc.1:Gone.|1.2.0-rc.1:Patched."},
+		"component": {Query{Components: []string{"server"}}, "1.2.0-rc.1:Changed one.|1.2.0-rc.1:Patched."},
+		"search":    {Query{Search: "OLD"}, "1.2.0-rc.1:Old thing."},
+		"actions":   {Query{ActionsOnly: true}, "Unreleased:Re-pair your phone: the pairing format changed."},
+	} {
+		if got := texts(tc.q); got != tc.want {
+			t.Errorf("%s:\n got %s\nwant %s", name, got, tc.want)
+		}
+	}
+	for _, q := range []Query{{Types: []string{"improved"}}, {Components: []string{"docs"}}, {Since: "one"}} {
+		if _, err := c.Filter(q); err == nil {
+			t.Errorf("%+v accepted", q)
+		}
+	}
+}

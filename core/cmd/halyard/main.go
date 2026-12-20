@@ -136,7 +136,7 @@ and verify every byte before files appear at the destination.`,
 	pf.StringVar(&a.token, "server-token", "", "instance token, if the server requires one; env HALYARD_SERVER_TOKEN")
 	pf.BoolVar(&a.autoResume, "auto-resume", false, "keep retrying an unreachable recipient until a path returns, instead of failing; env HALYARD_AUTO_RESUME=1")
 	pf.BoolVar(&a.fileStore, "file-key-store", os.Getenv("HALYARD_FILE_KEY_STORE") == "1", "keep the device key in a 0600 file instead of the OS keychain; env HALYARD_FILE_KEY_STORE=1")
-	root.AddCommand(newSend(a), newRecv(a), newResume(a), newStatus(a), newPause(a), newPair(a), newDaemon(a), newPeers(a), newVersion(a))
+	root.AddCommand(newSend(a), newRecv(a), newResume(a), newStatus(a), newPause(a), newPair(a), newDaemon(a), newPeers(a), newVersion(a), newChangelog(a))
 	root.AddCommand(helpTopics()...)
 	return root
 }

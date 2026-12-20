@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "cli",
+          "text": "`halyard changelog` shows the changelog built into this version, filtered by `--since`, `--until`, `--type`, `--component`, `--search`, and `--actions`, or as `--json`."
+        },
+        {
+          "type": "added",
           "text": "Changelog data: `CHANGELOG.md` is checked (version headings, sections, component tags; errors name the line) and turned into `changelog.json`, which the apps and the CLI build in."
         },
         {

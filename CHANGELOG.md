@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) `halyard changelog` shows the changelog built into this version, filtered by `--since`, `--until`, `--type`, `--component`, `--search`, and `--actions`, or as `--json`.
 - Changelog data: `CHANGELOG.md` is checked (version headings, sections, component tags; errors name the line) and turned into `changelog.json`, which the apps and the CLI build in.
 - (server) Serves the web app: the build embedded at build time (`bun run embed:web`), a directory set by `web_dir`, or a placeholder page when built without it.
 - (server) Admin API behind `admin_token` (absent without it): list, add, and lift bans (a ban disconnects the device and ends its relays at once), and change limits and `usage_retention_days` (default 30) at run time.
