@@ -5,7 +5,13 @@
   },
   "home": {
     "send": "Send",
-    "receive": "Receive"
+    "receive": "Receive",
+    "transfers": "Transfers",
+    "noTransfers": "Nothing sent or received in this tab yet.",
+    "noTransfersHint": "Transfers you start here appear with their progress. They stop when you close the tab.",
+    "sending": "Sending",
+    "receiving": "Receiving",
+    "failed": "Failed: {error}"
   },
   "code": {
     "show": "Create a code",
@@ -151,7 +157,7 @@
     },
     "home-send": {
       "title": "Send",
-      "text": "Choose files or write text, then share a one-time code or a link with the recipient."
+      "text": "Drop files here or write text, then share a one-time code or a link with the recipient."
     },
     "home-receive": {
       "title": "Receive",
@@ -204,6 +210,14 @@
     "appearance-new": {
       "title": "Your own looks",
       "text": "Duplicate a look or start a new one, then change its colours, corners, and type. Export a look to use it on another device."
+    },
+    "workspace-move": {
+      "title": "Arrange your workspace",
+      "text": "Drag a panel by its header to move it, or its corner to resize it. With the keyboard, focus the handle and press Space, then use the arrow keys."
+    },
+    "workspace-arrange": {
+      "title": "Layouts",
+      "text": "Add hidden panels, switch between snapping to the grid and free placement, pick a preset, or reset to the default here."
     }
   },
   "settings": {
@@ -282,5 +296,34 @@
       "errors": "Below WCAG AA: fix these to save",
       "warnings": "Below AAA ({n}), allowed"
     }
+  },
+  "workspace": {
+    "arrange": "Arrange",
+    "add": "Add panel",
+    "grid": "Snap to grid",
+    "free": "Free placement",
+    "tidy": "Tidy into the grid",
+    "presets": "Presets",
+    "preset": {
+      "simple": "Simple",
+      "standard": "Standard",
+      "power": "Power"
+    },
+    "reset": "Reset to default",
+    "empty": "Nothing on your workspace",
+    "emptyHint": "Add a panel to start. You can move and resize panels, and change the layout from Arrange.",
+    "back": "Back to the workspace",
+    "full": "Open full size",
+    "up": "Move up",
+    "down": "Move down",
+    "hide": "Hide panel",
+    "move": "Move {panel}",
+    "panelMenu": "{panel} options",
+    "keys": "Press Space to pick up. Then arrow keys move it, Shift with arrow keys resizes it, Space drops it and Escape puts it back.",
+    "picked": "Picked up {panel}. Arrow keys move it, Shift with arrow keys resizes it, Space drops it, Escape cancels.",
+    "dropped": "Dropped.",
+    "cancelled": "Cancelled.",
+    "at": "{panel}: column {col}, row {row}, {w} columns wide, {h} rows tall.",
+    "atFree": "{panel}: {x} by {y} pixels from the top left, {w} by {h} pixels."
   }
 }

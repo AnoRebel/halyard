@@ -3,18 +3,20 @@ export default defineNuxtPlugin(() => {
   const s = (element: string | undefined, key: string) => ({ element, title: `tours.${key}.title`, text: `tours.${key}.text` });
   registerTour("welcome", [
     s(undefined, "welcome"),
-    s('[data-tour="send"]', "home-send"),
-    s('[data-tour="receive"]', "home-receive"),
+    s('[data-panel="send"]', "home-send"),
+    s('[data-panel="receive"]', "home-receive"),
+    s('[data-testid="panel-handle"]', "workspace-move"),
+    s('[data-tour="arrange"]', "workspace-arrange"),
     s('[data-testid="browser-limits"]', "limits"),
     s('[data-testid="app-menu"]', "menu"),
   ]);
   registerTour("send", [
     s('[data-tour="files"]', "send-what"),
     s('[data-testid="show-code"]', "show-code"),
-    s("#join-code", "join-code"),
+    s('[data-testid="code-input"]', "join-code"),
     s('[data-testid="create-link"]', "link"),
     s('[data-testid="browser-limits"]', "encryption"),
   ]);
-  registerTour("receive", [s('[data-testid="show-code"]', "receive-code"), s("#join-code", "receive-join")]);
+  registerTour("receive", [s('[data-testid="show-code"]', "receive-code"), s('[data-testid="code-input"]', "receive-join")]);
   registerTour("appearance", [s('[data-tour="looks"]', "appearance-looks"), s('[data-tour="mode"]', "appearance-mode"), s('[data-tour="new-look"]', "appearance-new")]);
 });

@@ -1,6 +1,19 @@
 import { CodeTransfer, type Stage } from "~/lib/transfer";
 import type { Progress } from "~/lib/session";
 
+/** A transfer started in this tab, for the Transfers panel. */
+export interface TabTransfer {
+  id: number;
+  direction: "send" | "receive";
+  started: Date;
+  stage: Stage | "idle" | "error";
+  progress: Progress | null;
+  error: string;
+}
+// This tab's transfers, newest first (module state: the web app is client-only).
+export const tabTransfers = ref<TabTransfer[]>([]);
+let nextId = 1;
+
 /** The code steps both pages share: connect, show or join a code, report. */
 export function useCodeTransfer(counterpart: "send" | "receive") {
   const stage = ref<Stage | "idle" | "error">("idle");
@@ -20,6 +33,8 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
   async function pair(mode: "show" | "join", joinCode = ""): Promise<CodeTransfer | null> {
     error.value = "";
     progress.value = null;
+    // reactive() unwraps the refs, so the entry follows this transfer live.
+    tabTransfers.value.unshift(reactive({ id: nextId++, direction: counterpart === "receive" ? "send" : "receive", started: new Date(), stage, progress, error }) as TabTransfer);
     try {
       stage.value = "connecting";
       t = await CodeTransfer.open();

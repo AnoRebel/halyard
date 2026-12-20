@@ -69,7 +69,7 @@ await check("the first-run tour runs once, by keyboard, and replays from Help", 
   await pop.waitFor();
   if (!/Welcome to Halyard/.test((await pop.textContent()) ?? "")) throw new Error("not the welcome step");
   const total = Number(/of (\d+)/.exec((await progress.textContent()) ?? "")?.[1]);
-  if (total !== 5) throw new Error(`${total} steps, want 5`);
+  if (total !== 7) throw new Error(`${total} steps, want 7`);
   // driver.js ignores keys while a step is still animating in; press again until it moves.
   const press = async (key: string, until: () => Promise<boolean>) => {
     for (let i = 0; i < 20 && !(await until()); i++) {
@@ -139,6 +139,106 @@ await check("Help works offline, and saved documentation opens offline", async (
     await ctx.setOffline(false);
   }
   await page.goto(origin + "/");
+});
+
+await check("workspace: drag, keyboard move, hide and add, saved per device, one column when narrow", async () => {
+  const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
+  await c.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
+  const p = await c.newPage();
+  await p.goto(origin + "/");
+  const panel = (id: string) => p.locator(`[data-panel="${id}"]`);
+  await panel("send").waitFor();
+  await p.locator(".ws-canvas.is-placed").waitFor(); // first placement done; panels are still
+  const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem("halyard.workspace.v1.web") ?? "null"));
+  const box = async (id: string) => (await panel(id).boundingBox())!;
+
+  // Drag Receive by its header to the left edge: it takes the first column, Send moves out of its way.
+  const r0 = await box("receive");
+  await p.mouse.move(r0.x + 120, r0.y + 20);
+  await p.mouse.down();
+  await p.mouse.move(r0.x - 400, r0.y + 22, { steps: 12 });
+  await p.mouse.move(r0.x - 900, r0.y + 22, { steps: 12 });
+  await p.mouse.up();
+  await p.waitForFunction(() => {
+    const g = JSON.parse(localStorage.getItem("halyard.workspace.v1.web") ?? "{}").grid ?? [];
+    return g.find((i: { id: string }) => i.id === "receive")?.x === 0;
+  }, null, { timeout: 3000 }).catch(async () => {
+    throw new Error("drag not saved: " + JSON.stringify(await saved()));
+  });
+  await Bun.sleep(400); // the settle animation
+  const apart = async () => {
+    const [a, b] = [await box("receive"), await box("send")];
+    return a.x + a.width <= b.x + 1 || a.y + a.height <= b.y + 1 || b.y + b.height <= a.y + 1;
+  };
+  const leftmost = async () => (await box("receive")).x <= (await box("send")).x + 1;
+  if (!(await apart()) || !(await leftmost())) throw new Error("panels overlap or Receive is not in the first column after the drag");
+
+  // Keyboard: pick up Transfers, move it right, then Escape restores; pick up again, move, Space drops.
+  const before = JSON.stringify((await saved()).grid);
+  const handle = panel("transfers").getByTestId("panel-handle");
+  await handle.focus();
+  await p.keyboard.press("Space");
+  if ((await handle.getAttribute("aria-pressed")) !== "true") throw new Error("not picked up");
+  await p.keyboard.press("ArrowRight");
+  await p.keyboard.press("Escape");
+  if (JSON.stringify((await saved()).grid) !== before) throw new Error("Escape did not restore the layout");
+  await p.keyboard.press("Space");
+  await p.keyboard.press("Shift+ArrowLeft"); // narrower by one column
+  await p.keyboard.press("Space");
+  const t = (await saved()).grid.find((i: { id: string }) => i.id === "transfers");
+  if (t.w !== 11) throw new Error("keyboard resize: width " + t.w);
+  if (!/Dropped/.test((await p.getByTestId("workspace-live").textContent()) ?? "")) throw new Error("drop not announced");
+
+  // Hide Transfers from its menu; add it back from Arrange; the layout survives a reload.
+  await p.getByRole("button", { name: "Transfers options", exact: true }).click();
+  await p.getByRole("menuitem", { name: "Hide panel" }).click();
+  await panel("transfers").waitFor({ state: "detached" });
+  await p.reload();
+  await panel("send").waitFor();
+  if (await panel("transfers").count()) throw new Error("hidden panel came back after a reload");
+  if (!(await leftmost())) throw new Error("the dragged layout was not kept after a reload");
+  await p.getByRole("button", { name: "Arrange", exact: true }).click();
+  await p.getByRole("menuitem", { name: "Transfers" }).click();
+  await panel("transfers").waitFor();
+
+  // Every control in the workspace has an accessible name (no axe here: see workspace design, accessibility).
+  const unnamed = await p.locator('[data-testid="workspace"] button').evaluateAll((bs) =>
+    bs.filter((b) => !(b.getAttribute("aria-label") || b.textContent?.trim())).map((b) => b.outerHTML.slice(0, 80)),
+  );
+  if (unnamed.length) throw new Error("buttons without a name: " + unnamed.join(" | "));
+
+  // Free placement: a panel stays exactly where it is dropped, over others if need be; Tidy snaps back to the grid.
+  await p.getByRole("button", { name: "Arrange", exact: true }).click();
+  await p.getByRole("menuitemradio", { name: "Free placement" }).click();
+  await p.locator('[data-mode="free"]').waitFor();
+  await p.evaluate(() => scrollTo(0, 0));
+  const f0 = await box("receive");
+  await p.mouse.move(f0.x + 100, f0.y + 20);
+  await p.mouse.down();
+  await p.mouse.move(f0.x + 400, f0.y + 120, { steps: 10 });
+  await p.mouse.up();
+  await Bun.sleep(300);
+  const free = (await saved()).free.find((i: { id: string }) => i.id === "receive");
+  const f1 = await box("receive");
+  if (!free || Math.abs(f1.y - (f0.y + 100)) > 3 || Math.abs(f1.x - (f0.x + 300)) > 3) throw new Error(`free drop at ${f1.x},${f1.y} from ${f0.x},${f0.y}, saved ${JSON.stringify(free)}`);
+  await p.getByRole("button", { name: "Arrange", exact: true }).click();
+  await p.getByRole("menuitem", { name: "Tidy into the grid" }).click();
+  await p.locator('[data-mode="grid"]').waitFor();
+  const tidy = await saved();
+  if (tidy.free.length || tidy.grid.length !== 3) throw new Error("Tidy: " + JSON.stringify(tidy));
+
+  // Narrow: one column, no drag handles, Move up/down instead.
+  await p.setViewportSize({ width: 600, height: 900 });
+  await p.waitForFunction(() => !document.querySelector('[data-testid="panel-handle"]'));
+  const order = async () =>
+    (await Promise.all(["receive", "send", "transfers"].map(async (id) => [id, (await box(id)).y] as const))).sort((a, b) => a[1] - b[1]).map((e) => e[0]);
+  const o1 = await order();
+  await p.getByRole("button", { name: `${o1[1] === "send" ? "Send" : o1[1] === "receive" ? "Receive" : "Transfers"} options`, exact: true }).click();
+  await p.getByRole("menuitem", { name: "Move up" }).click();
+  let o2 = await order();
+  for (let i = 0; i < 20 && o2.join() === o1.join(); i++) o2 = await Bun.sleep(100).then(order); // the menu acts after it closes
+  if (o2[0] !== o1[1] || o2[1] !== o1[0]) throw new Error(`Move up: ${o1.join()} -> ${o2.join()}`);
+  await c.close();
 });
 
 await check("a chosen look, mode, and text size apply from the first paint after a reload", async () => {

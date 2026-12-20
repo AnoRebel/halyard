@@ -1,0 +1,344 @@
+<script setup lang="ts">
+// The workspace: panels on a 12-column grid (default) or a free canvas,
+// moved and resized by pointer or keyboard (utils/layout does the maths),
+// saved per device (useWorkspace). Narrow screens get one column.
+import { Button, Menu } from "@crystal-neuo/vue";
+import { ArrowLeft, LayoutGrid, Plus } from "@lucide/vue";
+import { clampFree, clampGrid, COLS, freeToGrid, gridToFree, moveTo, nudge, order, resizeTo, step, toFront, type Item } from "../utils/layout";
+import { useWorkspace, type PanelDef } from "../composables/useWorkspace";
+
+// toolbarClass: room for what the app overlays on the toolbar row (the web app's fixed menu).
+const props = defineProps<{ app: string; panels: PanelDef[]; toolbarClass?: string }>();
+// Panels are on screen and still (for tours that point at them).
+const emit = defineEmits<{ ready: [] }>();
+const { $t } = useI18n();
+const ws = useWorkspace(props.app, () => props.panels);
+const state = ws.state;
+
+// --- geometry ---
+const GAP = 12;
+const ROW = 32; // grid row height, px
+const NARROW = 768;
+const canvas = useTemplateRef<HTMLElement>("canvas");
+const width = ref(0);
+// Panels animate their moves only after they have been placed once, so the
+// first paint doesn't fly them in from the corner.
+const placed = ref(false);
+let ro: ResizeObserver | undefined;
+onMounted(() => {
+  ro = new ResizeObserver(([e]) => {
+    width.value = e!.contentRect.width;
+    if (!placed.value) requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          placed.value = true;
+          emit("ready");
+        }),
+      );
+  });
+  if (canvas.value) ro.observe(canvas.value);
+});
+onBeforeUnmount(() => ro?.disconnect());
+watch(canvas, (el, old) => {
+  if (old) ro?.unobserve(old);
+  if (el) ro?.observe(el);
+});
+const colW = computed(() => Math.max(1, (width.value - GAP * (COLS - 1)) / COLS));
+const narrow = computed(() => width.value > 0 && width.value < NARROW);
+const panel = (id: string) => props.panels.find((p) => p.id === id)!;
+const visiblePanels = computed(() => order(state.value.grid).map(panel).filter(Boolean));
+
+// Free positions for every visible panel; those never placed start where the grid has them.
+const freeLayout = computed(() => {
+  const fromGrid = gridToFree(state.value.grid, colW.value, ROW, GAP);
+  const saved = new Map(state.value.free.map((i) => [i.id, i]));
+  const ids = [...state.value.free.map((i) => i.id), ...state.value.grid.map((i) => i.id).filter((id) => !saved.has(id))];
+  return ids.filter((id) => fromGrid.some((g) => g.id === id)).map((id) => saved.get(id) ?? fromGrid.find((g) => g.id === id)!);
+});
+
+// --- dragging (pointer) ---
+interface Drag {
+  id: string;
+  kind: "move" | "resize";
+  pointer: number;
+  x0: number;
+  y0: number;
+  from: Item; // px rect at start
+  base: Item[]; // grid at start
+  rect: Item; // px rect now
+  preview: Item[]; // grid with the panel at its target cell
+}
+const drag = ref<Drag | null>(null);
+
+function rectOf(id: string): Item {
+  if (state.value.mode === "free") return freeLayout.value.find((i) => i.id === id)!;
+  return gridToFree(state.value.grid.filter((i) => i.id === id), colW.value, ROW, GAP)[0]!;
+}
+
+function begin(id: string, kind: Drag["kind"], e: PointerEvent) {
+  if (narrow.value || e.button !== 0) return;
+  e.preventDefault();
+  (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+  const from = rectOf(id);
+  if (state.value.mode === "free") ws.setFree(toFront(freeLayout.value, id));
+  drag.value = { id, kind, pointer: e.pointerId, x0: e.clientX, y0: e.clientY, from, base: state.value.grid, rect: from, preview: state.value.grid };
+  addEventListener("pointermove", onMove);
+  addEventListener("pointerup", onUp);
+  addEventListener("pointercancel", cancel);
+  addEventListener("keydown", onDragKey);
+}
+
+function onMove(e: PointerEvent) {
+  const d = drag.value;
+  if (!d || e.pointerId !== d.pointer) return;
+  const dx = e.clientX - d.x0;
+  const dy = e.clientY - d.y0;
+  const r = d.kind === "move" ? { ...d.from, x: d.from.x + dx, y: Math.max(0, d.from.y + dy) } : { ...d.from, w: d.from.w + dx, h: d.from.h + dy };
+  if (state.value.mode === "free") {
+    d.rect = clampFree(r, width.value);
+    return;
+  }
+  d.rect = { ...r, w: Math.max(r.w, colW.value), h: Math.max(r.h, ROW) };
+  const sizes = ws.sizes();
+  const cx = Math.round(r.x / (colW.value + GAP));
+  const cy = Math.round(r.y / (ROW + GAP));
+  const cw = Math.round((r.w + GAP) / (colW.value + GAP));
+  const ch = Math.round((r.h + GAP) / (ROW + GAP));
+  d.preview = d.kind === "move" ? moveTo(d.base, d.id, cx, cy, sizes) : resizeTo(d.base, d.id, cw, ch, sizes);
+}
+
+function onUp(e: PointerEvent) {
+  const d = drag.value;
+  if (!d || e.pointerId !== d.pointer) return;
+  if (state.value.mode === "free") ws.setFree(freeLayout.value.map((i) => (i.id === d.id ? d.rect : i)));
+  else ws.setGrid(d.preview);
+  end();
+  announce(d.id);
+}
+
+function cancel() {
+  end();
+}
+function onDragKey(e: KeyboardEvent) {
+  if (e.key === "Escape") cancel();
+}
+function end() {
+  drag.value = null;
+  removeEventListener("pointermove", onMove);
+  removeEventListener("pointerup", onUp);
+  removeEventListener("pointercancel", cancel);
+  removeEventListener("keydown", onDragKey);
+}
+onBeforeUnmount(end);
+
+// --- keyboard ---
+const picked = ref<{ id: string; grid: Item[]; free: Item[] } | null>(null);
+const announcement = ref("");
+const FREE_STEP = 8;
+
+function announce(id: string, prefix = "") {
+  const p = panel(id);
+  if (state.value.mode === "free") {
+    const r = freeLayout.value.find((i) => i.id === id)!;
+    announcement.value = `${prefix}${$t("workspace.atFree", { panel: p.title, x: r.x, y: r.y, w: r.w, h: r.h })}`;
+    return;
+  }
+  const c = state.value.grid.find((i) => i.id === id)!;
+  announcement.value = `${prefix}${$t("workspace.at", { panel: p.title, col: c.x + 1, row: c.y + 1, w: c.w, h: c.h })}`;
+}
+
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+
+function onKey(id: string, e: KeyboardEvent) {
+  const p = picked.value;
+  if (e.key === " " || e.key === "Enter") {
+    e.preventDefault();
+    if (p) {
+      picked.value = null;
+      announce(id, `${$t("workspace.dropped")} `);
+    } else {
+      picked.value = { id, grid: state.value.grid, free: freeLayout.value };
+      if (state.value.mode === "free") ws.setFree(toFront(freeLayout.value, id));
+      announcement.value = String($t("workspace.picked", { panel: panel(id).title }));
+    }
+    return;
+  }
+  if (!p || p.id !== id) return;
+  if (e.key === "Escape") {
+    e.preventDefault();
+    ws.setGrid(p.grid);
+    ws.setFree(p.free);
+    picked.value = null;
+    announce(id, `${$t("workspace.cancelled")} `);
+    return;
+  }
+  const a = ARROWS[e.key];
+  if (!a) return;
+  e.preventDefault();
+  const [dx, dy] = a;
+  if (state.value.mode === "free") {
+    const r = freeLayout.value.find((i) => i.id === id)!;
+    const n = e.shiftKey ? { ...r, w: r.w + dx * FREE_STEP, h: r.h + dy * FREE_STEP } : { ...r, x: r.x + dx * FREE_STEP, y: r.y + dy * FREE_STEP };
+    ws.setFree(freeLayout.value.map((i) => (i.id === id ? clampFree(n, width.value) : i)));
+  } else {
+    ws.setGrid(nudge(state.value.grid, id, dx, dy, e.shiftKey, ws.sizes()));
+  }
+  announce(id);
+}
+
+// --- what is drawn where ---
+const shown = computed<Item[]>(() => {
+  const d = drag.value;
+  if (state.value.mode === "free") return freeLayout.value.map((i) => (d && i.id === d.id ? d.rect : i));
+  const grid = gridToFree(d ? d.preview : state.value.grid, colW.value, ROW, GAP);
+  return d ? grid.map((i) => (i.id === d.id ? d.rect : i)) : grid;
+});
+const outline = computed(() => {
+  const d = drag.value;
+  if (!d || state.value.mode === "free") return null;
+  return gridToFree(d.preview.filter((i) => i.id === d.id), colW.value, ROW, GAP)[0] ?? null;
+});
+const height = computed(() => Math.max(0, ...shown.value.map((i) => i.y + i.h)) + GAP);
+const style = (r: Item, z: number) => ({ transform: `translate3d(${r.x}px, ${r.y}px, 0)`, width: `${r.w}px`, height: `${r.h}px`, zIndex: z });
+
+// --- full size, menus ---
+const full = ref<string | null>(null);
+const fullPanel = computed(() => (full.value ? props.panels.find((p) => p.id === full.value) : undefined));
+watch(ws.loaded, async (ok) => {
+  if (!ok) return;
+  if (state.value.openTo !== "workspace") full.value = state.value.openTo;
+  await nextTick();
+  if (!canvas.value) emit("ready"); // empty workspace or one panel full size: nothing to place
+});
+
+function tidy() {
+  if (state.value.mode !== "free") return;
+  ws.setGrid(freeToGrid(freeLayout.value, colW.value, ROW, GAP, ws.sizes()));
+  ws.setFree([]);
+  ws.setMode("grid");
+}
+
+// Crystal Neuo's Menu rebuilds itself when its items change; changing them
+// inside the click cancelled its close (queued as a task on click). Act after that task.
+// ponytail: workaround until Crystal Neuo's Menu survives item changes on select.
+const later = (fn: () => void) => () => setTimeout(() => setTimeout(fn)); // after its own close task
+
+const arrange = computed(() => [
+  ...(ws.hidden.value.length
+    ? [{ type: "heading" as const, label: String($t("workspace.add")) }, ...ws.hidden.value.map((p) => ({ label: p.title, onSelect: later(() => ws.add(p.id)) })), { separator: true as const }]
+    : []),
+  { type: "radio" as const, label: String($t("workspace.grid")), checked: state.value.mode === "grid", onSelect: later(() => ws.setMode("grid")) },
+  { type: "radio" as const, label: String($t("workspace.free")), checked: state.value.mode === "free", onSelect: later(() => ws.setMode("free")) },
+  { label: String($t("workspace.tidy")), disabled: state.value.mode !== "free", onSelect: later(tidy) },
+  { separator: true as const },
+  { type: "heading" as const, label: String($t("workspace.presets")) },
+  ...(["simple", "standard", "power"] as const).map((n) => ({ label: String($t(`workspace.preset.${n}`)), onSelect: later(() => ws.usePreset(n)) })),
+  { separator: true as const },
+  { label: String($t("workspace.reset")), onSelect: later(ws.reset) },
+]);
+
+// Keep sizes valid if the panels on offer change (e.g. an app update).
+watch(
+  () => props.panels.map((p) => p.id).join(),
+  () => ws.setGrid(state.value.grid.map((i) => clampGrid(i, ws.sizes().find((s) => s.id === i.id)))),
+);
+</script>
+
+<template>
+  <section class="flex flex-col gap-3" data-testid="workspace" :data-mode="state.mode" :data-tour="'workspace'">
+    <div v-if="fullPanel" class="flex min-h-[60dvh] flex-col gap-3" data-testid="workspace-full">
+      <Button variant="ghost" size="sm" class="self-start" data-testid="back-to-workspace" @click="full = null">
+        <ArrowLeft :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("workspace.back") }}
+      </Button>
+      <WorkspacePanel :panel="fullPanel" narrow first last class="flex-1" @hide="full = null" @full="full = null" />
+    </div>
+
+    <template v-else>
+      <div class="flex min-h-12 items-center gap-3" :class="toolbarClass">
+        <slot name="title" />
+        <Menu :items="arrange" trigger-variant="ghost" class="ml-auto" data-testid="arrange" data-tour="arrange">
+          <template #trigger><LayoutGrid :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("workspace.arrange") }}</template>
+        </Menu>
+      </div>
+
+      <div v-if="!state.grid.length" class="grid place-items-center gap-3 rounded-lg border border-dashed border-line px-6 py-16 text-center" data-testid="workspace-empty">
+        <p class="font-semibold">{{ $t("workspace.empty") }}</p>
+        <p class="max-w-[48ch] text-sm text-muted">{{ $t("workspace.emptyHint") }}</p>
+        <div class="flex flex-wrap justify-center gap-2">
+          <Button v-for="p in ws.hidden.value" :key="p.id" variant="secondary" size="sm" @click="ws.add(p.id)">
+            <Plus :size="16" :stroke-width="1.75" aria-hidden="true" />{{ p.title }}
+          </Button>
+        </div>
+      </div>
+
+      <div v-else-if="narrow" ref="canvas" class="flex flex-col gap-3">
+        <WorkspacePanel
+          v-for="(p, i) in visiblePanels"
+          :key="p.id"
+          :panel="p"
+          narrow
+          :first="i === 0"
+          :last="i === visiblePanels.length - 1"
+          class="min-h-64"
+          @hide="ws.hide(p.id)"
+          @full="full = p.id"
+          @step="(by) => ws.setGrid(step(state.grid, p.id, by))"
+        />
+      </div>
+
+      <div v-else ref="canvas" class="ws-canvas relative" :class="{ 'is-dragging': drag, 'is-placed': placed }" :style="{ height: `${height}px` }">
+        <div v-if="outline" class="ws-outline" :style="style(outline, 0)" aria-hidden="true" />
+        <WorkspacePanel
+          v-for="(r, i) in width ? shown : []"
+          :key="r.id"
+          :panel="panel(r.id)"
+          class="ws-item"
+          :class="{ 'is-held': drag?.id === r.id }"
+          :style="style(r, drag?.id === r.id ? 100 : state.mode === 'free' ? i + 1 : 1)"
+          :picked="picked?.id === r.id"
+          :dragging="drag?.id === r.id"
+          @move="(e) => begin(r.id, 'move', e)"
+          @resize="(e) => begin(r.id, 'resize', e)"
+          @key="(e) => onKey(r.id, e)"
+          @hide="ws.hide(r.id)"
+          @full="full = r.id"
+        />
+      </div>
+    </template>
+    <p class="sr-only" aria-live="polite" data-testid="workspace-live">{{ announcement }}</p>
+  </section>
+</template>
+
+<style scoped>
+.ws-item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+.is-placed > .ws-item {
+  transition:
+    transform var(--motion-duration-base) var(--motion-easing-emphasized),
+    box-shadow var(--motion-duration-base) var(--motion-easing-standard);
+}
+.is-placed > .ws-item.is-held {
+  transition: box-shadow var(--motion-duration-base) var(--motion-easing-standard);
+}
+.ws-canvas.is-dragging {
+  user-select: none;
+}
+.ws-outline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius-lg, 12px);
+  border: 1.5px dashed color-mix(in oklab, var(--color-sail) 70%, transparent);
+  background: color-mix(in oklab, var(--color-sail) 6%, transparent);
+  transition: transform var(--motion-duration-fast) var(--motion-easing-standard);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-item,
+  .ws-outline {
+    transition: none;
+  }
+}
+</style>
