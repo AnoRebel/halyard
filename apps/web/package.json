@@ -19,7 +19,8 @@
     "@lucide/vue": "^1.94.0",
     "nuxt": "catalog:vue",
     "vue": "catalog:vue",
-    "vue-router": "catalog:vue"
+    "vue-router": "catalog:vue",
+    "@noble/curves": "^2.5.1"
   },
   "devDependencies": {
     "@nuxt/eslint": "catalog:tooling",
@@ -27,6 +28,7 @@
     "eslint": "catalog:tooling",
     "typescript": "catalog:tooling",
     "vitest": "catalog:testing",
-    "vue-tsc": "catalog:tooling"
+    "vue-tsc": "catalog:tooling",
+    "happy-dom": "catalog:testing"
   }
 }
