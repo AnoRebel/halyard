@@ -76,6 +76,9 @@ type Welcome struct {
 // registrations. Endpoints are "transport:host:port" (e.g. "quic:203.0.113.5:47474").
 type Register struct {
 	Endpoints []string `json:"endpoints"`
+	// Transports lists the device-addressed transports this device accepts
+	// ("webrtc" for a browser); empty means the core's (punch, relay, webrtc).
+	Transports []string `json:"transports,omitempty"`
 }
 
 // Device → server: find a device by ID.
@@ -85,16 +88,22 @@ type Lookup struct {
 
 // Server → device: a device's registration (reply to Lookup or TicketRedeem).
 type Peer struct {
-	DeviceID  string   `json:"device_id"`
-	Key       []byte   `json:"key"`
-	Online    bool     `json:"online"`
-	Endpoints []string `json:"endpoints,omitempty"`
+	DeviceID   string   `json:"device_id"`
+	Key        []byte   `json:"key"`
+	Online     bool     `json:"online"`
+	Endpoints  []string `json:"endpoints,omitempty"`
+	Transports []string `json:"transports,omitempty"`
 }
 
 // Device → server: issue a short-lived ticket others can redeem for this
 // device's registration.
 type TicketIssue struct {
 	TTLSeconds int `json:"ttl_seconds,omitempty"` // server applies its own bounds
+	// Code asks for a one-shot code slot: a short decimal number (1-4
+	// digits) instead of a random token, removed when this device
+	// disconnects. It locates the device; the code's secret part never
+	// reaches the server.
+	Code bool `json:"code,omitempty"`
 }
 
 // Server → device: the issued ticket.

@@ -314,7 +314,17 @@ func (c *Client) IssueTicket(ctx context.Context, ttlSeconds int) (proto.Ticket,
 	return *t, nil
 }
 
-// RedeemTicket returns the registration a ticket points to.
+// IssueCode reserves a one-shot code slot pointing at this device; the
+// slot number is Ticket.Ticket.
+func (c *Client) IssueCode(ctx context.Context) (proto.Ticket, error) {
+	t, err := expect[*proto.Ticket](c.request(ctx, proto.TicketIssue{Code: true}))
+	if err != nil {
+		return proto.Ticket{}, err
+	}
+	return *t, nil
+}
+
+// RedeemTicket returns the registration a ticket (or code slot) points to.
 func (c *Client) RedeemTicket(ctx context.Context, ticket string) (proto.Peer, error) {
 	p, err := expect[*proto.Peer](c.request(ctx, proto.TicketRedeem{Ticket: ticket}))
 	if err != nil {

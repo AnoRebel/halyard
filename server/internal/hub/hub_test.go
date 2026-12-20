@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -124,6 +125,64 @@ func TestRegisterLookupTickets(t *testing.T) {
 	e.hub.mu.Unlock()
 	if n != 0 {
 		t.Fatalf("%d tickets left after expiry", n)
+	}
+}
+
+// Code slots are short numbers that locate the issuing device, with the
+// transports it registered, until it disconnects.
+func TestCodeSlots(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	e := start(t, config.Defaults(config.SelfHost))
+	a := dial(t, ctx, e.url, newID(), "")
+	bid := newID()
+	b := dial(t, ctx, e.url, bid, "")
+	if _, err := b.Register(ctx, nil); err != nil {
+		t.Fatal(err)
+	}
+	slot, err := b.IssueCode(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := strconv.Atoi(slot.Ticket); err != nil || n < 1 || n > 9999 {
+		t.Fatalf("slot %q is not a short number", slot.Ticket)
+	}
+	p, err := a.RedeemTicket(ctx, slot.Ticket)
+	if err != nil || p.DeviceID != b.DeviceID() {
+		t.Fatalf("redeem: %+v %v", p, err)
+	}
+	// The owner disconnects: the slot is removed, so its number is free again.
+	b.Close()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		e.hub.mu.Lock()
+		_, held := e.hub.tickets[slot.Ticket]
+		e.hub.mu.Unlock()
+		if !held {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("slot survived its owner")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if _, err := a.RedeemTicket(ctx, slot.Ticket); code(err) != proto.CodeNotFound {
+		t.Fatalf("redeem after the owner left: %v", err)
+	}
+}
+
+// A device registers the transports it accepts; lookups return them.
+func TestRegisterTransports(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	e := start(t, config.Defaults(config.SelfHost))
+	a, b := dial(t, ctx, e.url, newID(), ""), dial(t, ctx, e.url, newID(), "")
+	e.hub.mu.Lock()
+	d := e.hub.devices[b.DeviceID()]
+	e.hub.mu.Unlock()
+	e.hub.handle(ctx, d, &proto.Register{Transports: []string{"webrtc"}}) // as a browser registers
+	if p, err := a.Lookup(ctx, b.DeviceID()); err != nil || len(p.Transports) != 1 || p.Transports[0] != "webrtc" {
+		t.Fatalf("lookup: %+v %v", p, err)
 	}
 }
 

@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (server) One-shot code slots: `ticket_issue` with `code: true` returns a short number that locates the device until it disconnects; `register` and `peer` carry the transports a device accepts.
 - (web) Browser cryptography matching the core (WebCrypto Ed25519, X25519, HKDF, AES-256-GCM; SPAKE2 on `@noble/curves`), checked against published test vectors.
 - (core) Test vectors for the handshake, content-key wrapping, chunks, drops, and manifest signatures (`core/pkg/secure/testdata/vectors.json`).
 - (web) Web app shell: an installable PWA (manifest, icons, service worker with update prompt) built from a shared UI layer (`packages/ui`: translations, Tailwind, icons) that the desktop app will reuse; halyard-server embeds it.

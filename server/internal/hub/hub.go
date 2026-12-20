@@ -9,8 +9,10 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"log/slog"
+	mrand "math/rand/v2"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -69,6 +71,7 @@ type device struct {
 	conn      frameConn
 	via       via
 	endpoints []string
+	accepts   []string      // transports it accepts (Register.Transports)
 	relays    int           // open relays (quota)
 	limit     *rate.Limiter // requests per minute; nil = unlimited
 }
@@ -76,6 +79,7 @@ type device struct {
 type ticket struct {
 	device  string
 	expires time.Time
+	code    bool // a one-shot code slot: removed when its device disconnects
 }
 
 // New returns a hub.
@@ -368,6 +372,11 @@ func (h *Hub) disconnect(d *device) {
 	if h.devices[d.id] == d {
 		delete(h.devices, d.id)
 	}
+	for k, t := range h.tickets {
+		if t.code && t.device == d.id {
+			delete(h.tickets, k)
+		}
+	}
 	h.mu.Unlock()
 	h.log.Info("device disconnected", "device", short(d.id))
 }
@@ -377,7 +386,7 @@ func (h *Hub) peerLocked(id string) proto.Message {
 	if d == nil {
 		return errMsg(proto.CodeNotFound, "device not connected")
 	}
-	return &proto.Peer{DeviceID: d.id, Key: d.key, Online: true, Endpoints: d.endpoints}
+	return &proto.Peer{DeviceID: d.id, Key: d.key, Online: true, Endpoints: d.endpoints, Transports: d.accepts}
 }
 
 func (h *Hub) handle(ctx context.Context, d *device, m proto.Message) proto.Message {
@@ -385,7 +394,7 @@ func (h *Hub) handle(ctx context.Context, d *device, m proto.Message) proto.Mess
 	case *proto.Register:
 		h.mu.Lock()
 		defer h.mu.Unlock()
-		d.endpoints = m.Endpoints
+		d.endpoints, d.accepts = m.Endpoints, m.Transports
 		return h.peerLocked(d.id)
 	case *proto.Lookup:
 		h.mu.Lock()
@@ -398,8 +407,13 @@ func (h *Hub) handle(ctx context.Context, d *device, m proto.Message) proto.Mess
 		}
 		t := proto.Ticket{Ticket: random(), Expires: h.now().Add(ttl).UTC().Truncate(time.Second)}
 		h.mu.Lock()
-		h.tickets[t.Ticket] = ticket{device: d.id, expires: t.Expires}
-		h.mu.Unlock()
+		defer h.mu.Unlock()
+		if m.Code {
+			if t.Ticket = h.freeSlotLocked(); t.Ticket == "" {
+				return errMsg(proto.CodeRateLimited, "too many codes are open on this server; try again shortly")
+			}
+		}
+		h.tickets[t.Ticket] = ticket{device: d.id, expires: t.Expires, code: m.Code}
 		return &t
 	case *proto.TicketRedeem:
 		h.mu.Lock()
@@ -431,4 +445,18 @@ func (h *Hub) handle(ctx context.Context, d *device, m proto.Message) proto.Mess
 		return h.deleteDrop(ctx, d, m.ID)
 	}
 	return errMsg(proto.CodeBadRequest, "unexpected "+proto.Type(m))
+}
+
+// freeSlotLocked picks an unused code slot number: random 1-999 first (short
+// codes), then 1000-9999. Expired slots count as free.
+func (h *Hub) freeSlotLocked() string {
+	for _, top := range []int{1000, 10000} {
+		for range 50 {
+			s := strconv.Itoa(1 + mrand.IntN(top-1))
+			if t, ok := h.tickets[s]; !ok || h.now().After(t.expires) {
+				return s
+			}
+		}
+	}
+	return ""
 }
