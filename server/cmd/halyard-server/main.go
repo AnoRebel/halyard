@@ -17,6 +17,7 @@ import (
 
 	"github.com/AnoRebel/halyard/core/pkg/version"
 	"github.com/AnoRebel/halyard/server/internal/config"
+	"github.com/AnoRebel/halyard/server/internal/server"
 )
 
 func main() {
@@ -79,7 +80,7 @@ func upper(k string) string {
 
 // serve runs the HTTP server until ctx ends.
 func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
-	srv := &http.Server{Addr: cfg.Listen, Handler: http.NewServeMux(), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Addr: cfg.Listen, Handler: server.New(cfg), ReadHeaderTimeout: 10 * time.Second}
 	errc := make(chan error, 1)
 	go func() { errc <- srv.ListenAndServe() }()
 	log.Info("halyard-server listening", "addr", cfg.Listen, "profile", cfg.Profile, "version", version.Version)
