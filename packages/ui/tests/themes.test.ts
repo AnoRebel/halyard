@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it } from "vitest";
+import { generated } from "../scripts/crystal-themes";
 import { BUILTIN_THEMES, PREPAINT, activeTheme, applyTheme, contrast, contrastIssues, saveCustomThemes, themeCss, type Theme } from "../app/utils/themes";
 
 const byId = (id: string) => BUILTIN_THEMES.find((t) => t.id === id)!;
@@ -48,7 +50,7 @@ describe("applying", () => {
   it("applies now, and is remembered with its CSS for the pre-paint script", () => {
     applyTheme(byId("kelp"));
     expect(document.getElementById("halyard-theme")!.textContent).toBe(themeCss(byId("kelp")));
-    expect(document.documentElement.dataset.theme).toBe("kelp");
+    expect(document.documentElement.dataset.halyardTheme).toBe("kelp");
     expect(activeTheme().id).toBe("kelp");
     document.head.innerHTML = ""; // a reload
     new Function(PREPAINT)();
@@ -67,5 +69,47 @@ describe("applying", () => {
     saveCustomThemes([mine]);
     applyTheme(mine);
     expect(activeTheme()).toEqual(mine);
+  });
+});
+
+describe("Crystal Neuo", () => {
+  const dark = (on: boolean) => {
+    const listeners = new Set<() => void>();
+    const q = { matches: on, addEventListener: (_: string, f: () => void) => listeners.add(f), removeEventListener: (_: string, f: () => void) => listeners.delete(f) };
+    globalThis.matchMedia = (() => q) as unknown as typeof matchMedia;
+    return (to: boolean) => {
+      q.matches = to;
+      listeners.forEach((f) => f());
+    };
+  };
+
+  it("maps every material, light and dark, and the generated file is current", () => {
+    const crystal = BUILTIN_THEMES.filter((t) => t.material);
+    expect(crystal.map((t) => t.material)).toEqual(["refraction", "tactile", "signal", "folio", "bloom", "hybrid"]);
+    for (const t of crystal) {
+      expect(t.light && t.dark, t.id).toBeTruthy();
+      for (const p of [t.light!, t.dark!]) for (const v of Object.values(p)) expect(v, t.id).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(t.fontFamily, t.id).toBeTruthy();
+    }
+    expect(byId("crystal-hybrid").light!.border).toBe("#11131A"); // hybrid: refraction plus ink edges
+    expect(readFileSync("app/utils/crystal-themes.ts", "utf8")).toBe(generated());
+  });
+
+  it("sets its attributes (following the OS), loads its stylesheet, and removes both when switching away", () => {
+    const setDark = dark(false);
+    applyTheme(byId("crystal-tactile"));
+    const html = document.documentElement;
+    expect(html.dataset.material).toBe("tactile");
+    expect(html.dataset.theme).toBe("light");
+    setDark(true);
+    expect(html.dataset.theme).toBe("dark");
+    expect((document.getElementById("halyard-material") as HTMLLinkElement).getAttribute("href")).toBe("/themes/crystal-neuo.css");
+    expect(themeCss(byId("crystal-tactile"))).toContain("--hy-font:\"Geist\"");
+    applyTheme(byId("kelp"));
+    expect(document.getElementById("halyard-material")).toBeNull();
+    expect(html.dataset.material).toBeUndefined();
+    expect(html.dataset.theme).toBeUndefined();
+    setDark(false); // the old listener is gone
+    expect(html.dataset.theme).toBeUndefined();
   });
 });

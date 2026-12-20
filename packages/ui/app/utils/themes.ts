@@ -1,3 +1,5 @@
+import { CRYSTAL_THEMES } from "./crystal-themes.ts";
+
 // Themes: colour palettes (light, dark, or both: both follows the OS), radius,
 // text size, font, and density, applied as --hy-* CSS variables that the
 // Tailwind tokens in assets/css/main.css read. Built-ins are read-only; custom
@@ -27,6 +29,7 @@ export interface Theme {
   textSize: number; // px, the root font size
   font: Font;
   density: "compact" | "comfortable";
+  fontFamily?: string; // a material's own face; choosing a font clears it
   material?: string; // a Crystal Neuo material, when based on one
   contrast?: "AA" | "AAA"; // the level a built-in promises
 }
@@ -62,7 +65,7 @@ export const BUILTIN_THEMES: Theme[] = [
   { id: "harbor", name: "Harbor", light: lightDefault, dark: darkDefault },
   { id: "kelp", name: "Kelp", light: accent(lightDefault, "#17704e", "#ffffff"), dark: accent(darkDefault, "#3dd68c", "#0b1520") },
   { id: "ember", name: "Ember", light: accent(lightDefault, "#a8420a", "#ffffff"), dark: accent(darkDefault, "#ff8f52", "#1a0e08") },
-].map((t) => ({ ...base, ...t, builtin: true }) as Theme);
+].map((t) => ({ ...base, ...t, builtin: true }) as Theme).concat(CRYSTAL_THEMES);
 
 // WCAG 2.2 contrast ratio of two #rrggbb colours.
 function luminance(hex: string): number {
@@ -103,7 +106,7 @@ const vars = (p: Palette) => COLOR_KEYS.map((k) => `--hy-${kebab(k)}:${p[k]};`).
 
 /** The CSS that applies t (html:root outranks the stylesheet's defaults). */
 export function themeCss(t: Theme): string {
-  const common = `--hy-radius:${t.radius}rem;--hy-text-size:${t.textSize}px;--hy-font:${FONTS[t.font]};--hy-spacing:${t.density === "compact" ? 0.2 : 0.25}rem;`;
+  const common = `--hy-radius:${t.radius}rem;--hy-text-size:${t.textSize}px;--hy-font:${t.fontFamily ?? FONTS[t.font]};--hy-spacing:${t.density === "compact" ? 0.2 : 0.25}rem;`;
   if (t.light && t.dark) return `html:root{color-scheme:light dark;${common}${vars(t.light)}}@media (prefers-color-scheme: dark){html:root{${vars(t.dark)}}}`;
   const p = (t.light ?? t.dark)!;
   return `html:root{color-scheme:${t.light ? "light" : "dark"};${common}${vars(p)}}`;
@@ -138,7 +141,41 @@ export function applyTheme(t: Theme) {
     document.head.appendChild(el);
   }
   el.textContent = css;
-  document.documentElement.dataset.theme = t.id;
+  document.documentElement.dataset.halyardTheme = t.id;
+  syncMaterial(t);
   localStorage.setItem(ACTIVE, t.id);
   localStorage.setItem(CSS, css);
+}
+
+// A Crystal Neuo theme also loads Crystal Neuo's stylesheet, which the app
+// serves as a static file at MATERIAL_CSS (not bundled, so nothing prefetches
+// or precaches it). Only then: it
+// styles html and body too, so it is removed again on switching away) and
+// sets the data-material and data-theme (light or dark, following the OS
+// when the theme has both) attributes it reads.
+export const MATERIAL_CSS = "/themes/crystal-neuo.css";
+let stopScheme: (() => void) | undefined;
+
+function syncMaterial(t: Theme) {
+  const html = document.documentElement;
+  stopScheme?.();
+  stopScheme = undefined;
+  if (!t.material) {
+    document.getElementById("halyard-material")?.remove();
+    delete html.dataset.material;
+    delete html.dataset.theme;
+    return;
+  }
+  html.dataset.material = t.material;
+  const q = matchMedia("(prefers-color-scheme: dark)");
+  const set = () => (html.dataset.theme = t.light && t.dark ? (q.matches ? "dark" : "light") : t.light ? "light" : "dark");
+  set();
+  q.addEventListener("change", set);
+  stopScheme = () => q.removeEventListener("change", set);
+  if (document.getElementById("halyard-material")) return;
+  const link = document.createElement("link");
+  link.id = "halyard-material";
+  link.rel = "stylesheet";
+  link.href = MATERIAL_CSS;
+  document.head.appendChild(link);
 }

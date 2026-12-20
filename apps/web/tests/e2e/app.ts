@@ -132,6 +132,30 @@ await check("Help works offline, and saved documentation opens offline", async (
   await page.goto(origin + "/");
 });
 
+await check("Crystal Neuo's stylesheet loads only while one of its themes is active", async () => {
+  const p = await ctx.newPage();
+  const crystal: string[] = [];
+  p.on("request", (r) => /crystal-neuo/.test(r.url()) && crystal.push(r.url()));
+  await p.goto(origin + "/");
+  await p.getByTestId("app-menu").waitFor();
+  await Bun.sleep(1000);
+  if (crystal.length) throw new Error("loaded without being chosen: " + crystal[0]);
+  await p.evaluate(() => localStorage.setItem("halyard.theme", "crystal-bloom"));
+  await p.reload();
+  await p.locator("link#halyard-material").waitFor({ state: "attached" });
+  if (!crystal.length) throw new Error("no Crystal Neuo request");
+  const [material, bg] = await p.evaluate(() => [document.documentElement.dataset.material, getComputedStyle(document.body).backgroundColor]);
+  if (material !== "bloom" || bg !== "rgb(251, 243, 248)") throw new Error(`material ${material}, background ${bg}`);
+  await p.evaluate(() => {
+    localStorage.removeItem("halyard.theme");
+    localStorage.removeItem("halyard.theme-css");
+  });
+  await p.reload();
+  await p.getByTestId("app-menu").waitFor();
+  if (await p.locator("link#halyard-material").count()) throw new Error("still loaded after switching back");
+  await p.close();
+});
+
 await check("a new build is shown with its changes and applied after acknowledgement", async () => {
   deploy("1.1.0", {
     versions: [
