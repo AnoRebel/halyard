@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- Changelog data: `CHANGELOG.md` is checked (version headings, sections, component tags; errors name the line) and turned into `changelog.json`, which the apps and the CLI build in.
 - (server) Serves the web app: the build embedded at build time (`bun run embed:web`), a directory set by `web_dir`, or a placeholder page when built without it.
 - (server) Admin API behind `admin_token` (absent without it): list, add, and lift bans (a ban disconnects the device and ends its relays at once), and change limits and `usage_retention_days` (default 30) at run time.
 - (server) Quotas for the demo profile (none by default when self-hosting): bytes per relay, bytes per day per device and per IP, bandwidth, relays at once, relay lifetime, requests per minute; limits reached are reported as `quota_exceeded` with the limit named. `trust_forwarded_for` takes client addresses from `X-Forwarded-For` behind a reverse proxy.
@@ -18,7 +19,7 @@ go under "Action required", which comes first in a version.
 - (server) Rendezvous and signaling (protocol v1): device authentication with optional instance token and bans, registration, lookup, tickets (1 min–1 h, expired ones removed), signal forwarding that never logs signal data, and STUN on `stun_listen`.
 - (server) `GET /healthz`, `GET /version`, and `GET /v1/config` (profile, whether a token is required, and the quota limits clients should show).
 - (server) `halyard-server` with `self-host` (no limits) and `demo` (quotas) profiles, configured by a TOML file, `HALYARD_SERVER_*` environment variables, and flags; `--check-config` validates and prints the effective configuration.
-- (docs) User guide: Networks (LAN, Tailscale/Headscale, NetBird cloud and self-hosted, internet through a server, changing networks, troubleshooting).
+- User guide: Networks (LAN, Tailscale/Headscale, NetBird cloud and self-hosted, internet through a server, changing networks, troubleshooting).
 - (core) WebRTC data-channel transport (`webrtc:DEVICE-ID`, pion/webrtc v4) signaled through the rendezvous server, for browser peers; `recv --server` accepts it. The session handshake binds to the DTLS fingerprints in the SDP.
 - (core) A link that breaks mid-transfer is re-dialed over any path for up to a minute; the recipient asks only for missing chunks.
 - (cli) `--auto-resume` / `HALYARD_AUTO_RESUME=1`: keep retrying unreachable recipients (peer state `waiting`) until a path returns. Daemon API: peer state `waiting`.
@@ -41,7 +42,7 @@ go under "Action required", which comes first in a version.
 - (core) Relay transport through halyard-server (e2e sessions only; other modes are refused before any byte is sent); not yet used by the CLI.
 - (core) NAT hole punching for QUIC (STUN on the same socket, punch packets, parallel dials); not yet used by the CLI.
 - (core) Rendezvous client (`core/pkg/rendezvous`): authenticate, register, look up devices, tickets, signaling, relay allocation; not yet used by the CLI.
-- (docs) Rendezvous, signaling, and relay protocol v1 (developer guide), with its Go types in `core/pkg/proto`.
+- Rendezvous, signaling, and relay protocol v1 (developer guide), with its Go types in `core/pkg/proto`.
 - (cli) `halyard peers` lists paired and discovered devices with their sources (`lan`, `tailscale`, `netbird`, `manual`); `send --source SOURCE` and `--peer @SOURCE` pick devices by source. Daemon API: `GET /v1/peers`, `source` on send targets.
 - (cli) `recv --listen lan:...` announces the device on the local network (mDNS).
 - (core) Overlay probe: Tailscale/NetBird peers are listed only when they answer a signed Halyard hello; any Halyard listener on QUIC now answers probes with its device ID.
