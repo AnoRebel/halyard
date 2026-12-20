@@ -157,6 +157,7 @@ const (
 	CodeForbidden    = "forbidden" // e.g. relay for a non-e2e session
 	CodeNotFound     = "not_found"
 	CodeRateLimited  = "rate_limited"
+	CodeQuota        = "quota_exceeded" // a byte, time, or concurrency limit of the server
 	CodeVersion      = "version"
 )
 

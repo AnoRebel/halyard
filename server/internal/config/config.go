@@ -33,14 +33,17 @@ type Config struct {
 	Token      string `toml:"token"`       // instance token devices must present; "" = open
 	AdminToken string `toml:"admin_token"` // admin API bearer token; "" = admin API off
 	WebDir     string `toml:"web_dir"`     // serve the web app from this directory instead of the embedded build
-	Quota      Quota  `toml:"quota"`
+	// TrustForwardedFor takes the client address from the last
+	// X-Forwarded-For entry; set it only behind a reverse proxy that sets it.
+	TrustForwardedFor bool  `toml:"trust_forwarded_for"`
+	Quota             Quota `toml:"quota"`
 }
 
 // Quota limits relay and upload use.
 type Quota struct {
 	SessionBytes      Size     `toml:"session_bytes"`       // per relayed or uploaded session
 	DayBytes          Size     `toml:"day_bytes"`           // per device and per IP, per UTC day
-	Bandwidth         Size     `toml:"bandwidth"`           // bytes per second, per session
+	Bandwidth         Size     `toml:"bandwidth"`           // bytes per second, per relay side
 	ConcurrentRelays  int      `toml:"concurrent_relays"`   // open relays per device
 	RelayTTL          Duration `toml:"relay_ttl"`           // longest a relay or upload lives
 	RequestsPerMinute int      `toml:"requests_per_minute"` // per device and per IP
@@ -267,6 +270,12 @@ func setValue(v reflect.Value, s string) error {
 	switch v.Kind() {
 	case reflect.String:
 		v.SetString(s)
+	case reflect.Bool:
+		b, err := strconv.ParseBool(s)
+		if err != nil {
+			return fmt.Errorf("%q is not true or false", s)
+		}
+		v.SetBool(b)
 	case reflect.Int:
 		n, err := strconv.Atoi(s)
 		if err != nil {

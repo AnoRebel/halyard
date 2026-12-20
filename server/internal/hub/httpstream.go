@@ -37,7 +37,16 @@ func (c wsConn) Read(ctx context.Context) ([]byte, error) {
 	return b, err
 }
 func (c wsConn) Write(ctx context.Context, b []byte) error { return c.ws.Write(ctx, c.typ, b) }
-func (c wsConn) Close(reason string)                       { c.ws.Close(websocket.StatusNormalClosure, reason) }
+
+// Close ends the connection; a reason marks an abnormal end and reaches the
+// device as the close reason (WebSocket limit: 123 bytes).
+func (c wsConn) Close(reason string) {
+	if reason == "" {
+		c.ws.Close(websocket.StatusNormalClosure, "")
+		return
+	}
+	c.ws.Close(websocket.StatusPolicyViolation, reason[:min(len(reason), 123)])
+}
 
 type outFrame struct {
 	seq int64
@@ -59,8 +68,9 @@ type stream struct {
 	out          []outFrame
 	outBytes     int
 	outSeq       int64
-	clientClosed bool // DELETE: no more frames from the client
-	closed       bool // the server side ended
+	clientClosed bool   // DELETE: no more frames from the client
+	closed       bool   // the server side ended
+	reason       string // why, if not a normal end (sent with 410)
 	lastSeen     time.Time
 	wake         chan struct{} // closed on any change
 }
@@ -125,10 +135,14 @@ func (s *stream) Write(ctx context.Context, b []byte) error {
 	return nil
 }
 
-// Close ends the server side; the client still receives what is buffered.
-func (s *stream) Close(string) {
+// Close ends the server side; the client still receives what is buffered,
+// then the reason.
+func (s *stream) Close(reason string) {
 	s.h.mu.Lock()
 	defer s.h.mu.Unlock()
+	if !s.closed {
+		s.reason = reason
+	}
 	s.closeLocked()
 }
 
@@ -168,6 +182,9 @@ func (h *Hub) streamOf(w http.ResponseWriter, r *http.Request) *stream {
 }
 
 func (h *Hub) serveHTTPControl(w http.ResponseWriter, r *http.Request) {
+	if !h.allowConnect(w, r) {
+		return
+	}
 	via := h.viaOf(r)
 	h.newStream(w, func(ctx context.Context, s *stream) { h.control(ctx, via, s) })
 }
@@ -260,7 +277,8 @@ func (h *Hub) streamGet(w http.ResponseWriter, r *http.Request) {
 	}
 	for len(s.out) == 0 {
 		if s.closed {
-			http.Error(w, "stream closed", http.StatusGone)
+			w.WriteHeader(http.StatusGone) // body: the reason, empty for a normal end
+			io.WriteString(w, s.reason)
 			return
 		}
 		if !s.waitLocked(r.Context(), deadline) {

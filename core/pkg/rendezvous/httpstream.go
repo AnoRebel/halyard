@@ -206,7 +206,12 @@ func (s *httpStream) ReadFrame(ctx context.Context) ([]byte, error) {
 				return nil
 			case http.StatusNoContent:
 				return nil
-			case http.StatusGone, http.StatusNotFound:
+			case http.StatusGone:
+				if reason, _ := io.ReadAll(io.LimitReader(resp.Body, 1024)); len(reason) > 0 {
+					return fmt.Errorf("%w: closed by the server: %s", errPermanent, reason)
+				}
+				return io.EOF
+			case http.StatusNotFound:
 				return io.EOF
 			}
 			return fmt.Errorf("http stream: %s", resp.Status)

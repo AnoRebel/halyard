@@ -4,9 +4,11 @@ import (
 	"context"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
+	"golang.org/x/time/rate"
 
 	"github.com/AnoRebel/halyard/core/pkg/proto"
 )
@@ -19,7 +21,12 @@ const relayJoinTimeout = 30 * time.Second
 // proto.MaxRelayFrame per direction.
 type relaySide struct {
 	session string
-	opener  *device        // counts its open relays
+	opener  *device       // counts its open relays
+	dev, ip string        // whose bytes this side carries (quota)
+	used    *atomic.Int64 // bytes through the relay, both sides (quota)
+	bw      *rate.Limiter // bandwidth of this side; nil = unlimited
+	opened  time.Time
+	reason  string         // why it was dropped, for the devices
 	peer    string         // the other side's token
 	conn    chan frameConn // this side's connection, once joined
 	joined  bool
@@ -35,18 +42,36 @@ func (h *Hub) openRelay(ctx context.Context, d *device, m *proto.RelayOpen) prot
 		h.log.Info("relay refused: not e2e", "device", short(d.id), "mode", m.Mode)
 		return errMsg(proto.CodeForbidden, "the relay carries end-to-end encrypted (e2e) sessions only")
 	}
+	refuse := func(err error) proto.Message {
+		if q, ok := err.(quotaError); ok {
+			return errMsg(proto.CodeQuota, q.msg)
+		}
+		return errMsg(proto.CodeBadRequest, "server error")
+	}
+	if err := h.checkDay(ctx, d); err != nil {
+		return refuse(err)
+	}
 	h.mu.Lock()
 	to := h.devices[m.Peer]
 	if to == nil {
 		h.mu.Unlock()
 		return errMsg(proto.CodeNotFound, "peer not connected")
 	}
+	if err := h.checkConcurrentLocked(d); err != nil {
+		h.mu.Unlock()
+		return refuse(err)
+	}
 	ready := proto.RelayReady{Session: m.Session, URL: d.via.wsBase + "/v1/relay"}
 	other := ready
 	ready.Token, other.Token = random(), random()
-	joinBy := h.now().Add(relayJoinTimeout)
-	h.relays[ready.Token] = &relaySide{session: m.Session, opener: d, peer: other.Token, conn: make(chan frameConn, 1), joinBy: joinBy, done: make(chan struct{})}
-	h.relays[other.Token] = &relaySide{session: m.Session, opener: d, peer: ready.Token, conn: make(chan frameConn, 1), joinBy: joinBy, done: make(chan struct{})}
+	now := h.now()
+	used := new(atomic.Int64)
+	side := func(dev *device, peer string) *relaySide {
+		return &relaySide{session: m.Session, opener: d, dev: dev.id, ip: dev.via.ip, used: used, bw: h.bandwidth(),
+			opened: now, peer: peer, conn: make(chan frameConn, 1), joinBy: now.Add(relayJoinTimeout), done: make(chan struct{})}
+	}
+	h.relays[ready.Token] = side(d, other.Token)
+	h.relays[other.Token] = side(to, ready.Token)
 	d.relays++
 	h.mu.Unlock()
 	h.log.Info("relay opened", "from", short(d.id), "to", short(to.id))
@@ -54,11 +79,13 @@ func (h *Hub) openRelay(ctx context.Context, d *device, m *proto.RelayOpen) prot
 	return &ready
 }
 
-// dropRelayLocked forgets both sides of the relay that has side token k.
-func (h *Hub) dropRelayLocked(k string, r *relaySide) {
+// dropRelayLocked forgets both sides of the relay that has side token k,
+// telling the devices why (reason "" = a normal end).
+func (h *Hub) dropRelayLocked(k string, r *relaySide, reason string) {
 	for _, t := range []string{k, r.peer} {
 		if s := h.relays[t]; s != nil {
 			delete(h.relays, t)
+			s.reason = reason
 			close(s.done)
 		}
 	}
@@ -111,7 +138,7 @@ func (h *Hub) splice(ctx context.Context, me, peer *relaySide, conn frameConn) {
 	go func() { // dropped (TTL, admin, the other side) → close
 		select {
 		case <-me.done:
-			conn.Close("relay closed")
+			conn.Close(me.reason)
 		case <-ctx.Done():
 		}
 	}()
@@ -128,7 +155,7 @@ func (h *Hub) splice(ctx context.Context, me, peer *relaySide, conn frameConn) {
 	defer func() {
 		h.mu.Lock()
 		if h.relays[token] != nil {
-			h.dropRelayLocked(token, me)
+			h.dropRelayLocked(token, me, "")
 		}
 		h.mu.Unlock()
 	}()
@@ -136,6 +163,14 @@ func (h *Hub) splice(ctx context.Context, me, peer *relaySide, conn frameConn) {
 		b, err := conn.Read(ctx)
 		if err != nil {
 			other.Close("")
+			return
+		}
+		if err := h.charge(ctx, me, len(b)); err != nil {
+			if q, ok := err.(quotaError); ok {
+				h.log.Info("relay closed: quota", "device", short(me.dev), "limit", q.msg)
+				other.Close(q.Error()) // the reader first: a close waits for the peer's answer
+				conn.Close(q.Error())
+			}
 			return
 		}
 		if err := other.Write(ctx, b); err != nil {

@@ -1,0 +1,147 @@
+package hub
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"strings"
+	"time"
+
+	"golang.org/x/time/rate"
+
+	"github.com/AnoRebel/halyard/core/pkg/proto"
+	"github.com/AnoRebel/halyard/core/pkg/units"
+	"github.com/AnoRebel/halyard/server/internal/store"
+)
+
+// Quotas (config.Quota; 0 = unlimited). Bytes are charged to the device and
+// the IP address that sent them, per UTC day; keys are free to make, so the
+// IP limit is what bounds an anonymous user.
+
+// ipIdle is how long an unused per-IP rate limiter is kept.
+const ipIdle = 10 * time.Minute
+
+type ipLimit struct {
+	lim  *rate.Limiter
+	used time.Time
+}
+
+// quotaError is a limit that was reached; its text is shown to the user.
+type quotaError struct{ msg string }
+
+func (e quotaError) Error() string { return "quota_exceeded: " + e.msg }
+
+func quotaErr(format string, a ...any) error { return quotaError{fmt.Sprintf(format, a...)} }
+
+// clientIP is the address a request came from.
+func (h *Hub) clientIP(r *http.Request) string {
+	if h.cfg.TrustForwardedFor {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			parts := strings.Split(xff, ",")
+			return strings.TrimSpace(parts[len(parts)-1])
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+// perMinute returns a limiter for n requests per minute (nil: unlimited).
+func perMinute(n int) *rate.Limiter {
+	if n <= 0 {
+		return nil
+	}
+	return rate.NewLimiter(rate.Every(time.Minute/time.Duration(n)), n)
+}
+
+// allowRequest applies the per-device and per-IP request rate.
+func (h *Hub) allowRequest(d *device) bool {
+	if d.limit != nil && !d.limit.Allow() {
+		return false
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.allowIPLocked(d.via.ip)
+}
+
+func (h *Hub) allowIPLocked(ip string) bool {
+	n := h.cfg.Quota.RequestsPerMinute
+	if n <= 0 {
+		return true
+	}
+	l := h.ips[ip]
+	if l == nil {
+		l = &ipLimit{lim: perMinute(n)}
+		h.ips[ip] = l
+	}
+	l.used = h.now()
+	return l.lim.Allow()
+}
+
+func (h *Hub) rateLimited() *proto.Error {
+	return errMsg(proto.CodeRateLimited, fmt.Sprintf("too many requests; this server allows %d per minute", h.cfg.Quota.RequestsPerMinute))
+}
+
+// checkConcurrentLocked refuses a relay over the concurrency limit.
+func (h *Hub) checkConcurrentLocked(d *device) error {
+	if n := h.cfg.Quota.ConcurrentRelays; n > 0 && d.relays >= n {
+		return quotaErr("at most %d relays at once on this server", n)
+	}
+	return nil
+}
+
+// checkDay refuses a relay for a device or IP over its daily bytes.
+func (h *Hub) checkDay(ctx context.Context, d *device) error {
+	q := h.cfg.Quota
+	if q.DayBytes > 0 {
+		day := store.Day(h.now())
+		for _, s := range []string{"device:" + d.id, "ip:" + d.via.ip} {
+			n, err := h.store.Usage(ctx, day, s)
+			if err != nil {
+				return err
+			}
+			if n >= int64(q.DayBytes) {
+				return quotaErr("daily relay limit of %s reached; it resets at 00:00 UTC", units.Format(int64(q.DayBytes)))
+			}
+		}
+	}
+	return nil
+}
+
+// charge accounts n bytes a relay side sent, then waits for bandwidth.
+func (h *Hub) charge(ctx context.Context, me *relaySide, n int) error {
+	q := h.cfg.Quota
+	if q.SessionBytes > 0 && me.used.Add(int64(n)) > int64(q.SessionBytes) {
+		return quotaErr("this relay reached the per-session limit of %s", units.Format(int64(q.SessionBytes)))
+	}
+	if q.DayBytes > 0 {
+		day := store.Day(h.now())
+		// ponytail: one SQLite write per frame (≤ 1 MiB); batch if relays get busy
+		for _, s := range []string{"device:" + me.dev, "ip:" + me.ip} {
+			total, err := h.store.AddUsage(ctx, day, s, int64(n))
+			if err != nil {
+				return err
+			}
+			if total > int64(q.DayBytes) {
+				return quotaErr("daily relay limit of %s reached; it resets at 00:00 UTC", units.Format(int64(q.DayBytes)))
+			}
+		}
+	}
+	if me.bw != nil {
+		return me.bw.WaitN(ctx, n)
+	}
+	return nil
+}
+
+// bandwidth returns a per-side limiter (nil: unlimited); the burst holds a
+// whole frame.
+func (h *Hub) bandwidth() *rate.Limiter {
+	b := int(h.cfg.Quota.Bandwidth)
+	if b <= 0 {
+		return nil
+	}
+	return rate.NewLimiter(rate.Limit(b), max(b, proto.MaxRelayFrame))
+}

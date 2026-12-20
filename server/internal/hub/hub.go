@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"golang.org/x/time/rate"
 
 	"github.com/AnoRebel/halyard/core/pkg/identity"
 	"github.com/AnoRebel/halyard/core/pkg/proto"
@@ -45,12 +46,14 @@ type Hub struct {
 	tickets map[string]ticket
 	relays  map[string]*relaySide // by join token
 	streams map[string]*stream    // HTTP-only mode, by ID
+	ips     map[string]*ipLimit   // request rate per client IP
 }
 
 // via is how a device reached the server, for the addresses it is given.
 type via struct {
 	wsBase string // ws(s)://host
 	stun   string // host:port, or ""
+	ip     string // client address
 }
 
 type device struct {
@@ -59,7 +62,8 @@ type device struct {
 	conn      frameConn
 	via       via
 	endpoints []string
-	relays    int // open relays (quota)
+	relays    int           // open relays (quota)
+	limit     *rate.Limiter // requests per minute; nil = unlimited
 }
 
 type ticket struct {
@@ -70,7 +74,7 @@ type ticket struct {
 // New returns a hub.
 func New(cfg config.Config, st *store.Store, log *slog.Logger) *Hub {
 	return &Hub{cfg: cfg, store: st, log: log, now: time.Now,
-		devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}, streams: map[string]*stream{}}
+		devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}, streams: map[string]*stream{}, ips: map[string]*ipLimit{}}
 }
 
 // Register adds the hub's routes to mux.
@@ -109,11 +113,20 @@ func (h *Hub) Expire() {
 		}
 	}
 	for k, r := range h.relays {
-		if !r.joined && now.After(r.joinBy) {
-			h.dropRelayLocked(k, r)
+		ttl := time.Duration(h.cfg.Quota.RelayTTL)
+		switch {
+		case !r.joined && now.After(r.joinBy):
+			h.dropRelayLocked(k, r, "")
+		case ttl > 0 && now.Sub(r.opened) > ttl:
+			h.dropRelayLocked(k, r, quotaErr("relay time limit of %s reached", ttl).Error())
 		}
 	}
 	h.expireStreamsLocked(now)
+	for ip, l := range h.ips {
+		if now.Sub(l.used) > ipIdle {
+			delete(h.ips, ip)
+		}
+	}
 }
 
 // Close disconnects every device.
@@ -161,7 +174,21 @@ func wsURL(r *http.Request) string {
 	return scheme + "://" + r.Host
 }
 
-func (h *Hub) viaOf(r *http.Request) via { return via{wsBase: wsURL(r), stun: h.stunAddr(r)} }
+func (h *Hub) viaOf(r *http.Request) via {
+	return via{wsBase: wsURL(r), stun: h.stunAddr(r), ip: h.clientIP(r)}
+}
+
+// allowConnect applies the per-IP request rate to a new connection.
+func (h *Hub) allowConnect(w http.ResponseWriter, r *http.Request) bool {
+	h.mu.Lock()
+	ok := h.allowIPLocked(h.clientIP(r))
+	h.mu.Unlock()
+	if !ok {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, h.rateLimited().Message, http.StatusTooManyRequests)
+	}
+	return ok
+}
 
 // stunAddr is the STUN address to announce: the host clients used, on the
 // STUN port.
@@ -181,6 +208,9 @@ func (h *Hub) stunAddr(r *http.Request) string {
 }
 
 func (h *Hub) serveWS(w http.ResponseWriter, r *http.Request) {
+	if !h.allowConnect(w, r) {
+		return
+	}
 	ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true}) // browsers on other origins; auth is by key
 	if err != nil {
 		return
@@ -205,6 +235,10 @@ func (h *Hub) control(ctx context.Context, v via, c frameConn) {
 		env, m, err := proto.Decode(b)
 		if err != nil {
 			send(ctx, c, errMsg(proto.CodeBadRequest, err.Error()), env.ID)
+			continue
+		}
+		if !h.allowRequest(d) {
+			send(ctx, c, h.rateLimited(), env.ID)
 			continue
 		}
 		if reply := h.handle(ctx, d, m); reply != nil {
@@ -251,7 +285,7 @@ func (h *Hub) authenticate(ctx context.Context, v via, c frameConn) (*device, er
 		h.log.Info("refused banned device", "device", short(id))
 		return refuse(proto.CodeForbidden, "this device is banned on this server")
 	}
-	d := &device{id: id, key: a.Key, conn: c, via: v}
+	d := &device{id: id, key: a.Key, conn: c, via: v, limit: perMinute(h.cfg.Quota.RequestsPerMinute)}
 	h.mu.Lock()
 	if old := h.devices[id]; old != nil { // the same device reconnected
 		old.conn.Close("replaced by a new connection")
