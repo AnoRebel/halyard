@@ -16,6 +16,11 @@
         {
           "type": "added",
           "component": "desktop",
+          "text": "A tray menu with running transfers (pause or resume all), quick actions, Do not disturb, updates, About and Quit; closing the window asks once whether to keep running in the tray, and Halyard can open at login, optionally in the tray only."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
           "text": "Desktop notifications when a transfer is received, delivered, or fails, and `halyard://` links (pairing tickets, one-shot codes, drops) that open the app at that flow."
         },
         {

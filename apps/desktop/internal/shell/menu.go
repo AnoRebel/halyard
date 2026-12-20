@@ -1,0 +1,152 @@
+package shell
+
+import (
+	"fmt"
+	"strings"
+	"time"
+)
+
+// Actions a tray item can trigger. Routes are what the window navigates to.
+const (
+	ActToggle    = "toggle"
+	ActOpen      = "open:" // + session ID
+	ActPauseAll  = "pause-all"
+	ActResumeAll = "resume-all"
+	ActSendFiles = "route:/send?what=files"
+	ActSendText  = "route:/send?what=text"
+	ActReceive   = "route:/receive"
+	ActMuteHour  = "mute:1h"
+	ActMuteDay   = "mute:tomorrow"
+	ActUnmute    = "unmute"
+	ActUpdates   = "route:/settings#updates"
+	ActAbout     = "route:/" // the version is on the start page
+	ActQuit      = "quit"
+)
+
+// Transfer is a running or paused transfer as the tray shows it.
+type Transfer struct {
+	ID      string
+	Label   string // "report.pdf → laptop"
+	Percent int    // 0–100, or -1 when the size is unknown
+	Paused  bool
+	Waiting bool // a recipient has no path right now; retried
+}
+
+// MenuState is everything the menu depends on.
+type MenuState struct {
+	Shown      bool
+	Transfers  []Transfer
+	MutedUntil time.Time
+	Now        time.Time
+}
+
+// Item is one menu entry; a zero Label is a separator.
+type Item struct {
+	Label   string
+	Action  string
+	Enabled bool
+	Sub     []Item
+}
+
+var sep = Item{}
+
+// maxTransfers listed; the rest are summed up in one line. A tray menu
+// someone has to read is one they stop using.
+const maxTransfers = 5
+
+// BuildMenu lays out the tray menu for st.
+func BuildMenu(st MenuState) []Item {
+	toggle := "Show Halyard"
+	if st.Shown {
+		toggle = "Hide Halyard"
+	}
+	m := []Item{{Label: toggle, Action: ActToggle, Enabled: true}}
+
+	if len(st.Transfers) > 0 {
+		m = append(m, sep)
+		running, paused := 0, 0
+		for i, t := range st.Transfers {
+			if t.Paused {
+				paused++
+			} else {
+				running++
+			}
+			if i < maxTransfers {
+				m = append(m, Item{Label: transferLine(t), Action: ActOpen + t.ID, Enabled: true})
+			}
+		}
+		if n := len(st.Transfers) - maxTransfers; n > 0 {
+			m = append(m, Item{Label: fmt.Sprintf("and %d more…", n), Action: ActToggle, Enabled: true})
+		}
+		m = append(m,
+			Item{Label: "Pause all", Action: ActPauseAll, Enabled: running > 0},
+			Item{Label: "Resume all", Action: ActResumeAll, Enabled: paused > 0})
+	}
+
+	m = append(m, sep,
+		Item{Label: "Send files…", Action: ActSendFiles, Enabled: true},
+		Item{Label: "Send text…", Action: ActSendText, Enabled: true},
+		Item{Label: "Receive…", Action: ActReceive, Enabled: true},
+		sep)
+	if st.Now.Before(st.MutedUntil) {
+		m = append(m, Item{Label: "Turn notifications back on (off until " + until(st.Now, st.MutedUntil) + ")", Action: ActUnmute, Enabled: true})
+	} else {
+		m = append(m, Item{Label: "Do not disturb", Enabled: true, Sub: []Item{
+			{Label: "For 1 hour", Action: ActMuteHour, Enabled: true},
+			{Label: "Until tomorrow", Action: ActMuteDay, Enabled: true},
+		}})
+	}
+	return append(m, sep,
+		Item{Label: "Check for updates…", Action: ActUpdates, Enabled: true},
+		Item{Label: "About Halyard", Action: ActAbout, Enabled: true},
+		sep,
+		Item{Label: "Quit Halyard", Action: ActQuit, Enabled: true})
+}
+
+func transferLine(t Transfer) string {
+	switch {
+	case t.Paused:
+		return t.Label + " · paused"
+	case t.Waiting:
+		return t.Label + " · waiting for a path"
+	case t.Percent >= 0:
+		return fmt.Sprintf("%s · %d%%", t.Label, t.Percent)
+	}
+	return t.Label
+}
+
+func until(now, t time.Time) string {
+	if t.YearDay() != now.YearDay() || t.Year() != now.Year() {
+		return t.Format("Mon 15:04")
+	}
+	return t.Format("15:04")
+}
+
+// Tooltip is the tray's hover text, the one live surface every platform
+// has. The label is never changed after start: on Linux it is the tray's
+// D-Bus Id (panels find the icon by it), and writing it while the tray is
+// starting can crash inside godbus. On Linux the panel shows the label
+// ("Halyard") as the title, so the tooltip is only the line under it.
+func Tooltip(goos string, ts []Transfer) string {
+	var running []string
+	for _, t := range ts {
+		if !t.Paused {
+			running = append(running, transferLine(t))
+		}
+	}
+	line := "Encrypted, resumable transfers"
+	switch len(running) {
+	case 0:
+	case 1:
+		line = running[0]
+	default:
+		line = fmt.Sprintf("%d transfers: %s", len(running), strings.Join(running[:2], "; "))
+	}
+	if goos == "linux" {
+		return line
+	}
+	if len(running) == 0 {
+		return "Halyard"
+	}
+	return "Halyard — " + line
+}

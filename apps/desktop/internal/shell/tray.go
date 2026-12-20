@@ -1,0 +1,450 @@
+package shell
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"runtime"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
+
+	"github.com/AnoRebel/halyard/apps/desktop/internal/notify"
+	"github.com/AnoRebel/halyard/core/pkg/engine"
+	corevents "github.com/AnoRebel/halyard/core/pkg/events"
+	"github.com/AnoRebel/halyard/core/pkg/units"
+)
+
+// Events the window listens for.
+const (
+	EventAskClose    = "halyard:ask-close"    // first close: keep running in the tray, or quit?
+	EventConfirmQuit = "halyard:confirm-quit" // quitting with transfers running (count)
+	EventNavigate    = "halyard:navigate"     // show a screen (route)
+	EventOpenSession = "halyard:open-session" // show a transfer (session ID)
+)
+
+// AtLoginArg is passed by the login item, so "Start in the tray" applies
+// only to starts at login.
+const AtLoginArg = "--at-login"
+
+// Sessions is what the shell needs from the core (the daemon client).
+type Sessions interface {
+	Sessions(ctx context.Context) ([]engine.SessionInfo, error)
+	Session(ctx context.Context, id string) (engine.SessionInfo, error)
+	Pause(ctx context.Context, id string) (engine.SessionInfo, error)
+	Resume(ctx context.Context, id string) (engine.SessionInfo, error)
+	Events(ctx context.Context) (<-chan corevents.Event, error)
+}
+
+// Shell owns the tray and the window's close button, and is bound to the
+// window for the close, quit and startup settings.
+type Shell struct {
+	app      *application.App
+	win      application.Window
+	tray     *application.SystemTray
+	state    string
+	appID    string
+	core     Sessions // nil if the engine didn't start
+	quiet    *notify.Quiet
+	mu       sync.Mutex
+	settings Settings
+	live     map[string]*Transfer
+	order    []string
+	painted  time.Time
+	queued   bool
+	quitting bool
+}
+
+// New takes over the window's close button, puts the menu on tray and
+// follows the core's transfers until ctx is done. core may be nil (the
+// engine didn't start): the tray then has no transfers to show. Register
+// the result as a service: the window calls its exported methods.
+func New(ctx context.Context, app *application.App, win application.Window, tray *application.SystemTray, state, appID string, core Sessions, quiet *notify.Quiet) *Shell {
+	s := &Shell{app: app, win: win, tray: tray, state: state, appID: appID, core: core, quiet: quiet, live: map[string]*Transfer{}}
+	if st, err := LoadSettings(state); err != nil {
+		log.Printf("desktop settings: %v (using defaults)", err)
+	} else {
+		s.settings = st
+	}
+	quiet.Until(s.settings.MutedUntil)
+	s.expireMuteLater()
+	win.RegisterHook(events.Common.WindowClosing, s.onClose)
+	// Shown from elsewhere (a link, a notification): Show/Hide follows. Not
+	// every platform sends these, so the shell's own show/hide repaint too.
+	win.OnWindowEvent(events.Common.WindowShow, func(*application.WindowEvent) { s.repaint() })
+	win.OnWindowEvent(events.Common.WindowHide, func(*application.WindowEvent) { s.repaint() })
+	tray.OnClick(func() { s.do(ActToggle) })
+	s.paint()
+	go s.follow(ctx)
+	return s
+}
+
+// StartHidden reports whether this start should open without a window.
+func StartHidden(state string, args []string) bool {
+	st, _ := LoadSettings(state)
+	for _, a := range args {
+		if a == AtLoginArg {
+			return st.StartInTray
+		}
+	}
+	return false
+}
+
+// follow keeps the tray's transfers current until ctx is done.
+func (s *Shell) follow(ctx context.Context) {
+	if s.core == nil {
+		return
+	}
+	if list, err := s.core.Sessions(ctx); err == nil {
+		for _, i := range list {
+			s.note(i)
+		}
+		s.repaint()
+	}
+	for ctx.Err() == nil {
+		if evs, err := s.core.Events(ctx); err == nil {
+			for ev := range evs {
+				s.onEvent(ctx, ev)
+			}
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(2 * time.Second):
+		}
+	}
+}
+
+func (s *Shell) onEvent(ctx context.Context, ev corevents.Event) {
+	s.mu.Lock()
+	t := s.live[ev.Session]
+	if t != nil && ev.Kind == corevents.Progress && ev.TotalBytes > 0 {
+		t.Percent, t.Paused, t.Waiting = int(ev.Bytes*100/ev.TotalBytes), false, false
+		s.mu.Unlock()
+		s.repaint()
+		return
+	}
+	s.mu.Unlock()
+	if ev.Kind == corevents.Progress && t != nil {
+		return
+	}
+	if i, err := s.core.Session(ctx, ev.Session); err == nil {
+		s.note(i)
+		s.repaint()
+	}
+}
+
+// note adds, updates or drops a session from the tray's list.
+func (s *Shell) note(i engine.SessionInfo) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i.State != engine.StateRunning && i.State != engine.StatePaused && i.State != engine.StateWaiting {
+		if _, ok := s.live[i.ID]; ok {
+			delete(s.live, i.ID)
+			for k, id := range s.order {
+				if id == i.ID {
+					s.order = append(s.order[:k], s.order[k+1:]...)
+					break
+				}
+			}
+		}
+		return
+	}
+	t := s.live[i.ID]
+	if t == nil {
+		t = &Transfer{ID: i.ID, Percent: -1}
+		s.live[i.ID] = t
+		s.order = append(s.order, i.ID)
+	}
+	t.Label, t.Paused, t.Waiting = label(i), i.State == engine.StatePaused, i.State == engine.StateWaiting
+	var done int64
+	for _, p := range i.Peers {
+		done += p.Bytes
+	}
+	if n := int64(len(i.Peers)); n > 0 && i.TotalBytes > 0 {
+		t.Percent = int(min(100, done*100/(i.TotalBytes*n)))
+	}
+}
+
+func label(i engine.SessionInfo) string {
+	var names []string
+	for _, p := range i.Peers {
+		n := p.Name
+		if n == "" && len(p.ID) >= 8 {
+			n = p.ID[:8]
+		}
+		names = append(names, n)
+	}
+	who := strings.Join(names, ", ")
+	if len(names) > 2 {
+		who = fmt.Sprintf("%s +%d", names[0], len(names)-1)
+	}
+	if i.Direction == "receive" {
+		return fmt.Sprintf("%s ← %s", units.Format(i.TotalBytes), who)
+	}
+	return fmt.Sprintf("%s → %s", units.Format(i.TotalBytes), who)
+}
+
+func (s *Shell) transfers() []Transfer {
+	out := make([]Transfer, 0, len(s.order))
+	for _, id := range s.order {
+		out = append(out, *s.live[id])
+	}
+	return out
+}
+
+func (s *Shell) running() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, t := range s.live {
+		if !t.Paused {
+			n++
+		}
+	}
+	return n
+}
+
+// repaintEvery limits menu rebuilds: replacing a menu while it is open
+// closes it on Linux, and progress arrives many times a second.
+const repaintEvery = 750 * time.Millisecond
+
+func (s *Shell) repaint() {
+	s.mu.Lock()
+	if s.queued {
+		s.mu.Unlock()
+		return
+	}
+	wait := repaintEvery - time.Since(s.painted)
+	s.queued = true
+	s.mu.Unlock()
+	time.AfterFunc(max(wait, 0), func() {
+		s.mu.Lock()
+		s.queued, s.painted = false, time.Now()
+		s.mu.Unlock()
+		// The tray is a native widget: touch it only on the UI thread.
+		application.InvokeAsync(s.paint)
+	})
+}
+
+func (s *Shell) paint() {
+	s.mu.Lock()
+	ts := s.transfers()
+	muted := s.settings.MutedUntil
+	s.mu.Unlock()
+	st := MenuState{Shown: s.win.IsVisible(), Transfers: ts, MutedUntil: muted, Now: time.Now()}
+	m := application.NewMenu()
+	s.render(m, BuildMenu(st))
+	s.tray.SetMenu(m)
+	s.tray.SetTooltip(Tooltip(runtime.GOOS, ts))
+}
+
+func (s *Shell) render(m *application.Menu, items []Item) {
+	for _, it := range items {
+		switch {
+		case it.Label == "":
+			m.AddSeparator()
+		case it.Sub != nil:
+			s.render(m.AddSubmenu(it.Label), it.Sub)
+		default:
+			act := it.Action
+			m.Add(it.Label).SetEnabled(it.Enabled).OnClick(func(*application.Context) { s.do(act) })
+		}
+	}
+}
+
+func (s *Shell) show() {
+	s.win.Show()
+	s.win.Focus()
+	s.repaint()
+}
+
+func (s *Shell) hide() {
+	s.win.Hide()
+	s.repaint()
+}
+
+// do carries out a tray action.
+func (s *Shell) do(act string) {
+	switch {
+	case act == ActToggle:
+		if s.win.IsVisible() {
+			s.hide()
+		} else {
+			s.show()
+		}
+	case strings.HasPrefix(act, ActOpen):
+		s.show()
+		s.app.Event.Emit(EventOpenSession, strings.TrimPrefix(act, ActOpen))
+	case strings.HasPrefix(act, "route:"):
+		s.show()
+		s.app.Event.Emit(EventNavigate, strings.TrimPrefix(act, "route:"))
+	case act == ActPauseAll || act == ActResumeAll:
+		go s.all(act == ActPauseAll)
+	case act == ActMuteHour:
+		s.mute(time.Now().Add(time.Hour))
+	case act == ActMuteDay:
+		s.mute(tomorrow(time.Now()))
+	case act == ActUnmute:
+		s.mute(time.Time{})
+	case act == ActQuit:
+		s.requestQuit()
+	}
+}
+
+func (s *Shell) all(pause bool) {
+	if s.core == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	list, err := s.core.Sessions(ctx)
+	if err != nil {
+		return
+	}
+	for _, i := range list {
+		var err error
+		switch {
+		case pause && i.State == engine.StateRunning:
+			_, err = s.core.Pause(ctx, i.ID)
+		case !pause && i.State == engine.StatePaused:
+			_, err = s.core.Resume(ctx, i.ID)
+		}
+		if err != nil {
+			log.Printf("tray: %v", err)
+		}
+		if i2, err := s.core.Session(ctx, i.ID); err == nil {
+			s.note(i2)
+		}
+	}
+	s.repaint()
+}
+
+func (s *Shell) mute(until time.Time) {
+	s.quiet.Until(until)
+	s.mu.Lock()
+	s.settings.MutedUntil = until
+	st := s.settings
+	s.mu.Unlock()
+	if err := st.Save(s.state); err != nil {
+		log.Printf("desktop settings: %v", err)
+	}
+	s.expireMuteLater()
+	s.repaint()
+}
+
+// expireMuteLater turns the menu back when Do not disturb runs out.
+func (s *Shell) expireMuteLater() {
+	if d := time.Until(s.settings.MutedUntil); d > 0 {
+		time.AfterFunc(d+time.Second, s.repaint)
+	}
+}
+
+func (s *Shell) onClose(e *application.WindowEvent) {
+	s.mu.Lock()
+	quitting, closeAs := s.quitting, s.settings.Close
+	s.mu.Unlock()
+	if quitting {
+		return
+	}
+	e.Cancel()
+	switch decide(closeAs, true, s.running()) {
+	case Hide:
+		s.hide()
+	case Ask:
+		s.app.Event.Emit(EventAskClose)
+	case ConfirmQuit:
+		s.app.Event.Emit(EventConfirmQuit, s.running())
+	case LetClose:
+		s.Quit()
+	}
+}
+
+func (s *Shell) requestQuit() {
+	if n := s.running(); n > 0 {
+		s.show()
+		s.app.Event.Emit(EventConfirmQuit, n)
+		return
+	}
+	s.Quit()
+}
+
+// --- bound to the window ---
+
+// View is the startup and closing settings as the window shows them.
+type View struct {
+	Close       string `json:"close"` // "", "tray" or "quit"
+	StartInTray bool   `json:"startInTray"`
+	OpenAtLogin bool   `json:"openAtLogin"`
+	LoginError  string `json:"loginError,omitempty"` // the platform can't do it
+}
+
+// Settings returns the current settings. Opening at login is asked of
+// the platform, so one removed by hand shows as off.
+func (s *Shell) Settings() View {
+	s.mu.Lock()
+	v := View{Close: s.settings.Close, StartInTray: s.settings.StartInTray}
+	s.mu.Unlock()
+	on, err := s.app.Autostart.IsEnabled()
+	v.OpenAtLogin = on && err == nil
+	if err != nil {
+		v.LoginError = err.Error()
+	}
+	return v
+}
+
+func (s *Shell) save(change func(*Settings)) error {
+	s.mu.Lock()
+	change(&s.settings)
+	st := s.settings
+	s.mu.Unlock()
+	return st.Save(s.state)
+}
+
+// SetClose sets what closing the window does ("tray", "quit", or "" to ask again).
+func (s *Shell) SetClose(close string) error {
+	if close != CloseTray && close != CloseQuit {
+		close = CloseAsk
+	}
+	return s.save(func(st *Settings) { st.Close = close })
+}
+
+// AnswerClose records the answer to the first-close question and acts on it.
+func (s *Shell) AnswerClose(close string) error {
+	if err := s.SetClose(close); err != nil {
+		return err
+	}
+	if close == CloseTray {
+		s.hide()
+		return nil
+	}
+	s.requestQuit()
+	return nil
+}
+
+// SetStartInTray sets whether a start at login opens without a window.
+func (s *Shell) SetStartInTray(on bool) error {
+	return s.save(func(st *Settings) { st.StartInTray = on })
+}
+
+// SetOpenAtLogin registers or removes the login item.
+func (s *Shell) SetOpenAtLogin(on bool) error {
+	if !on {
+		return s.app.Autostart.Disable()
+	}
+	return s.app.Autostart.EnableWithOptions(application.AutostartOptions{
+		Identifier: s.appID, // recognisable in the system's login settings
+		Arguments:  []string{AtLoginArg},
+	})
+}
+
+// Quit quits now; the window calls it once the user confirmed. Sessions
+// stay resumable.
+func (s *Shell) Quit() {
+	s.mu.Lock()
+	s.quitting = true
+	s.mu.Unlock()
+	s.app.Quit()
+}

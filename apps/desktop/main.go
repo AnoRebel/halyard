@@ -18,14 +18,13 @@ import (
 	"github.com/AnoRebel/halyard/apps/desktop/internal/core"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/links"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/notify"
+	"github.com/AnoRebel/halyard/apps/desktop/internal/shell"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 )
 
-// Events the window listens for.
-const (
-	eventLink        = "halyard:link"         // a halyard:// link was opened (links.Opened)
-	eventOpenSession = "halyard:open-session" // a notification was clicked (session ID)
-)
+// eventLink tells the window a halyard:// link was opened (links.Opened).
+// The shell's events (internal/shell) cover the rest.
+const eventLink = "halyard:link"
 
 // The generated frontend. `all:` is required: Nuxt puts its chunks in _nuxt
 // and translations in _locales, which a plain embed skips, and the window
@@ -63,7 +62,7 @@ func main() {
 	// file instead of the OS keychain. Auto-resume: a setting later (off).
 	sessions := core.NewService(state, engine.Config{FileKeyStore: os.Getenv("HALYARD_FILE_KEY_STORE") == "1"})
 	notifier := notifications.New()
-	quiet := &notify.Quiet{} // Do not disturb, set from the tray
+	quiet := &notify.Quiet{} // Do not disturb, set from the tray (internal/shell)
 	linkSvc := &links.Service{}
 	ctx, stop := context.WithCancel(context.Background())
 
@@ -122,6 +121,8 @@ func main() {
 		// page paints.
 		BackgroundColour: application.NewRGB(0x0b, 0x15, 0x20),
 		URL:              "/",
+		// Opened at login with "Start in the tray": the tray only.
+		Hidden: shell.StartHidden(state, os.Args),
 	})
 
 	tray := app.SystemTray.New()
@@ -131,19 +132,12 @@ func main() {
 		tray.SetIcon(trayColour)
 		tray.SetLabel(trayName) // set before Run: the Linux Id can't change later
 	}
-	// On Linux the name is the tooltip's title and this is the line under it;
-	// macOS and Windows show only this.
-	tooltip := trayName
-	if runtime.GOOS == "linux" {
-		tooltip = "Encrypted, resumable transfers"
+	// The menu, tooltip, closing and Do not disturb: internal/shell.
+	var src shell.Sessions
+	if c := sessions.Core(); c != nil { // not a typed nil: the shell checks for nil
+		src = c
 	}
-	tray.SetTooltip(tooltip)
-	menu := application.NewMenu()
-	menu.Add("Show Halyard").OnClick(func(*application.Context) { show() })
-	menu.AddSeparator()
-	menu.Add("Quit").OnClick(func(*application.Context) { app.Quit() })
-	tray.SetMenu(menu)
-	tray.OnClick(show)
+	app.RegisterService(application.NewService(shell.New(ctx, app, window, tray, state, appID, src, quiet)))
 
 	// A link that started the app (macOS always; Linux and Windows on first launch).
 	app.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(e *application.ApplicationEvent) {
@@ -173,7 +167,7 @@ func main() {
 	notifier.OnNotificationResponse(func(r notifications.NotificationResult) {
 		if id, ok := r.Response.UserInfo["session"].(string); ok {
 			show()
-			app.Event.Emit(eventOpenSession, id)
+			app.Event.Emit(shell.EventOpenSession, id)
 		}
 	})
 

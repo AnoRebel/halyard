@@ -15,6 +15,31 @@
       "later": "Nothing was done: acting on links comes with the transfer screens in a later build.",
       "error": "This link can't be used: {error}",
       "dismiss": "Dismiss"
+    },
+    "shell": {
+      "askTitle": "Keep Halyard running?",
+      "askBody": "Halyard can keep running in the tray, so transfers continue and this device can receive while the window is closed.",
+      "askLater": "You can change this later under Startup.",
+      "keepRunning": "Keep running in the tray",
+      "quit": "Quit",
+      "quitTitle": "Quit with transfers running?",
+      "quitBody": "{n} transfer(s) are still running. They stop now and can be resumed later.",
+      "quitAnyway": "Quit anyway",
+      "cancel": "Cancel",
+      "missingTitle": "Not in this build yet",
+      "missingBody": "This screen comes with the transfer screens in a later build.",
+      "ok": "OK"
+    },
+    "startupTitle": "Startup",
+    "startup": {
+      "closeLabel": "When I close the window",
+      "close": {
+        "ask": "Ask me",
+        "tray": "Keep running in the tray",
+        "quit": "Quit Halyard"
+      },
+      "atLogin": "Open Halyard at login",
+      "inTray": "Start in the tray (no window) when opened at login"
     }
   }
 }

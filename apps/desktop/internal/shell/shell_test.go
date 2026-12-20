@@ -1,0 +1,151 @@
+package shell
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestDecide(t *testing.T) {
+	cases := []struct {
+		close   string
+		tray    bool
+		running int
+		want    Decision
+	}{
+		{CloseAsk, true, 0, Ask},
+		{CloseAsk, true, 2, Ask}, // asking comes first; quitting from there confirms
+		{CloseTray, true, 2, Hide},
+		{CloseQuit, true, 0, LetClose},
+		{CloseQuit, true, 1, ConfirmQuit},
+		{CloseTray, false, 0, LetClose}, // no tray: hiding would strand the app
+		{CloseTray, false, 1, ConfirmQuit},
+	}
+	for _, c := range cases {
+		if got := decide(c.close, c.tray, c.running); got != c.want {
+			t.Errorf("decide(%q, tray=%v, running=%d) = %s, want %s", c.close, c.tray, c.running, got, c.want)
+		}
+	}
+}
+
+func labels(items []Item) []string {
+	var out []string
+	for _, i := range items {
+		out = append(out, i.Label)
+	}
+	return out
+}
+
+func find(items []Item, label string) (Item, bool) {
+	for _, i := range items {
+		if strings.HasPrefix(i.Label, label) {
+			return i, true
+		}
+	}
+	return Item{}, false
+}
+
+func TestBuildMenu(t *testing.T) {
+	now := time.Date(2026, 12, 21, 15, 0, 0, 0, time.UTC)
+
+	idle := BuildMenu(MenuState{Shown: true, Now: now})
+	if idle[0].Label != "Hide Halyard" || idle[0].Action != ActToggle {
+		t.Fatalf("first item %+v", idle[0])
+	}
+	if _, ok := find(idle, "Pause all"); ok {
+		t.Fatal("Pause all with no transfers")
+	}
+	for _, l := range []string{"Send files…", "Send text…", "Receive…", "Do not disturb", "Check for updates…", "About Halyard", "Quit Halyard"} {
+		if _, ok := find(idle, l); !ok {
+			t.Errorf("missing %q in %v", l, labels(idle))
+		}
+	}
+	if last := idle[len(idle)-1]; last.Action != ActQuit {
+		t.Fatalf("last item %+v", last)
+	}
+	dnd, _ := find(idle, "Do not disturb")
+	if len(dnd.Sub) != 2 || dnd.Sub[0].Action != ActMuteHour || dnd.Sub[1].Action != ActMuteDay {
+		t.Fatalf("do not disturb %+v", dnd)
+	}
+
+	var ts []Transfer
+	for i := range 7 {
+		ts = append(ts, Transfer{ID: string(rune('a' + i)), Label: "f → p", Percent: 40})
+	}
+	ts[6].Paused = true
+	busy := BuildMenu(MenuState{Shown: false, Transfers: ts, Now: now, MutedUntil: now.Add(time.Hour)})
+	if busy[0].Label != "Show Halyard" {
+		t.Fatal("hidden window should offer Show")
+	}
+	first, _ := find(busy, "f → p · 40%")
+	if first.Action != ActOpen+"a" {
+		t.Fatalf("transfer item %+v", first)
+	}
+	if more, ok := find(busy, "and 2 more…"); !ok || more.Action != ActToggle {
+		t.Fatalf("overflow line missing: %v", labels(busy))
+	}
+	if p, _ := find(busy, "Pause all"); !p.Enabled {
+		t.Fatal("Pause all disabled with transfers running")
+	}
+	if r, _ := find(busy, "Resume all"); !r.Enabled {
+		t.Fatal("Resume all disabled with one paused")
+	}
+	if u, ok := find(busy, "Turn notifications back on (off until 16:00)"); !ok || u.Action != ActUnmute {
+		t.Fatalf("muted menu: %v", labels(busy))
+	}
+	if _, ok := find(busy, "Do not disturb"); ok {
+		t.Fatal("offers Do not disturb while already muted")
+	}
+}
+
+func TestTooltip(t *testing.T) {
+	one := []Transfer{{Label: "a.iso → laptop", Percent: 42}, {Label: "b → x", Paused: true}}
+	if got := Tooltip("linux", nil); got != "Encrypted, resumable transfers" {
+		t.Fatal(got)
+	}
+	if got := Tooltip("linux", one); got != "a.iso → laptop · 42%" {
+		t.Fatal(got)
+	}
+	if got := transferLine(Transfer{Label: "x", Waiting: true, Percent: 3}); got != "x · waiting for a path" {
+		t.Fatal(got)
+	}
+	if got := Tooltip("windows", one); got != "Halyard — a.iso → laptop · 42%" {
+		t.Fatal(got)
+	}
+	two := []Transfer{{Label: "a", Percent: 1}, {Label: "b", Percent: 2}, {Label: "c", Percent: 3}}
+	if got := Tooltip("darwin", two); got != "Halyard — 3 transfers: a · 1%; b · 2%" {
+		t.Fatal(got)
+	}
+}
+
+func TestTomorrow(t *testing.T) {
+	loc := time.FixedZone("x", 3*3600)
+	got := tomorrow(time.Date(2026, 12, 31, 23, 30, 0, 0, loc))
+	if want := time.Date(2027, 1, 1, 8, 0, 0, 0, loc); !got.Equal(want) {
+		t.Fatalf("%v, want %v", got, want)
+	}
+}
+
+func TestSettingsRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	if s, err := LoadSettings(dir); err != nil || s.Close != CloseAsk {
+		t.Fatalf("defaults: %+v %v", s, err)
+	}
+	until := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
+	if err := (Settings{Close: CloseTray, StartInTray: true, MutedUntil: until}).Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadSettings(dir)
+	if err != nil || s.Close != CloseTray || !s.StartInTray || !s.MutedUntil.Equal(until) {
+		t.Fatalf("%+v %v", s, err)
+	}
+	if fi, _ := os.Stat(filepath.Join(dir, SettingsFile)); fi.Mode().Perm() != 0o600 {
+		t.Fatal("settings file mode", fi.Mode())
+	}
+	os.WriteFile(filepath.Join(dir, SettingsFile), []byte(`{"close":"explode"}`), 0o600)
+	if s, _ := LoadSettings(dir); s.Close != CloseAsk {
+		t.Fatal("unknown close value kept")
+	}
+}

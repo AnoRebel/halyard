@@ -12,6 +12,7 @@ go under "Action required", which comes first in a version.
 
 - (core) The daemon API streams session events at `GET /v1/events` (`Client.Events` in Go), so other programs can follow transfers as they happen.
 - (desktop) The desktop app's first build: Halyard in its own window, with a tray icon, one running copy at a time, and the Appearance area.
+- (desktop) A tray menu with running transfers (pause or resume all), quick actions, Do not disturb, updates, About and Quit; closing the window asks once whether to keep running in the tray, and Halyard can open at login, optionally in the tray only.
 - (desktop) Desktop notifications when a transfer is received, delivered, or fails, and `halyard://` links (pairing tickets, one-shot codes, drops) that open the app at that flow.
 - (desktop) The desktop app runs transfers itself, or uses `halyard daemon` when one is running; sessions started with the CLI show in it and can be paused and resumed there.
 - (server) Deployment files in `deploy/`: a Docker image (distroless, non-root, web app and docs built in), `compose.yaml`, a systemd unit, and an example configuration.

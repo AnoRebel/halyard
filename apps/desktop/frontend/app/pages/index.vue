@@ -25,8 +25,13 @@ onMounted(async () => {
     <p v-if="engine" class="text-sm text-muted" data-testid="engine">{{ engine }}</p>
     <LinkPanel />
     <section class="flex flex-col gap-4">
+      <h2 class="text-xl font-semibold">{{ $t("desktop.startupTitle") }}</h2>
+      <StartupSettings />
+    </section>
+    <section class="flex flex-col gap-4">
       <h2 class="text-xl font-semibold">{{ $t("desktop.appearance") }}</h2>
       <AppearanceSettings />
     </section>
+    <ShellDialogs />
   </main>
 </template>
