@@ -1,0 +1,10 @@
+@import "tailwindcss";
+
+@theme {
+  --color-sail: oklch(0.55 0.13 235);
+  --color-sail-ink: oklch(0.98 0.01 235);
+}
+
+:root {
+  color-scheme: light dark;
+}

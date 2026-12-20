@@ -66,6 +66,9 @@ func handler(dir string) http.Handler {
 		if strings.HasPrefix(p, "_nuxt/") { // content-hashed names
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		}
+		if strings.HasSuffix(p, ".webmanifest") { // not in Go's MIME table
+			w.Header().Set("Content-Type", "application/manifest+json")
+		}
 		files.ServeHTTP(w, r)
 	})
 }

@@ -1,0 +1,11 @@
+{
+  "app": {
+    "name": "Halyard",
+    "tagline": "Encrypted, resumable transfers between your devices and browsers."
+  },
+  "home": {
+    "send": "Send",
+    "receive": "Receive",
+    "soon": "Transfers in the browser are coming in the next release."
+  }
+}

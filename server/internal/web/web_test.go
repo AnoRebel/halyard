@@ -41,6 +41,13 @@ func TestServesBuild(t *testing.T) {
 	if code, body, _ := get(t, dir, "/receive/abc"); code != 200 || body != "<p>app</p>" { // app route
 		t.Fatal(code, body)
 	}
+	os.WriteFile(filepath.Join(dir, "manifest.webmanifest"), []byte("{}"), 0o644)
+	mreq := httptest.NewRequest("GET", "/manifest.webmanifest", nil)
+	mrec := httptest.NewRecorder()
+	Handler(dir).ServeHTTP(mrec, mreq)
+	if ct := mrec.Header().Get("Content-Type"); ct != "application/manifest+json" {
+		t.Fatal("manifest type:", ct)
+	}
 	if code, _, _ := get(t, dir, "/missing.js"); code != 404 {
 		t.Fatal("missing asset:", code)
 	}

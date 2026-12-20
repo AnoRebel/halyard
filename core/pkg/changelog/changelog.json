@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "web",
+          "text": "Web app shell: an installable PWA (manifest, icons, service worker with update prompt) built from a shared UI layer (`packages/ui`: translations, Tailwind, icons) that the desktop app will reuse; halyard-server embeds it."
+        },
+        {
+          "type": "added",
           "component": "cli",
           "text": "`halyard drop send|list|get|delete`: leave end-to-end encrypted files or text on a server for a device that is offline, sealed to a paired device or shared by a link that holds the key; uploads and downloads resume."
         },

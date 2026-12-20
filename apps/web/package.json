@@ -1,0 +1,32 @@
+{
+  "name": "@halyard/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev --port 9020",
+    "build": "nuxt build",
+    "generate": "nuxt generate",
+    "preview": "bunx serve .output/public",
+    "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck",
+    "lint": "eslint .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@halyard/types": "workspace:*",
+    "@halyard/ui": "workspace:*",
+    "@lucide/vue": "^1.94.0",
+    "nuxt": "catalog:vue",
+    "vue": "catalog:vue",
+    "vue-router": "catalog:vue"
+  },
+  "devDependencies": {
+    "@nuxt/eslint": "catalog:tooling",
+    "@vite-pwa/nuxt": "^2.0.5",
+    "eslint": "catalog:tooling",
+    "typescript": "catalog:tooling",
+    "vitest": "catalog:testing",
+    "vue-tsc": "catalog:tooling"
+  }
+}
