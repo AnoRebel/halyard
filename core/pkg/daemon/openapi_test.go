@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
 	"github.com/AnoRebel/halyard/core/pkg/transport"
 )
@@ -62,6 +63,7 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 		"Attempt":     transport.Attempt{},
 		"PeerState":   engine.PeerState{},
 		"InlineText":  manifest.InlineText{},
+		"Event":       events.Event{},
 	} {
 		var fields []string
 		rt := reflect.TypeOf(v)

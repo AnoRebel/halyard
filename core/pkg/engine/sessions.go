@@ -109,9 +109,17 @@ func (e *Engine) setPeerState(s *session, peer, state string, err error) {
 // recognises the session ID and asks only for chunks it is missing. With
 // AutoResume, an unreachable recipient is retried until a path returns or
 // the session is paused.
-func (e *Engine) deliver(ctx context.Context, sess *session, s *transfer.Sender, id string, key []byte, addrs []string) error {
+func (e *Engine) deliver(ctx context.Context, sess *session, s *transfer.Sender, id string, key []byte, addrs []string) (err error) {
 	var deadline time.Time // set once a link has been up
 	backoff := retryMin
+	// Once linked, the transfer reports its own end; a recipient never
+	// reached would otherwise end without any event for consumers to see.
+	defer func() {
+		if err != nil && deadline.IsZero() && ctx.Err() == nil {
+			e.events.Emit(events.Event{Kind: events.Failed, Session: s.Manifest.SessionID, Direction: "send",
+				Peer: id, TotalBytes: s.Manifest.TotalSize, Error: err.Error()})
+		}
+	}()
 	for {
 		linked, err := e.deliverOnce(ctx, sess, s, id, key, addrs)
 		if linked {

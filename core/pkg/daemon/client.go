@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/events"
 )
 
 // ErrNotRunning means no daemon is running for the state directory.
@@ -140,6 +141,45 @@ func (c *Client) Pause(ctx context.Context, id string) (engine.SessionInfo, erro
 func (c *Client) Resume(ctx context.Context, id string) (engine.SessionInfo, error) {
 	var i engine.SessionInfo
 	return i, c.do(ctx, "POST", "/v1/sessions/"+id+"/resume", nil, &i)
+}
+
+// Events streams session events until ctx is done or the daemon stops;
+// the channel is closed then. A slow reader misses events rather than
+// holding up the engine.
+func (c *Client) Events(ctx context.Context) (<-chan events.Event, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", "http://halyard/v1/events", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	stream := *c.http
+	stream.Timeout = 0 // the stream stays open; ctx ends it
+	resp, err := stream.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != 200 {
+		resp.Body.Close()
+		return nil, &StatusError{Code: resp.StatusCode, Message: resp.Status}
+	}
+	ch := make(chan events.Event, 64)
+	go func() {
+		defer close(ch)
+		defer resp.Body.Close()
+		dec := json.NewDecoder(resp.Body)
+		for {
+			var ev events.Event
+			if dec.Decode(&ev) != nil {
+				return
+			}
+			select {
+			case ch <- ev:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return ch, nil
 }
 
 // Wait polls until the session is no longer running.

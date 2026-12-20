@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "core",
+          "text": "The daemon API streams session events at `GET /v1/events` (`Client.Events` in Go), so other programs can follow transfers as they happen."
+        },
+        {
+          "type": "added",
           "component": "desktop",
           "text": "The desktop app's first build: Halyard in its own window, with a tray icon, one running copy at a time, and the Appearance area."
         },
@@ -332,6 +337,11 @@
           "type": "changed",
           "component": "web",
           "text": "The interface is built on the Crystal Neuo design system: its buttons, fields, menus, dialogs, and notices, in light or dark mode following the system setting. Its looks, modes, density, and platform styles become choices in Appearance."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "A recipient that could not be reached at all ended its part of the session without a `failed` event, so event consumers never learned of it."
         },
         {
           "type": "fixed",

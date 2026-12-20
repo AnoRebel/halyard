@@ -102,7 +102,12 @@ func Serve(ctx context.Context, e *engine.Engine, ln net.Listener, info Info) er
 	defer os.Remove(filepath.Join(state, InfoFile))
 	defer os.Remove(filepath.Join(state, TokenFile))
 
-	srv := &http.Server{Handler: Handler(e, token), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{
+		Handler:           Handler(e, token),
+		ReadHeaderTimeout: 10 * time.Second,
+		// Requests end with the daemon, so event streams don't hold up Shutdown.
+		BaseContext: func(net.Listener) context.Context { return ctx },
+	}
 	go func() {
 		<-ctx.Done()
 		sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -135,6 +140,7 @@ var Routes = []string{
 	"POST /v1/sessions/{id}/pause",
 	"POST /v1/sessions/{id}/resume",
 	"GET /v1/peers",
+	"GET /v1/events",
 }
 
 // Handler returns the API handler; every request needs token.
@@ -203,6 +209,32 @@ func Handler(e *engine.Engine, token string) http.Handler {
 			}
 			s, _ := find(id)
 			writeJSON(w, 200, s)
+		},
+		// A stream of session events, one JSON object per line, until the
+		// client hangs up or the daemon stops.
+		"GET /v1/events": func(w http.ResponseWriter, r *http.Request) {
+			ch, stop := e.Events(256)
+			defer stop()
+			w.Header().Set("Content-Type", "application/x-ndjson")
+			w.WriteHeader(200)
+			flush := func() {
+				if f, ok := w.(http.Flusher); ok {
+					f.Flush()
+				}
+			}
+			flush()
+			enc := json.NewEncoder(w)
+			for {
+				select {
+				case <-r.Context().Done():
+					return
+				case ev, ok := <-ch:
+					if !ok || enc.Encode(ev) != nil {
+						return
+					}
+					flush()
+				}
+			}
 		},
 		"POST /v1/sessions/{id}/resume": func(w http.ResponseWriter, r *http.Request) {
 			info, err := e.Resume(context.WithoutCancel(r.Context()), r.PathValue("id"))

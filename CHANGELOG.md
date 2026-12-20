@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (core) The daemon API streams session events at `GET /v1/events` (`Client.Events` in Go), so other programs can follow transfers as they happen.
 - (desktop) The desktop app's first build: Halyard in its own window, with a tray icon, one running copy at a time, and the Appearance area.
 - (desktop) The desktop app runs transfers itself, or uses `halyard daemon` when one is running; sessions started with the CLI show in it and can be paused and resumed there.
 - (server) Deployment files in `deploy/`: a Docker image (distroless, non-root, web app and docs built in), `compose.yaml`, a systemd unit, and an example configuration.
@@ -83,6 +84,7 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (core) A recipient that could not be reached at all ended its part of the session without a `failed` event, so event consumers never learned of it.
 - (core) Two Halyard processes could use the same state directory at once and share session journals; the second now stops and names the process that holds it (`engine.StateInUseError` for programs embedding the engine).
 - (web) Installed-app icons: Android launchers no longer crop the sails, and the iPhone home-screen icon no longer has black corners. Browsers that ask for `favicon.ico` now get one.
 - (server) The documentation at `/docs/` now shows Halyard's icon in the browser tab.

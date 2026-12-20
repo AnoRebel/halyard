@@ -96,6 +96,17 @@
           "401": { "$ref": "#/components/responses/Unauthorized" }
         }
       }
+    },
+    "/v1/events": {
+      "get": {
+        "operationId": "streamEvents",
+        "summary": "Session events as they happen",
+        "description": "Stays open and sends one Event per line (newline-delimited JSON) until the client disconnects or the daemon stops. A client that reads too slowly misses events; list the sessions again to catch up.",
+        "responses": {
+          "200": { "description": "Newline-delimited Event objects", "content": { "application/x-ndjson": { "schema": { "$ref": "#/components/schemas/Event" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
     }
   },
   "components": {
@@ -163,6 +174,22 @@
           "error": { "type": "string" },
           "path": { "type": "string", "description": "Transport carrying this peer: loopback, lan, tailscale, netbird, quic (hole-punched), or relay" },
           "fallback": { "type": "array", "items": { "$ref": "#/components/schemas/Attempt" }, "description": "Attempts that failed before path, in order" }
+        }
+      },
+      "Event": {
+        "type": "object", "required": ["time", "kind", "session", "direction", "bytes", "total_bytes", "chunks"],
+        "properties": {
+          "time": { "type": "string", "format": "date-time" },
+          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused"] },
+          "session": { "type": "string" },
+          "direction": { "type": "string", "enum": ["send", "receive"] },
+          "peer": { "type": "string", "description": "The other device's ID" },
+          "path": { "type": "string", "description": "Transport path, e.g. lan or relay" },
+          "bytes": { "type": "integer", "format": "int64" },
+          "total_bytes": { "type": "integer", "format": "int64" },
+          "chunks": { "type": "integer" },
+          "recipients": { "type": "integer" },
+          "error": { "type": "string" }
         }
       },
       "Attempt": {
