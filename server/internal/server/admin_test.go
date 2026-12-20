@@ -111,7 +111,8 @@ func TestAdminBan(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a.Close()
-	if code, body := l.do(t, "PUT", "/v1/admin/bans/"+id.ID(), adminToken, map[string]string{"reason": "abuse"}); code != http.StatusNoContent {
+	// The displayed form (grouped, any case) names the same device.
+	if code, body := l.do(t, "PUT", "/v1/admin/bans/"+strings.ToUpper(identity.Display(id.ID())), adminToken, map[string]string{"reason": "abuse"}); code != http.StatusNoContent {
 		t.Fatal(code, body)
 	}
 	select {

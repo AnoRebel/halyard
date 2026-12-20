@@ -1,0 +1,1012 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Halyard server API",
+    "version": "1",
+    "description": "HTTP API of `halyard-server`: health and public configuration, the device control channel (WebSocket, or HTTP-only mode), the ciphertext relay, store-and-forward drops (tus 1.0.0 core), and the admin API. The messages on the control channel are described in the developer guide, *Rendezvous and relay protocol*. Errors are plain text. Every route that opens a connection is rate-limited per client address (`429` with `Retry-After`)."
+  },
+  "servers": [
+    {
+      "url": "https://halyard.example.org"
+    }
+  ],
+  "paths": {
+    "/healthz": {
+      "get": {
+        "operationId": "health",
+        "summary": "Health check",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Running",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/version": {
+      "get": {
+        "operationId": "version",
+        "summary": "Server version",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Version",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Version"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/config": {
+      "get": {
+        "operationId": "publicConfig",
+        "summary": "Public configuration",
+        "description": "What any client may read: the profile, whether devices need the instance token, whether STUN is on, and the limits in force (0 = unlimited).",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Configuration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicConfig"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/ws": {
+      "get": {
+        "operationId": "control",
+        "summary": "Control channel (WebSocket)",
+        "description": "Upgrade to a WebSocket. Text frames carry JSON envelopes `{\"v\":1,\"type\":\u2026}`. The server first sends a challenge; the device answers with `hello`, signed with its identity key (and the instance token if the server has one). Then: register, lookup, tickets, signaling, relay setup, code slots, and drops.",
+        "security": [],
+        "responses": {
+          "101": {
+            "description": "Switching to WebSocket"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/relay": {
+      "get": {
+        "operationId": "relay",
+        "summary": "Join a relay (WebSocket)",
+        "description": "Upgrade to a WebSocket that is spliced to the other side's. Binary frames are forwarded unchanged; the server sees only ciphertext. Only `e2e` sessions may use a relay.",
+        "parameters": [],
+        "security": [
+          {
+            "relayToken": []
+          }
+        ],
+        "responses": {
+          "101": {
+            "description": "Switching to WebSocket"
+          },
+          "401": {
+            "description": "Unknown or already used relay token",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/http/ws": {
+      "post": {
+        "operationId": "httpControl",
+        "summary": "Control channel over HTTP",
+        "description": "HTTP-only mode, for networks that block WebSockets: opens a stream that carries the same control messages as `/v1/ws`. Exchange frames with `POST` and `GET /v1/http/s/{id}`.",
+        "security": [],
+        "responses": {
+          "201": {
+            "description": "Stream opened; poll and post with its ID.",
+            "headers": {
+              "Halyard-Stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The stream ID."
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/v1/http/relay": {
+      "post": {
+        "operationId": "httpRelay",
+        "summary": "Join a relay over HTTP",
+        "description": "HTTP-only mode counterpart of `/v1/relay`.",
+        "security": [
+          {
+            "relayToken": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Stream opened; poll and post with its ID.",
+            "headers": {
+              "Halyard-Stream": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The stream ID."
+              }
+            }
+          },
+          "401": {
+            "description": "Unknown or already used relay token",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/http/s/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "The stream ID from the `Halyard-Stream` header."
+        }
+      ],
+      "post": {
+        "operationId": "streamSend",
+        "summary": "Send frames",
+        "description": "The body is one or more frames, each a 4-byte big-endian length then that many bytes. Requests are numbered from 1 in `Halyard-Seq`; a repeated number is accepted once, so a request can be retried safely.",
+        "parameters": [
+          {
+            "name": "Halyard-Seq",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Accepted"
+          },
+          "400": {
+            "description": "Missing sequence number or malformed frames",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown stream",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Body too large",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Out of order: send the request after the one in `Halyard-Seq` (the last applied)",
+            "headers": {
+              "Halyard-Seq": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The stream is closed",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The buffer is full; retry",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "streamReceive",
+        "summary": "Receive frames (long poll)",
+        "description": "Waits up to about 25 s for frames after `after`, which also acknowledges everything up to it. The body is frames in the same format as `POST`.",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "description": "The last sequence number received; 0 at first."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Frames",
+            "headers": {
+              "Halyard-Seq": {
+                "schema": {
+                  "type": "integer"
+                },
+                "description": "The sequence number of the last frame in this body."
+              }
+            },
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No frames yet; poll again"
+          },
+          "400": {
+            "description": "Missing or invalid `after`",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown stream",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "The stream ended; the body is the reason, empty for a normal end",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "streamClose",
+        "summary": "Close the stream",
+        "responses": {
+          "204": {
+            "description": "Closed"
+          },
+          "404": {
+            "description": "Unknown stream",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/drops/{id}": {
+      "parameters": [
+        {
+          "name": "id",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string"
+          },
+          "description": "The drop ID from `drop_create`'s answer."
+        }
+      ],
+      "head": {
+        "operationId": "dropOffset",
+        "summary": "Upload offset (tus)",
+        "description": "The drop is created over the control channel (`drop_create`), which returns its ID and an upload token.",
+        "security": [
+          {
+            "uploadToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Tus-Resumable",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1.0.0"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Offset",
+            "headers": {
+              "Upload-Offset": {
+                "schema": {
+                  "type": "integer"
+                }
+              },
+              "Upload-Length": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong upload token",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired drop",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "operationId": "dropUpload",
+        "summary": "Upload (tus)",
+        "security": [
+          {
+            "uploadToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Tus-Resumable",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "const": "1.0.0"
+            }
+          },
+          {
+            "name": "Upload-Offset",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/offset+octet-stream": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Stored",
+            "headers": {
+              "Upload-Offset": {
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Wrong upload token",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown or expired drop",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Offset mismatch (HEAD for the current one) or another upload is running",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Tus-Resumable 1.0.0 required",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "More than the drop's declared size",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Wrong content type",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A limit was reached (day bytes or drop storage)",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "operationId": "dropDownload",
+        "summary": "Download a drop",
+        "description": "The ciphertext, with `Range` support so a download resumes. Anyone with the ID can download it; only the key, which the server never sees, opens it.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "Ciphertext",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "206": {
+            "description": "Part of the ciphertext"
+          },
+          "404": {
+            "description": "Unknown or expired drop",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Still being uploaded",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/bans": {
+      "get": {
+        "operationId": "listBans",
+        "summary": "List banned devices",
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Bans",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Ban"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AdminUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/AdminOff"
+          }
+        }
+      }
+    },
+    "/v1/admin/bans/{device}": {
+      "parameters": [
+        {
+          "name": "device",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "description": "Device ID."
+        }
+      ],
+      "put": {
+        "operationId": "ban",
+        "summary": "Ban a device",
+        "description": "Ends its connections and relays at once; it can't connect again until unbanned.",
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Banned"
+          },
+          "400": {
+            "description": "Device ID or reason too long, or bad body",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AdminUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/AdminOff"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unban",
+        "summary": "Lift a ban",
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Unbanned"
+          },
+          "401": {
+            "$ref": "#/components/responses/AdminUnauthorized"
+          },
+          "404": {
+            "description": "Not banned, or the admin API is off",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/admin/settings": {
+      "get": {
+        "operationId": "getSettings",
+        "summary": "Limits and retention in force",
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AdminUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/AdminOff"
+          }
+        }
+      },
+      "put": {
+        "operationId": "putSettings",
+        "summary": "Change limits and retention",
+        "description": "Applies at once, until the server restarts; the config file is what persists. Every field must be given (unknown fields are refused); 0 means unlimited.",
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Settings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad body or negative value",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AdminUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/AdminOff"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "admin": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "`admin_token` from the server configuration."
+      },
+      "relayToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The one-time token from the control channel's `relay` answer."
+      },
+      "uploadToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "The upload token from `drop_create`'s answer."
+      }
+    },
+    "responses": {
+      "TooManyRequests": {
+        "description": "Rate limited",
+        "headers": {
+          "Retry-After": {
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AdminUnauthorized": {
+        "description": "Missing or wrong admin token",
+        "headers": {
+          "WWW-Authenticate": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "AdminOff": {
+        "description": "The admin API is off (no `admin_token` set)",
+        "content": {
+          "text/plain": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "schemas": {
+      "Health": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "const": "ok"
+          }
+        }
+      },
+      "Version": {
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "properties": {
+          "version": {
+            "type": "string"
+          }
+        }
+      },
+      "PublicConfig": {
+        "type": "object",
+        "required": [
+          "profile",
+          "version",
+          "token_required",
+          "stun",
+          "limits"
+        ],
+        "properties": {
+          "profile": {
+            "enum": [
+              "self-host",
+              "demo"
+            ]
+          },
+          "version": {
+            "type": "string"
+          },
+          "token_required": {
+            "type": "boolean",
+            "description": "Devices must present the instance token."
+          },
+          "stun": {
+            "type": "boolean",
+            "description": "The server answers STUN on UDP."
+          },
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          }
+        }
+      },
+      "Limits": {
+        "type": "object",
+        "description": "0 means unlimited.",
+        "required": [
+          "session_bytes",
+          "day_bytes",
+          "bandwidth_bytes_per_second",
+          "concurrent_relays",
+          "relay_ttl_seconds",
+          "requests_per_minute",
+          "drop_ttl_seconds",
+          "drop_storage_bytes"
+        ],
+        "properties": {
+          "session_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Per relayed session or drop."
+          },
+          "day_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Per device and per client address, per UTC day."
+          },
+          "bandwidth_bytes_per_second": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Per relay side."
+          },
+          "concurrent_relays": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Open relays per device."
+          },
+          "relay_ttl_seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "requests_per_minute": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Per device and per client address."
+          },
+          "drop_ttl_seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "drop_storage_bytes": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Space all drops may take."
+          }
+        }
+      },
+      "Settings": {
+        "type": "object",
+        "required": [
+          "limits",
+          "usage_retention_days"
+        ],
+        "properties": {
+          "limits": {
+            "$ref": "#/components/schemas/Limits"
+          },
+          "usage_retention_days": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Days of per-day usage counters kept; 0 keeps them all."
+          }
+        }
+      },
+      "Ban": {
+        "type": "object",
+        "required": [
+          "device_id",
+          "reason",
+          "at"
+        ],
+        "properties": {
+          "device_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      }
+    }
+  }
+}

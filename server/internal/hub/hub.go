@@ -219,12 +219,6 @@ func random() string {
 }
 
 // short shortens a device ID for logs.
-func short(id string) string {
-	if len(id) > 8 {
-		return id[:8]
-	}
-	return id
-}
 
 func send(ctx context.Context, c frameConn, m proto.Message, id string) error {
 	b, err := proto.Encode(m, id)
@@ -353,7 +347,7 @@ func (h *Hub) authenticate(ctx context.Context, v via, c frameConn) (*device, er
 	if banned, err := h.store.Banned(ctx, id); err != nil {
 		return refuse(proto.CodeBadRequest, "server error")
 	} else if banned {
-		h.log.Info("refused banned device", "device", short(id))
+		h.log.Info("refused banned device", "device", id)
 		return refuse(proto.CodeForbidden, "this device is banned on this server")
 	}
 	d := &device{id: id, key: a.Key, conn: c, via: v, limit: perMinute(h.Quota().RequestsPerMinute)}
@@ -363,7 +357,7 @@ func (h *Hub) authenticate(ctx context.Context, v via, c frameConn) (*device, er
 	}
 	h.devices[id] = d
 	h.mu.Unlock()
-	h.log.Info("device connected", "device", short(id))
+	h.log.Info("device connected", "device", id)
 	return d, send(ctx, c, proto.Welcome{DeviceID: id, STUN: v.stun}, "")
 }
 
@@ -378,7 +372,7 @@ func (h *Hub) disconnect(d *device) {
 		}
 	}
 	h.mu.Unlock()
-	h.log.Info("device disconnected", "device", short(d.id))
+	h.log.Info("device disconnected", "device", d.id)
 }
 
 func (h *Hub) peerLocked(id string) proto.Message {
@@ -432,7 +426,7 @@ func (h *Hub) handle(ctx context.Context, d *device, m proto.Message) proto.Mess
 		}
 		m.From = d.id
 		// Only metadata is logged: never m.Data.
-		h.log.Debug("signal", "kind", m.Kind, "from", short(d.id), "to", short(m.To))
+		h.log.Debug("signal", "kind", m.Kind, "from", d.id, "to", m.To)
 		send(ctx, to.conn, m, "")
 		return nil
 	case *proto.RelayOpen:

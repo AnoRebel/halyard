@@ -39,7 +39,7 @@ type relaySide struct {
 // anything but e2e (devices check the same rule themselves).
 func (h *Hub) openRelay(ctx context.Context, d *device, m *proto.RelayOpen) proto.Message {
 	if m.Mode != "e2e" {
-		h.log.Info("relay refused: not e2e", "device", short(d.id), "mode", m.Mode)
+		h.log.Info("relay refused: not e2e", "device", d.id, "mode", m.Mode)
 		return errMsg(proto.CodeForbidden, "the relay carries end-to-end encrypted (e2e) sessions only")
 	}
 	refuse := func(err error) proto.Message {
@@ -74,7 +74,7 @@ func (h *Hub) openRelay(ctx context.Context, d *device, m *proto.RelayOpen) prot
 	h.relays[other.Token] = side(to, ready.Token)
 	d.relays++
 	h.mu.Unlock()
-	h.log.Info("relay opened", "from", short(d.id), "to", short(to.id))
+	h.log.Info("relay opened", "from", d.id, "to", to.id)
 	send(ctx, to.conn, other, "")
 	return &ready
 }
@@ -167,7 +167,7 @@ func (h *Hub) splice(ctx context.Context, me, peer *relaySide, conn frameConn) {
 		}
 		if err := h.charge(ctx, me, len(b)); err != nil {
 			if q, ok := err.(quotaError); ok {
-				h.log.Info("relay closed: quota", "device", short(me.dev), "limit", q.msg)
+				h.log.Info("relay closed: quota", "device", me.dev, "limit", q.msg)
 				other.Close(q.Error()) // the reader first: a close waits for the peer's answer
 				conn.Close(q.Error())
 			}

@@ -32,7 +32,7 @@ func (s *Server) admin(st *store.Store) http.Handler {
 		writeJSON(w, http.StatusOK, bans)
 	})
 	mux.HandleFunc("PUT /v1/admin/bans/{device}", func(w http.ResponseWriter, r *http.Request) {
-		id := r.PathValue("device")
+		id := deviceID(r)
 		var body struct {
 			Reason string `json:"reason"`
 		}
@@ -54,7 +54,7 @@ func (s *Server) admin(st *store.Store) http.Handler {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("DELETE /v1/admin/bans/{device}", func(w http.ResponseWriter, r *http.Request) {
-		ok, err := st.RemoveBan(r.Context(), r.PathValue("device"))
+		ok, err := st.RemoveBan(r.Context(), deviceID(r))
 		switch {
 		case err != nil:
 			http.Error(w, "store error", http.StatusInternalServerError)
@@ -100,4 +100,10 @@ func (s *Server) admin(st *store.Store) http.Handler {
 		w.Header().Set("Cache-Control", "no-store")
 		mux.ServeHTTP(w, r)
 	})
+}
+
+// deviceID is the {device} path value, also accepted as displayed
+// (grouped with dashes, any case).
+func deviceID(r *http.Request) string {
+	return strings.ToLower(strings.ReplaceAll(r.PathValue("device"), "-", ""))
 }

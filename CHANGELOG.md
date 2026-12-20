@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (server) Self-hosting guide (Docker, Compose, systemd, configuration, limits, reverse proxy, administration) and an OpenAPI description of the server's HTTP API, checked against its routes and types.
 - (web) Appearance (Menu → Appearance): looks (Halyard's Harbor, Kelp, Ember, Dimmed, and High contrast light, and Crystal Neuo's six materials), mode (System, Light, Dark, High contrast), density, platform style, and text size, applied before the first paint.
 - (web) Your own looks: duplicate any look or start on a material, change its colours for light and dark, corners, and type face, with a live preview and contrast checks (below WCAG AA can't be saved); export and import them as files.
 - (web) Guided tours: a first-run tour and short tours for Send and Receive, keyboard-operable, shown once and replayable from Help.
@@ -73,6 +74,7 @@ go under "Action required", which comes first in a version.
 
 ### Changed
 
+- (server) The log names devices by their full ID, and the admin ban routes accept the ID as shown by `halyard pair` and `halyard peers` (grouped with dashes, any case). Before, the log showed only 8 characters, too few to ban a device.
 - (web) The interface is built on the Crystal Neuo design system: its buttons, fields, menus, dialogs, and notices, in light or dark mode following the system setting. Its looks, modes, density, and platform styles become choices in Appearance.
 
 ### Fixed
