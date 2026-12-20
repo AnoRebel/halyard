@@ -77,7 +77,7 @@ func (s *Server) admin(st *store.Store) http.Handler {
 		}
 		l := in.Limits
 		if l.SessionBytes < 0 || l.DayBytes < 0 || l.BandwidthBytes < 0 || l.ConcurrentRelays < 0 ||
-			l.RelayTTLSeconds < 0 || l.RequestsPerMinute < 0 || in.UsageRetentionDays < 0 {
+			l.RelayTTLSeconds < 0 || l.RequestsPerMinute < 0 || l.DropTTLSeconds < 0 || l.DropStorageBytes < 0 || in.UsageRetentionDays < 0 {
 			http.Error(w, "values must be 0 (unlimited) or more", http.StatusBadRequest)
 			return
 		}

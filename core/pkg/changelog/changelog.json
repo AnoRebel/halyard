@@ -6,6 +6,21 @@
         {
           "type": "added",
           "component": "cli",
+          "text": "`halyard drop send|list|get|delete`: leave end-to-end encrypted files or text on a server for a device that is offline, sealed to a paired device or shared by a link that holds the key; uploads and downloads resume."
+        },
+        {
+          "type": "added",
+          "component": "server",
+          "text": "Store-and-forward drops: reserved over the control channel, uploaded with the tus 1.0.0 core protocol, downloaded with Range support, deleted when fetched (sealed drops) or expired; new limits `drop_ttl` and `drop_storage`."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "Drop format (`HLYDROP1`): a whole `e2e` session in one file, with the content key sealed to a device's identity key or carried in a link."
+        },
+        {
+          "type": "added",
+          "component": "cli",
           "text": "`halyard changelog` shows the changelog built into this version, filtered by `--since`, `--until`, `--type`, `--component`, `--search`, and `--actions`, or as `--json`."
         },
         {

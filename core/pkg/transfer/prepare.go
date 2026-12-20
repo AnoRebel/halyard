@@ -27,6 +27,7 @@ type Options struct {
 	Mode        string // e2e (default) | transport | none
 	Compression bool
 	Seeding     bool
+	Drop        bool         // a store-and-forward drop (e2e; no recipients for a link drop)
 	Params      chunk.Params // zero value means chunk.Default
 	Parts       int          // split into N parts (0 = no split)
 	MaxPartSize int64        // or split into parts of about this size
@@ -55,7 +56,7 @@ func (o *Options) base() (*manifest.Manifest, error) {
 	if err := o.Params.Validate(); err != nil {
 		return nil, err
 	}
-	if len(o.Recipients) == 0 {
+	if len(o.Recipients) == 0 && !o.Drop {
 		return nil, errors.New("transfer: no recipients")
 	}
 	return &manifest.Manifest{
@@ -66,6 +67,7 @@ func (o *Options) base() (*manifest.Manifest, error) {
 		Mode:          o.Mode,
 		Compression:   o.Compression,
 		Seeding:       o.Seeding,
+		Drop:          o.Drop,
 		Chunking: manifest.Chunking{Algorithm: "rabin", Polynomial: o.Params.Polynomial,
 			Min: o.Params.Min, Avg: o.Params.Avg, Max: o.Params.Max},
 	}, nil

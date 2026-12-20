@@ -25,6 +25,12 @@ func TestRoundTripEveryType(t *testing.T) {
 		RelayOpen{Session: "s", Peer: "b", Mode: "e2e"},
 		RelayReady{Session: "s", URL: "wss://relay.example/v1/relay", Token: "r"},
 		Error{Code: CodeForbidden, Message: "relay needs e2e"},
+		DropCreate{Size: 1 << 20, Recipient: "b", TTLSeconds: 3600},
+		DropCreated{ID: "d", URL: "https://relay.example/v1/drops/d", Token: "u", Expires: at},
+		DropList{},
+		Drops{Drops: []DropInfo{{ID: "d", URL: "https://relay.example/v1/drops/d", From: "a", Size: 1 << 20, Expires: at}}},
+		DropDelete{ID: "d"},
+		DropDeleted{ID: "d"},
 	}
 	seen := map[string]bool{}
 	for _, m := range msgs {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestReopenKeepsState(t *testing.T) {
@@ -91,5 +92,44 @@ func TestConcurrentUsage(t *testing.T) {
 	a.PruneUsage(ctx, "e")
 	if n, _ := b.Usage(ctx, "d", "ip:1"); n != 0 {
 		t.Fatal("not pruned")
+	}
+}
+
+func TestDrops(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	now := time.Now().UTC().Truncate(time.Second)
+	for _, d := range []Drop{
+		{ID: "a", Sender: "s", Recipient: "bob", Size: 10, TokenHash: []byte{1}, Expires: now.Add(time.Hour)},
+		{ID: "b", Sender: "s", Recipient: "bob", Size: 5, TokenHash: []byte{2}, Expires: now.Add(-time.Minute)},
+		{ID: "c", Sender: "s", Size: 7, TokenHash: []byte{3}, Expires: now.Add(time.Hour)},
+	} {
+		if err := s.CreateDrop(ctx, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n, _ := s.DropBytes(ctx); n != 22 {
+		t.Fatal("reserved", n)
+	}
+	if l, _ := s.DropsFor(ctx, "bob"); len(l) != 0 {
+		t.Fatal("incomplete drop listed")
+	}
+	s.SetReceived(ctx, "a", 10)
+	if l, _ := s.DropsFor(ctx, "bob"); len(l) != 1 || l[0].ID != "a" || !l[0].Complete() || !l[0].Expires.Equal(now.Add(time.Hour)) {
+		t.Fatalf("%+v", l)
+	}
+	if l, _ := s.ExpiredDrops(ctx, now); len(l) != 1 || l[0].ID != "b" {
+		t.Fatalf("expired %+v", l)
+	}
+	s.DeleteDrop(ctx, "b")
+	if _, ok, _ := s.GetDrop(ctx, "b"); ok {
+		t.Fatal("not deleted")
+	}
+	if d, ok, _ := s.GetDrop(ctx, "c"); !ok || d.Recipient != "" || d.Size != 7 {
+		t.Fatalf("%+v", d)
 	}
 }

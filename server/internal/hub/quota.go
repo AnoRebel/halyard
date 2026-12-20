@@ -93,12 +93,12 @@ func (h *Hub) checkConcurrentLocked(d *device) error {
 	return nil
 }
 
-// checkDay refuses a relay for a device or IP over its daily bytes.
-func (h *Hub) checkDay(ctx context.Context, d *device) error {
+// checkDay refuses a relay or drop for a device or IP over its daily bytes.
+func (h *Hub) checkDay(ctx context.Context, dev, ip string) error {
 	q := h.Quota()
 	if q.DayBytes > 0 {
 		day := store.Day(h.now())
-		for _, s := range []string{"device:" + d.id, "ip:" + d.via.ip} {
+		for _, s := range []string{"device:" + dev, "ip:" + ip} {
 			n, err := h.store.Usage(ctx, day, s)
 			if err != nil {
 				return err
@@ -117,21 +117,31 @@ func (h *Hub) charge(ctx context.Context, me *relaySide, n int) error {
 	if q.SessionBytes > 0 && me.used.Add(int64(n)) > int64(q.SessionBytes) {
 		return quotaErr("this relay reached the per-session limit of %s", units.Format(int64(q.SessionBytes)))
 	}
-	if q.DayBytes > 0 {
-		day := store.Day(h.now())
-		// ponytail: one SQLite write per frame (≤ 1 MiB); batch if relays get busy
-		for _, s := range []string{"device:" + me.dev, "ip:" + me.ip} {
-			total, err := h.store.AddUsage(ctx, day, s, int64(n))
-			if err != nil {
-				return err
-			}
-			if total > int64(q.DayBytes) {
-				return quotaErr("daily relay limit of %s reached; it resets at 00:00 UTC", units.Format(int64(q.DayBytes)))
-			}
-		}
+	if err := h.chargeDay(ctx, me.dev, me.ip, n); err != nil {
+		return err
 	}
 	if me.bw != nil {
 		return me.bw.WaitN(ctx, n)
+	}
+	return nil
+}
+
+// chargeDay adds n bytes to a device's and an IP's daily usage.
+func (h *Hub) chargeDay(ctx context.Context, dev, ip string, n int) error {
+	q := h.Quota()
+	if q.DayBytes <= 0 {
+		return nil
+	}
+	day := store.Day(h.now())
+	// ponytail: one SQLite write per frame or upload block (≤ 1 MiB); batch if busy
+	for _, s := range []string{"device:" + dev, "ip:" + ip} {
+		total, err := h.store.AddUsage(ctx, day, s, int64(n))
+		if err != nil {
+			return err
+		}
+		if total > int64(q.DayBytes) {
+			return quotaErr("daily relay limit of %s reached; it resets at 00:00 UTC", units.Format(int64(q.DayBytes)))
+		}
 	}
 	return nil
 }

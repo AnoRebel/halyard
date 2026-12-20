@@ -26,21 +26,31 @@ const (
 	cliRefDir = "../../../apps/docs/content/3.cli-reference"
 )
 
+// commandPages lists runnable commands, with the runnable subcommands of
+// command groups such as "drop".
 func commandPages(root *cobra.Command) []*cobra.Command {
 	var out []*cobra.Command
 	for _, c := range root.Commands() {
-		if c.Hidden || c.Name() == "help" || c.Name() == "completion" || !c.Runnable() {
+		if c.Hidden || c.Name() == "help" || c.Name() == "completion" {
 			continue
 		}
-		out = append(out, c)
+		if c.Runnable() {
+			out = append(out, c)
+		}
+		out = append(out, commandPages(c)...)
 	}
 	return out
+}
+
+// pageName is the command's path without "halyard", e.g. "drop send".
+func pageName(c *cobra.Command) string {
+	return strings.TrimPrefix(c.CommandPath(), c.Root().Name()+" ")
 }
 
 // markdownPage renders one command for the docs site.
 func markdownPage(c *cobra.Command) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "---\ntitle: halyard %s\ndescription: %s\n---\n\n", c.Name(), c.Short)
+	fmt.Fprintf(&b, "---\ntitle: halyard %s\ndescription: %s\n---\n\n", pageName(c), c.Short)
 	fmt.Fprintf(&b, "%s\n\n## Usage\n\n```sh\n%s\n```\n\n", strings.TrimSpace(c.Long), c.UseLine())
 	if c.Example != "" {
 		fmt.Fprintf(&b, "## Examples\n\n```sh\n%s\n```\n\n", strings.TrimRight(c.Example, "\n"))
@@ -80,7 +90,7 @@ func generated(t *testing.T) map[string]string {
 	}
 	files[filepath.Join(cliRefDir, ".navigation.yml")] = "title: CLI reference\nicon: i-lucide-terminal\n"
 	for i, c := range commandPages(root) {
-		files[filepath.Join(cliRefDir, fmt.Sprintf("%d.%s.md", i+1, c.Name()))] = markdownPage(c)
+		files[filepath.Join(cliRefDir, fmt.Sprintf("%d.%s.md", i+1, strings.ReplaceAll(pageName(c), " ", "-")))] = markdownPage(c)
 	}
 	return files
 }

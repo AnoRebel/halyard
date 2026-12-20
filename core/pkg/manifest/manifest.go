@@ -23,6 +23,7 @@ type Manifest struct {
 	Mode          string      `json:"mode"` // e2e | transport | none
 	Compression   bool        `json:"compression"`
 	Seeding       bool        `json:"seeding,omitempty"`
+	Drop          bool        `json:"drop,omitempty"` // a store-and-forward drop; a link drop has no recipients
 	Chunking      Chunking    `json:"chunking"`
 	Files         []File      `json:"files,omitempty"`
 	Chunks        []Chunk     `json:"chunks,omitempty"`
@@ -126,8 +127,11 @@ func (m *Manifest) Validate() error {
 	default:
 		return bad("invalid mode %q", m.Mode)
 	}
-	if len(m.Recipients) == 0 {
+	if len(m.Recipients) == 0 && !m.Drop {
 		return bad("no recipients")
+	}
+	if m.Drop && m.Mode != "e2e" {
+		return bad("drops are e2e only")
 	}
 	if m.Text != nil {
 		if len(m.Files) > 0 || len(m.Chunks) > 0 {

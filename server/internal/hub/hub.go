@@ -49,6 +49,9 @@ type Hub struct {
 	streams map[string]*stream    // HTTP-only mode, by ID
 	ips     map[string]*ipLimit   // request rate per client IP
 
+	dropMu    sync.Mutex      // drop storage check + reservation
+	uploading map[string]bool // drop IDs with a PATCH running (under mu)
+
 	quota     atomic.Pointer[config.Quota] // changed at run time by admins
 	retention atomic.Int64                 // days of usage counters kept; 0 = forever
 }
@@ -78,7 +81,7 @@ type ticket struct {
 // New returns a hub.
 func New(cfg config.Config, st *store.Store, log *slog.Logger) *Hub {
 	h := &Hub{cfg: cfg, store: st, log: log, now: time.Now,
-		devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}, streams: map[string]*stream{}, ips: map[string]*ipLimit{}}
+		devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}, streams: map[string]*stream{}, ips: map[string]*ipLimit{}, uploading: map[string]bool{}}
 	h.quota.Store(&cfg.Quota)
 	h.retention.Store(int64(cfg.UsageRetentionDays))
 	return h
@@ -139,6 +142,9 @@ func (h *Hub) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/http/s/{id}", h.streamPost)
 	mux.HandleFunc("GET /v1/http/s/{id}", h.streamGet)
 	mux.HandleFunc("DELETE /v1/http/s/{id}", h.streamDelete)
+	mux.HandleFunc("HEAD /v1/drops/{id}", h.dropHead)
+	mux.HandleFunc("PATCH /v1/drops/{id}", h.dropPatch)
+	mux.HandleFunc("GET /v1/drops/{id}", h.dropGet)
 }
 
 // Run removes expired tickets and unjoined relays until ctx ends.
@@ -154,6 +160,7 @@ func (h *Hub) Run(ctx context.Context) {
 			return
 		case <-t.C:
 			h.Expire()
+			h.expireDrops(ctx)
 		case <-prune.C:
 			if err := h.Prune(ctx); err != nil {
 				h.log.Error("pruning usage counters", "err", err)
@@ -416,6 +423,12 @@ func (h *Hub) handle(ctx context.Context, d *device, m proto.Message) proto.Mess
 		return nil
 	case *proto.RelayOpen:
 		return h.openRelay(ctx, d, m)
+	case *proto.DropCreate:
+		return h.createDrop(ctx, d, m)
+	case *proto.DropList:
+		return h.listDrops(ctx, d)
+	case *proto.DropDelete:
+		return h.deleteDrop(ctx, d, m.ID)
 	}
 	return errMsg(proto.CodeBadRequest, "unexpected "+proto.Type(m))
 }

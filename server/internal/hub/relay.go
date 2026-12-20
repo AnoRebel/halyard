@@ -48,7 +48,7 @@ func (h *Hub) openRelay(ctx context.Context, d *device, m *proto.RelayOpen) prot
 		}
 		return errMsg(proto.CodeBadRequest, "server error")
 	}
-	if err := h.checkDay(ctx, d); err != nil {
+	if err := h.checkDay(ctx, d.id, d.via.ip); err != nil {
 		return refuse(err)
 	}
 	h.mu.Lock()

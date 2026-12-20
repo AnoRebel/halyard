@@ -10,6 +10,9 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) `halyard drop send|list|get|delete`: leave end-to-end encrypted files or text on a server for a device that is offline, sealed to a paired device or shared by a link that holds the key; uploads and downloads resume.
+- (server) Store-and-forward drops: reserved over the control channel, uploaded with the tus 1.0.0 core protocol, downloaded with Range support, deleted when fetched (sealed drops) or expired; new limits `drop_ttl` and `drop_storage`.
+- (core) Drop format (`HLYDROP1`): a whole `e2e` session in one file, with the content key sealed to a device's identity key or carried in a link.
 - (cli) `halyard changelog` shows the changelog built into this version, filtered by `--since`, `--until`, `--type`, `--component`, `--search`, and `--actions`, or as `--json`.
 - Changelog data: `CHANGELOG.md` is checked (version headings, sections, component tags; errors name the line) and turned into `changelog.json`, which the apps and the CLI build in.
 - (server) Serves the web app: the build embedded at build time (`bun run embed:web`), a directory set by `web_dir`, or a placeholder page when built without it.

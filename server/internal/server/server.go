@@ -58,6 +58,8 @@ type Limits struct {
 	ConcurrentRelays  int   `json:"concurrent_relays"`
 	RelayTTLSeconds   int64 `json:"relay_ttl_seconds"`
 	RequestsPerMinute int   `json:"requests_per_minute"`
+	DropTTLSeconds    int64 `json:"drop_ttl_seconds"`
+	DropStorageBytes  int64 `json:"drop_storage_bytes"`
 }
 
 // PublicConfig is what any client may read: enough to show limits and to
@@ -78,6 +80,8 @@ func limitsOf(q config.Quota) Limits {
 		ConcurrentRelays:  q.ConcurrentRelays,
 		RelayTTLSeconds:   int64(time.Duration(q.RelayTTL) / time.Second),
 		RequestsPerMinute: q.RequestsPerMinute,
+		DropTTLSeconds:    int64(time.Duration(q.DropTTL) / time.Second),
+		DropStorageBytes:  int64(q.DropStorage),
 	}
 }
 
@@ -89,6 +93,8 @@ func (l Limits) quota() config.Quota {
 		ConcurrentRelays:  l.ConcurrentRelays,
 		RelayTTL:          config.Duration(time.Duration(l.RelayTTLSeconds) * time.Second),
 		RequestsPerMinute: l.RequestsPerMinute,
+		DropTTL:           config.Duration(time.Duration(l.DropTTLSeconds) * time.Second),
+		DropStorage:       config.Size(l.DropStorageBytes),
 	}
 }
 

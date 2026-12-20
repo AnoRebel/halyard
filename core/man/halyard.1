@@ -144,6 +144,102 @@ allow a non-loopback TCP address
     -H "Authorization: Bearer $(cat ~/\&.config/halyard/daemon\&.token)" http://halyard/v1/sessions
 .RE
 .TP
+\fBdrop\fP
+.RS 4
+Leave files on a server for someone who is offline
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBdelete\fP ID
+.RS 4
+Delete a drop you uploaded or that waits for this device
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard drop delete 3fa9c1…
+.RE
+.TP
+\fBget\fP LINK|ID
+.RS 4
+Download and decrypt a drop
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB-d, --dest\fP
+directory to save the drop's files in
+.TP
+\fB--on-conflict\fP
+when a file exists: rename, overwrite, or skip
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard drop get 'https://halyard\&.example\&.com/d/ID#KEY'
+.PP
+  halyard drop get 3fa9 --dest ~/Downloads
+.RE
+.TP
+\fBlist\fP
+.RS 4
+List drops waiting for this device
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard drop list
+.PP
+  halyard drop list --json
+.RE
+.TP
+\fBsend\fP [paths\&.\&.\&.]
+.RS 4
+Upload files or text as an encrypted drop
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--content-type\fP
+content type of --text (default text/plain; charset=utf-8)
+.TP
+\fB--no-compress\fP
+never compress chunks
+.TP
+\fB--text\fP
+drop this text instead of files
+.TP
+\fB--to\fP
+paired device to seal the drop to; without it you get a link
+.TP
+\fB--ttl\fP
+keep the drop this long (the server's default and maximum apply)
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard drop send --to laptop \&./report\&.pdf
+.PP
+  halyard drop send --text "door code 4711" --ttl 1h
+.PP
+  halyard drop send \&./photos
+.RE
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard drop send --to laptop \&./report\&.pdf
+.PP
+  halyard drop send --ttl 2h \&./photos
+.PP
+  halyard drop list
+.PP
+  halyard drop get 'https://halyard\&.example\&.com/d/ID#KEY'
+.PP
+  halyard drop get ID --dest ~/Downloads
+.RE
+.TP
 \fBencryption\fP
 .RS 4
 The e2e, transport, and none encryption modes

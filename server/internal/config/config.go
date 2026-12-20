@@ -50,6 +50,8 @@ type Quota struct {
 	ConcurrentRelays  int      `toml:"concurrent_relays"`   // open relays per device
 	RelayTTL          Duration `toml:"relay_ttl"`           // longest a relay or upload lives
 	RequestsPerMinute int      `toml:"requests_per_minute"` // per device and per IP
+	DropTTL           Duration `toml:"drop_ttl"`            // longest a store-and-forward drop is kept
+	DropStorage       Size     `toml:"drop_storage"`        // bytes all drops may take on disk
 }
 
 // Size is a byte count written like "500MB" or "2GiB"; "0" or "" means
@@ -109,6 +111,8 @@ func Defaults(profile string) Config {
 			ConcurrentRelays:  4,
 			RelayTTL:          Duration(time.Hour),
 			RequestsPerMinute: 120,
+			DropTTL:           Duration(24 * time.Hour),
+			DropStorage:       5 * 1000 * 1000 * 1000,
 		}
 	}
 	return c

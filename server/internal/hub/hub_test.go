@@ -48,6 +48,7 @@ func startWith(t *testing.T, cfg config.Config, wrap func(http.Handler) http.Han
 		t.Fatal(err)
 	}
 	logs := &syncBuf{}
+	cfg.DataDir = dir
 	h := New(cfg, st, slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	mux := http.NewServeMux()
 	h.Register(mux)

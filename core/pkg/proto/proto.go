@@ -159,6 +159,7 @@ const (
 	CodeRateLimited  = "rate_limited"
 	CodeQuota        = "quota_exceeded" // a byte, time, or concurrency limit of the server
 	CodeVersion      = "version"
+	CodeInternal     = "internal" // the server failed; try again later
 )
 
 // Server → device: a request failed (ID names it) or the connection is
@@ -166,6 +167,54 @@ const (
 type Error struct {
 	Code    string `json:"code"`
 	Message string `json:"message,omitempty"`
+}
+
+// Device → server: reserve a store-and-forward drop of Size bytes (the
+// encrypted drop as produced by the core). Recipient, a device ID, makes it
+// a sealed drop that DropList shows to that device; "" makes a link drop,
+// reachable by anyone who has its ID. The server clamps TTLSeconds.
+type DropCreate struct {
+	Size       int64  `json:"size"`
+	Recipient  string `json:"recipient,omitempty"`
+	TTLSeconds int    `json:"ttl_seconds,omitempty"`
+}
+
+// Server → device: the reserved drop. Upload with tus-style requests to URL
+// (HEAD for the offset, PATCH with Upload-Offset to append) carrying
+// Authorization: Bearer Token; download with GET URL once complete.
+type DropCreated struct {
+	ID      string    `json:"drop"`
+	URL     string    `json:"url"`
+	Token   string    `json:"token"`
+	Expires time.Time `json:"expires"`
+}
+
+// Device → server: list complete drops sealed to this device.
+type DropList struct{}
+
+// DropInfo describes one drop in Drops.
+type DropInfo struct {
+	ID      string    `json:"drop"`
+	URL     string    `json:"url"`
+	From    string    `json:"from"` // uploading device ID
+	Size    int64     `json:"size"`
+	Expires time.Time `json:"expires"`
+}
+
+// Server → device: reply to DropList.
+type Drops struct {
+	Drops []DropInfo `json:"drops"`
+}
+
+// Device → server: delete a drop this device uploaded or that is sealed to
+// it; answered with DropDeleted.
+type DropDelete struct {
+	ID string `json:"drop"`
+}
+
+// Server → device: the drop is gone.
+type DropDeleted struct {
+	ID string `json:"drop"`
 }
 
 func (Challenge) msgType() string    { return "challenge" }
@@ -181,6 +230,12 @@ func (Signal) msgType() string       { return "signal" }
 func (RelayOpen) msgType() string    { return "relay_open" }
 func (RelayReady) msgType() string   { return "relay_ready" }
 func (Error) msgType() string        { return "error" }
+func (DropCreate) msgType() string   { return "drop_create" }
+func (DropCreated) msgType() string  { return "drop_created" }
+func (DropList) msgType() string     { return "drop_list" }
+func (Drops) msgType() string        { return "drops" }
+func (DropDelete) msgType() string   { return "drop_delete" }
+func (DropDeleted) msgType() string  { return "drop_deleted" }
 
 // Type returns the wire type name of m.
 func Type(m Message) string { return m.msgType() }
@@ -199,6 +254,12 @@ var types = map[string]func() Message{
 	"relay_open":    func() Message { return &RelayOpen{} },
 	"relay_ready":   func() Message { return &RelayReady{} },
 	"error":         func() Message { return &Error{} },
+	"drop_create":   func() Message { return &DropCreate{} },
+	"drop_created":  func() Message { return &DropCreated{} },
+	"drop_list":     func() Message { return &DropList{} },
+	"drops":         func() Message { return &Drops{} },
+	"drop_delete":   func() Message { return &DropDelete{} },
+	"drop_deleted":  func() Message { return &DropDeleted{} },
 }
 
 // Encode returns m as one JSON message with the envelope (id may be empty).

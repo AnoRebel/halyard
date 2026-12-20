@@ -23,6 +23,10 @@ var migrations = []string{
 	 CREATE TABLE bans (device_id TEXT PRIMARY KEY, reason TEXT NOT NULL, created_at INTEGER NOT NULL);
 	 CREATE TABLE usage (day TEXT NOT NULL, subject TEXT NOT NULL, bytes INTEGER NOT NULL,
 	                     PRIMARY KEY (day, subject)) WITHOUT ROWID;`,
+	`CREATE TABLE drops (id TEXT PRIMARY KEY, sender TEXT NOT NULL, recipient TEXT NOT NULL,
+	                     size INTEGER NOT NULL, received INTEGER NOT NULL DEFAULT 0,
+	                     token_hash BLOB NOT NULL, expires INTEGER NOT NULL) WITHOUT ROWID;
+	 CREATE INDEX drops_recipient ON drops (recipient);`,
 }
 
 // Store is the server database.
@@ -174,4 +178,87 @@ func (s *Store) Usage(ctx context.Context, day, subject string) (int64, error) {
 func (s *Store) PruneUsage(ctx context.Context, before string) error {
 	_, err := s.db.ExecContext(ctx, "DELETE FROM usage WHERE day < ?", before)
 	return err
+}
+
+// Drop is a store-and-forward upload: Received of Size bytes so far.
+// Recipient is "" for a link drop.
+type Drop struct {
+	ID, Sender, Recipient string
+	Size, Received        int64
+	TokenHash             []byte
+	Expires               time.Time
+}
+
+// Complete reports whether every byte has been uploaded.
+func (d Drop) Complete() bool { return d.Received == d.Size }
+
+func (s *Store) CreateDrop(ctx context.Context, d Drop) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO drops (id, sender, recipient, size, token_hash, expires) VALUES (?, ?, ?, ?, ?, ?)`,
+		d.ID, d.Sender, d.Recipient, d.Size, d.TokenHash, d.Expires.Unix())
+	return err
+}
+
+const dropCols = `id, sender, recipient, size, received, token_hash, expires`
+
+func scanDrop(r interface{ Scan(...any) error }) (Drop, error) {
+	var d Drop
+	var exp int64
+	err := r.Scan(&d.ID, &d.Sender, &d.Recipient, &d.Size, &d.Received, &d.TokenHash, &exp)
+	d.Expires = time.Unix(exp, 0).UTC()
+	return d, err
+}
+
+// GetDrop returns the drop, or ok=false.
+func (s *Store) GetDrop(ctx context.Context, id string) (d Drop, ok bool, err error) {
+	d, err = scanDrop(s.db.QueryRowContext(ctx, `SELECT `+dropCols+` FROM drops WHERE id = ?`, id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Drop{}, false, nil
+	}
+	return d, err == nil, err
+}
+
+// SetReceived records upload progress.
+func (s *Store) SetReceived(ctx context.Context, id string, n int64) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE drops SET received = ? WHERE id = ?`, n, id)
+	return err
+}
+
+// DropsFor lists complete drops sealed to recipient, oldest first.
+func (s *Store) DropsFor(ctx context.Context, recipient string) ([]Drop, error) {
+	return s.drops(ctx, `WHERE recipient = ? AND received = size ORDER BY expires`, recipient)
+}
+
+// ExpiredDrops lists drops that expired at or before t.
+func (s *Store) ExpiredDrops(ctx context.Context, t time.Time) ([]Drop, error) {
+	return s.drops(ctx, `WHERE expires <= ?`, t.Unix())
+}
+
+func (s *Store) drops(ctx context.Context, where string, args ...any) ([]Drop, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+dropCols+` FROM drops `+where, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []Drop
+	for rows.Next() {
+		d, err := scanDrop(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+// DeleteDrop removes the drop's record.
+func (s *Store) DeleteDrop(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM drops WHERE id = ?`, id)
+	return err
+}
+
+// DropBytes is the space every drop reserves (their declared sizes).
+func (s *Store) DropBytes(ctx context.Context) (int64, error) {
+	var n int64
+	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(size), 0) FROM drops`).Scan(&n)
+	return n, err
 }

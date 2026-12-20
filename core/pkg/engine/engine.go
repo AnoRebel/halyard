@@ -18,6 +18,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/identity"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
+	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
 	"github.com/AnoRebel/halyard/core/pkg/transport"
 )
@@ -59,8 +60,9 @@ type Engine struct {
 	stopSub  func()
 	mu       sync.Mutex
 	sessions map[string]*session
-	closers  []func() error  // rendezvous connection, UDP socket
-	netAddrs func() []string // the device's addresses; nil means localAddrs (tests replace it)
+	closers  []func() error     // rendezvous connection, UDP socket
+	rdv      *rendezvous.Client // set by UseRendezvous
+	netAddrs func() []string    // the device's addresses; nil means localAddrs (tests replace it)
 }
 
 // New creates an Engine: it creates StateDir (0700) and loads or creates the

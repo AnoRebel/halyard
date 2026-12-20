@@ -32,5 +32,6 @@ func (e *Engine) UseRendezvous(ctx context.Context, url, token string) error {
 	e.reg.Add(rendezvous.NewWebRTC(c), DialTimeout) // explicit webrtc:ID only (browser peers)
 	e.reg.Add(rendezvous.RelayTransport{Client: c}, DialTimeout)
 	e.closers = append(e.closers, h.Close, c.Close)
+	e.rdv = c
 	return nil
 }
