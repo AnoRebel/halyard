@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) The desktop app's first build: Halyard in its own window, with a tray icon, one running copy at a time, and the Appearance area.
 - (server) Self-hosting guide (Docker, Compose, systemd, configuration, limits, reverse proxy, administration) and an OpenAPI description of the server's HTTP API, checked against its routes and types.
 - (web) Appearance (Menu → Appearance): looks (Halyard's Harbor, Kelp, Ember, Dimmed, and High contrast light, and Crystal Neuo's six materials), mode (System, Light, Dark, High contrast), density, platform style, and text size, applied before the first paint.
 - (web) Your own looks: duplicate any look or start on a material, change its colours for light and dark, corners, and type face, with a live preview and contrast checks (below WCAG AA can't be saved); export and import them as files.
@@ -79,6 +80,8 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (web) Installed-app icons: Android launchers no longer crop the sails, and the iPhone home-screen icon no longer has black corners. Browsers that ask for `favicon.ico` now get one.
+- (server) The documentation at `/docs/` now shows Halyard's icon in the browser tab.
 - (server) When a relay hit a limit, the sending device saw only the connection end, not why. Both devices now get the reason.
 - (core) A relayed transfer that went over a server limit kept reconnecting, through a new relay each time, and never showed the error. It now stops with the limit named.
 - (web) The changelog showed Markdown marks (`**`, backticks) in entries, and searching across them found nothing.

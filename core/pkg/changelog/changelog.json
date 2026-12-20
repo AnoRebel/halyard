@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "desktop",
+          "text": "The desktop app's first build: Halyard in its own window, with a tray icon, one running copy at a time, and the Appearance area."
+        },
+        {
+          "type": "added",
           "component": "server",
           "text": "Self-hosting guide (Docker, Compose, systemd, configuration, limits, reverse proxy, administration) and an OpenAPI description of the server's HTTP API, checked against its routes and types."
         },
@@ -312,6 +317,16 @@
           "type": "changed",
           "component": "web",
           "text": "The interface is built on the Crystal Neuo design system: its buttons, fields, menus, dialogs, and notices, in light or dark mode following the system setting. Its looks, modes, density, and platform styles become choices in Appearance."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "Installed-app icons: Android launchers no longer crop the sails, and the iPhone home-screen icon no longer has black corners. Browsers that ask for `favicon.ico` now get one."
+        },
+        {
+          "type": "fixed",
+          "component": "server",
+          "text": "The documentation at `/docs/` now shows Halyard's icon in the browser tab."
         },
         {
           "type": "fixed",

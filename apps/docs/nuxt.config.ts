@@ -4,12 +4,19 @@
 // HALYARD_DOCS_URL is set only for the public website: it alone gets a
 // sitemap and robots.txt. The /docs and offline Help copies have no URL.
 const siteUrl = process.env.HALYARD_DOCS_URL
+const baseURL = process.env.NUXT_APP_BASE_URL || '/'
 
 export default defineNuxtConfig({
   extends: ['docus'],
   modules: ['@nuxt/content'],
   // NUXT_APP_BASE_URL=/docs/ when served by halyard-server.
-  app: { baseURL: process.env.NUXT_APP_BASE_URL || '/' },
+  // Icon links don't get the base path added, so they carry it themselves.
+  app: {
+    baseURL,
+    head: { link: [{ rel: 'icon', href: `${baseURL}favicon.ico`, sizes: '32x32' }] },
+  },
+  // Docus adds the main icon link from here (its default is /favicon.ico).
+  appConfig: { header: { logo: { favicon: `${baseURL}favicon.svg` } } },
   site: { name: 'Halyard', url: siteUrl, indexable: !!siteUrl },
   sitemap: { enabled: !!siteUrl },
   robots: { robotsTxt: !!siteUrl },

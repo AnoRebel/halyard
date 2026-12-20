@@ -1,0 +1,17 @@
+{
+	"fixed": {
+		"file_version": "0.1.0",
+		"product_version": "0.1.0"
+	},
+	"info": {
+		"0409": {
+			"FileVersion": "0.1.0",
+			"ProductVersion": "0.1.0",
+			"CompanyName": "Halyard Contributors",
+			"FileDescription": "Encrypted, resumable transfers between your devices.",
+			"LegalCopyright": "© 2026 Halyard Contributors",
+			"ProductName": "Halyard",
+			"Comments": "Apache-2.0"
+		}
+	}
+}

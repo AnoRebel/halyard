@@ -11,6 +11,7 @@
   "workspaces": {
     "packages": [
       "apps/*",
+      "apps/desktop/frontend",
       "packages/*"
     ],
     "catalog": {
@@ -53,9 +54,11 @@
     "embed:web": "find server/internal/web/site -mindepth 1 ! -name .gitkeep -delete && cp -R apps/web/.output/public/. server/internal/web/site/",
     "dev:web": "bun --filter @halyard/web dev",
     "build:web": "bun --filter @halyard/web generate",
-    "typecheck": "bun --filter @halyard/web --filter @halyard/types typecheck",
-    "lint": "bun --filter @halyard/web lint",
-    "test": "bun --filter @halyard/web --filter @halyard/ui test",
-    "embed:docs": "find server/internal/web/docs -mindepth 1 ! -name .gitkeep -delete && cp -R apps/docs/.output/public/. server/internal/web/docs/"
+    "typecheck": "bun --filter @halyard/web --filter @halyard/desktop-frontend --filter @halyard/types typecheck",
+    "lint": "bun --filter @halyard/web --filter @halyard/desktop-frontend lint",
+    "test": "bun --filter @halyard/web --filter @halyard/desktop-frontend --filter @halyard/ui test",
+    "embed:docs": "find server/internal/web/docs -mindepth 1 ! -name .gitkeep -delete && cp -R apps/docs/.output/public/. server/internal/web/docs/",
+    "build:desktop": "bun --filter @halyard/desktop-frontend build && cd apps/desktop && go build -tags production -o ../../bin/halyard-desktop .",
+    "test:desktop": "bun --filter @halyard/desktop-frontend build && cd apps/desktop && go test ./..."
   }
 }

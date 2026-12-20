@@ -1,8 +1,8 @@
 go 1.27.5
 
-// Go modules in this repository. Later changes add ./apps/desktop; the
-// workspace lets them use ./core without replace directives.
+// Go modules in this repository; the workspace lets them use ./core.
 use (
+	./apps/desktop
 	./core
 	./server
 )

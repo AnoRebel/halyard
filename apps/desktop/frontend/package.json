@@ -1,0 +1,33 @@
+{
+  "name": "@halyard/desktop-frontend",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "nuxt generate",
+    "dev": "nuxt dev",
+    "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck",
+    "lint": "eslint .",
+    "test": "vitest run --passWithNoTests",
+    "bindings": "cd .. && wails3 generate bindings -ts -d frontend/bindings"
+  },
+  "dependencies": {
+    "@halyard/types": "workspace:*",
+    "@halyard/ui": "workspace:*",
+    "@crystal-neuo/vue": "^4.12.0",
+    "@lucide/vue": "^1.94.0",
+    "@wailsio/runtime": "^3.1.0",
+    "nuxt": "catalog:vue",
+    "vue": "catalog:vue",
+    "vue-router": "catalog:vue"
+  },
+  "devDependencies": {
+    "@nuxt/eslint": "catalog:tooling",
+    "eslint": "catalog:tooling",
+    "typescript": "catalog:tooling",
+    "vitest": "catalog:testing",
+    "vue-tsc": "catalog:tooling"
+  }
+}

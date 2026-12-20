@@ -29,3 +29,8 @@ jobs:
           bun run build:web && bun run build:cli && bun run build:server
           cd apps/web && bunx playwright install --with-deps chromium-headless-shell
           bun run test:e2e
+      - name: Desktop app (Wails on GTK 4 and WebKitGTK 6.0)
+        run: |
+          sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+          bun run test:desktop
+          cd apps/desktop && go vet ./...

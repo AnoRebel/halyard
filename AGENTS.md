@@ -8,13 +8,15 @@ Encrypted, resumable data transfer across LAN, overlays (Tailscale/NetBird) and 
 
 - `core/` — Go module: transfer engine and the `halyard` CLI/daemon (`core/cmd/halyard`).
 - `server/` — Go module: `halyard-server` (rendezvous, signaling, relay, web hosting); uses `core` via `go.work` and a `replace`.
-- `apps/docs` — documentation site. Later: `apps/desktop`, `apps/web`, `packages/*`.
+- `apps/docs` — documentation site; `apps/web` — browser app; `apps/desktop` — Wails desktop app (Go module, frontend in `apps/desktop/frontend`); `packages/ui` — shared Nuxt layer.
+- `brand/` — the Halyard mark; `sh brand/generate.sh` renders every icon (web, docs, desktop) from it.
 
 ## Commands
 
 - `mise install` — toolchain (Go, Bun) at the pinned versions.
 - `bun install` — JS workspace + git hooks (lefthook).
 - `bun run test:go` / `bun run vet:go` (core and server) / `bun run build:cli` / `bun run build:server`.
+- `bun run build:desktop` / `bun run test:desktop` (build the desktop frontend, then the binary or its Go tests); `cd apps/desktop && wails3 task dev` for live development.
 
 ## Rules
 

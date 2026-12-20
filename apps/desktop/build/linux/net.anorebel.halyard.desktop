@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Halyard
+GenericName=File transfer
+Comment=Encrypted, resumable transfers between your devices.
+Exec=halyard-desktop %u
+Icon=net.anorebel.halyard
+Terminal=false
+Categories=Network;FileTransfer;Utility;
+Keywords=transfer;send;receive;share;sync;files;halyard;
+MimeType=x-scheme-handler/halyard;
+StartupNotify=true
+StartupWMClass=net.anorebel.halyard

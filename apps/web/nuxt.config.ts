@@ -16,6 +16,7 @@ export default defineNuxtConfig({
       // renders too late for browsers deciding whether to offer install.
       link: [
         { rel: "manifest", href: "/manifest.webmanifest" },
+        { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
         { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
         { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       ],
@@ -34,11 +35,12 @@ export default defineNuxtConfig({
       icons: [
         { src: "/icon-192.png", sizes: "192x192", type: "image/png" },
         { src: "/icon-512.png", sizes: "512x512", type: "image/png" },
-        { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        // Launchers crop maskable icons to a circle; this one keeps the mark inside it.
+        { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
       ],
     },
     generateSW: {
-      globPatterns: ["**/*.{js,css,html,svg,png,woff2,json}"],
+      globPatterns: ["**/*.{js,css,html,svg,png,ico,woff2,json}"],
       navigateFallback: "/",
       // nuxt-i18n-micro asks for translations with ?v=<hash>; without this the
       // precached copies never match and offline pages show raw keys.
