@@ -69,18 +69,47 @@ func (q *QUIC) Listen(ctx context.Context, addr string) (net.Listener, error) {
 	if addr == "" {
 		addr = ":0"
 	}
-	cert, err := selfSigned()
+	tlsConf, err := serverTLS()
 	if err != nil {
 		return nil, err
 	}
-	tlsConf := &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{ALPN}, MinVersion: tls.VersionTLS13}
 	ln, err := quic.ListenAddr(addr, tlsConf, quicConfig())
 	if err != nil {
 		return nil, fmt.Errorf("%s transport: %w", q.name, err)
 	}
+	return newQUICListener(ln), nil
+}
+
+func serverTLS() (*tls.Config, error) {
+	cert, err := selfSigned()
+	if err != nil {
+		return nil, err
+	}
+	return &tls.Config{Certificates: []tls.Certificate{cert}, NextProtos: []string{ALPN}, MinVersion: tls.VersionTLS13}, nil
+}
+
+func clientTLS() *tls.Config {
+	return &tls.Config{InsecureSkipVerify: true, NextProtos: []string{ALPN}, MinVersion: tls.VersionTLS13}
+}
+
+func newQUICListener(ln *quic.Listener) *quicListener {
 	l := &quicListener{ln: ln, conns: make(chan net.Conn), done: make(chan struct{})}
 	go l.run()
-	return l, nil
+	return l
+}
+
+// openStream opens the Conn's stream on a dialed connection and writes its
+// header; on failure it closes the connection.
+func openStream(ctx context.Context, conn *quic.Conn, header byte) (net.Conn, error) {
+	s, err := conn.OpenStreamSync(ctx)
+	if err == nil {
+		_, err = s.Write([]byte{header})
+	}
+	if err != nil {
+		conn.CloseWithError(0, "")
+		return nil, err
+	}
+	return newStreamConn(conn, s, false), nil
 }
 
 // Dial connects to the UDP address addr for a session.
@@ -95,20 +124,11 @@ func (q *QUIC) DialProbe(ctx context.Context, addr string) (net.Conn, error) {
 }
 
 func (q *QUIC) dial(ctx context.Context, addr string, header byte) (net.Conn, error) {
-	tlsConf := &tls.Config{InsecureSkipVerify: true, NextProtos: []string{ALPN}, MinVersion: tls.VersionTLS13}
-	conn, err := quic.DialAddr(ctx, addr, tlsConf, quicConfig())
+	conn, err := quic.DialAddr(ctx, addr, clientTLS(), quicConfig())
 	if err != nil {
 		return nil, err
 	}
-	s, err := conn.OpenStreamSync(ctx)
-	if err == nil {
-		_, err = s.Write([]byte{header})
-	}
-	if err != nil {
-		conn.CloseWithError(0, "")
-		return nil, err
-	}
-	return newStreamConn(conn, s, false), nil
+	return openStream(ctx, conn, header)
 }
 
 // IsProbe reports whether c was accepted for an identity probe rather than
