@@ -14,11 +14,11 @@ pre-commit:
 
     - name: go vet
       glob: "*.go"
-      run: cd core && go vet ./...
+      run: go vet ./core/... ./server/...
 
 pre-push:
   parallel: true
   jobs:
     - name: go test
-      run: cd core && go test -race -timeout 300s ./...
+      run: go test -race -timeout 300s ./core/... ./server/...
 

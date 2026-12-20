@@ -7,13 +7,14 @@ Encrypted, resumable data transfer across LAN, overlays (Tailscale/NetBird) and 
 ## Layout
 
 - `core/` — Go module: transfer engine and the `halyard` CLI/daemon (`core/cmd/halyard`).
-- Later: `server/`, `apps/desktop`, `apps/web`, `apps/docs`, `packages/*`.
+- `server/` — Go module: `halyard-server` (rendezvous, signaling, relay, web hosting); uses `core` via `go.work` and a `replace`.
+- `apps/docs` — documentation site. Later: `apps/desktop`, `apps/web`, `packages/*`.
 
 ## Commands
 
 - `mise install` — toolchain (Go, Bun) at the pinned versions.
 - `bun install` — JS workspace + git hooks (lefthook).
-- `bun run test:go` / `bun run vet:go` / `bun run build:cli`.
+- `bun run test:go` / `bun run vet:go` (core and server) / `bun run build:cli` / `bun run build:server`.
 
 ## Rules
 

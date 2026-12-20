@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"fmt"
+	"github.com/AnoRebel/halyard/core/pkg/units"
 	"io"
 	"strings"
 
@@ -81,7 +82,7 @@ Use "-" as the only path to send standard input as text.`,
 			req := engine.SendRequest{Paths: args, Text: text, ContentType: ctype, Mode: string(m),
 				Parts: parts, Seeding: seeding, NoCompression: noCompress}
 			if partSize != "" {
-				if req.PartSize, err = parseSize(partSize); err != nil {
+				if req.PartSize, err = units.ParseSize(partSize); err != nil {
 					return usageError{err}
 				}
 			}
@@ -99,7 +100,7 @@ Use "-" as the only path to send standard input as text.`,
 				return err
 			}
 			a.progress("Sending session %s (%s) to %d recipient(s), %s\n",
-				info.ID, info.Mode, len(info.Peers), humanBytes(info.TotalBytes))
+				info.ID, info.Mode, len(info.Peers), units.Format(info.TotalBytes))
 			stop := watch(e, info.ID, info.TotalBytes, a.stderr, !a.jsonOut && isTerminal(stderrFile(a)))
 			final, err := e.Wait(cmd.Context(), info.ID)
 			stop()

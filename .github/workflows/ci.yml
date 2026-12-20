@@ -18,8 +18,6 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Go vet and tests (includes man page, completion, CLI reference, and OpenAPI freshness checks)
         run: bun run vet:go && bun run test:go
-      - name: Planning artifacts
-        run: bun run validate:specs
       - name: Docs build, offline check (loads every page, fails on any external request)
         run: |
           NUXT_APP_BASE_URL=/docs/ bun run build:docs

@@ -27,8 +27,9 @@
   "scripts": {
     "postinstall": "lefthook install",
     "build:cli": "cd core && go build -o ../bin/halyard ./cmd/halyard",
-    "test:go": "cd core && go test -race ./...",
-    "vet:go": "cd core && go vet ./...",
+    "build:server": "cd server && go build -o ../bin/halyard-server ./cmd/halyard-server",
+    "test:go": "go test -race ./core/... ./server/...",
+    "vet:go": "go vet ./core/... ./server/...",
     "build:docs": "bun --filter @halyard/docs generate",
     "check:docs-offline": "bun --filter @halyard/docs check:offline"
   }

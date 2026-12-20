@@ -1,0 +1,97 @@
+// Command halyard-server is the Halyard rendezvous, signaling, and relay
+// server, and hosts the web app.
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/version"
+	"github.com/AnoRebel/halyard/server/internal/config"
+)
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Getenv, os.Stdout, os.Stderr))
+}
+
+// run is main without process globals, for tests. Exit codes: 0 ok, 1
+// runtime error, 2 invalid flags or configuration.
+func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("halyard-server", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	path := fs.String("config", getenv("HALYARD_SERVER_CONFIG"), "TOML configuration file (env HALYARD_SERVER_CONFIG)")
+	check := fs.Bool("check-config", false, "validate the configuration, print it (tokens hidden), and exit")
+	showVersion := fs.Bool("version", false, "print the version and exit")
+	set := map[string]*string{}
+	for _, k := range []string{"profile", "listen", "stun_listen", "data_dir", "web_dir"} {
+		set[k] = fs.String(k, "", "overrides the "+k+" setting (env "+config.EnvPrefix+upper(k)+")")
+	}
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if *showVersion {
+		fmt.Fprintln(stdout, "halyard-server", version.Version)
+		return 0
+	}
+	flags := map[string]string{}
+	fs.Visit(func(f *flag.Flag) {
+		if p, ok := set[f.Name]; ok {
+			flags[f.Name] = *p
+		}
+	})
+	cfg, err := config.Load(*path, getenv, flags)
+	if err != nil {
+		fmt.Fprintln(stderr, "halyard-server: invalid configuration:", err)
+		return 2
+	}
+	if *check {
+		fmt.Fprintf(stdout, "# configuration OK (profile %s)\n%s", cfg.Profile, cfg.Redacted().TOML())
+		return 0
+	}
+	log := slog.New(slog.NewTextHandler(stderr, nil))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := serve(ctx, cfg, log); err != nil {
+		log.Error("server stopped", "err", err)
+		return 1
+	}
+	return 0
+}
+
+func upper(k string) string {
+	b := []byte(k)
+	for i, c := range b {
+		if c >= 'a' && c <= 'z' {
+			b[i] = c - 32
+		}
+	}
+	return string(b)
+}
+
+// serve runs the HTTP server until ctx ends.
+func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
+	srv := &http.Server{Addr: cfg.Listen, Handler: http.NewServeMux(), ReadHeaderTimeout: 10 * time.Second}
+	errc := make(chan error, 1)
+	go func() { errc <- srv.ListenAndServe() }()
+	log.Info("halyard-server listening", "addr", cfg.Listen, "profile", cfg.Profile, "version", version.Version)
+	select {
+	case err := <-errc:
+		return err
+	case <-ctx.Done():
+	}
+	sctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(sctx); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}

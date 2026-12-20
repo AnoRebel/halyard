@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (server) `halyard-server` with `self-host` (no limits) and `demo` (quotas) profiles, configured by a TOML file, `HALYARD_SERVER_*` environment variables, and flags; `--check-config` validates and prints the effective configuration.
 - (docs) User guide: Networks (LAN, Tailscale/Headscale, NetBird cloud and self-hosted, internet through a server, changing networks, troubleshooting).
 - (core) WebRTC data-channel transport (`webrtc:DEVICE-ID`, pion/webrtc v4) signaled through the rendezvous server, for browser peers; `recv --server` accepts it. The session handshake binds to the DTLS fingerprints in the SDP.
 - (core) A link that breaks mid-transfer is re-dialed over any path for up to a minute; the recipient asks only for missing chunks.
