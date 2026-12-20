@@ -98,8 +98,8 @@ Use "-" as the only path to send standard input as text.`,
 			if err != nil {
 				return err
 			}
-			a.progress("Sending session %s (%s via %s) to %d recipient(s), %s\n",
-				info.ID, info.Mode, info.Path, len(info.Peers), humanBytes(info.TotalBytes))
+			a.progress("Sending session %s (%s) to %d recipient(s), %s\n",
+				info.ID, info.Mode, len(info.Peers), humanBytes(info.TotalBytes))
 			stop := watch(e, info.ID, info.TotalBytes, a.stderr, !a.jsonOut && isTerminal(stderrFile(a)))
 			final, err := e.Wait(cmd.Context(), info.ID)
 			stop()

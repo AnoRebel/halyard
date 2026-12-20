@@ -47,6 +47,38 @@ type PeerState struct {
 	Bytes  int64  `json:"bytes"`
 	Chunks int    `json:"chunks"`
 	Error  string `json:"error,omitempty"`
+	// Path is the transport carrying this peer's connection; Fallback lists
+	// the attempts that failed before it, in order.
+	Path     string              `json:"path,omitempty"`
+	Fallback []transport.Attempt `json:"fallback,omitempty"`
+}
+
+// setPath records which transport reached peer and what failed first.
+func (e *Engine) setPath(s *session, peer string, tr transport.Transport, attempts []transport.Attempt) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for i := range s.info.Peers {
+		if s.info.Peers[i].ID != peer {
+			continue
+		}
+		s.info.Peers[i].Fallback = nil
+		for _, a := range attempts {
+			if a.Error != "" {
+				s.info.Peers[i].Fallback = append(s.info.Peers[i].Fallback, a)
+			}
+		}
+		if tr != nil {
+			s.info.Peers[i].Path = tr.Name()
+		}
+	}
+}
+
+func attemptErrors(as []transport.Attempt) string {
+	var parts []string
+	for _, a := range as {
+		parts = append(parts, a.Endpoint.String()+": "+a.Error)
+	}
+	return strings.Join(parts, "; ")
 }
 
 // SessionInfo describes a session for status output and APIs.
@@ -151,8 +183,8 @@ type SendRequest struct {
 }
 
 type targetState struct {
-	Addr string `json:"addr"`
-	Done bool   `json:"done"`
+	Addrs []string `json:"addrs"` // tried in transport preference order
+	Done  bool     `json:"done"`
 }
 
 // Send prepares a session, saves it so it survives restarts, and starts it
@@ -184,14 +216,11 @@ func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error)
 		if _, dup := targets[p.ID]; dup {
 			continue
 		}
-		addr := t.Addr
-		if addr == "" && len(p.Addrs) > 0 {
-			addr = p.Addrs[0]
+		addrs := []string{t.Addr} // an explicit address (or --source) pins the path
+		if t.Addr == "" {
+			addrs = e.candidates(p)
 		}
-		if addr == "" {
-			addr = DefaultAddr
-		}
-		targets[p.ID] = targetState{Addr: addr}
+		targets[p.ID] = targetState{Addrs: addrs}
 		o.Recipients = append(o.Recipients, manifest.Party{ID: p.ID, Key: p.Key})
 	}
 	var m *manifest.Manifest
@@ -254,9 +283,10 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 			if t.Done {
 				continue
 			}
-			conn, tr, err := e.dial(rctx, t.Addr, secure.Mode(m.Mode))
+			conn, tr, attempts, err := e.dialAny(rctx, t.Addrs, secure.Mode(m.Mode))
+			e.setPath(sess, r.ID, tr, attempts)
 			if err != nil {
-				results[r.ID] = fmt.Errorf("cannot reach %s at %s: %w", r.ID, t.Addr, err)
+				results[r.ID] = fmt.Errorf("cannot reach %s (%s): %w", r.ID, attemptErrors(attempts), err)
 				continue
 			}
 			// Pausing (cancel) must unblock reads and writes on the connection.

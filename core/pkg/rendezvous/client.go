@@ -43,7 +43,7 @@ type Client struct {
 	pending map[string]chan proto.Message
 	err     error // why the connection ended
 
-	signals chan proto.Signal
+	signals map[string]chan proto.Signal // by kind
 	relays  chan proto.RelayReady
 	done    chan struct{}
 }
@@ -87,7 +87,10 @@ func Dial(ctx context.Context, url string, self identity.Identity, token string)
 		return fail(fmt.Errorf("rendezvous: server named this device %q", w.DeviceID))
 	}
 	c := &Client{ws: ws, deviceID: w.DeviceID, stun: w.STUN, pending: map[string]chan proto.Message{},
-		signals: make(chan proto.Signal, 64), relays: make(chan proto.RelayReady, 16), done: make(chan struct{})}
+		signals: map[string]chan proto.Signal{}, relays: make(chan proto.RelayReady, 16), done: make(chan struct{})}
+	for _, k := range []string{proto.SignalOffer, proto.SignalAnswer, proto.SignalCandidate, proto.SignalPunch} {
+		c.signals[k] = make(chan proto.Signal, 64)
+	}
 	go c.readLoop()
 	return c, nil
 }
@@ -130,7 +133,9 @@ func (c *Client) readLoop() {
 			}
 			c.pending = nil
 			c.mu.Unlock()
-			close(c.signals)
+			for _, ch := range c.signals {
+				close(ch)
+			}
 			close(c.relays)
 			return
 		}
@@ -151,7 +156,7 @@ func (c *Client) readLoop() {
 		switch m := m.(type) {
 		case *proto.Signal:
 			select {
-			case c.signals <- *m:
+			case c.signals[m.Kind] <- *m: // unknown kinds: nil channel, dropped
 			default: // nobody is reading signals; drop rather than stall replies
 			}
 		case *proto.RelayReady:
@@ -262,9 +267,11 @@ func (c *Client) Signal(ctx context.Context, to, kind string, data any) error {
 	return write(ctx, c.ws, proto.Signal{To: to, Kind: kind, Data: b}, "")
 }
 
-// Signals delivers signaling messages from other devices; it is closed when
-// the connection ends. Messages are dropped while nobody reads.
-func (c *Client) Signals() <-chan proto.Signal { return c.signals }
+// Signals delivers signaling messages of one kind (proto.Signal*) from
+// other devices, so hole punching and WebRTC each read their own; it is
+// closed when the connection ends, and nil for unknown kinds. Messages are
+// dropped while nobody reads.
+func (c *Client) Signals(kind string) <-chan proto.Signal { return c.signals[kind] }
 
 // OpenRelay allocates a relay for a session with peer. Only e2e sessions
 // may use a relay; anything else is refused here, before the server sees it.

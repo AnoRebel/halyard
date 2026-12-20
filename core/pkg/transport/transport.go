@@ -29,6 +29,11 @@ type Transport interface {
 	Relay() bool
 }
 
+// ByDevice is implemented by transports addressed by the peer's device ID
+// instead of a network address (hole punching and relay through the
+// rendezvous server); the engine tries them for every peer.
+type ByDevice interface{ ByDevice() bool }
+
 // Endpoint is one way to reach a peer: a transport name and an address in
 // that transport's format.
 type Endpoint struct {

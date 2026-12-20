@@ -122,8 +122,8 @@
       "Endpoint": {
         "type": "object", "required": ["transport", "addr"],
         "properties": {
-          "transport": { "type": "string", "description": "loopback, lan, tailscale, or netbird" },
-          "addr": { "type": "string", "description": "host:port" }
+          "transport": { "type": "string", "description": "loopback, lan, tailscale, netbird, quic (hole-punched), or relay" },
+          "addr": { "type": "string", "description": "host:port, or the device ID for quic and relay" }
         }
       },
       "PeerView": {
@@ -160,8 +160,14 @@
           "state": { "$ref": "#/components/schemas/State" },
           "bytes": { "type": "integer", "description": "Verified bytes" },
           "chunks": { "type": "integer", "description": "Verified chunks" },
-          "error": { "type": "string" }
+          "error": { "type": "string" },
+          "path": { "type": "string", "description": "Transport carrying this peer: loopback, lan, tailscale, netbird, quic (hole-punched), or relay" },
+          "fallback": { "type": "array", "items": { "$ref": "#/components/schemas/Attempt" }, "description": "Attempts that failed before path, in order" }
         }
+      },
+      "Attempt": {
+        "type": "object", "required": ["endpoint"],
+        "properties": { "endpoint": { "$ref": "#/components/schemas/Endpoint" }, "error": { "type": "string" } }
       },
       "InlineText": {
         "type": "object", "required": ["content_type", "data"],

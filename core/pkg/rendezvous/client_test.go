@@ -82,7 +82,7 @@ func TestClientAgainstStub(t *testing.T) {
 		t.Fatal(err)
 	}
 	select {
-	case s := <-b.Signals():
+	case s := <-b.Signals(proto.SignalPunch):
 		var pd proto.PunchData
 		if s.From != ida.ID() || s.Kind != proto.SignalPunch || json.Unmarshal(s.Data, &pd) != nil || pd.Session != "s1" {
 			t.Fatalf("signal: %+v", s)

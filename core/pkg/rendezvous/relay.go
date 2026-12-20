@@ -25,8 +25,9 @@ type RelayTransport struct {
 	Client *Client
 }
 
-func (RelayTransport) Name() string { return TransportRelay }
-func (RelayTransport) Relay() bool  { return true }
+func (RelayTransport) Name() string   { return TransportRelay }
+func (RelayTransport) Relay() bool    { return true }
+func (RelayTransport) ByDevice() bool { return true }
 
 // Dial allocates a relay with the device peerID and joins it. The peer joins
 // through its listener (Listen).

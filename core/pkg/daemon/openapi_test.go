@@ -59,6 +59,7 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 		"SessionInfo": engine.SessionInfo{},
 		"PeerView":    engine.PeerView{},
 		"Endpoint":    transport.Endpoint{},
+		"Attempt":     transport.Attempt{},
 		"PeerState":   engine.PeerState{},
 		"InlineText":  manifest.InlineText{},
 	} {

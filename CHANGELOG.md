@@ -23,6 +23,7 @@ go under "Action required", which comes first in a version.
 - Documentation site with a user guide, a developer guide (embedding, wire protocol, crypto scheme with test vectors), a CLI reference, and an interactive daemon API reference; it works offline.
 - (core) LAN transport: direct QUIC between machines (`lan:HOST:PORT` addresses for `recv --listen`, `send --peer NAME@ADDRESS`, and `pair --addr`); the session handshake is bound to the QUIC TLS session.
 - (core) LAN discovery over mDNS (`_halyard._udp`), not yet used by the CLI.
+- (core) Path selection: without an explicit address, a send tries saved direct addresses, then hole-punched QUIC, then the relay; each recipient reports `path` and `fallback` (CLI summary, `--json`, daemon API).
 - (core) Relay transport through halyard-server (e2e sessions only; other modes are refused before any byte is sent); not yet used by the CLI.
 - (core) NAT hole punching for QUIC (STUN on the same socket, punch packets, parallel dials); not yet used by the CLI.
 - (core) Rendezvous client (`core/pkg/rendezvous`): authenticate, register, look up devices, tickets, signaling, relay allocation; not yet used by the CLI.

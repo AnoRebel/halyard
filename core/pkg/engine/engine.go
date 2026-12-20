@@ -175,12 +175,37 @@ func (e *Engine) Listen(ctx context.Context, addr string) (*Listener, error) {
 // dial connects to addr, refusing transports the mode may not use (relays
 // for non-e2e sessions).
 func (e *Engine) dial(ctx context.Context, addr string, mode secure.Mode) (net.Conn, transport.Transport, error) {
-	conn, tr, attempts, err := e.reg.Dial(ctx, []transport.Endpoint{e.Endpoint(addr)},
-		func(t transport.Transport) error { return mode.CheckPath(t.Relay()) })
+	conn, tr, attempts, err := e.dialAny(ctx, []string{addr}, mode)
 	if err != nil && len(attempts) > 0 && attempts[len(attempts)-1].Error != "" {
 		return nil, nil, fmt.Errorf("%s", attempts[len(attempts)-1].Error)
 	}
 	return conn, tr, err
+}
+
+// dialAny tries addrs in transport preference order (direct before punched
+// before relay), each attempt bounded by its transport's timeout, and
+// returns every attempt made.
+func (e *Engine) dialAny(ctx context.Context, addrs []string, mode secure.Mode) (net.Conn, transport.Transport, []transport.Attempt, error) {
+	eps := make([]transport.Endpoint, len(addrs))
+	for i, a := range addrs {
+		eps[i] = e.Endpoint(a)
+	}
+	return e.reg.Dial(ctx, eps, func(t transport.Transport) error { return mode.CheckPath(t.Relay()) })
+}
+
+// candidates lists where to look for a peer without an explicit address:
+// its saved addresses, then every device-addressed transport (punch, relay).
+func (e *Engine) candidates(p peers.Peer) []string {
+	addrs := append([]string(nil), p.Addrs...)
+	for _, t := range e.reg.Transports() {
+		if d, ok := t.(transport.ByDevice); ok && d.ByDevice() {
+			addrs = append(addrs, t.Name()+":"+p.ID)
+		}
+	}
+	if len(addrs) == 0 {
+		addrs = []string{DefaultAddr}
+	}
+	return addrs
 }
 
 // Events subscribes to session events. Call stop when done.

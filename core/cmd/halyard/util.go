@@ -104,6 +104,16 @@ func printSession(w io.Writer, i engine.SessionInfo) {
 	fmt.Fprintf(w, "Session %s (%s, %s, %s): %s\n", i.ID, i.Direction, i.Mode, humanBytes(i.TotalBytes), i.State)
 	for _, p := range i.Peers {
 		line := fmt.Sprintf("  %-24s %-10s %s", peerLabel(p), p.State, humanBytes(p.Bytes))
+		if p.Path != "" {
+			line += "  via " + p.Path
+		}
+		if len(p.Fallback) > 0 {
+			var failed []string
+			for _, a := range p.Fallback {
+				failed = append(failed, a.Endpoint.Transport+": "+a.Error)
+			}
+			line += " (after " + strings.Join(failed, "; ") + ")"
+		}
 		if p.Error != "" {
 			line += "  " + p.Error
 		}
