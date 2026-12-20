@@ -6,6 +6,16 @@
         {
           "type": "added",
           "component": "web",
+          "text": "Appearance (Menu → Appearance): looks (Halyard's Harbor, Kelp, Ember, Dimmed, and High contrast light, and Crystal Neuo's six materials), mode (System, Light, Dark, High contrast), density, platform style, and text size, applied before the first paint."
+        },
+        {
+          "type": "added",
+          "component": "web",
+          "text": "Your own looks: duplicate any look or start on a material, change its colours for light and dark, corners, and type face, with a live preview and contrast checks (below WCAG AA can't be saved); export and import them as files."
+        },
+        {
+          "type": "added",
+          "component": "web",
           "text": "Guided tours: a first-run tour and short tours for Send and Receive, keyboard-operable, shown once and replayable from Help."
         },
         {

@@ -10,6 +10,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (web) Appearance (Menu → Appearance): looks (Halyard's Harbor, Kelp, Ember, Dimmed, and High contrast light, and Crystal Neuo's six materials), mode (System, Light, Dark, High contrast), density, platform style, and text size, applied before the first paint.
+- (web) Your own looks: duplicate any look or start on a material, change its colours for light and dark, corners, and type face, with a live preview and contrast checks (below WCAG AA can't be saved); export and import them as files.
 - (web) Guided tours: a first-run tour and short tours for Send and Receive, keyboard-operable, shown once and replayable from Help.
 - (web) A Help page (Menu → Help) that works offline, with **Save the documentation for offline use**; documentation pages you read are kept offline too.
 - (web) A menu on every page with **Changelog** (the whole changelog, searchable and filterable, offline), the documentation, and the running version.
