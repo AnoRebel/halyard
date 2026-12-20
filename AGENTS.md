@@ -11,6 +11,10 @@ Encrypted, resumable data transfer across LAN, overlays (Tailscale/NetBird) and 
 - `apps/docs` — documentation site; `apps/web` — browser app; `apps/desktop` — Wails desktop app (Go module, frontend in `apps/desktop/frontend`); `packages/ui` — shared Nuxt layer.
 - `brand/` — the Halyard mark; `sh brand/generate.sh` renders every icon (web, docs, desktop) from it.
 
+## Design
+
+UI work follows `.impeccable.md` (users, personality: calm, precise, trustworthy; Crystal Neuo looks; subtle motion; rearrangeable panels). Principles: show the truth plainly, one obvious action, quiet until needed, motion explains, yours to arrange.
+
 ## Commands
 
 - `mise install` — toolchain (Go, Bun) at the pinned versions.
