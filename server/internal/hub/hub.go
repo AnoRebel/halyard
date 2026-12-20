@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -47,6 +48,9 @@ type Hub struct {
 	relays  map[string]*relaySide // by join token
 	streams map[string]*stream    // HTTP-only mode, by ID
 	ips     map[string]*ipLimit   // request rate per client IP
+
+	quota     atomic.Pointer[config.Quota] // changed at run time by admins
+	retention atomic.Int64                 // days of usage counters kept; 0 = forever
 }
 
 // via is how a device reached the server, for the addresses it is given.
@@ -73,9 +77,58 @@ type ticket struct {
 
 // New returns a hub.
 func New(cfg config.Config, st *store.Store, log *slog.Logger) *Hub {
-	return &Hub{cfg: cfg, store: st, log: log, now: time.Now,
+	h := &Hub{cfg: cfg, store: st, log: log, now: time.Now,
 		devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}, streams: map[string]*stream{}, ips: map[string]*ipLimit{}}
+	h.quota.Store(&cfg.Quota)
+	h.retention.Store(int64(cfg.UsageRetentionDays))
+	return h
 }
+
+// Quota returns the limits in force.
+func (h *Hub) Quota() config.Quota { return *h.quota.Load() }
+
+// SetQuota changes the limits in force (until restart). Open relays keep
+// their bandwidth; request rates restart.
+func (h *Hub) SetQuota(q config.Quota) {
+	h.quota.Store(&q)
+	h.mu.Lock()
+	h.ips = map[string]*ipLimit{}
+	for _, d := range h.devices {
+		d.limit = perMinute(q.RequestsPerMinute)
+	}
+	h.mu.Unlock()
+}
+
+// Retention returns how many days of usage counters are kept (0: all).
+func (h *Hub) Retention() int { return int(h.retention.Load()) }
+
+// SetRetention changes it (until restart).
+func (h *Hub) SetRetention(days int) { h.retention.Store(int64(days)) }
+
+// Prune deletes usage counters older than the retention.
+func (h *Hub) Prune(ctx context.Context) error {
+	days := h.Retention()
+	if days <= 0 {
+		return nil
+	}
+	return h.store.PruneUsage(ctx, store.Day(h.now().AddDate(0, 0, -days)))
+}
+
+// Kick disconnects a device and ends its relays, telling it why.
+func (h *Hub) Kick(id, reason string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if d := h.devices[id]; d != nil {
+		d.conn.Close(reason)
+	}
+	for k, r := range h.relays {
+		if r.dev == id {
+			h.dropRelayLocked(k, r, reason)
+		}
+	}
+}
+
+func unused() {}
 
 // Register adds the hub's routes to mux.
 func (h *Hub) Register(mux *http.ServeMux) {
@@ -92,12 +145,19 @@ func (h *Hub) Register(mux *http.ServeMux) {
 func (h *Hub) Run(ctx context.Context) {
 	t := time.NewTicker(30 * time.Second)
 	defer t.Stop()
+	prune := time.NewTicker(time.Hour)
+	defer prune.Stop()
+	h.Prune(ctx)
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 			h.Expire()
+		case <-prune.C:
+			if err := h.Prune(ctx); err != nil {
+				h.log.Error("pruning usage counters", "err", err)
+			}
 		}
 	}
 }
@@ -113,7 +173,7 @@ func (h *Hub) Expire() {
 		}
 	}
 	for k, r := range h.relays {
-		ttl := time.Duration(h.cfg.Quota.RelayTTL)
+		ttl := time.Duration(h.Quota().RelayTTL)
 		switch {
 		case !r.joined && now.After(r.joinBy):
 			h.dropRelayLocked(k, r, "")
@@ -285,7 +345,7 @@ func (h *Hub) authenticate(ctx context.Context, v via, c frameConn) (*device, er
 		h.log.Info("refused banned device", "device", short(id))
 		return refuse(proto.CodeForbidden, "this device is banned on this server")
 	}
-	d := &device{id: id, key: a.Key, conn: c, via: v, limit: perMinute(h.cfg.Quota.RequestsPerMinute)}
+	d := &device{id: id, key: a.Key, conn: c, via: v, limit: perMinute(h.Quota().RequestsPerMinute)}
 	h.mu.Lock()
 	if old := h.devices[id]; old != nil { // the same device reconnected
 		old.conn.Close("replaced by a new connection")

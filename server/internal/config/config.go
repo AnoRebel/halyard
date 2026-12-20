@@ -35,8 +35,11 @@ type Config struct {
 	WebDir     string `toml:"web_dir"`     // serve the web app from this directory instead of the embedded build
 	// TrustForwardedFor takes the client address from the last
 	// X-Forwarded-For entry; set it only behind a reverse proxy that sets it.
-	TrustForwardedFor bool  `toml:"trust_forwarded_for"`
-	Quota             Quota `toml:"quota"`
+	TrustForwardedFor bool `toml:"trust_forwarded_for"`
+	// UsageRetentionDays is how long per-day usage counters are kept; 0
+	// keeps them.
+	UsageRetentionDays int   `toml:"usage_retention_days"`
+	Quota              Quota `toml:"quota"`
 }
 
 // Quota limits relay and upload use.
@@ -97,7 +100,7 @@ func (d Duration) MarshalText() ([]byte, error) {
 
 // Defaults returns the settings of a profile.
 func Defaults(profile string) Config {
-	c := Config{Profile: profile, Listen: ":8080", STUNListen: ":3478", DataDir: "halyard-data"}
+	c := Config{Profile: profile, Listen: ":8080", STUNListen: ":3478", DataDir: "halyard-data", UsageRetentionDays: 30}
 	if profile == Demo {
 		c.Quota = Quota{
 			SessionBytes:      500 * 1000 * 1000,
@@ -212,6 +215,9 @@ func (c Config) Validate() error {
 	}
 	if c.Quota.RequestsPerMinute < 0 {
 		return errors.New("quota.requests_per_minute: must be 0 (unlimited) or more")
+	}
+	if c.UsageRetentionDays < 0 {
+		return errors.New("usage_retention_days: must be 0 (keep all) or more")
 	}
 	return nil
 }

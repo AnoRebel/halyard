@@ -59,16 +59,16 @@ func perMinute(n int) *rate.Limiter {
 
 // allowRequest applies the per-device and per-IP request rate.
 func (h *Hub) allowRequest(d *device) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	if d.limit != nil && !d.limit.Allow() {
 		return false
 	}
-	h.mu.Lock()
-	defer h.mu.Unlock()
 	return h.allowIPLocked(d.via.ip)
 }
 
 func (h *Hub) allowIPLocked(ip string) bool {
-	n := h.cfg.Quota.RequestsPerMinute
+	n := h.Quota().RequestsPerMinute
 	if n <= 0 {
 		return true
 	}
@@ -82,12 +82,12 @@ func (h *Hub) allowIPLocked(ip string) bool {
 }
 
 func (h *Hub) rateLimited() *proto.Error {
-	return errMsg(proto.CodeRateLimited, fmt.Sprintf("too many requests; this server allows %d per minute", h.cfg.Quota.RequestsPerMinute))
+	return errMsg(proto.CodeRateLimited, fmt.Sprintf("too many requests; this server allows %d per minute", h.Quota().RequestsPerMinute))
 }
 
 // checkConcurrentLocked refuses a relay over the concurrency limit.
 func (h *Hub) checkConcurrentLocked(d *device) error {
-	if n := h.cfg.Quota.ConcurrentRelays; n > 0 && d.relays >= n {
+	if n := h.Quota().ConcurrentRelays; n > 0 && d.relays >= n {
 		return quotaErr("at most %d relays at once on this server", n)
 	}
 	return nil
@@ -95,7 +95,7 @@ func (h *Hub) checkConcurrentLocked(d *device) error {
 
 // checkDay refuses a relay for a device or IP over its daily bytes.
 func (h *Hub) checkDay(ctx context.Context, d *device) error {
-	q := h.cfg.Quota
+	q := h.Quota()
 	if q.DayBytes > 0 {
 		day := store.Day(h.now())
 		for _, s := range []string{"device:" + d.id, "ip:" + d.via.ip} {
@@ -113,7 +113,7 @@ func (h *Hub) checkDay(ctx context.Context, d *device) error {
 
 // charge accounts n bytes a relay side sent, then waits for bandwidth.
 func (h *Hub) charge(ctx context.Context, me *relaySide, n int) error {
-	q := h.cfg.Quota
+	q := h.Quota()
 	if q.SessionBytes > 0 && me.used.Add(int64(n)) > int64(q.SessionBytes) {
 		return quotaErr("this relay reached the per-session limit of %s", units.Format(int64(q.SessionBytes)))
 	}
@@ -139,7 +139,7 @@ func (h *Hub) charge(ctx context.Context, me *relaySide, n int) error {
 // bandwidth returns a per-side limiter (nil: unlimited); the burst holds a
 // whole frame.
 func (h *Hub) bandwidth() *rate.Limiter {
-	b := int(h.cfg.Quota.Bandwidth)
+	b := int(h.Quota().Bandwidth)
 	if b <= 0 {
 		return nil
 	}

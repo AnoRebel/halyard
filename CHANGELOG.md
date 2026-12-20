@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (server) Admin API behind `admin_token` (absent without it): list, add, and lift bans (a ban disconnects the device and ends its relays at once), and change limits and `usage_retention_days` (default 30) at run time.
 - (server) Quotas for the demo profile (none by default when self-hosting): bytes per relay, bytes per day per device and per IP, bandwidth, relays at once, relay lifetime, requests per minute; limits reached are reported as `quota_exceeded` with the limit named. `trust_forwarded_for` takes client addresses from `X-Forwarded-For` behind a reverse proxy.
 - HTTP-only mode: where WebSockets are blocked, devices reach halyard-server and its relay over plain HTTPS (POST to send, long-poll GET to receive, numbered so lost requests are retried without loss); `--server https://HOST` uses it directly.
 - (server) Ciphertext relay: refuses sessions not declared `e2e`, forwards frames one at a time (no queues), drops relays not joined within 30 s, never logs or stores relayed bytes.

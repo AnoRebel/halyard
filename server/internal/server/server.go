@@ -27,6 +27,7 @@ func New(cfg config.Config, st *store.Store, log *slog.Logger) *Server {
 	s.mux.HandleFunc("GET /healthz", s.health)
 	s.mux.HandleFunc("GET /version", s.version)
 	s.mux.HandleFunc("GET /v1/config", s.publicConfig)
+	s.mux.Handle("/v1/admin/", s.admin(st))
 	return s
 }
 
@@ -67,20 +68,34 @@ type PublicConfig struct {
 	Limits        Limits `json:"limits"`
 }
 
+func limitsOf(q config.Quota) Limits {
+	return Limits{
+		SessionBytes:      int64(q.SessionBytes),
+		DayBytes:          int64(q.DayBytes),
+		BandwidthBytes:    int64(q.Bandwidth),
+		ConcurrentRelays:  q.ConcurrentRelays,
+		RelayTTLSeconds:   int64(time.Duration(q.RelayTTL) / time.Second),
+		RequestsPerMinute: q.RequestsPerMinute,
+	}
+}
+
+func (l Limits) quota() config.Quota {
+	return config.Quota{
+		SessionBytes:      config.Size(l.SessionBytes),
+		DayBytes:          config.Size(l.DayBytes),
+		Bandwidth:         config.Size(l.BandwidthBytes),
+		ConcurrentRelays:  l.ConcurrentRelays,
+		RelayTTL:          config.Duration(time.Duration(l.RelayTTLSeconds) * time.Second),
+		RequestsPerMinute: l.RequestsPerMinute,
+	}
+}
+
 func (s *Server) publicConfig(w http.ResponseWriter, _ *http.Request) {
-	q := s.cfg.Quota
 	writeJSON(w, http.StatusOK, PublicConfig{
 		Profile:       s.cfg.Profile,
 		Version:       version.Version,
 		TokenRequired: s.cfg.Token != "",
 		STUN:          s.cfg.STUNListen != "",
-		Limits: Limits{
-			SessionBytes:      int64(q.SessionBytes),
-			DayBytes:          int64(q.DayBytes),
-			BandwidthBytes:    int64(q.Bandwidth),
-			ConcurrentRelays:  q.ConcurrentRelays,
-			RelayTTLSeconds:   int64(time.Duration(q.RelayTTL) / time.Second),
-			RequestsPerMinute: q.RequestsPerMinute,
-		},
+		Limits:        limitsOf(s.Hub.Quota()),
 	})
 }
