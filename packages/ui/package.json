@@ -15,7 +15,10 @@
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
     "tailwindcss": "^4.3.5",
-    "vitest": "catalog:testing"
+    "vitest": "catalog:testing",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/test-utils": "catalog:testing",
+    "happy-dom": "catalog:testing"
   },
   "scripts": {
     "test": "vitest run"
