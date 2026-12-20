@@ -1,0 +1,27 @@
+# docker compose -f deploy/compose.yaml up -d
+# Then open http://localhost:8080 and give devices --server ws://HOST:8080/v1/ws
+# (wss:// behind a TLS reverse proxy). See the self-hosting guide.
+services:
+  halyard-server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: halyard-server:local
+    restart: unless-stopped
+    ports:
+      - "8080:8080"      # HTTP: web app, API, rendezvous, relay
+      - "3478:3478/udp"  # STUN, for hole punching
+    volumes:
+      - halyard-data:/data
+      # A config file instead of variables: create it from halyard.example.toml,
+      # mount it, and set HALYARD_SERVER_CONFIG.
+      # - ./halyard.toml:/etc/halyard/halyard.toml:ro
+    environment:
+      HALYARD_SERVER_PROFILE: self-host
+      # HALYARD_SERVER_CONFIG: /etc/halyard/halyard.toml
+      # HALYARD_SERVER_TOKEN: change-me          # require an instance token
+      # HALYARD_SERVER_ADMIN_TOKEN: change-me    # enable the admin API
+      # HALYARD_SERVER_TRUST_FORWARDED_FOR: "true"  # behind a reverse proxy
+
+volumes:
+  halyard-data:

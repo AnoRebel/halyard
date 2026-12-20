@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/.nuxt
+**/.output
+**/.data
+bin
+halyard-data
+.claude
+.agents
+**/dist
