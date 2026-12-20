@@ -257,6 +257,56 @@ func TestDaemonPauseResume(t *testing.T) {
 	}
 }
 
+// TestSendGoesThroughDaemon: with a daemon (or the desktop app) running,
+// `halyard send` starts the session there, so both show it; a second engine
+// on the same state (`recv`) is refused.
+func TestSendGoesThroughDaemon(t *testing.T) {
+	a, b := t.TempDir(), t.TempDir()
+	pairCLI(t, a, b)
+	d := cmd(a, "daemon")
+	if err := d.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { d.Process.Signal(os.Interrupt); d.Wait() }()
+	var c *daemon.Client
+	for i := 0; i < 100 && c == nil; i++ {
+		c, _ = daemon.Connect(context.Background(), a)
+		time.Sleep(50 * time.Millisecond)
+	}
+	if c == nil {
+		t.Fatal("daemon did not start")
+	}
+
+	addr := freeAddr(t)
+	dest := t.TempDir()
+	recv := cmd(b, "recv", "--listen", addr, "--dest", dest, "--json")
+	recv.Start()
+	waitListening(addr)
+	out, errOut, code := runCLI(t, a, "send", "--peer", "b@"+addr, "--text", "through the daemon", "--json")
+	if code != 0 { // --json prints no progress; the daemon listing below is the check
+		recv.Process.Kill() // it would wait for a sender that never came
+		recv.Wait()
+		t.Fatalf("send: %d %s %s", code, out, errOut)
+	}
+	recv.Wait()
+	id, _ := jsonObj(t, out)["id"].(string)
+	list, err := c.Sessions(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, s := range list {
+		found = found || s.ID == id
+	}
+	if id == "" || !found {
+		t.Fatalf("session %q not in the daemon: %+v", id, list)
+	}
+
+	if _, errOut, code := runCLI(t, a, "recv", "--listen", freeAddr(t), "--dest", t.TempDir()); code == 0 || !strings.Contains(errOut, "is using") {
+		t.Fatalf("second engine on the daemon's state: %d %s", code, errOut)
+	}
+}
+
 // TestPeersAndSendBySource: with a (fake) Tailscale CLI listing the receiver,
 // `peers` shows it with the tailscale source and `send --source tailscale`
 // reaches it over that path.

@@ -104,6 +104,11 @@ Use "-" as the only path to send standard input as text.`,
 				name, addr, _ := strings.Cut(t, "@")
 				req.To = append(req.To, engine.Target{Peer: name, Addr: addr, Source: source})
 			}
+			if !code && len(join) == 0 {
+				if handled, err := sendViaDaemon(a, cmd, req); handled {
+					return err
+				}
+			}
 			e, err := a.engine()
 			if err != nil {
 				return err

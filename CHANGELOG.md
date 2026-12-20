@@ -75,11 +75,13 @@ go under "Action required", which comes first in a version.
 
 ### Changed
 
+- (cli) With `halyard daemon` (or the desktop app) running, `halyard send` starts its session there, so it shows in every client.
 - (server) The log names devices by their full ID, and the admin ban routes also accept the ID as `halyard pair` shows it (grouped with dashes, any case). Before, the log showed only 8 characters, too few to ban a device.
 - (web) The interface is built on the Crystal Neuo design system: its buttons, fields, menus, dialogs, and notices, in light or dark mode following the system setting. Its looks, modes, density, and platform styles become choices in Appearance.
 
 ### Fixed
 
+- (core) Two Halyard processes could use the same state directory at once and share session journals; the second now stops and names the process that holds it (`engine.StateInUseError` for programs embedding the engine).
 - (web) Installed-app icons: Android launchers no longer crop the sails, and the iPhone home-screen icon no longer has black corners. Browsers that ask for `favicon.ico` now get one.
 - (server) The documentation at `/docs/` now shows Halyard's icon in the browser tab.
 - (server) When a relay hit a limit, the sending device saw only the connection end, not why. Both devices now get the reason.

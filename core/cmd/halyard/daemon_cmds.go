@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"io"
+	"path/filepath"
 
 	"github.com/AnoRebel/halyard/core/pkg/daemon"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/units"
 	"github.com/spf13/cobra"
 )
 
@@ -26,8 +28,11 @@ func newDaemon(a *app) *cobra.Command {
 		Use:   "daemon",
 		Short: "Run the local API that the desktop app and other clients use",
 		Long: `Run Halyard in the background and serve a local HTTP/JSON API for starting,
-listing, pausing, and resuming sessions. While it runs, "halyard status",
-"halyard pause", and "halyard resume" go through it.
+listing, pausing, and resuming sessions. While it runs, "halyard send",
+"halyard status", "halyard pause", and "halyard resume" go through it, so
+their sessions show in every client (the desktop app serves the same API).
+Only one Halyard process uses a state directory at a time; others, such as
+"halyard recv" or "send --code", stop with a message saying which holds it.
 
 The API listens on an owner-only unix socket (Unix) or loopback TCP
 (Windows). Every request needs the token in <state>/daemon.token as an
@@ -106,6 +111,33 @@ func resumeViaDaemon(a *app, cmd *cobra.Command, id string) (handled bool, err e
 	a.progress("Resuming session %s in the daemon\n", id)
 	final, err := c.Wait(cmd.Context(), id)
 	if err != nil {
+		return true, err
+	}
+	a.emit(final, func(w io.Writer) { printSession(w, final) })
+	return true, sessionErr(final)
+}
+
+// sendViaDaemon starts the session in a running daemon or desktop app, so it
+// shows there too (one session store). One-shot codes (--code, --join) need
+// the engine here and are not routed.
+func sendViaDaemon(a *app, cmd *cobra.Command, req engine.SendRequest) (handled bool, err error) {
+	c, err := a.client(cmd.Context())
+	if err != nil || c == nil {
+		return err != nil, err
+	}
+	for i, p := range req.Paths { // the daemon has its own working directory
+		if req.Paths[i], err = filepath.Abs(p); err != nil {
+			return true, err
+		}
+	}
+	info, err := c.Send(cmd.Context(), req)
+	if err != nil {
+		return true, err
+	}
+	a.progress("Sending session %s (%s) to %d recipient(s), %s, in the daemon\n",
+		info.ID, info.Mode, len(info.Peers), units.Format(info.TotalBytes))
+	final, err := c.Wait(cmd.Context(), info.ID)
+	if err != nil { // interrupted: the daemon keeps the session
 		return true, err
 	}
 	a.emit(final, func(w io.Writer) { printSession(w, final) })

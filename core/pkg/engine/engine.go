@@ -49,21 +49,23 @@ type Config struct {
 
 // Engine is one running instance of the transfer engine.
 type Engine struct {
-	cfg      Config
-	id       identity.Identity
-	warning  string
-	peers    *peers.Store
-	codec    *chunkcodec.Codec
-	reg      *transport.Registry
-	overlays []OverlaySource
-	probes   probeCache
-	events   events.Bus
-	stopSub  func()
-	mu       sync.Mutex
-	sessions map[string]*session
-	closers  []func() error     // rendezvous connection, UDP socket
-	rdv      *rendezvous.Client // set by UseRendezvous
-	netAddrs func() []string    // the device's addresses; nil means localAddrs (tests replace it)
+	cfg       Config
+	id        identity.Identity
+	warning   string
+	peers     *peers.Store
+	codec     *chunkcodec.Codec
+	reg       *transport.Registry
+	overlays  []OverlaySource
+	probes    probeCache
+	events    events.Bus
+	stopSub   func()
+	mu        sync.Mutex
+	sessions  map[string]*session
+	closers   []func() error     // rendezvous connection, UDP socket
+	rdv       *rendezvous.Client // set by UseRendezvous
+	netAddrs  func() []string    // the device's addresses; nil means localAddrs (tests replace it)
+	lock      *os.File           // the state directory's lock (statelock.go)
+	closeOnce sync.Once          // Close may be called more than once
 }
 
 // New creates an Engine: it creates StateDir (0700) and loads or creates the
@@ -75,6 +77,16 @@ func New(cfg Config) (*Engine, error) {
 	if err := os.MkdirAll(cfg.StateDir, 0o700); err != nil {
 		return nil, err
 	}
+	lock, err := lockState(cfg.StateDir)
+	if err != nil {
+		return nil, err
+	}
+	ok := false
+	defer func() {
+		if !ok {
+			lock.Close()
+		}
+	}()
 	load := identity.LoadOrCreate
 	if cfg.FileKeyStore {
 		load = identity.LoadOrCreateFile
@@ -99,7 +111,8 @@ func New(cfg Config) (*Engine, error) {
 		overlays = []OverlaySource{discovery.Tailscale{Port: cfg.PeerPort}, discovery.NetBird{Port: cfg.PeerPort}}
 	}
 	e := &Engine{cfg: cfg, id: l.Identity, warning: l.Warning, peers: peers.Open(cfg.StateDir),
-		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}}
+		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}, lock: lock}
+	ok = true
 	ch, stop := e.events.Subscribe(4096)
 	e.stopSub = stop
 	go e.track(ch)
@@ -120,6 +133,7 @@ func (e *Engine) Close() error {
 	for _, c := range e.closers {
 		c()
 	}
+	e.closeOnce.Do(func() { e.lock.Close() })
 	return nil
 }
 
