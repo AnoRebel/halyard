@@ -1,0 +1,41 @@
+# halyard-server configuration. Every setting is optional; each one can also
+# be set with an environment variable (HALYARD_SERVER_ + the key in upper case,
+# "." as "_", e.g. HALYARD_SERVER_QUOTA_DAY_BYTES) or a flag (--quota.day_bytes).
+# Check a file with: halyard-server --config halyard.toml --check-config
+
+# self-host: no limits by default. demo: the public-demo limits below.
+profile = "self-host"
+
+listen = ":8080"          # HTTP: web app, API, rendezvous, relay
+stun_listen = ":3478"     # UDP for STUN (hole punching); "" turns it off
+data_dir = "halyard-data" # SQLite database
+
+# Devices must present this token to use the server; "" lets anyone in.
+token = ""
+# Bearer token for /v1/admin/* (bans, limits); "" turns the admin API off.
+admin_token = ""
+
+# Serve the web app from this directory instead of the one built in.
+web_dir = ""
+# Serve the documentation at /docs/ from this directory instead of the one
+# built in.
+docs_dir = ""
+
+# Behind a reverse proxy that sets X-Forwarded-For, take the client address
+# from it (limits are per client address). Leave false otherwise: clients
+# could forge it.
+trust_forwarded_for = false
+
+# Days of per-day usage counters kept; 0 keeps them all.
+usage_retention_days = 30
+
+# Limits; 0 or "" means none. The demo profile's values are shown.
+[quota]
+# session_bytes = "500MB"     # per relay
+# day_bytes = "2GB"           # per device and per client address, per UTC day
+# bandwidth = "5MB"           # bytes per second, per relay side
+# concurrent_relays = 4       # relays open at once, per device
+# relay_ttl = "1h"            # longest a relay lives
+# requests_per_minute = 120   # per device and per client address
+# drop_ttl = "24h"            # longest a store-and-forward drop is kept (session_bytes caps its size)
+# drop_storage = "5GB"        # space all drops may take on disk

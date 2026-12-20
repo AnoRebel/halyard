@@ -16,6 +16,11 @@
         {
           "type": "added",
           "component": "server",
+          "text": "Deployment files in `deploy/`: a Docker image (distroless, non-root, web app and docs built in), `compose.yaml`, a systemd unit, and an example configuration."
+        },
+        {
+          "type": "added",
+          "component": "server",
           "text": "Self-hosting guide (Docker, Compose, systemd, configuration, limits, reverse proxy, administration) and an OpenAPI description of the server's HTTP API, checked against its routes and types."
         },
         {

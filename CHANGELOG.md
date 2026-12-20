@@ -12,6 +12,7 @@ go under "Action required", which comes first in a version.
 
 - (desktop) The desktop app's first build: Halyard in its own window, with a tray icon, one running copy at a time, and the Appearance area.
 - (desktop) The desktop app runs transfers itself, or uses `halyard daemon` when one is running; sessions started with the CLI show in it and can be paused and resumed there.
+- (server) Deployment files in `deploy/`: a Docker image (distroless, non-root, web app and docs built in), `compose.yaml`, a systemd unit, and an example configuration.
 - (server) Self-hosting guide (Docker, Compose, systemd, configuration, limits, reverse proxy, administration) and an OpenAPI description of the server's HTTP API, checked against its routes and types.
 - (web) Appearance (Menu → Appearance): looks (Halyard's Harbor, Kelp, Ember, Dimmed, and High contrast light, and Crystal Neuo's six materials), mode (System, Light, Dark, High contrast), density, platform style, and text size, applied before the first paint.
 - (web) Your own looks: duplicate any look or start on a material, change its colours for light and dark, corners, and type face, with a live preview and contrast checks (below WCAG AA can't be saved); export and import them as files.

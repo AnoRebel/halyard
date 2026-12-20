@@ -1,0 +1,14 @@
+.git
+**/node_modules
+**/.nuxt
+**/.output
+**/.data
+bin
+halyard-data
+.claude
+.agents
+# The desktop app isn't part of the server image; Bun's frozen lockfile still
+# needs every workspace's package.json.
+apps/desktop
+!apps/desktop/frontend/package.json
+**/dist

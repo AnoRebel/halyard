@@ -91,3 +91,10 @@ func TestInvalidConfig(t *testing.T) {
 		}
 	}
 }
+
+// The example file in deploy/ stays valid.
+func TestExampleConfig(t *testing.T) {
+	if _, err := Load("../../../deploy/halyard.example.toml", func(string) string { return "" }, nil); err != nil {
+		t.Fatal(err)
+	}
+}
