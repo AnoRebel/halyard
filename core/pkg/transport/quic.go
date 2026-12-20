@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"crypto/tls"
 	"crypto/x509"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -39,6 +40,24 @@ const closeGrace = 3 * time.Second
 // overlay transports reuse it with their own name).
 type QUIC struct {
 	name string
+	// ListenPacket opens the UDP socket for a dial or a migration; nil
+	// means a fresh socket on all interfaces, any port. (Tests use it to
+	// simulate a network change.)
+	ListenPacket func() (net.PacketConn, error)
+}
+
+// migrateTimeout bounds probing a new path before Migrate gives up.
+const migrateTimeout = 3 * time.Second
+
+// ErrNoMigration is returned by Migrate on a Conn that cannot move: the
+// listener's side (QUIC migration is started by the dialer) or a socket
+// shared with other connections (hole punching).
+var ErrNoMigration = errors.New("connection cannot migrate")
+
+// Migrator is a Conn that can move to a new network path without
+// interrupting its stream.
+type Migrator interface {
+	Migrate(ctx context.Context) error
 }
 
 // NewQUIC returns a QUIC transport named name.
@@ -124,11 +143,63 @@ func (q *QUIC) DialProbe(ctx context.Context, addr string) (net.Conn, error) {
 }
 
 func (q *QUIC) dial(ctx context.Context, addr string, header byte) (net.Conn, error) {
-	conn, err := quic.DialAddr(ctx, addr, clientTLS(), quicConfig())
+	ua, err := net.ResolveUDPAddr("udp", addr)
 	if err != nil {
 		return nil, err
 	}
-	return openStream(ctx, conn, header)
+	s := &sockets{listen: q.ListenPacket}
+	tr, err := s.add()
+	if err != nil {
+		return nil, err
+	}
+	conn, err := tr.Dial(ctx, ua, clientTLS(), quicConfig())
+	if err != nil {
+		s.close()
+		return nil, err
+	}
+	c, err := openStream(ctx, conn, header)
+	if err != nil {
+		s.close()
+		return nil, err
+	}
+	sc := c.(*streamConn)
+	sc.socks = s
+	return sc, nil
+}
+
+// sockets are the UDP sockets a dialed connection has used: the first, and
+// one per migration. All stay open until the connection closes (closing a
+// quic.Transport ends every connection that was registered on it).
+type sockets struct {
+	listen func() (net.PacketConn, error)
+	mu     sync.Mutex
+	trs    []*quic.Transport
+}
+
+func (s *sockets) add() (*quic.Transport, error) {
+	listen := s.listen
+	if listen == nil {
+		listen = func() (net.PacketConn, error) { return net.ListenUDP("udp", nil) }
+	}
+	pc, err := listen()
+	if err != nil {
+		return nil, err
+	}
+	tr := &quic.Transport{Conn: pc}
+	s.mu.Lock()
+	s.trs = append(s.trs, tr)
+	s.mu.Unlock()
+	return tr, nil
+}
+
+func (s *sockets) close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, tr := range s.trs {
+		tr.Close()
+		tr.Conn.Close() // quic-go leaves sockets it did not open
+	}
+	s.trs = nil
 }
 
 // IsProbe reports whether c was accepted for an identity probe rather than
@@ -193,9 +264,38 @@ func (l *quicListener) Addr() net.Addr { return l.ln.Addr() }
 
 type streamConn struct {
 	*quic.Stream
-	conn  *quic.Conn
-	probe bool
-	once  sync.Once // Close; sync.Once makes concurrent callers wait
+	conn    *quic.Conn
+	probe   bool
+	socks   *sockets   // the dialer's own sockets; nil on the listener's side
+	migrate sync.Mutex // one Migrate at a time
+	once    sync.Once  // Close; sync.Once makes concurrent callers wait
+}
+
+// Migrate moves the connection to a fresh UDP socket (a new local address
+// and port, e.g. after the device changed networks): it probes the new path
+// and switches to it, and the stream continues without a gap. On error the
+// connection stays on its old path.
+func (c *streamConn) Migrate(ctx context.Context) error {
+	if c.socks == nil {
+		return ErrNoMigration
+	}
+	c.migrate.Lock()
+	defer c.migrate.Unlock()
+	tr, err := c.socks.add()
+	if err != nil {
+		return err
+	}
+	p, err := c.conn.AddPath(tr)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, migrateTimeout)
+	defer cancel()
+	if err := p.Probe(ctx); err != nil {
+		p.Close()
+		return fmt.Errorf("probing the new path: %w", err)
+	}
+	return p.Switch()
 }
 
 func newStreamConn(c *quic.Conn, s *quic.Stream, probe bool) *streamConn {
@@ -224,6 +324,9 @@ func (c *streamConn) Close() error {
 		c.Stream.SetReadDeadline(time.Now().Add(closeGrace))
 		io.Copy(io.Discard, c.Stream) // until the peer's FIN, an error, or the grace
 		c.conn.CloseWithError(0, "")
+		if c.socks != nil {
+			c.socks.close()
+		}
 	})
 	return nil
 }

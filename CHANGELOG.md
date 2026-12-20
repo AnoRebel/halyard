@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (core) Connection migration: a sending device that changes networks moves its direct QUIC connection to the new addresses without restarting the transfer.
 - (core) Device identity stored in the OS keychain, with an owner-only key file fallback; each state directory keeps its own key.
 - (core) Pairing with a one-time 8-digit code (SPAKE2) or a ticket.
 - (core) End-to-end encryption by default (AES-256-GCM, forward-secret pairwise keys, one content key per session); `transport` and `none` modes on request.

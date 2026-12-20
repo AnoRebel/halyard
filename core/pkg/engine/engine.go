@@ -56,7 +56,8 @@ type Engine struct {
 	stopSub  func()
 	mu       sync.Mutex
 	sessions map[string]*session
-	closers  []func() error // rendezvous connection, UDP socket
+	closers  []func() error  // rendezvous connection, UDP socket
+	netAddrs func() []string // the device's addresses; nil means localAddrs (tests replace it)
 }
 
 // New creates an Engine: it creates StateDir (0700) and loads or creates the

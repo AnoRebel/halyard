@@ -291,6 +291,7 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 			}
 			// Pausing (cancel) must unblock reads and writes on the connection.
 			defer context.AfterFunc(rctx, func() { conn.Close() })()
+			e.followNetwork(rctx, conn)
 			conn.SetDeadline(time.Now().Add(handshakeTimeout))
 			peer, err := secure.Initiate(conn, e.id, []byte(m.SessionID), r.Key)
 			conn.SetDeadline(time.Time{})
