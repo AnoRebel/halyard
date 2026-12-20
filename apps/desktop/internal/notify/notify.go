@@ -1,0 +1,179 @@
+// Package notify turns session events into desktop notifications: received,
+// sent (every recipient done), and failed or needs attention, each once per
+// session, all silenced while Do not disturb is on.
+//
+// ponytail: English-only native strings; have the window pass translated
+// strings in when a second locale ships.
+package notify
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/events"
+	"github.com/AnoRebel/halyard/core/pkg/units"
+)
+
+// Notice is one notification; Session lets its action open that transfer.
+type Notice struct {
+	Title   string
+	Body    string
+	Session string
+}
+
+// Decide says whether the session, as it stands after ev, deserves a
+// notification. Only a finished session does: per-recipient events of a
+// session still running wait for the last one.
+func Decide(ev events.Event, s engine.SessionInfo) (Notice, bool) {
+	switch ev.Kind {
+	case events.Completed, events.Failed, events.Declined:
+	default:
+		return Notice{}, false // started, progress, paused (the user paused it)
+	}
+	if s.State == engine.StateRunning || s.State == "" {
+		return Notice{}, false
+	}
+	n := Notice{Session: s.ID}
+	who := names(s.Peers)
+	switch {
+	case s.Direction == "receive" && s.State == engine.StateCompleted:
+		n.Title = "Received from " + who
+		n.Body = what(s)
+	case s.Direction == "receive":
+		n.Title = "Receiving from " + who + " stopped"
+		n.Body = firstLine(s.Error, "It can be resumed.")
+	case s.State == engine.StateCompleted:
+		n.Title = "Sent to " + who
+		n.Body = units.Format(s.TotalBytes)
+	case s.State == engine.StateDeclined:
+		n.Title = who + " declined the transfer"
+	default: // failed, or some recipients didn't finish
+		n.Title = "Not delivered to " + failed(s.Peers)
+		n.Body = "It can be resumed." // the session's error is worded for the CLI
+	}
+	return n, true
+}
+
+func names(ps []engine.PeerState) string {
+	var out []string
+	for _, p := range ps {
+		out = append(out, label(p))
+	}
+	return join(out)
+}
+
+func failed(ps []engine.PeerState) string {
+	var out []string
+	for _, p := range ps {
+		if p.State != engine.StateCompleted {
+			out = append(out, label(p))
+		}
+	}
+	return join(out)
+}
+
+func label(p engine.PeerState) string {
+	if p.Name != "" {
+		return p.Name
+	}
+	if len(p.ID) > 8 {
+		return p.ID[:8]
+	}
+	return p.ID
+}
+
+func join(s []string) string {
+	switch len(s) {
+	case 0:
+		return "a device"
+	case 1, 2:
+		return strings.Join(s, " and ")
+	}
+	return fmt.Sprintf("%s and %d others", s[0], len(s)-1)
+}
+
+func what(s engine.SessionInfo) string {
+	if s.Text != nil {
+		return firstLine(s.Text.Data, "Text")
+	}
+	if len(s.Paths) == 1 {
+		return fmt.Sprintf("%s (%s)", base(s.Paths[0]), units.Format(s.TotalBytes))
+	}
+	return fmt.Sprintf("%d files (%s)", len(s.Paths), units.Format(s.TotalBytes))
+}
+
+func base(p string) string {
+	if i := strings.LastIndexAny(p, `/\`); i >= 0 {
+		return p[i+1:]
+	}
+	return p
+}
+
+func firstLine(s, fallback string) string {
+	s, _, _ = strings.Cut(strings.TrimSpace(s), "\n")
+	if s == "" {
+		return fallback
+	}
+	if len(s) > 120 {
+		s = s[:117] + "…"
+	}
+	return s
+}
+
+// Quiet is Do not disturb: notifications are dropped until a time.
+type Quiet struct {
+	mu    sync.Mutex
+	until time.Time
+}
+
+// Until silences notifications until t (the zero time turns them back on).
+func (q *Quiet) Until(t time.Time) { q.mu.Lock(); q.until = t; q.mu.Unlock() }
+
+// Silenced reports whether notifications are off at now, and until when.
+func (q *Quiet) Silenced(now time.Time) (bool, time.Time) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return now.Before(q.until), q.until
+}
+
+// Source is what the notifier reads: the daemon client in both modes.
+type Source interface {
+	Events(ctx context.Context) (<-chan events.Event, error)
+	Session(ctx context.Context, id string) (engine.SessionInfo, error)
+}
+
+// Run follows src until ctx is done, reconnecting if the stream ends, and
+// calls show for each notice that Quiet lets through.
+func Run(ctx context.Context, src Source, q *Quiet, show func(Notice)) {
+	// One notification per session outcome: a session that failed and is
+	// later resumed to the end notifies again, a second recipient's event
+	// for the same finished session doesn't.
+	seen := map[string]bool{}
+	for ctx.Err() == nil {
+		evs, err := src.Events(ctx)
+		if err == nil {
+			for ev := range evs {
+				s, err := src.Session(ctx, ev.Session)
+				if err != nil {
+					continue
+				}
+				n, ok := Decide(ev, s)
+				if !ok || seen[s.ID+"/"+s.State] {
+					continue
+				}
+				seen[s.ID+"/"+s.State] = true
+				if off, _ := q.Silenced(time.Now()); !off {
+					show(n)
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(2 * time.Second):
+		}
+	}
+}

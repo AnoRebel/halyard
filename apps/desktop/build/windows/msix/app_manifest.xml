@@ -42,8 +42,11 @@
       
       <Extensions>
         <desktop:Extension Category="windows.fullTrustProcess" Executable="halyard-desktop" />
-        
-        
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="halyard">
+            <uap:DisplayName>Halyard link</uap:DisplayName>
+          </uap:Protocol>
+        </uap:Extension>
       </Extensions>
     </Application>
   </Applications>

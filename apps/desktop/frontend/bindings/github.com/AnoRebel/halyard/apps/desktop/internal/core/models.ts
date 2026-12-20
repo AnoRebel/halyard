@@ -6,6 +6,35 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * Core is the desktop app's handle on sessions. The window reaches it
+ * through Service; every call goes through the daemon API in both modes.
+ */
+export class Core {
+    "Mode": string;
+    "StateDir": string;
+
+    /** Creates a new Core instance. */
+    constructor($$source: Partial<Core> = {}) {
+        if (!("Mode" in $$source)) {
+            this["Mode"] = "";
+        }
+        if (!("StateDir" in $$source)) {
+            this["StateDir"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Core instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Core {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Core($$parsedSource as Partial<Core>);
+    }
+}
+
+/**
  * Status says how the app reaches its engine.
  */
 export class Status {

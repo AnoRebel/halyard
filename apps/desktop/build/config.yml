@@ -52,3 +52,8 @@ dev_mode:
 
 # File Associations
 # No file associations or other data: Halyard registers only the halyard:// scheme.
+# The generated files carry it too (darwin Info*.plist, windows/nsis/wails_tools.nsh,
+# windows/msix/app_manifest.xml, linux .desktop MimeType); keep them in step.
+protocols:
+  - scheme: halyard
+    description: Halyard link

@@ -28,5 +28,16 @@
             <key>NSAllowsLocalNetworking</key>
             <true/>
         </dict>
+        <key>CFBundleURLTypes</key>
+        <array>
+            <dict>
+                <key>CFBundleURLName</key>
+                <string>net.anorebel.halyard</string>
+                <key>CFBundleURLSchemes</key>
+                <array>
+                    <string>halyard</string>
+                </array>
+            </dict>
+        </array>
     </dict>
 </plist>

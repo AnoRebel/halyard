@@ -28,11 +28,20 @@ export function Close(): $CancellablePromise<void> {
 }
 
 /**
+ * Core is the running core, or nil if it didn't start.
+ */
+export function Core(): $CancellablePromise<$models.Core | null> {
+    return $Call.ByID(2889804954).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * Pause pauses a session.
  */
 export function Pause(id: string): $CancellablePromise<engine$0.SessionInfo> {
     return $Call.ByID(4187695089, id).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType2($result);
     });
 }
 
@@ -41,7 +50,7 @@ export function Pause(id: string): $CancellablePromise<engine$0.SessionInfo> {
  */
 export function Resume(id: string): $CancellablePromise<engine$0.SessionInfo> {
     return $Call.ByID(865072182, id).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType2($result);
     });
 }
 
@@ -50,7 +59,7 @@ export function Resume(id: string): $CancellablePromise<engine$0.SessionInfo> {
  */
 export function Sessions(): $CancellablePromise<engine$0.SessionInfo[]> {
     return $Call.ByID(1440899248).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType3($result);
     });
 }
 
@@ -59,11 +68,13 @@ export function Sessions(): $CancellablePromise<engine$0.SessionInfo[]> {
  */
 export function Status(): $CancellablePromise<$models.Status> {
     return $Call.ByID(455124771).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType4($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = engine$0.SessionInfo.createFrom;
-const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = $models.Status.createFrom;
+const $$createType0 = $models.Core.createFrom;
+const $$createType1 = $Create.Nullable($$createType0);
+const $$createType2 = engine$0.SessionInfo.createFrom;
+const $$createType3 = $Create.Array($$createType2);
+const $$createType4 = $models.Status.createFrom;

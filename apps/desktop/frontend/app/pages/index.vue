@@ -23,6 +23,7 @@ onMounted(async () => {
     <p class="text-muted">{{ $t("desktop.tagline") }}</p>
     <p v-if="version" class="text-sm text-muted" data-testid="version">{{ $t("desktop.version", { version }) }}</p>
     <p v-if="engine" class="text-sm text-muted" data-testid="engine">{{ engine }}</p>
+    <LinkPanel />
     <section class="flex flex-col gap-4">
       <h2 class="text-xl font-semibold">{{ $t("desktop.appearance") }}</h2>
       <AppearanceSettings />

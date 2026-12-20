@@ -16,6 +16,11 @@
         {
           "type": "added",
           "component": "desktop",
+          "text": "Desktop notifications when a transfer is received, delivered, or fails, and `halyard://` links (pairing tickets, one-shot codes, drops) that open the app at that flow."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
           "text": "The desktop app runs transfers itself, or uses `halyard daemon` when one is running; sessions started with the CLI show in it and can be paused and resumed there."
         },
         {

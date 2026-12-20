@@ -72,6 +72,9 @@ func (s *Service) Resume(ctx context.Context, id string) (engine.SessionInfo, er
 	return s.core.Resume(ctx, id)
 }
 
+// Core is the running core, or nil if it didn't start.
+func (s *Service) Core() *Core { return s.core }
+
 // Close stops an in-process engine; called when the app quits.
 func (s *Service) Close() {
 	if s.core != nil {
