@@ -141,6 +141,36 @@ await check("Help works offline, and saved documentation opens offline", async (
   await page.goto(origin + "/");
 });
 
+await check("a chosen look, mode, and text size apply from the first paint after a reload", async () => {
+  const p = await ctx.newPage();
+  await p.goto(origin + "/");
+  await p.evaluate(() => {
+    localStorage.setItem("crystal-neuo:material", "kelp");
+    localStorage.setItem("crystal-neuo:theme", "dark");
+    localStorage.setItem("halyard.text-size", "125");
+  });
+  // Record every change to the look and mode from the first byte of the page.
+  await p.addInitScript(() => {
+    const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+    new MutationObserver((ms) =>
+      ms.forEach((m) => m.target === document.documentElement && seen.push(`${m.attributeName}=${(m.target as HTMLElement).getAttribute(m.attributeName!)}`)),
+    ).observe(document, { attributes: true, subtree: true, attributeFilter: ["data-material", "data-theme"] }); // <html> doesn't exist yet
+  });
+  await p.reload();
+  await menuButton(p).waitFor();
+  const r = await p.evaluate(() => ({
+    seen: (window as unknown as { seen: string[] }).seen,
+    font: getComputedStyle(document.documentElement).fontSize,
+    bg: getComputedStyle(document.body).backgroundColor,
+  }));
+  if (r.seen.join() !== "data-theme=dark,data-material=kelp") throw new Error("changes seen: " + r.seen.join());
+  if (r.font !== "20px") throw new Error("text size " + r.font);
+  if (r.bg === "rgb(255, 255, 255)") throw new Error("not dark: " + r.bg);
+  const html = readFileSync(join(site, "index.html"), "utf8");
+  if (html.indexOf("crystal-neuo:material") > html.indexOf('rel="stylesheet"')) throw new Error("pre-paint script after the stylesheet");
+  await p.close();
+});
+
 await check("a new build is shown with its changes and applied after acknowledgement", async () => {
   deploy("1.1.0", {
     versions: [

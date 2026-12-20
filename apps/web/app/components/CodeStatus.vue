@@ -20,7 +20,7 @@ async function copy() {
       <p class="font-mono text-3xl tracking-wider" data-testid="code">{{ code }}</p>
       <p class="mt-2 text-sm">{{ $t("code.hint", { cmd: other.replace("CODE", code) }) }}</p>
       <p class="mt-1 break-all text-sm"><a :href="link" class="underline">{{ link }}</a></p>
-      <Button size="sm" class="mt-2" @click="copy">{{ copied ? $t("code.copied") : $t("code.copy") }}</Button>
+      <Button variant="secondary" size="sm" class="mt-2" @click="copy">{{ copied ? $t("code.copied") : $t("code.copy") }}</Button>
       <p class="mt-2 text-sm text-muted">{{ $t("code.waiting") }}</p>
     </Card>
     <p v-if="stage !== 'idle' && stage !== 'error' && stage !== 'waiting'" data-testid="status">{{ $t(`stage.${stage}`) }}</p>

@@ -38,7 +38,7 @@ async function save() {
         <li><a href="/docs/" class="underline" data-testid="docs-link">{{ $t("help.all") }}</a></li>
       </ul>
       <p class="text-sm text-muted">{{ $t("help.offline") }}</p>
-      <Button class="self-start" :loading="!!saving" data-testid="save-docs" @click="save">
+      <Button variant="secondary" class="self-start" :loading="!!saving" data-testid="save-docs" @click="save">
         {{ saved ? $t("help.saveAgain") : $t("help.save") }}
       </Button>
       <p aria-live="polite" class="text-sm" data-testid="save-docs-status">

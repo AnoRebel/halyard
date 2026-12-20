@@ -76,11 +76,11 @@ onMounted(() => useTour()("send"));
       <div class="flex flex-wrap items-center gap-2">
         <span>{{ $t("drop.pending") }}</span>
         <Button size="sm" variant="primary" data-testid="resume-upload" @click="drop(true)">{{ $t("drop.resume") }}</Button>
-        <Button size="sm" @click="discard">{{ $t("drop.discard") }}</Button>
+        <Button variant="secondary" size="sm" @click="discard">{{ $t("drop.discard") }}</Button>
       </div>
     </Card>
     <div class="flex flex-col gap-1">
-      <Button class="self-start" :disabled="busy || !ready" data-testid="create-link" @click="drop()">{{ $t("drop.create") }}</Button>
+      <Button variant="secondary" class="self-start" :disabled="busy || !ready" data-testid="create-link" @click="drop()">{{ $t("drop.create") }}</Button>
       <p class="text-sm text-muted">{{ $t("drop.createHint") }}</p>
     </div>
     <Card v-if="dropLink" size="sm" variant="raised">

@@ -13,7 +13,7 @@ watch(() => props.initial, (v) => v && (joinCode.value = v));
     <Button variant="primary" :disabled="disabled" data-testid="show-code" @click="emit('show')">{{ $t("code.show") }}</Button>
     <form class="flex items-end gap-2" @submit.prevent="emit('join', joinCode)">
       <Input id="join-code" v-model="joinCode" class="flex-1 font-mono" :label="String($t('code.input'))" inputmode="numeric" autocomplete="off" :placeholder="String($t('code.placeholder'))" data-testid="code-input" />
-      <Button type="submit" :disabled="disabled || !joinCode" data-testid="join">{{ $t("code.join") }}</Button>
+      <Button variant="secondary" type="submit" :disabled="disabled || !joinCode" data-testid="join">{{ $t("code.join") }}</Button>
     </form>
   </div>
 </template>

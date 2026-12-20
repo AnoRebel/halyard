@@ -113,7 +113,7 @@ function apply() {
 
       <div class="flex flex-wrap items-center justify-end gap-3">
         <Checkbox v-if="mode === 'update' && update.actions.length" v-model:checked="acknowledged" class="mr-auto" :label="String($t('changelog.acknowledge'))" data-testid="changelog-ack" />
-        <Button @click="open = false">{{ mode === "update" ? $t("changelog.later") : $t("changelog.close") }}</Button>
+        <Button variant="secondary" @click="open = false">{{ mode === "update" ? $t("changelog.later") : $t("changelog.close") }}</Button>
         <Button v-if="mode === 'update'" variant="primary" :disabled="!canApply" data-testid="changelog-apply" @click="apply">{{ $t("changelog.apply") }}</Button>
       </div>
     </div>

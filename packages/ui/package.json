@@ -24,6 +24,7 @@
     "happy-dom": "catalog:testing"
   },
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run",
+    "gen:looks": "bun scripts/looks.ts"
   }
 }

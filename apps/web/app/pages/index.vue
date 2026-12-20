@@ -18,7 +18,7 @@ onMounted(() => tour("welcome", { replay: route.query.tour === "1" }));
     <p>{{ $t("app.tagline") }}</p>
     <div class="flex gap-3">
       <Button href="/send" :link-as="NuxtLink" variant="primary" data-tour="send"><Send :size="18" aria-hidden="true" />{{ $t("home.send") }}</Button>
-      <Button href="/receive" :link-as="NuxtLink" data-tour="receive"><Download :size="18" aria-hidden="true" />{{ $t("home.receive") }}</Button>
+      <Button href="/receive" :link-as="NuxtLink" variant="secondary" data-tour="receive"><Download :size="18" aria-hidden="true" />{{ $t("home.receive") }}</Button>
     </div>
     <ServerNotice />
   </main>

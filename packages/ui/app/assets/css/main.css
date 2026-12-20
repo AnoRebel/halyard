@@ -4,6 +4,8 @@
    Tailwind's preflight; Halyard uses utilities for layout, not to restyle
    Crystal Neuo components. */
 @import "@crystal-neuo/css";
+/* Halyard's built-in brand looks (generated: scripts/looks.ts). */
+@import "./looks.css";
 /* Apps build from their own folder; Tailwind scans that, so also scan this layer's components. */
 @source "../..";
 
