@@ -52,6 +52,9 @@ func Open(dir string) (*Store, error) {
 
 func (s *Store) Close() error { return s.db.Close() }
 
+// DB is the database handle (tests and admin tools).
+func (s *Store) DB() *sql.DB { return s.db }
+
 func (s *Store) migrate() error {
 	tx, err := s.db.Begin()
 	if err != nil {

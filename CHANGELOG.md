@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (server) Ciphertext relay: refuses sessions not declared `e2e`, forwards frames one at a time (no queues), drops relays not joined within 30 s, never logs or stores relayed bytes.
 - (server) Rendezvous and signaling (protocol v1): device authentication with optional instance token and bans, registration, lookup, tickets (1 min–1 h, expired ones removed), signal forwarding that never logs signal data, and STUN on `stun_listen`.
 - (server) `GET /healthz`, `GET /version`, and `GET /v1/config` (profile, whether a token is required, and the quota limits clients should show).
 - (server) `halyard-server` with `self-host` (no limits) and `demo` (quotas) profiles, configured by a TOML file, `HALYARD_SERVER_*` environment variables, and flags; `--check-config` validates and prints the effective configuration.

@@ -34,11 +34,13 @@ type env struct {
 	st   *store.Store
 	url  string
 	logs *syncBuf
+	dir  string // the store's directory
 }
 
 func start(t *testing.T, cfg config.Config) *env {
 	t.Helper()
-	st, err := store.Open(t.TempDir())
+	dir := t.TempDir()
+	st, err := store.Open(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +50,7 @@ func start(t *testing.T, cfg config.Config) *env {
 	h.Register(mux)
 	srv := httptest.NewServer(mux)
 	t.Cleanup(func() { h.Close(); srv.Close(); st.Close() })
-	return &env{hub: h, st: st, url: "ws" + strings.TrimPrefix(srv.URL, "http") + "/v1/ws", logs: logs}
+	return &env{hub: h, st: st, url: "ws" + strings.TrimPrefix(srv.URL, "http") + "/v1/ws", logs: logs, dir: dir}
 }
 
 func newID() identity.Identity {
