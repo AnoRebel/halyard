@@ -5,6 +5,7 @@ go 1.27.5
 require (
 	charm.land/fang/v2 v2.1.0
 	filippo.io/edwards25519 v1.2.0
+	github.com/coder/websocket v1.8.17
 	github.com/enbility/zeroconf/v3 v3.0.0
 	github.com/klauspost/compress v1.21.0
 	github.com/muesli/mango-cobra v1.3.0
