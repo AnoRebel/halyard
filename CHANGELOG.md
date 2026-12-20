@@ -10,6 +10,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (core) A link that breaks mid-transfer is re-dialed over any path for up to a minute; the recipient asks only for missing chunks.
+- (cli) `--auto-resume` / `HALYARD_AUTO_RESUME=1`: keep retrying unreachable recipients (peer state `waiting`) until a path returns. Daemon API: peer state `waiting`.
 - (core) Connection migration: a sending device that changes networks moves its direct QUIC connection to the new addresses without restarting the transfer.
 - (core) Device identity stored in the OS keychain, with an owner-only key file fallback; each state directory keeps its own key.
 - (core) Pairing with a one-time 8-digit code (SPAKE2) or a ticket.

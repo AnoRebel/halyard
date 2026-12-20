@@ -40,6 +40,9 @@ type Config struct {
 	// PeerPort is where Halyard listens on overlay peers (default
 	// discovery.DefaultPort).
 	PeerPort int
+	// AutoResume keeps retrying a recipient with no path until one returns
+	// (or the session is paused), instead of failing the session.
+	AutoResume bool
 }
 
 // Engine is one running instance of the transfer engine.

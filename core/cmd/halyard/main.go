@@ -33,14 +33,15 @@ func usagef(format string, a ...any) error { return usageError{fmt.Errorf(format
 
 // app holds global flags and lazily opens the engine.
 type app struct {
-	stateDir  string
-	jsonOut   bool
-	fileStore bool
-	server    string // rendezvous URL; "" = none
-	token     string // its instance token
-	stdout    io.Writer
-	stderr    io.Writer
-	stdin     *os.File
+	stateDir   string
+	jsonOut    bool
+	fileStore  bool
+	autoResume bool
+	server     string // rendezvous URL; "" = none
+	token      string // its instance token
+	stdout     io.Writer
+	stderr     io.Writer
+	stdin      *os.File
 }
 
 // state returns the state directory: --state, else HALYARD_STATE, else
@@ -60,7 +61,8 @@ func (a *app) state() string {
 }
 
 func (a *app) engine() (*engine.Engine, error) {
-	cfg := engine.Config{StateDir: a.state(), FileKeyStore: a.fileStore}
+	cfg := engine.Config{StateDir: a.state(), FileKeyStore: a.fileStore,
+		AutoResume: a.autoResume || os.Getenv("HALYARD_AUTO_RESUME") == "1"}
 	if p := os.Getenv("HALYARD_PEER_PORT"); p != "" {
 		n, err := strconv.Atoi(p)
 		if err != nil || n < 1 || n > 65535 {
@@ -132,6 +134,7 @@ and verify every byte before files appear at the destination.`,
 	pf.BoolVar(&a.jsonOut, "json", false, "print one JSON object with the result or error")
 	pf.StringVar(&a.server, "server", "", "rendezvous server for internet transfers (hole punching, relay), e.g. wss://halyard.example.com/v1/ws; env HALYARD_SERVER")
 	pf.StringVar(&a.token, "server-token", "", "instance token, if the server requires one; env HALYARD_SERVER_TOKEN")
+	pf.BoolVar(&a.autoResume, "auto-resume", false, "keep retrying an unreachable recipient until a path returns, instead of failing; env HALYARD_AUTO_RESUME=1")
 	pf.BoolVar(&a.fileStore, "file-key-store", os.Getenv("HALYARD_FILE_KEY_STORE") == "1", "keep the device key in a 0600 file instead of the OS keychain; env HALYARD_FILE_KEY_STORE=1")
 	root.AddCommand(newSend(a), newRecv(a), newResume(a), newStatus(a), newPause(a), newPair(a), newDaemon(a), newPeers(a), newVersion(a))
 	root.AddCommand(helpTopics()...)

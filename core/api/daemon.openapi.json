@@ -173,7 +173,7 @@
         "type": "object", "required": ["content_type", "data"],
         "properties": { "content_type": { "type": "string" }, "data": { "type": "string" } }
       },
-      "State": { "type": "string", "enum": ["running", "paused", "completed", "failed", "declined"] },
+      "State": { "type": "string", "enum": ["running", "waiting", "paused", "completed", "failed", "declined"] },
       "SessionInfo": {
         "type": "object", "required": ["id", "direction", "state", "total_bytes", "peers"],
         "properties": {

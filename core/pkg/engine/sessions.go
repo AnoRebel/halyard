@@ -37,6 +37,15 @@ const (
 	StateCompleted = "completed"
 	StateFailed    = "failed" // resumable unless declined
 	StateDeclined  = "declined"
+	StateWaiting   = "waiting" // a recipient with no path right now; retried
+)
+
+// Re-dialing a recipient: backoff between attempts, and how long a link
+// that broke is retried without AutoResume.
+const (
+	retryMin        = 500 * time.Millisecond
+	retryMax        = 30 * time.Second
+	reconnectWindow = time.Minute
 )
 
 // PeerState is one recipient's (or the sender's) progress in a session.
@@ -71,6 +80,83 @@ func (e *Engine) setPath(s *session, peer string, tr transport.Transport, attemp
 			s.info.Peers[i].Path = tr.Name()
 		}
 	}
+	var names []string
+	for _, p := range s.info.Peers {
+		if p.Path != "" && !slices.Contains(names, p.Path) {
+			names = append(names, p.Path)
+		}
+	}
+	s.info.Path = strings.Join(names, "+")
+}
+
+func (e *Engine) setPeerState(s *session, peer, state string, err error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for i := range s.info.Peers {
+		if p := &s.info.Peers[i]; p.ID == peer {
+			p.State, p.Error = state, ""
+			if err != nil {
+				p.Error = err.Error()
+			}
+		}
+	}
+}
+
+// deliver serves one recipient until it has everything, declines, or fails
+// for good. A link that breaks after its handshake (network change, failed
+// migration) is re-dialed over any path for reconnectWindow; the receiver
+// recognises the session ID and asks only for chunks it is missing. With
+// AutoResume, an unreachable recipient is retried until a path returns or
+// the session is paused.
+func (e *Engine) deliver(ctx context.Context, sess *session, s *transfer.Sender, id string, key []byte, addrs []string) error {
+	var deadline time.Time // set once a link has been up
+	backoff := retryMin
+	for {
+		linked, err := e.deliverOnce(ctx, sess, s, id, key, addrs)
+		if linked {
+			deadline, backoff = time.Now().Add(reconnectWindow), retryMin
+		}
+		if err == nil || ctx.Err() != nil || errors.Is(err, transfer.ErrDeclined) || errors.Is(err, secure.ErrRelayNeedsE2E) {
+			return err
+		}
+		if !e.cfg.AutoResume && (deadline.IsZero() || time.Now().After(deadline)) {
+			return err
+		}
+		e.setPeerState(sess, id, StateWaiting, err)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(backoff):
+		}
+		backoff = min(2*backoff, retryMax)
+		e.setPeerState(sess, id, StateRunning, nil)
+	}
+}
+
+// deliverOnce dials the recipient, authenticates, and serves it on one
+// connection; linked reports whether the handshake succeeded.
+func (e *Engine) deliverOnce(ctx context.Context, sess *session, s *transfer.Sender, id string, key []byte, addrs []string) (linked bool, err error) {
+	m := s.Manifest
+	conn, tr, attempts, err := e.dialAny(ctx, addrs, secure.Mode(m.Mode))
+	e.setPath(sess, id, tr, attempts)
+	if err != nil {
+		return false, fmt.Errorf("cannot reach %s (%s): %w", id, attemptErrors(attempts), err)
+	}
+	defer conn.Close()
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	// Pausing (cancel) must unblock reads and writes on the connection.
+	defer context.AfterFunc(ctx, func() { conn.Close() })()
+	e.followNetwork(ctx, conn)
+	conn.SetDeadline(time.Now().Add(handshakeTimeout))
+	peer, err := secure.Initiate(conn, e.id, []byte(m.SessionID), key)
+	conn.SetDeadline(time.Time{})
+	if err != nil {
+		return false, err
+	}
+	l := transfer.Link{Conn: wire.New(conn), Peer: peer, Path: tr.Name(), Relay: tr.Relay()}
+	defer l.Conn.Close()
+	return true, s.Serve(ctx, l)
 }
 
 func attemptErrors(as []transport.Attempt) string {
@@ -276,41 +362,22 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 	}
 	go func() {
 		defer cancel()
+		var mu sync.Mutex
 		results := map[string]error{}
-		var links []transfer.Link
+		var wg sync.WaitGroup
 		for _, r := range m.Recipients {
 			t := targets[r.ID]
 			if t.Done {
 				continue
 			}
-			conn, tr, attempts, err := e.dialAny(rctx, t.Addrs, secure.Mode(m.Mode))
-			e.setPath(sess, r.ID, tr, attempts)
-			if err != nil {
-				results[r.ID] = fmt.Errorf("cannot reach %s (%s): %w", r.ID, attemptErrors(attempts), err)
-				continue
-			}
-			// Pausing (cancel) must unblock reads and writes on the connection.
-			defer context.AfterFunc(rctx, func() { conn.Close() })()
-			e.followNetwork(rctx, conn)
-			conn.SetDeadline(time.Now().Add(handshakeTimeout))
-			peer, err := secure.Initiate(conn, e.id, []byte(m.SessionID), r.Key)
-			conn.SetDeadline(time.Time{})
-			if err != nil {
-				conn.Close()
+			wg.Go(func() {
+				err := e.deliver(rctx, sess, s, r.ID, r.Key, t.Addrs)
+				mu.Lock()
 				results[r.ID] = err
-				continue
-			}
-			links = append(links, transfer.Link{Conn: wire.New(conn), Peer: peer, Path: tr.Name(), Relay: tr.Relay()})
+				mu.Unlock()
+			})
 		}
-		e.mu.Lock()
-		sess.info.Path = linkPaths(links)
-		e.mu.Unlock()
-		for id, err := range s.SendAll(rctx, links) {
-			results[id] = err
-		}
-		for _, l := range links {
-			l.Conn.Close()
-		}
+		wg.Wait()
 		// A declined recipient is finished too: resuming would be declined again.
 		allDone, allDeclined := true, len(results) > 0
 		for id, err := range results {
@@ -626,15 +693,4 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 	if o.OnDone != nil {
 		o.OnDone(sess.snapshot(e))
 	}
-}
-
-// linkPaths lists the distinct transports of links ("lan", "lan+relay").
-func linkPaths(links []transfer.Link) string {
-	var names []string
-	for _, l := range links {
-		if !slices.Contains(names, l.Path) {
-			names = append(names, l.Path)
-		}
-	}
-	return strings.Join(names, "+")
 }

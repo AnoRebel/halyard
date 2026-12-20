@@ -11,6 +11,9 @@ Transfers are end-to-end encrypted by default, resume after interruptions,
 and verify every byte before files appear at the destination\&.
 .SH OPTIONS
 .TP
+\fB--auto-resume\fP
+keep retrying an unreachable recipient until a path returns, instead of failing; env HALYARD_AUTO_RESUME=1
+.TP
 \fB--file-key-store\fP
 keep the device key in a 0600 file instead of the OS keychain; env HALYARD_FILE_KEY_STORE=1
 .TP
