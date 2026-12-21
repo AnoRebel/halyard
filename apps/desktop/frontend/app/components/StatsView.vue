@@ -115,7 +115,7 @@ const seconds = (ms: number) => (ms < 1000 ? "<1 s" : `${Math.round(ms / 1000)} 
         <div><dt class="text-muted">{{ $t("desktop.stats.sent") }}</dt><dd class="m-0 tabular-nums" data-testid="stats-sent">{{ formatBytes(data.totals.bytes_sent) }}</dd></div>
         <div><dt class="text-muted">{{ $t("desktop.stats.received") }}</dt><dd class="m-0 tabular-nums" data-testid="stats-received">{{ formatBytes(data.totals.bytes_received) }}</dd></div>
       </dl>
-      <div v-if="data.rows.length" class="grid gap-4 lg:grid-cols-2" data-testid="stats-charts">
+      <div v-if="data.rows.length" class="grid gap-4 lg:grid-cols-2" data-testid="stats-charts" data-tour="stats-charts">
         <ChartFrame :spec="perDay" :label="String($t('desktop.stats.perDay'))" data-testid="stats-per-day" />
         <ChartFrame :spec="byResult" :label="String($t('desktop.stats.byResult'))" data-testid="stats-by-result" />
       </div>

@@ -28,5 +28,6 @@ export const desktopTours: Record<string, TourStep[]> = {
   "desktop-plugins": [s('[data-tour="plugin-install"]', "desktop-plugin-install"), s('[data-tour="plugin-list"]', "desktop-plugin-list")],
   // The first receive or drop link (app/components/LinkPanel.vue).
   "desktop-anonymous": [s('[data-tour="link-anonymous"]', "desktop-anonymous")],
-  "desktop-stats": [s('[data-tour="stats-settings"]', "desktop-stats-settings"), s('[data-tour="stats-totals"]', "desktop-stats-totals")],
+  // The charts step shows only once there are transfers to chart.
+  "desktop-stats": [s('[data-tour="stats-settings"]', "desktop-stats-settings"), s('[data-tour="stats-totals"]', "desktop-stats-totals"), s('[data-tour="stats-charts"]', "desktop-stats-charts")],
 };

@@ -5,6 +5,36 @@
       "entries": [
         {
           "type": "added",
+          "component": "desktop",
+          "text": "Settings → Appearance → **Time format**: 12-hour, 24-hour or System. Every time the app shows follows it, the tray's too."
+        },
+        {
+          "type": "added",
+          "component": "web",
+          "text": "Settings → Appearance → **Time format**: 12-hour, 24-hour or System."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "Statistics charts: bytes sent and received per day (the last 30 days with transfers) and transfers by result, with the same numbers as a table for screen readers."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "**History** next to each device in the Devices panel charts its latency and speed over time, one line per connection."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "A running transfer in Transfers shows a small line of its speed over the last minute."
+        },
+        {
+          "type": "added",
+          "component": "web",
+          "text": "A running transfer in Transfers shows a small line of its speed over the last minute."
+        },
+        {
+          "type": "added",
           "component": "cli",
           "text": "`halyard peers remove NAME` unpairs a device (it asks first; `--yes` skips the question). Its folder grants are revoked, its sync pairs removed (their files stay) and its speed-test history deleted."
         },
@@ -735,6 +765,31 @@
         },
         {
           "type": "changed",
+          "component": "web",
+          "text": "Every message from the other device and the server is checked before it is used; a malformed one ends the transfer with a clear error."
+        },
+        {
+          "type": "changed",
+          "component": "desktop",
+          "text": "Forms say what is wrong under the field as you type: the server address, a pairing link, a sync pair ID and a look's name."
+        },
+        {
+          "type": "changed",
+          "component": "web",
+          "text": "The code field says what is wrong with each code under it, and takes several codes separated by spaces or commas."
+        },
+        {
+          "type": "changed",
+          "component": "desktop",
+          "text": "Importing a look that isn't valid names the field that's wrong; imported looks and saved layouts are checked field by field, and a damaged entry is dropped instead of breaking the rest."
+        },
+        {
+          "type": "changed",
+          "component": "web",
+          "text": "Importing a look that isn't valid names the field that's wrong; imported looks and saved layouts are checked field by field, and a damaged entry is dropped instead of breaking the rest."
+        },
+        {
+          "type": "changed",
           "component": "core",
           "text": "`PUT /v1/receive` keeps the settings the body leaves out, instead of resetting them."
         },
@@ -772,6 +827,11 @@
           "type": "changed",
           "component": "web",
           "text": "The interface is built on the Crystal Neuo design system: its buttons, fields, menus, dialogs, and notices, in light or dark mode following the system setting. Its looks, modes, density, and platform styles become choices in Appearance."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "The tray and Settings showed the same time in different formats (15:17 and 03:17 PM); both follow Time format now."
         },
         {
           "type": "fixed",

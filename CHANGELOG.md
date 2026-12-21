@@ -10,6 +10,12 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) Settings → Appearance → **Time format**: 12-hour, 24-hour or System. Every time the app shows follows it, the tray's too.
+- (web) Settings → Appearance → **Time format**: 12-hour, 24-hour or System.
+- (desktop) Statistics charts: bytes sent and received per day (the last 30 days with transfers) and transfers by result, with the same numbers as a table for screen readers.
+- (desktop) **History** next to each device in the Devices panel charts its latency and speed over time, one line per connection.
+- (desktop) A running transfer in Transfers shows a small line of its speed over the last minute.
+- (web) A running transfer in Transfers shows a small line of its speed over the last minute.
 - (cli) `halyard peers remove NAME` unpairs a device (it asks first; `--yes` skips the question). Its folder grants are revoked, its sync pairs removed (their files stay) and its speed-test history deleted.
 - (desktop) **Unpair** next to each device in the Devices panel, after confirming.
 - (core) Daemon API: `DELETE /v1/peers/{id}` unpairs a device; `GET /v1/peers/{id}/history` returns its last 50 latency and speed results per connection.
@@ -161,6 +167,11 @@ go under "Action required", which comes first in a version.
 
 ### Changed
 
+- (web) Every message from the other device and the server is checked before it is used; a malformed one ends the transfer with a clear error.
+- (desktop) Forms say what is wrong under the field as you type: the server address, a pairing link, a sync pair ID and a look's name.
+- (web) The code field says what is wrong with each code under it, and takes several codes separated by spaces or commas.
+- (desktop) Importing a look that isn't valid names the field that's wrong; imported looks and saved layouts are checked field by field, and a damaged entry is dropped instead of breaking the rest.
+- (web) Importing a look that isn't valid names the field that's wrong; imported looks and saved layouts are checked field by field, and a damaged entry is dropped instead of breaking the rest.
 - (core) `PUT /v1/receive` keeps the settings the body leaves out, instead of resetting them.
 - (core) The identity probe is mutual: the prober sends its own hello first (signed under `halyard/probe-hello/v1`), so a hidden device can answer paired devices only. Devices must run the same version to find each other on Tailscale and NetBird.
 - (web) The Arrange menu groups **Add panel** and **Presets** in submenus.
@@ -172,6 +183,7 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (desktop) The tray and Settings showed the same time in different formats (15:17 and 03:17 PM); both follow Time format now.
 - (core) A transfer being received reports its size and encryption mode while it runs, not only once done, so the desktop app shows its size, progress and time left (it showed 0 B).
 - (core) A received folder's session lists only its files: folders no longer count as files, so "6 files" for a folder of 5 now says 5, and `halyard recv` no longer prints a "saved" line for each folder.
 - (desktop) A finished transfer could stay listed as running in the tray, and its notification could be missed, when its last event arrived before the transfer was marked done.

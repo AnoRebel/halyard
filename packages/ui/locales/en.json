@@ -254,7 +254,7 @@
     },
     "desktop-devices": {
       "title": "Devices and connections",
-      "text": "Each paired device with every way to reach it and how quick it is. Pair a device shows a link for another device to open, or takes one from it. Test speed measures one connection; when sending, pick a connection and see about how long it will take."
+      "text": "Each paired device with every way to reach it and how quick it is. Pair a device shows a link for another device to open, or takes one from it. Test speed measures one connection, and History charts how each has done lately; when sending, pick a connection and see about how long it will take. Unpair stops trusting a device you no longer use."
     },
     "desktop-grant-add": {
       "title": "Share a folder",
@@ -287,6 +287,10 @@
     "desktop-stats-totals": {
       "title": "Numbers, never names",
       "text": "Each finished transfer adds its size, time, path and result. Clear them whenever you like."
+    },
+    "desktop-stats-charts": {
+      "title": "By day and by result",
+      "text": "How much you sent and received each day, and how many transfers finished or failed. Screen readers get the same numbers as a table."
     },
     "desktop-plugin-list": {
       "title": "You decide what each may do",
@@ -415,6 +419,7 @@
   "rate": {
     "running": "{speed}/s, {eta} left",
     "speed": "{speed}/s",
-    "average": "Average {speed}/s"
+    "average": "Average {speed}/s",
+    "progress": "{done} of {total} ({pct}%)"
   }
 }
