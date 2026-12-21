@@ -3,23 +3,34 @@ package main
 import (
 	"fmt"
 	"io"
+	"os"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/identity"
+	"github.com/AnoRebel/halyard/core/pkg/units"
 	"github.com/spf13/cobra"
 )
 
+// peerOut is a listed device with its connections (paired devices only).
+type peerOut struct {
+	engine.PeerView
+	Connections []engine.Connection `json:"connections,omitempty"`
+}
+
 func newPeers(a *app) *cobra.Command {
 	var (
-		sources []string
-		wait    time.Duration
+		sources   []string
+		wait      time.Duration
+		test      string
+		noLatency bool
 	)
 	c := &cobra.Command{
 		Use:   "peers",
-		Short: "List paired and discovered devices with where they were found",
+		Short: "List paired and discovered devices, their connections and how fast each is",
 		Long: `List paired devices and devices found nearby, each with the sources it was
 found on:
 
@@ -30,14 +41,28 @@ found on:
 
 Tailscale and NetBird devices are listed only if Halyard answers on them
 (port 47474, or HALYARD_PEER_PORT). A device found on several sources is
-listed once with all of them. Send over one source with
-"halyard send --peer NAME --source SOURCE", or to every paired device on a
+listed once with all of them.
+
+Each paired device's connections follow: one per source, plus punched and
+relay with --server. Their latency is measured as they are listed (a few
+small packets; turn off with --no-latency or HALYARD_AUTO_LATENCY=0).
+--test runs a short speed test too (up to 32 MiB or 3 seconds per
+connection, one connection at a time): on every paired device, on --test=NAME, or
+on one connection with --test=NAME@CONNECTION. HALYARD_AUTO_SPEEDTEST=1 tests speed
+on every listing. A device allows one speed test per connection every 30
+seconds.
+
+Send over one connection with "halyard send --peer NAME --via CONNECTION",
+over one source with "--source SOURCE", or to every paired device on a
 source with "--peer @SOURCE".`,
 		Example: `  halyard peers
-  halyard peers --source tailscale --source netbird
+  halyard peers --test
+  halyard peers --test=laptop@tailscale
+  halyard peers --source tailscale --source netbird --no-latency
   halyard peers --json`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			testName, testConn, _ := strings.Cut(test, "@")
 			e, err := a.engine()
 			if err != nil {
 				return err
@@ -47,19 +72,65 @@ source with "--peer @SOURCE".`,
 			if err != nil {
 				return usageError{err}
 			}
-			if ps == nil {
-				ps = []engine.PeerView{}
+			latency := !noLatency && !envOff("HALYARD_AUTO_LATENCY")
+			autoSpeed := os.Getenv("HALYARD_AUTO_SPEEDTEST") == "1"
+			out := make([]peerOut, 0, len(ps))
+			found := test == "" || testName == "*"
+			for _, v := range ps {
+				o := peerOut{PeerView: v}
+				if v.Paired {
+					o.Connections = e.ConnectionsOf(v)
+					tested := testName == "*" || (testName != "" && (testName == v.Name || strings.HasPrefix(v.ID, strings.ReplaceAll(testName, "-", ""))))
+					found = found || tested
+					cs, speed := o.Connections, autoSpeed || tested
+					if tested && testConn != "" {
+						i := slices.IndexFunc(cs, func(c engine.Connection) bool { return c.Name == testConn })
+						if i < 0 {
+							return usagef("%s has no %s connection (it has: %s)", testName, testConn, connNames(cs))
+						}
+						cs = cs[i : i+1]
+					}
+					if speed || latency {
+						for _, r := range e.MeasureConnections(cmd.Context(), v.ID, cs, speed) {
+							i := slices.IndexFunc(o.Connections, func(c engine.Connection) bool { return c.Name == r.Connection })
+							o.Connections[i].Measurement, o.Connections[i].Error = r.Measurement, r.Error
+						}
+					}
+				}
+				out = append(out, o)
 			}
-			a.emit(ps, func(w io.Writer) { printPeers(w, ps) })
+			if !found {
+				return usagef("no paired device %q to test", testName)
+			}
+			a.emit(out, func(w io.Writer) { printPeers(w, out) })
 			return nil
 		},
 	}
 	c.Flags().StringArrayVar(&sources, "source", nil, "only this source: lan, tailscale, netbird, or manual (repeatable)")
 	c.Flags().DurationVar(&wait, "wait", engine.DefaultLANWait, "how long to look for devices on this network")
+	c.Flags().StringVar(&test, "test", "", "also test speed: every paired device, or =NAME, or =NAME@CONNECTION")
+	c.Flags().Lookup("test").NoOptDefVal = "*"
+	c.Flags().BoolVar(&noLatency, "no-latency", false, "don't measure latency while listing (env HALYARD_AUTO_LATENCY=0)")
 	return c
 }
 
-func printPeers(w io.Writer, ps []engine.PeerView) {
+func envOff(name string) bool {
+	switch strings.ToLower(os.Getenv(name)) {
+	case "0", "false", "off", "no":
+		return true
+	}
+	return false
+}
+
+func connNames(cs []engine.Connection) string {
+	var ns []string
+	for _, c := range cs {
+		ns = append(ns, c.Name)
+	}
+	return orDash(strings.Join(ns, ", "))
+}
+
+func printPeers(w io.Writer, ps []peerOut) {
 	if len(ps) == 0 {
 		fmt.Fprintln(w, "No devices found. Pair one with: halyard pair")
 		return
@@ -81,8 +152,25 @@ func printPeers(w io.Writer, ps []engine.PeerView) {
 		}
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n", name, identity.Display(p.ID)[:9], paired,
 			orDash(strings.Join(p.Sources, ",")), orDash(strings.Join(addrs, " ")))
+		for _, c := range p.Connections {
+			fmt.Fprintf(tw, "  %s\t%s\t\t\t\n", c.Name, connSummary(c))
+		}
 	}
 	tw.Flush()
+}
+
+// connSummary is "1.2 ms ±0.3, 85 MB/s", "unreachable: …" or "not measured".
+func connSummary(c engine.Connection) string {
+	switch m := c.Measurement; {
+	case c.Error != "":
+		return "unreachable: " + c.Error
+	case m == nil:
+		return "not measured"
+	case m.BytesPerS > 0:
+		return fmt.Sprintf("%.1f ms ±%.1f, %s/s", m.LatencyMs, m.SpreadMs, units.Format(int64(m.BytesPerS)))
+	default:
+		return fmt.Sprintf("%.1f ms ±%.1f", m.LatencyMs, m.SpreadMs)
+	}
 }
 
 func orDash(s string) string {

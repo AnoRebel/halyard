@@ -1,0 +1,95 @@
+package main
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+type peerJSON struct {
+	Name        string `json:"name"`
+	Connections []struct {
+		Name        string `json:"name"`
+		Error       string `json:"error"`
+		Measurement *struct {
+			Path      string  `json:"path"`
+			LatencyMs float64 `json:"latencyMs"`
+			Bytes     int64   `json:"bytes"`
+		} `json:"measurement"`
+	} `json:"connections"`
+}
+
+// TestPeersConnectionsAndVia: b listens on the LAN; a finds it on a (fake)
+// tailnet, measures that connection while listing, tests its speed, and
+// sends over it with --via.
+func TestPeersConnectionsAndVia(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake tailscale CLI is a shell script")
+	}
+	a, b := t.TempDir(), t.TempDir()
+	pairCLI(t, a, b)
+	port := freeAddr(t)[len("127.0.0.1:"):]
+	recv := cmd(b, "recv", "--listen", "lan:127.0.0.1:"+port, "--dest", t.TempDir())
+	stderr, _ := recv.StderrPipe()
+	if err := recv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer recv.Process.Kill()
+	sc := bufio.NewScanner(stderr)
+	for sc.Scan() && !strings.Contains(sc.Text(), "Waiting for transfers") {
+	}
+	go io.Copy(io.Discard, stderr)
+	fake := t.TempDir()
+	os.WriteFile(filepath.Join(fake, "tailscale"), []byte("#!/bin/sh\n"+
+		`echo '{"BackendState": "Running", "Peer": {"nodekey:b": {"HostName": "b-host",`+
+		` "DNSName": "b-host.tail1.ts.net.", "TailscaleIPs": ["127.0.0.1"], "Online": true}}}'`+"\n"), 0o755)
+	as := func(args ...string) (string, string, int) {
+		c := cmd(a, args...)
+		c.Env = append(c.Env, "PATH="+fake, "HALYARD_PEER_PORT="+port)
+		var o, e bytes.Buffer
+		c.Stdout, c.Stderr = &o, &e
+		c.Run()
+		return o.String(), e.String(), c.ProcessState.ExitCode()
+	}
+	list := func(args ...string) peerJSON {
+		t.Helper()
+		out, errOut, code := as(append([]string{"peers", "--source", "tailscale", "--json"}, args...)...)
+		var ps []peerJSON
+		if code != 0 || json.Unmarshal([]byte(out), &ps) != nil || len(ps) != 1 || len(ps[0].Connections) != 1 ||
+			ps[0].Connections[0].Name != "tailscale" {
+			t.Fatalf("peers %v: %d %s %s", args, code, out, errOut)
+		}
+		return ps[0]
+	}
+
+	if m := list().Connections[0].Measurement; m == nil || m.Path != "tailscale" || m.LatencyMs <= 0 || m.Bytes != 0 {
+		t.Fatalf("latency while listing: %+v", m)
+	}
+	if m := list("--no-latency").Connections[0].Measurement; m != nil {
+		t.Fatalf("measured with --no-latency: %+v", m)
+	}
+	if m := list("--test=b@tailscale").Connections[0].Measurement; m == nil || m.Bytes <= 0 {
+		t.Fatalf("speed test: %+v", m)
+	}
+	if out, _, _ := as("peers", "--source", "tailscale"); !strings.Contains(out, "  tailscale") || !strings.Contains(out, " ms ±") {
+		t.Fatalf("table:\n%s", out)
+	}
+	if _, errOut, code := as("peers", "--source", "tailscale", "--test=b@relay"); code != 2 || !strings.Contains(errOut, "tailscale") {
+		t.Fatalf("unknown connection: %d %s", code, errOut)
+	}
+	if _, _, code := as("peers", "--source", "tailscale", "--test=nobody"); code != 2 {
+		t.Fatalf("unknown device: %d", code)
+	}
+	if out, errOut, code := as("send", "--peer", "b", "--via", "tailscale", "--text", "hi", "--json"); code != 0 || jsonObj(t, out)["path"] != "tailscale" {
+		t.Fatalf("send --via: %d %s %s", code, out, errOut)
+	}
+	if _, _, code := as("send", "--peer", "b", "--via", "relay", "--source", "tailscale", "--text", "hi"); code != 2 {
+		t.Fatalf("--via with --source: %d", code)
+	}
+}

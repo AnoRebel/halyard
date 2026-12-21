@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) `halyard peers` lists each paired device's connections with their latency, measured while listing (`--no-latency` or `HALYARD_AUTO_LATENCY=0` to skip). `--test`, `--test=NAME` or `--test=NAME@CONNECTION` also runs a short speed test (`HALYARD_AUTO_SPEEDTEST=1` on every listing). `halyard send --via CONNECTION` sends over that connection only.
 - (core) Transfers report their speed: the rolling speed over the last 5 seconds, the average since the transfer (re)started, and the time left, on each recipient, the session, and progress events (daemon API: `bytes_per_second`, `average_bytes_per_second`, `eta_seconds`). They appear after 2 seconds of data and are cleared while paused or waiting.
 - (core) A send target can name one of the device's connections (`via`: lan, tailscale, netbird, manual, punched or relay); the transfer then uses only that connection, with no fallback, and the relay still needs `e2e`. The daemon API accepts `via` on send targets.
 - (core) An engine lists a paired device's connections (each discovery source it was found on, its saved addresses, punched and relay) and measures one or all of them: latency for all at once, then speed bursts one at a time. Results are kept for 5 minutes.

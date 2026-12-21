@@ -305,13 +305,19 @@ Pause a session running in the daemon
 .TP
 \fBpeers\fP
 .RS 4
-List paired and discovered devices with where they were found
+List paired and discovered devices, their connections and how fast each is
 .RE
 .TP
 \fBOPTIONS\fP
 .RS 4
+\fB--no-latency\fP
+don't measure latency while listing (env HALYARD_AUTO_LATENCY=0)
+.TP
 \fB--source\fP
 only this source: lan, tailscale, netbird, or manual (repeatable)
+.TP
+\fB--test\fP
+also test speed: every paired device, or =NAME, or =NAME@CONNECTION
 .TP
 \fB--wait\fP
 how long to look for devices on this network
@@ -321,7 +327,11 @@ how long to look for devices on this network
 .RS 4
   halyard peers
 .PP
-  halyard peers --source tailscale --source netbird
+  halyard peers --test
+.PP
+  halyard peers --test=laptop@tailscale
+.PP
+  halyard peers --source tailscale --source netbird --no-latency
 .PP
   halyard peers --json
 .RE
@@ -436,6 +446,9 @@ find recipients without an @ADDRESS on this source: lan, tailscale, or netbird
 .TP
 \fB--text\fP
 send this text instead of files
+.TP
+\fB--via\fP
+send over this one of the recipients' connections only, no fallback: lan, tailscale, netbird, manual, punched or relay (see halyard peers)
 .TP
 \fB--yes-unencrypted\fP
 confirm --encrypt=none without a prompt

@@ -30,6 +30,8 @@ type Connection struct {
 	Name        string               `json:"name"`
 	Endpoints   []transport.Endpoint `json:"endpoints"`
 	Measurement *Measurement         `json:"measurement,omitempty"`
+	// Error is why the latest test of this connection failed, if it did.
+	Error string `json:"error,omitempty"`
 }
 
 // ConnectionResult is one connection's outcome in Measure.
@@ -76,11 +78,19 @@ func (e *Engine) Connections(ctx context.Context, ref string) ([]Connection, err
 	if err != nil {
 		return nil, err
 	}
-	var cs []Connection
+	v := PeerView{ID: p.ID}
 	if i := slices.IndexFunc(views, func(v PeerView) bool { return v.ID == p.ID }); i >= 0 {
-		for _, src := range views[i].Sources {
-			cs = append(cs, Connection{Name: src, Endpoints: views[i].bySource[src]})
-		}
+		v = views[i]
+	}
+	return e.ConnectionsOf(v), nil
+}
+
+// ConnectionsOf is Connections for a view Peers already returned (no
+// second discovery).
+func (e *Engine) ConnectionsOf(v PeerView) []Connection {
+	var cs []Connection
+	for _, src := range v.Sources {
+		cs = append(cs, Connection{Name: src, Endpoints: v.bySource[src]})
 	}
 	for _, t := range e.reg.Transports() {
 		d, ok := t.(transport.ByDevice)
@@ -91,12 +101,12 @@ func (e *Engine) Connections(ctx context.Context, ref string) ([]Connection, err
 		if name == rendezvous.TransportPunch {
 			name = ConnPunched
 		}
-		cs = append(cs, Connection{Name: name, Endpoints: []transport.Endpoint{{Transport: t.Name(), Addr: p.ID}}})
+		cs = append(cs, Connection{Name: name, Endpoints: []transport.Endpoint{{Transport: t.Name(), Addr: v.ID}}})
 	}
 	for i := range cs {
-		cs[i].Measurement = e.measured.get(p.ID + "/" + cs[i].Name)
+		cs[i].Measurement = e.measured.get(v.ID + "/" + cs[i].Name)
 	}
-	return cs, nil
+	return cs
 }
 
 // Measure tests the paired peer ref over one connection, or every
@@ -122,16 +132,22 @@ func (e *Engine) Measure(ctx context.Context, ref, connection string, speed bool
 	if len(cs) == 0 {
 		return nil, fmt.Errorf("no connection to %s found", ref)
 	}
+	return e.MeasureConnections(ctx, p.ID, cs, speed), nil
+}
+
+// MeasureConnections is Measure over connections already listed for the
+// paired peer peerID.
+func (e *Engine) MeasureConnections(ctx context.Context, peerID string, cs []Connection, speed bool) []ConnectionResult {
 	out := make([]ConnectionResult, len(cs))
 	run := func(i int, speed bool) {
-		m, err := e.measureConnection(ctx, p.ID, cs[i], speed)
+		m, err := e.measureConnection(ctx, peerID, cs[i], speed)
 		out[i] = ConnectionResult{Connection: cs[i].Name}
 		if err != nil {
 			out[i].Error = err.Error()
 			return
 		}
 		out[i].Measurement = &m
-		e.measured.put(p.ID+"/"+cs[i].Name, m)
+		e.measured.put(peerID+"/"+cs[i].Name, m)
 	}
 	if !speed || len(cs) > 1 {
 		var wg sync.WaitGroup
@@ -147,7 +163,7 @@ func (e *Engine) Measure(ctx context.Context, ref, connection string, speed bool
 			}
 		}
 	}
-	return out, nil
+	return out
 }
 
 // measureConnection tests c over its endpoints in turn; the first that

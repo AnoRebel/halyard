@@ -25,6 +25,7 @@ func newSend(a *app) *cobra.Command {
 		seeding      bool
 		noCompress   bool
 		source       string
+		via          string
 		code         bool
 		join         []string
 	)
@@ -102,7 +103,10 @@ Use "-" as the only path to send standard input as text.`,
 			}
 			for _, t := range to {
 				name, addr, _ := strings.Cut(t, "@")
-				req.To = append(req.To, engine.Target{Peer: name, Addr: addr, Source: source})
+				if via != "" && (addr != "" || source != "" || strings.HasPrefix(name, "@")) {
+					return usagef("--via is for a named peer without @ADDRESS, --source or a group")
+				}
+				req.To = append(req.To, engine.Target{Peer: name, Addr: addr, Source: source, Via: via})
 			}
 			if !code && len(join) == 0 {
 				if handled, err := sendViaDaemon(a, cmd, req); handled {
@@ -155,6 +159,7 @@ Use "-" as the only path to send standard input as text.`,
 	f.BoolVar(&seeding, "seeding", false, "let recipients serve verified chunks to each other")
 	f.BoolVar(&noCompress, "no-compress", false, "never compress chunks")
 	f.StringVar(&source, "source", "", "find recipients without an @ADDRESS on this source: lan, tailscale, or netbird")
+	f.StringVar(&via, "via", "", "send over this one of the recipients' connections only, no fallback: lan, tailscale, netbird, manual, punched or relay (see halyard peers)")
 	f.BoolVar(&code, "code", false, "show a one-shot code for a recipient that is not paired (needs --server)")
 	f.StringArrayVar(&join, "join", nil, "send to the recipient that shows this one-shot code (needs --server; repeatable, and combines with --peer)")
 	c.MarkFlagsMutuallyExclusive("parts", "part-size")
