@@ -83,6 +83,13 @@ export function Cancel(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * CancelDrop stops a drop receive that ReceiveDrop started.
+ */
+export function CancelDrop(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3026059558, id);
+}
+
+/**
  * Capabilities lists the features the core offers (it may be an older
  * halyard daemon); the UI shows a feature's screens only when listed.
  */
@@ -201,6 +208,13 @@ export function JoinCode(code: string, anonymous: boolean): $CancellablePromise<
     return $Call.ByID(627494452, code, anonymous).then(($result: any) => {
         return $$createType9($result);
     });
+}
+
+/**
+ * OpenFolder shows a folder in the system's file manager.
+ */
+export function OpenFolder(dir: string): $CancellablePromise<void> {
+    return $Call.ByID(2174081829, dir);
 }
 
 /**

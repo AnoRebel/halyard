@@ -221,6 +221,11 @@ func (c *Client) DropReceive(ctx context.Context, id string) (DropReceive, error
 	return d, c.do(ctx, "GET", "/v1/drops/receive/"+url.PathEscape(id), nil, &d)
 }
 
+// CancelDropReceive stops a drop receive that ReceiveDrop started.
+func (c *Client) CancelDropReceive(ctx context.Context, id string) error {
+	return c.do(ctx, "DELETE", "/v1/drops/receive/"+url.PathEscape(id), nil, nil)
+}
+
 // Visibility says whether unpaired devices see this one now.
 func (c *Client) Visibility(ctx context.Context) (engine.Visibility, error) {
 	var v engine.Visibility

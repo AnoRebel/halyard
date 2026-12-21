@@ -27,7 +27,10 @@
       "copy": "Copy",
       "copied": "Copied",
       "anonymous": "Receive anonymously",
-      "anonymousHint": "Halyard uses a throwaway identity for this instead of this device's, so the other side doesn't learn which device you are. Only the files are kept: the transfer isn't listed after a while and can't be resumed once Halyard closes."
+      "anonymousHint": "Halyard uses a throwaway identity for this instead of this device's, so the other side doesn't learn which device you are. Only the files are kept: the transfer isn't listed after a while and can't be resumed once Halyard closes.",
+      "stop": "Stop",
+      "stopped": "Stopped. What arrived so far is kept, so receiving again picks up where it stopped.",
+      "openFolder": "Open folder"
     },
     "shell": {
       "askTitle": "Keep Halyard running?",

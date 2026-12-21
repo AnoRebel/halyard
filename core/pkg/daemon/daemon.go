@@ -176,6 +176,7 @@ var Routes = []string{
 	"POST /v1/visibility",
 	"POST /v1/drops/receive",
 	"GET /v1/drops/receive/{id}",
+	"DELETE /v1/drops/receive/{id}",
 	"GET /v1/grants",
 	"POST /v1/grants",
 	"PATCH /v1/grants/{id}",
@@ -241,7 +242,7 @@ func handler(e *engine.Engine, token string, an *anons) http.Handler {
 		}
 		return engine.SessionInfo{}, false
 	}
-	fetches := &dropFetches{m: map[string]*DropReceive{}}
+	fetches := &dropFetches{m: map[string]*DropReceive{}, cancel: map[string]context.CancelFunc{}}
 	h := map[string]http.HandlerFunc{
 		// Receive a link drop into the receive folder in the background; poll
 		// GET /v1/drops/receive/{id} for progress and the result.
@@ -275,6 +276,15 @@ func handler(e *engine.Engine, token string, an *anons) http.Handler {
 				return
 			}
 			writeJSON(w, 404, apiError{"no such drop receive"})
+		},
+		// Stop a drop receive; it then reports done and canceled. What it got
+		// stays, so opening the link again resumes it.
+		"DELETE /v1/drops/receive/{id}": func(w http.ResponseWriter, r *http.Request) {
+			if !fetches.stop(r.PathValue("id")) {
+				writeJSON(w, 404, apiError{"no such drop receive running"})
+				return
+			}
+			w.WriteHeader(204)
 		},
 		"GET /v1/version": func(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 200, About{Version: version.Version, Capabilities: engine.Capabilities()})
@@ -927,25 +937,31 @@ type DropReceive struct {
 	Dest    string               `json:"dest"`
 	Paths   []string             `json:"paths,omitempty"` // relative to dest
 	Text    *manifest.InlineText `json:"text,omitempty"`
+	// Canceled: stopped with DELETE; what it got so far is kept, and opening
+	// the link again resumes it.
+	Canceled bool `json:"canceled,omitempty"`
 }
 
 type dropFetches struct {
-	mu sync.Mutex
-	m  map[string]*DropReceive
+	mu     sync.Mutex
+	m      map[string]*DropReceive
+	cancel map[string]context.CancelFunc // the fetches still running
 }
 
 func (f *dropFetches) start(e *engine.Engine, dest, link string, done func()) DropReceive {
 	d := &DropReceive{ID: rand.Text(), Total: -1, Dest: dest}
+	ctx, cancel := context.WithCancel(context.Background())
 	f.mu.Lock()
 	f.m[d.ID] = d
+	f.cancel[d.ID] = cancel
 	snap := *d
 	f.mu.Unlock()
 	go func() {
-		// ponytail: not cancellable; an interrupted download resumes next time.
+		defer cancel()
 		err := os.MkdirAll(dest, 0o755)
 		var res *transfer.Result
 		if err == nil {
-			res, err = e.ReceiveDrop(context.Background(), engine.DropFetch{Ref: link, Dest: dest,
+			res, err = e.ReceiveDrop(ctx, engine.DropFetch{Ref: link, Dest: dest,
 				Collision: journal.CollisionRename, Progress: func(got, total int64) {
 					f.mu.Lock()
 					d.Got, d.Total = got, total
@@ -954,8 +970,11 @@ func (f *dropFetches) start(e *engine.Engine, dest, link string, done func()) Dr
 		}
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		delete(f.cancel, d.ID)
 		d.Done = true
-		if err != nil {
+		if ctx.Err() != nil {
+			d.Canceled = true
+		} else if err != nil {
 			d.Error = err.Error()
 		}
 		if res != nil {
@@ -966,6 +985,17 @@ func (f *dropFetches) start(e *engine.Engine, dest, link string, done func()) Dr
 		time.AfterFunc(time.Hour, func() { f.mu.Lock(); delete(f.m, d.ID); f.mu.Unlock() })
 	}()
 	return snap
+}
+
+// stop cancels a running fetch; it reports false for an unknown or finished one.
+func (f *dropFetches) stop(id string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c, ok := f.cancel[id]
+	if ok {
+		c()
+	}
+	return ok
 }
 
 func (f *dropFetches) get(id string) (DropReceive, bool) {

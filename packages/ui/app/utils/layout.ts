@@ -171,7 +171,26 @@ export function preset(name: Preset, sizes: PanelSize[]): Item[] {
     const s = sizes.find((s) => s.id === p.id);
     return s ? [{ id: p.id, w: Math.max(s.minW, p.w), h: s.h }] : [];
   });
-  return settle(pack(panels).map((i) => clampGrid(i, sizes.find((s) => s.id === i.id))));
+  return settle(pack(fillRows(panels)).map((i) => clampGrid(i, sizes.find((s) => s.id === i.id))));
+}
+
+/**
+ * fillRows widens the last panel of each row to the full width, so a preset
+ * leaves no gap when an app lacks one of its panels or a panel's minimum width
+ * pushes it to the next row.
+ */
+function fillRows<P extends { w: number }>(panels: P[]): P[] {
+  const out = panels.map((p) => ({ ...p, w: Math.min(COLS, p.w) }));
+  let used = 0;
+  out.forEach((p, i) => {
+    if (used + p.w > COLS) {
+      out[i - 1]!.w += COLS - used; // the previous row ends here
+      used = 0;
+    }
+    used += p.w;
+  });
+  if (out.length) out[out.length - 1]!.w += COLS - used;
+  return out;
 }
 
 export interface WorkspaceState {

@@ -294,6 +294,17 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "404": { "$ref": "#/components/responses/Error" }
         }
+      },
+      "delete": {
+        "operationId": "cancelDropReceive",
+        "summary": "Stop a drop receive",
+        "description": "It then reports `done` and `canceled`. What it downloaded stays, so starting the same link again resumes it.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "204": { "description": "Stopping" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
       }
     },
     "/v1/visibility": {
@@ -740,7 +751,8 @@
           "from": { "type": "string", "description": "The sender's device ID" },
           "dest": { "type": "string" },
           "paths": { "type": "array", "items": { "type": "string" }, "description": "Saved files, relative to dest" },
-          "text": { "type": "object", "properties": { "content_type": { "type": "string" }, "data": { "type": "string" } } }
+          "text": { "type": "object", "properties": { "content_type": { "type": "string" }, "data": { "type": "string" } } },
+          "canceled": { "type": "boolean", "description": "Stopped with DELETE; starting the link again resumes it" }
         }
       },
       "Visibility": {

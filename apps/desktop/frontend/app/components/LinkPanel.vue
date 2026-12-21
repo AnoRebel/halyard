@@ -47,6 +47,21 @@ const follow = useTimeoutFn(
   300,
   { immediate: false },
 );
+// Stop a drop being received; the poll then sees it canceled.
+const stopping = ref(false);
+async function stopDrop() {
+  const d = drop.value;
+  if (!d || d.done) return;
+  stopping.value = true;
+  try {
+    await Core.CancelDrop(d.id);
+  } catch (e) {
+    failed.value = message(e);
+  } finally {
+    stopping.value = false;
+  }
+}
+const openFolder = (dir: string) => Core.OpenFolder(dir).catch((e) => (failed.value = message(e)));
 watch(opened, async (o) => {
   failed.value = joined.value = "";
   otherServer.value = saved.value = anonymous.value = false;
@@ -148,11 +163,15 @@ onBeforeUnmount(() => off?.());
           :label="String($t('desktop.link.downloading'))"
           data-testid="drop-progress"
         />
-        <p class="m-0 text-sm text-muted">
-          {{ drop.total > 0 ? `${formatBytes(drop.got)} / ${formatBytes(drop.total)}` : formatBytes(drop.got) }}
-        </p>
+        <div class="flex items-center gap-3">
+          <p class="m-0 text-sm text-muted tabular-nums">
+            {{ drop.total > 0 ? `${formatBytes(drop.got)} / ${formatBytes(drop.total)}` : formatBytes(drop.got) }}
+          </p>
+          <Button variant="ghost" size="sm" class="ml-auto" :loading="stopping" :disabled="stopping" data-testid="drop-stop" @click="stopDrop">{{ $t("desktop.link.stop") }}</Button>
+        </div>
       </template>
-      <template v-if="drop?.done && !drop.error">
+      <p v-if="drop?.canceled" class="m-0 text-sm" aria-live="polite" data-testid="drop-stopped">{{ $t("desktop.link.stopped") }}</p>
+      <template v-if="drop?.done && !drop.error && !drop.canceled">
         <template v-if="drop.text">
           <p class="m-0 text-sm" data-testid="drop-text-label">{{ $t("desktop.link.dropText") }}</p>
           <pre class="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded p-2 text-sm" data-testid="drop-text">{{ drop.text.data }}</pre>
@@ -162,6 +181,7 @@ onBeforeUnmount(() => off?.());
           <ul class="m-0 pl-5 text-sm">
             <li v-for="p in drop.paths" :key="p">{{ p }}</li>
           </ul>
+          <Button variant="secondary" size="sm" class="mt-2" data-testid="drop-open-folder" @click="openFolder(drop.dest)">{{ $t("desktop.link.openFolder") }}</Button>
         </div>
       </template>
       <p v-if="joined" class="m-0 text-sm" aria-live="polite" data-testid="link-joined">{{ $t("desktop.link.joined", { name: joined }) }}</p>
@@ -183,7 +203,7 @@ onBeforeUnmount(() => off?.());
       >
         {{ $t(busy ? "desktop.link.receiving" : "desktop.link.receiveAction") }}
       </Button>
-      <Button v-if="opened.link?.kind === 'drop' && !drop" :loading="busy" :disabled="busy" data-testid="link-drop" @click="receiveDrop(opened.link.drop ?? '')">
+      <Button v-if="opened.link?.kind === 'drop' && (!drop || drop.canceled)" :loading="busy" :disabled="busy" data-testid="link-drop" @click="receiveDrop(opened.link.drop ?? '')">
         {{ $t("desktop.link.receiveAction") }}
       </Button>
       <Button v-if="drop?.done && drop.text" variant="secondary" data-testid="drop-copy" @click="copy(drop.text.data)">

@@ -67,4 +67,29 @@ func TestDaemonReceiveDrop(t *testing.T) {
 	if _, err := c.DropReceive(ctx, "nope"); err == nil {
 		t.Fatal("found a receive that doesn't exist")
 	}
+	if err := c.CancelDropReceive(ctx, d.ID); err == nil {
+		t.Fatal("cancelled a receive that had finished")
+	}
+
+	// Cancelling one that is still running stops it and says so.
+	big := filepath.Join(t.TempDir(), "big.bin")
+	os.WriteFile(big, make([]byte, 64<<20), 0o600)
+	drop2, err := a.SendDrop(ctx, engine.DropRequest{Paths: []string{big}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d2, err := c.ReceiveDrop(ctx, drop2.Link, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.CancelDropReceive(ctx, d2.ID); err != nil {
+		t.Fatal(err)
+	}
+	for !d2.Done && ctx.Err() == nil {
+		time.Sleep(50 * time.Millisecond)
+		d2, _ = c.DropReceive(ctx, d2.ID)
+	}
+	if !d2.Canceled || d2.Error != "" || len(d2.Paths) != 0 {
+		t.Fatalf("%+v", d2)
+	}
 }

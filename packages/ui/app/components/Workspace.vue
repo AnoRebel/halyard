@@ -254,7 +254,7 @@ watch(
     </div>
 
     <template v-else>
-      <div class="flex min-h-12 items-center gap-3" :class="toolbarClass">
+      <div class="@container flex min-h-12 items-center gap-3" :class="toolbarClass">
         <slot name="title" />
         <div class="ml-auto flex items-center gap-2"><slot name="actions" /></div>
         <Menu :items="arrange" trigger-variant="ghost" data-testid="arrange" data-tour="arrange">

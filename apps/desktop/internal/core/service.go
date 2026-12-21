@@ -331,6 +331,19 @@ func (s *Service) DropReceive(ctx context.Context, id string) (daemon.DropReceiv
 	return s.core.Client.DropReceive(ctx, id)
 }
 
+// CancelDrop stops a drop receive that ReceiveDrop started.
+func (s *Service) CancelDrop(ctx context.Context, id string) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	return s.core.Client.CancelDropReceive(ctx, id)
+}
+
+// OpenFolder shows a folder in the system's file manager.
+func (s *Service) OpenFolder(dir string) error {
+	return application.Get().Env.OpenFileManager(dir, false)
+}
+
 // Themes returns the synced themes and this device's theme-sync settings.
 func (s *Service) Themes(ctx context.Context) (daemon.ThemesView, error) {
 	if err := s.ready(); err != nil {

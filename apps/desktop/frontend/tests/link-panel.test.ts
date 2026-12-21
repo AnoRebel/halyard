@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import LinkPanel from "../app/components/LinkPanel.vue";
 import ServerSettings from "../app/components/ServerSettings.vue";
 
-const core = vi.hoisted(() => ({ ReceiveDrop: vi.fn(), DropReceive: vi.fn(), UseLinkServer: vi.fn(), UseLinkServerFromNow: vi.fn(), JoinCode: vi.fn(), Server: vi.fn(), SetServer: vi.fn() }));
+const core = vi.hoisted(() => ({ ReceiveDrop: vi.fn(), DropReceive: vi.fn(), CancelDrop: vi.fn(), OpenFolder: vi.fn(), UseLinkServer: vi.fn(), UseLinkServerFromNow: vi.fn(), JoinCode: vi.fn(), Server: vi.fn(), SetServer: vi.fn() }));
 const links = vi.hoisted(() => ({ Pending: vi.fn() }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 vi.mock("#bindings/links", () => ({ Service: links }));
@@ -150,6 +150,28 @@ describe("drop links", () => {
     expect(core.DropReceive).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(1000);
     expect(core.DropReceive).toHaveBeenCalledTimes(2); // stops when done
+    core.OpenFolder.mockResolvedValue(undefined);
+    await click(w, "drop-open-folder");
+    expect(core.OpenFolder).toHaveBeenCalledWith(start.dest);
+    vi.useRealTimers();
+  });
+
+  it("stop a drop, say what's kept, and offer to receive it again", async () => {
+    vi.useFakeTimers();
+    links.Pending.mockResolvedValue(dropLink);
+    core.ReceiveDrop.mockResolvedValue(start);
+    core.CancelDrop.mockResolvedValue(undefined);
+    core.DropReceive.mockResolvedValueOnce({ ...start, got: 512, total: 1024 }).mockResolvedValueOnce({ ...start, got: 512, total: 1024, done: true, canceled: true });
+    const w = mount(LinkPanel, { global });
+    await flushPromises();
+    await click(w, "link-drop");
+    await vi.advanceTimersByTimeAsync(300);
+    await click(w, "drop-stop");
+    expect(core.CancelDrop).toHaveBeenCalledWith(start.id);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(w.find('[data-testid="drop-stopped"]').exists()).toBe(true);
+    expect(w.find('[data-testid="drop-done"]').exists()).toBe(false);
+    expect(w.find('[data-testid="link-drop"]').exists()).toBe(true); // receive again resumes it
     vi.useRealTimers();
   });
 

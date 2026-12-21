@@ -52,6 +52,12 @@ export class DropReceive {
     "paths"?: string[];
     "text"?: manifest$0.InlineText | null;
 
+    /**
+     * Canceled: stopped with DELETE; what it got so far is kept, and opening
+     * the link again resumes it.
+     */
+    "canceled"?: boolean;
+
     /** Creates a new DropReceive instance. */
     constructor($$source: Partial<DropReceive> = {}) {
         if (!("id" in $$source)) {

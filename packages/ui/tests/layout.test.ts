@@ -27,6 +27,22 @@ describe("layout engine", () => {
     expect(preset("simple", sizes)).toEqual([{ id: "send", x: 0, y: 0, w: 12, h: 6 }]);
   });
 
+  it("presets fill every row, even when a panel is missing or too wide to fit beside the others", () => {
+    // the desktop app: no Files panel, and Devices (min 4) doesn't fit beside Send 6 + Receive 3
+    const desk: PanelSize[] = [...sizes, { id: "devices", w: 12, h: 8, minW: 4, minH: 5 }];
+    for (const name of ["simple", "standard", "power"] as const) {
+      const rows = new Map<number, number>();
+      for (const i of preset(name, desk)) rows.set(i.y, (rows.get(i.y) ?? 0) + i.w);
+      expect([...rows.values()].every((w) => w === COLS), name).toBe(true);
+    }
+    expect(preset("power", desk)).toEqual([
+      { id: "send", x: 0, y: 0, w: 6, h: 6 },
+      { id: "receive", x: 6, y: 0, w: 6, h: 6 },
+      { id: "devices", x: 0, y: 6, w: 4, h: 8 },
+      { id: "transfers", x: 4, y: 6, w: 8, h: 5 },
+    ]);
+  });
+
   it("moving onto another panel pushes it out of the way, never overlapping", () => {
     const moved = moveTo(std, "transfers", 0, 0, sizes);
     expect(at(moved, "transfers")).toMatchObject({ x: 0, y: 0 });

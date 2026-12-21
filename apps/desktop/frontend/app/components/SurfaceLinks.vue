@@ -25,7 +25,7 @@ const shown = computed(() => availableSurfaces(caps.value));
     <!-- In-app navigation (a page load of /grants would miss the window's router). Below
          a wide window the links are icons, named for screen readers and on hover. -->
     <Button v-for="s in shown" :key="s.id" :href="s.to" :link-as="NuxtLink" variant="ghost" class="whitespace-nowrap" :title="String($t(s.title))" :data-testid="`surface-${s.id}`">
-      <component :is="s.icon" :size="16" :stroke-width="1.75" aria-hidden="true" /><span class="sr-only xl:not-sr-only">{{ $t(s.title) }}</span>
+      <component :is="s.icon" :size="16" :stroke-width="1.75" aria-hidden="true" /><span class="sr-only whitespace-nowrap @5xl:not-sr-only">{{ $t(s.title) }}</span>
     </Button>
   </nav>
 </template>
