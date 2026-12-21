@@ -246,6 +246,10 @@
     "desktop-updates": {
       "title": "Updates",
       "text": "How often Halyard looks for a new version, and on which channel. Nothing installs until you choose, and you see what changes first."
+    },
+    "desktop-devices": {
+      "title": "Devices and connections",
+      "text": "Each paired device with every way to reach it and how quick it is. Test speed measures one connection; when sending, pick a connection and see about how long it will take."
     }
   },
   "settings": {

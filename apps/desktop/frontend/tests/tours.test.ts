@@ -4,9 +4,10 @@ import { presentSteps, registerTour, startTour } from "@halyard/ui/app/utils/tou
 import { desktopTours } from "../app/utils/tours";
 
 import DesktopSendPanel from "../app/components/DesktopSendPanel.vue";
+import DesktopDevicesPanel from "../app/components/DesktopDevicesPanel.vue";
 import HelpMenu from "../app/components/HelpMenu.vue";
 
-vi.mock("#bindings/core", () => ({ Service: { Peers: vi.fn(async () => []), Send: vi.fn(), PickFiles: vi.fn() } }));
+vi.mock("#bindings/core", () => ({ Service: { Peers: vi.fn(async () => []), Send: vi.fn(), PickFiles: vi.fn(), Size: vi.fn(), TestPeer: vi.fn() } }));
 vi.mock("#bindings/help", () => ({ Service: { Available: vi.fn(async () => true), Open: vi.fn() } }));
 vi.mock("@wailsio/runtime", () => ({ Events: { On: () => () => {} } }));
 
@@ -29,6 +30,17 @@ describe("desktop tours", () => {
     for (const key of ["desktop-drop", "desktop-encryption", "desktop-tray", "desktop-help"]) {
       expect(shown).toContain(`tours.${key}.text`);
     }
+  });
+
+  it("mention the speed test when the Devices panel is on the page, and skip it otherwise", async () => {
+    const key = "tours.desktop-devices.text";
+    expect(presentSteps(desktopTours.workspace!).map((s) => s.text)).not.toContain(key);
+    const host = document.createElement("section");
+    host.dataset.panel = "devices";
+    document.body.append(host);
+    mount(DesktopDevicesPanel, { attachTo: host, global });
+    await flushPromises();
+    expect(presentSteps(desktopTours.workspace!).map((s) => s.text)).toContain(key);
   });
 
   it("run once on first use, and again when replayed", async () => {

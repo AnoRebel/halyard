@@ -11,6 +11,7 @@ export const desktopTours: Record<string, TourStep[]> = {
     s('[data-tour="drop"]', "desktop-drop"),
     s('[data-tour="encryption"]', "desktop-encryption"),
     s('[data-panel="transfers"]', "desktop-transfers"),
+    s('[data-panel="devices"]', "desktop-devices"), // when the Devices panel is shown
     s(undefined, "desktop-tray"),
     s('[data-testid="panel-handle"]', "workspace-move"),
     s('[data-tour="arrange"]', "workspace-arrange"),
