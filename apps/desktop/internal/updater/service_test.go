@@ -86,7 +86,10 @@ func TestCheckFollowsChannelAndOff(t *testing.T) {
 	svc := service(t, f, Settings{Every: Manual, Channel: Stable})
 	ctx := context.Background()
 
-	if st := svc.CheckForUpdate(ctx); st.Available != "1.1.0" || st.Notes != "notes stable" || st.Problem != "" {
+	if svc.UpdateState().Checked {
+		t.Fatal("checked before any check")
+	}
+	if st := svc.CheckForUpdate(ctx); st.Available != "1.1.0" || st.Notes != "notes stable" || st.Problem != "" || !st.Checked {
 		t.Fatalf("stable: %+v", st)
 	}
 	if err := svc.SetUpdateSettings(Settings{Every: Manual, Channel: Beta}); err != nil {

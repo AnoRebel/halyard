@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "desktop",
+          "text": "Settings → Updates: check, download, restart to install, or discard a downloaded update; choose how often to look and the channel. Copies that can't replace themselves link to the release page."
+        },
+        {
+          "type": "added",
           "component": "server",
           "text": "`advisory_check`: the server looks for newer Halyard releases daily, logs them (as a warning when critical) and reports them at `GET /v1/admin/advisory`. Off by default; it never updates the server."
         },

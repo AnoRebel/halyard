@@ -28,6 +28,7 @@ type State struct {
 	Notes      string `json:"notes,omitempty"`
 	Ready      bool   `json:"ready"` // downloaded and verified
 	Checking   bool   `json:"checking"`
+	Checked    bool   `json:"checked"` // a check succeeded since the app started
 	Problem    string `json:"problem,omitempty"`
 }
 
@@ -181,6 +182,7 @@ func (s *Service) CheckForUpdate(ctx context.Context) State {
 		return s.state
 	}
 	s.store.MarkChecked(time.Now())
+	s.state.Checked = true
 	if rel == nil {
 		s.state.Available, s.state.Notes, s.state.Ready = "", "", false
 		return s.state

@@ -1,0 +1,159 @@
+<script setup lang="ts">
+// Updates: how often to look and on which channel, and the one next step
+// (check, download, install, or the release page for copies that can't
+// replace themselves). Nothing installs without the user.
+import { computed, onMounted, ref } from "vue";
+import { useI18n } from "#imports";
+import { Alert, Button, Checkbox, Select } from "@crystal-neuo/vue";
+import { Browser } from "@wailsio/runtime";
+import { Service as Updates } from "#bindings/updater";
+import type { Settings, State } from "#bindings/updater/models";
+
+const { $t } = useI18n();
+const state = ref<State | null>(null);
+const settings = ref<Settings | null>(null);
+const busy = ref<"" | "check" | "download" | "install">("");
+const error = ref("");
+
+onMounted(async () => {
+  [state.value, settings.value] = await Promise.all([Updates.UpdateState(), Updates.UpdateSettings()]);
+});
+
+async function act(kind: "check" | "download", f: () => Promise<State>) {
+  busy.value = kind;
+  error.value = "";
+  try {
+    state.value = await f();
+    settings.value = await Updates.UpdateSettings(); // when it last looked
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    busy.value = "";
+  }
+}
+async function install() {
+  busy.value = "install";
+  error.value = "";
+  try {
+    await Updates.InstallUpdate(); // quits; the new version starts
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+    busy.value = "";
+  }
+}
+async function discard() {
+  await Updates.DiscardUpdate();
+  state.value = await Updates.UpdateState();
+}
+async function save(patch: Partial<Settings>) {
+  if (!settings.value) return;
+  const next = { ...settings.value, ...patch } as Settings;
+  error.value = "";
+  try {
+    await Updates.SetUpdateSettings(next);
+    settings.value = next;
+    state.value = await Updates.UpdateState(); // a new channel drops the old offer
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  }
+}
+
+const off = computed(() => settings.value?.every === "off");
+// "Up to date" only after a check in this session found nothing; a check
+// before a restart may have found something, so then just say when.
+const checkedAt = computed(() => {
+  const t = settings.value?.lastChecked;
+  return t && !t.startsWith("0001-") ? new Date(t).toLocaleString() : "";
+});
+const problem = computed(() => error.value || state.value?.problem || "");
+const step = computed(() => {
+  const s = state.value;
+  if (!s?.enabled) return "unavailable";
+  if (s.ready) return "ready";
+  if (s.available && !s.selfUpdate) return "manual";
+  if (s.available) return "available";
+  return "current";
+});
+const intervals = computed(() =>
+  ["daily", "weekly", "manual", "off"].map((v) => ({ value: v, label: String($t(`desktop.updates.every.${v}`)) })),
+);
+const channels = computed(() => ["stable", "beta"].map((v) => ({ value: v, label: String($t(`desktop.updates.channel.${v}`)) })));
+</script>
+
+<template>
+  <div v-if="state && settings" class="flex flex-col gap-4" data-testid="update-settings" :data-step="step">
+    <p class="m-0 text-sm" data-testid="update-status" aria-live="polite">
+      <template v-if="step === 'unavailable'">{{ $t("desktop.updates.unavailable", { version: state.current }) }}</template>
+      <template v-else-if="step === 'ready'">{{ $t("desktop.updates.ready", { version: state.available ?? "" }) }}</template>
+      <template v-else-if="step === 'available' || step === 'manual'">
+        {{ $t("desktop.updates.available", { version: state.available ?? "", current: state.current }) }}
+      </template>
+      <template v-else-if="state.checked">{{ $t("desktop.updates.current", { version: state.current, when: checkedAt }) }}</template>
+      <template v-else-if="checkedAt">{{ $t("desktop.updates.lastLooked", { version: state.current, when: checkedAt }) }}</template>
+      <template v-else>{{ $t("desktop.updates.notChecked", { version: state.current }) }}</template>
+    </p>
+
+    <p v-if="step === 'manual'" class="m-0 text-sm text-muted" data-testid="not-self">
+      {{ $t("desktop.updates.manual", { reason: state.notSelf ?? "" }) }}
+    </p>
+
+    <div v-if="step !== 'unavailable'" class="flex flex-wrap gap-2">
+      <template v-if="step === 'ready'">
+        <Button :loading="busy === 'install'" data-testid="install" @click="install">{{ $t("desktop.updates.install") }}</Button>
+        <Button variant="secondary" :disabled="!!busy" data-testid="discard" @click="discard">{{ $t("desktop.updates.discard") }}</Button>
+      </template>
+      <Button
+        v-else-if="step === 'available'"
+        :loading="busy === 'download'"
+        data-testid="download"
+        @click="act('download', () => Updates.DownloadUpdate())"
+      >
+        {{ $t("desktop.updates.download") }}
+      </Button>
+      <Button
+        v-else-if="step === 'manual' && state.releaseUrl"
+        data-testid="release-page"
+        @click="Browser.OpenURL(state.releaseUrl!)"
+      >
+        {{ $t("desktop.updates.releasePage") }}
+      </Button>
+      <Button
+        v-if="step !== 'ready'"
+        :variant="step === 'current' ? 'primary' : 'secondary'"
+        :disabled="off || !!busy"
+        :loading="busy === 'check'"
+        data-testid="check"
+        @click="act('check', () => Updates.CheckForUpdate())"
+      >
+        {{ $t("desktop.updates.check") }}
+      </Button>
+    </div>
+
+    <Alert v-if="problem" variant="danger" live data-testid="update-problem">{{ problem }}</Alert>
+
+    <template v-if="state.enabled">
+      <Select
+        :model-value="settings.every"
+        :label="String($t('desktop.updates.everyLabel'))"
+        :options="intervals"
+        data-testid="update-every"
+        @update:model-value="(v: string) => save({ every: v as Settings['every'] })"
+      />
+      <p v-if="off" class="m-0 text-sm text-muted" data-testid="off-note">{{ $t("desktop.updates.offNote") }}</p>
+      <Select
+        :model-value="settings.channel"
+        :label="String($t('desktop.updates.channelLabel'))"
+        :options="channels"
+        data-testid="update-channel"
+        @update:model-value="(v: string) => save({ channel: v })"
+      />
+      <Checkbox
+        :checked="settings.download"
+        :disabled="off"
+        :label="String($t('desktop.updates.autoDownload'))"
+        data-testid="auto-download"
+        @update:checked="(on: boolean) => save({ download: on })"
+      />
+    </template>
+  </div>
+</template>

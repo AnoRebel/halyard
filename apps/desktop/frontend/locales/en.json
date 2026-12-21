@@ -71,7 +71,6 @@
       "hint": "Until then, the halyard command does it, and its transfers show below."
     },
     "updatesTitle": "Updates",
-    "updatesLater": "Checking for and installing updates comes in a later build.",
     "send": {
       "drop": "Drop files or folders on the window, or choose them.",
       "choose": "Choose files",
@@ -112,6 +111,34 @@
       "http": "HTTPS",
       "loopback": "This device"
     },
-    "surfaces": "Features"
+    "surfaces": "Features",
+    "updates": {
+      "current": "Halyard {version} is up to date (checked {when}).",
+      "available": "Halyard {version} is available. You have {current}.",
+      "ready": "Halyard {version} is downloaded and verified. It installs when Halyard restarts.",
+      "unavailable": "This build of Halyard ({version}) doesn't update itself. Get new versions from the release page.",
+      "manual": "This copy can't replace itself ({reason}). Download the new version from the release page.",
+      "check": "Check for updates",
+      "download": "Download",
+      "install": "Restart and install",
+      "discard": "Not now",
+      "releasePage": "Open the release page",
+      "everyLabel": "Look for updates",
+      "every": {
+        "daily": "Every day",
+        "weekly": "Every week",
+        "manual": "Only when I ask",
+        "off": "Never"
+      },
+      "offNote": "Halyard makes no update requests while this is set to Never.",
+      "channelLabel": "Channel",
+      "channel": {
+        "stable": "Stable",
+        "beta": "Beta (early versions, may have rough edges)"
+      },
+      "autoDownload": "Download updates when they're found (installing still waits for you)",
+      "notChecked": "You have Halyard {version}. It hasn't looked for updates yet.",
+      "lastLooked": "You have Halyard {version}. It last looked for updates {when}."
+    }
   }
 }

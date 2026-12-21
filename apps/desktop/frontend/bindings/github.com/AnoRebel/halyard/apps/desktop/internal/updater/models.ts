@@ -91,6 +91,11 @@ export class State {
      */
     "ready": boolean;
     "checking": boolean;
+
+    /**
+     * a check succeeded since the app started
+     */
+    "checked": boolean;
     "problem"?: string;
 
     /** Creates a new State instance. */
@@ -109,6 +114,9 @@ export class State {
         }
         if (!("checking" in $$source)) {
             this["checking"] = false;
+        }
+        if (!("checked" in $$source)) {
+            this["checked"] = false;
         }
 
         Object.assign(this, $$source);
