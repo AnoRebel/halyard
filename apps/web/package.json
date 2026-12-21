@@ -25,7 +25,7 @@
     "@noble/curves": "^2.5.1",
     "hash-wasm": "^4.13.0",
     "@bokuweb/zstd-wasm": "^0.0.28",
-    "@crystal-neuo/vue": "^4.12.1"
+    "@crystal-neuo/vue": "^4.12.2"
   },
   "devDependencies": {
     "@nuxt/eslint": "catalog:tooling",

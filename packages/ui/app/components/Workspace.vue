@@ -217,17 +217,11 @@ function tidy() {
   ws.setMode("grid");
 }
 
-// Crystal Neuo 4.12.1: choosing in a submenu an item that removes an entry
-// before that submenu (a preset that shows every panel drops "Add panel")
-// leaves the menu open and focus on <body>. Act once the menu has closed.
-// ponytail: drop when Crystal Neuo fixes it (reported 2026-12-21).
-const afterClose = (fn: () => void) => () => setTimeout(() => setTimeout(fn));
-
 const arrange = computed(() => [
   ...(ws.hidden.value.length
     ? [{ type: "submenu" as const, label: String($t("workspace.add")), items: ws.hidden.value.map((p) => ({ label: p.title, onSelect: () => ws.add(p.id) })) }]
     : []),
-  { type: "submenu" as const, label: String($t("workspace.presets")), items: (["simple", "standard", "power"] as const).map((n) => ({ label: String($t(`workspace.preset.${n}`)), onSelect: afterClose(() => ws.usePreset(n)) })) },
+  { type: "submenu" as const, label: String($t("workspace.presets")), items: (["simple", "standard", "power"] as const).map((n) => ({ label: String($t(`workspace.preset.${n}`)), onSelect: () => ws.usePreset(n) })) },
   { separator: true as const },
   { type: "radio" as const, label: String($t("workspace.grid")), checked: state.value.mode === "grid", onSelect: () => ws.setMode("grid") },
   { type: "radio" as const, label: String($t("workspace.free")), checked: state.value.mode === "free", onSelect: () => ws.setMode("free") },

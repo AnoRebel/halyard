@@ -52,9 +52,8 @@ const ctx = await browser.newContext();
 await ctx.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
 const page = await ctx.newPage();
 let failures = 0;
-// A pointer click at the element's centre, as a person makes it. Playwright's click
-// first scrolls the page (by ~70 px here, with the item already visible), and
-// Crystal Neuo closes an open submenu when the page scrolls.
+// A pointer click at the element's centre, as a person makes it (Playwright's
+// click first scrolls the page, here by ~70 px with the item already visible).
 async function tap(l: import("playwright").Locator) {
   await l.waitFor();
   await Bun.sleep(250); // the menu's pop-in
@@ -263,7 +262,8 @@ await check("workspace: presets from the Arrange menu's Presets submenu", async 
   await p.locator(".ws-canvas.is-placed").waitFor();
   const preset = async (name: string) => {
     await p.getByRole("button", { name: "Arrange", exact: true }).click();
-    await tap(p.getByRole("menuitem", { name: "Presets" }));
+    await p.getByRole("menuitem", { name: "Presets" }).click(); // scrolls the page first: the submenu must stay open
+    await Bun.sleep(400);
     await tap(p.getByRole("menuitem", { name, exact: true }));
     await p.getByRole("menu").waitFor({ state: "detached" });
   };
