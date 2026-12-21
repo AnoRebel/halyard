@@ -89,6 +89,8 @@ type Plugin struct {
 	cm      wazero.CompiledModule
 	mod     api.Module
 	pending []byte // host_call response awaiting host_result
+	data    string // storage area (set by Store.Load)
+	onCall  func(*Plugin, error)
 }
 
 // Load compiles wasm, checks its ABI version and starts it. host holds the
@@ -162,7 +164,10 @@ func (p *Plugin) Close(ctx context.Context) error { return p.rt.Close(ctx) }
 // Call sends method and params to the plugin and decodes its result into
 // out (if not nil). A *Fault means the plugin failed; an error from the
 // plugin's own handler is returned as-is.
-func (p *Plugin) Call(ctx context.Context, method string, params, out any) error {
+func (p *Plugin) Call(ctx context.Context, method string, params, out any) (err error) {
+	if p.onCall != nil {
+		defer func() { p.onCall(p, err) }()
+	}
 	req, err := json.Marshal(struct {
 		Method string `json:"method"`
 		Params any    `json:"params,omitempty"`
