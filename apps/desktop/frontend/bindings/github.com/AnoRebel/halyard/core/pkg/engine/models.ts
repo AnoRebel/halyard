@@ -13,6 +13,154 @@ import * as manifest$0 from "../manifest/models.js";
 import * as transport$0 from "../transport/models.js";
 
 /**
+ * Connection is one way to reach a paired peer, with its latest measurement
+ * (under measureTTL old) if any.
+ */
+export class Connection {
+    "name": string;
+    "endpoints": transport$0.Endpoint[];
+    "measurement"?: Measurement | null;
+
+    /**
+     * Error is why the latest test of this connection failed, if it did.
+     */
+    "error"?: string;
+
+    /** Creates a new Connection instance. */
+    constructor($$source: Partial<Connection> = {}) {
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("endpoints" in $$source)) {
+            this["endpoints"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Connection instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Connection {
+        const $$createField1_0 = $$createType1;
+        const $$createField2_0 = $$createType3;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("endpoints" in $$parsedSource) {
+            $$parsedSource["endpoints"] = $$createField1_0($$parsedSource["endpoints"]);
+        }
+        if ("measurement" in $$parsedSource) {
+            $$parsedSource["measurement"] = $$createField2_0($$parsedSource["measurement"]);
+        }
+        return new Connection($$parsedSource as Partial<Connection>);
+    }
+}
+
+/**
+ * Measurement is one connection's latency and, when asked for, speed.
+ */
+export class Measurement {
+    /**
+     * transport the test ran over
+     */
+    "path": string;
+
+    /**
+     * median round trip
+     */
+    "latencyMs"?: number;
+
+    /**
+     * p90 − p10
+     */
+    "spreadMs"?: number;
+
+    /**
+     * speed test: bytes the peer received
+     */
+    "bytes"?: number;
+
+    /**
+     * in this many milliseconds (peer's clock)
+     */
+    "ms"?: number;
+    "bytesPerSecond"?: number;
+    "at": string;
+
+    /** Creates a new Measurement instance. */
+    constructor($$source: Partial<Measurement> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("at" in $$source)) {
+            this["at"] = "0001-01-01T00:00:00.000Z";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Measurement instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Measurement {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Measurement($$parsedSource as Partial<Measurement>);
+    }
+}
+
+/**
+ * PeerConnections is a listed device with its connections (paired
+ * devices only).
+ */
+export class PeerConnections {
+    "id": string;
+    "name"?: string;
+    "paired": boolean;
+
+    /**
+     * Sources says where the device was found: lan, tailscale, netbird, and
+     * manual for addresses saved with a paired peer.
+     */
+    "sources": string[];
+    "endpoints"?: transport$0.Endpoint[];
+    "connections"?: Connection[];
+
+    /** Creates a new PeerConnections instance. */
+    constructor($$source: Partial<PeerConnections> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("paired" in $$source)) {
+            this["paired"] = false;
+        }
+        if (!("sources" in $$source)) {
+            this["sources"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PeerConnections instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PeerConnections {
+        const $$createField3_0 = $$createType4;
+        const $$createField4_0 = $$createType1;
+        const $$createField5_0 = $$createType6;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("sources" in $$parsedSource) {
+            $$parsedSource["sources"] = $$createField3_0($$parsedSource["sources"]);
+        }
+        if ("endpoints" in $$parsedSource) {
+            $$parsedSource["endpoints"] = $$createField4_0($$parsedSource["endpoints"]);
+        }
+        if ("connections" in $$parsedSource) {
+            $$parsedSource["connections"] = $$createField5_0($$parsedSource["connections"]);
+        }
+        return new PeerConnections($$parsedSource as Partial<PeerConnections>);
+    }
+}
+
+/**
  * PeerState is one recipient's (or the sender's) progress in a session.
  */
 export class PeerState {
@@ -61,59 +209,12 @@ export class PeerState {
      * Creates a new PeerState instance from a string or object.
      */
     static createFrom($$source: any = {}): PeerState {
-        const $$createField7_0 = $$createType1;
+        const $$createField7_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("fallback" in $$parsedSource) {
             $$parsedSource["fallback"] = $$createField7_0($$parsedSource["fallback"]);
         }
         return new PeerState($$parsedSource as Partial<PeerState>);
-    }
-}
-
-/**
- * PeerView is a device this one knows: paired, discovered, or both.
- */
-export class PeerView {
-    "id": string;
-    "name"?: string;
-    "paired": boolean;
-
-    /**
-     * Sources says where the device was found: lan, tailscale, netbird, and
-     * manual for addresses saved with a paired peer.
-     */
-    "sources": string[];
-    "endpoints"?: transport$0.Endpoint[];
-
-    /** Creates a new PeerView instance. */
-    constructor($$source: Partial<PeerView> = {}) {
-        if (!("id" in $$source)) {
-            this["id"] = "";
-        }
-        if (!("paired" in $$source)) {
-            this["paired"] = false;
-        }
-        if (!("sources" in $$source)) {
-            this["sources"] = [];
-        }
-
-        Object.assign(this, $$source);
-    }
-
-    /**
-     * Creates a new PeerView instance from a string or object.
-     */
-    static createFrom($$source: any = {}): PeerView {
-        const $$createField3_0 = $$createType2;
-        const $$createField4_0 = $$createType4;
-        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
-        if ("sources" in $$parsedSource) {
-            $$parsedSource["sources"] = $$createField3_0($$parsedSource["sources"]);
-        }
-        if ("endpoints" in $$parsedSource) {
-            $$parsedSource["endpoints"] = $$createField4_0($$parsedSource["endpoints"]);
-        }
-        return new PeerView($$parsedSource as Partial<PeerView>);
     }
 }
 
@@ -172,9 +273,9 @@ export class SessionInfo {
      * Creates a new SessionInfo instance from a string or object.
      */
     static createFrom($$source: any = {}): SessionInfo {
-        const $$createField6_0 = $$createType6;
-        const $$createField7_0 = $$createType2;
-        const $$createField8_0 = $$createType8;
+        const $$createField6_0 = $$createType10;
+        const $$createField7_0 = $$createType4;
+        const $$createField8_0 = $$createType12;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("peers" in $$parsedSource) {
             $$parsedSource["peers"] = $$createField6_0($$parsedSource["peers"]);
@@ -190,12 +291,16 @@ export class SessionInfo {
 }
 
 // Private type creation functions
-const $$createType0 = transport$0.Attempt.createFrom;
+const $$createType0 = transport$0.Endpoint.createFrom;
 const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = $Create.Array($Create.Any);
-const $$createType3 = transport$0.Endpoint.createFrom;
-const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = PeerState.createFrom;
+const $$createType2 = Measurement.createFrom;
+const $$createType3 = $Create.Nullable($$createType2);
+const $$createType4 = $Create.Array($Create.Any);
+const $$createType5 = Connection.createFrom;
 const $$createType6 = $Create.Array($$createType5);
-const $$createType7 = manifest$0.InlineText.createFrom;
-const $$createType8 = $Create.Nullable($$createType7);
+const $$createType7 = transport$0.Attempt.createFrom;
+const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = PeerState.createFrom;
+const $$createType10 = $Create.Array($$createType9);
+const $$createType11 = manifest$0.InlineText.createFrom;
+const $$createType12 = $Create.Nullable($$createType11);

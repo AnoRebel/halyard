@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -14,12 +13,6 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/units"
 	"github.com/spf13/cobra"
 )
-
-// peerOut is a listed device with its connections (paired devices only).
-type peerOut struct {
-	engine.PeerView
-	Connections []engine.Connection `json:"connections,omitempty"`
-}
 
 func newPeers(a *app) *cobra.Command {
 	var (
@@ -74,28 +67,18 @@ source with "--peer @SOURCE".`,
 			}
 			latency := !noLatency && !envOff("HALYARD_AUTO_LATENCY")
 			autoSpeed := os.Getenv("HALYARD_AUTO_SPEEDTEST") == "1"
-			out := make([]peerOut, 0, len(ps))
+			out := make([]engine.PeerConnections, 0, len(ps))
 			found := test == "" || testName == "*"
 			for _, v := range ps {
-				o := peerOut{PeerView: v}
-				if v.Paired {
-					o.Connections = e.ConnectionsOf(v)
-					tested := testName == "*" || (testName != "" && (testName == v.Name || strings.HasPrefix(v.ID, strings.ReplaceAll(testName, "-", ""))))
-					found = found || tested
-					cs, speed := o.Connections, autoSpeed || tested
-					if tested && testConn != "" {
-						i := slices.IndexFunc(cs, func(c engine.Connection) bool { return c.Name == testConn })
-						if i < 0 {
-							return usagef("%s has no %s connection (it has: %s)", testName, testConn, connNames(cs))
-						}
-						cs = cs[i : i+1]
-					}
-					if speed || latency {
-						for _, r := range e.MeasureConnections(cmd.Context(), v.ID, cs, speed) {
-							i := slices.IndexFunc(o.Connections, func(c engine.Connection) bool { return c.Name == r.Connection })
-							o.Connections[i].Measurement, o.Connections[i].Error = r.Measurement, r.Error
-						}
-					}
+				tested := v.Paired && (testName == "*" || (testName != "" && (testName == v.Name || strings.HasPrefix(v.ID, strings.ReplaceAll(testName, "-", "")))))
+				found = found || tested
+				conn := ""
+				if tested {
+					conn = testConn
+				}
+				o, err := e.WithConnections(cmd.Context(), v, conn, latency, autoSpeed || tested)
+				if err != nil {
+					return usageError{err}
 				}
 				out = append(out, o)
 			}
@@ -122,15 +105,7 @@ func envOff(name string) bool {
 	return false
 }
 
-func connNames(cs []engine.Connection) string {
-	var ns []string
-	for _, c := range cs {
-		ns = append(ns, c.Name)
-	}
-	return orDash(strings.Join(ns, ", "))
-}
-
-func printPeers(w io.Writer, ps []peerOut) {
+func printPeers(w io.Writer, ps []engine.PeerConnections) {
 	if len(ps) == 0 {
 		fmt.Fprintln(w, "No devices found. Pair one with: halyard pair")
 		return

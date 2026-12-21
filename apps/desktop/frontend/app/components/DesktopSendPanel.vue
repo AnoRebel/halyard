@@ -10,10 +10,10 @@ import { Alert, Button, Dialog, SegmentedControl, Textarea } from "@crystal-neuo
 import { File, FolderOpen, RefreshCw, X } from "@lucide/vue";
 import { Events } from "@wailsio/runtime";
 import { Service as Sessions } from "#bindings/core";
-import type { PeerView } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
+import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 const { $t } = useI18n();
-const peers = shallowRef<PeerView[]>([]);
+const peers = shallowRef<PeerConnections[]>([]);
 const looking = ref(true);
 const files = ref<string[]>([]);
 const text = ref("");
@@ -27,7 +27,7 @@ const sent = ref("");
 async function look() {
   looking.value = true;
   try {
-    peers.value = ((await Sessions.Peers()) ?? []).filter((p): p is PeerView => !!p && p.paired);
+    peers.value = ((await Sessions.Peers()) ?? []).filter((p): p is PeerConnections => !!p && p.paired);
     error.value = "";
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);

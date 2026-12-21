@@ -107,16 +107,27 @@ func (c *Client) Sessions(ctx context.Context) ([]engine.SessionInfo, error) {
 	return r.Sessions, c.do(ctx, "GET", "/v1/sessions", nil, &r)
 }
 
-// Peers lists paired and discovered peers, optionally only on sources.
-func (c *Client) Peers(ctx context.Context, sources ...string) ([]engine.PeerView, error) {
+// Peers lists paired and discovered peers, optionally only on sources,
+// with each paired peer's connections and their latency.
+func (c *Client) Peers(ctx context.Context, sources ...string) ([]engine.PeerConnections, error) {
 	var r struct {
-		Peers []engine.PeerView `json:"peers"`
+		Peers []engine.PeerConnections `json:"peers"`
 	}
 	path := "/v1/peers"
 	if len(sources) > 0 {
 		path += "?source=" + url.QueryEscape(strings.Join(sources, ","))
 	}
 	return r.Peers, c.do(ctx, "GET", path, nil, &r)
+}
+
+// TestPeer measures the paired peer ref over one connection, or all of
+// them when connection is "": latency, and speed when speed is set.
+func (c *Client) TestPeer(ctx context.Context, ref, connection string, speed bool) ([]engine.ConnectionResult, error) {
+	var r struct {
+		Results []engine.ConnectionResult `json:"results"`
+	}
+	body := map[string]any{"connection": connection, "speed": speed}
+	return r.Results, c.do(ctx, "POST", "/v1/peers/"+url.PathEscape(ref)+"/test", body, &r)
 }
 
 // Send starts a session in the daemon.

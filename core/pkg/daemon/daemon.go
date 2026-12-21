@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/peers"
 	"github.com/AnoRebel/halyard/core/pkg/version"
 )
 
@@ -141,6 +142,7 @@ var Routes = []string{
 	"POST /v1/sessions/{id}/resume",
 	"POST /v1/sessions/{id}/cancel",
 	"GET /v1/peers",
+	"POST /v1/peers/{id}/test",
 	"GET /v1/events",
 }
 
@@ -164,15 +166,40 @@ func Handler(e *engine.Engine, token string) http.Handler {
 			if s := r.URL.Query().Get("source"); s != "" {
 				o.Sources = strings.Split(s, ",")
 			}
+			q := r.URL.Query()
+			latency, speed := q.Get("latency") != "0", q.Get("speed") == "1"
 			ps, err := e.Peers(r.Context(), o)
 			if err != nil {
 				writeJSON(w, 400, apiError{err.Error()})
 				return
 			}
-			if ps == nil {
-				ps = []engine.PeerView{}
+			out := []engine.PeerConnections{}
+			for _, v := range ps {
+				pc, _ := e.WithConnections(r.Context(), v, "", latency, speed) // no connection named: no error
+				out = append(out, pc)
 			}
-			writeJSON(w, 200, map[string]any{"peers": ps})
+			writeJSON(w, 200, map[string]any{"peers": out})
+		},
+		"POST /v1/peers/{id}/test": func(w http.ResponseWriter, r *http.Request) {
+			req := struct {
+				Connection string `json:"connection"`
+				Speed      *bool  `json:"speed"`
+			}{}
+			if r.ContentLength != 0 {
+				if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+					writeJSON(w, 400, apiError{"invalid JSON body: " + err.Error()})
+					return
+				}
+			}
+			res, err := e.Measure(r.Context(), r.PathValue("id"), req.Connection, req.Speed == nil || *req.Speed)
+			switch {
+			case errors.Is(err, peers.ErrNotFound):
+				writeJSON(w, 404, apiError{err.Error()})
+			case err != nil:
+				writeJSON(w, 400, apiError{err.Error()})
+			default:
+				writeJSON(w, 200, map[string]any{"results": res})
+			}
 		},
 		"GET /v1/sessions": func(w http.ResponseWriter, r *http.Request) {
 			s := e.Sessions()

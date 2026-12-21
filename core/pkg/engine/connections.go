@@ -41,6 +41,47 @@ type ConnectionResult struct {
 	Error       string       `json:"error,omitempty"`
 }
 
+// PeerConnections is a listed device with its connections (paired
+// devices only).
+type PeerConnections struct {
+	PeerView
+	Connections []Connection `json:"connections,omitempty"`
+}
+
+// WithConnections lists v's connections if it is paired and measures
+// them: all, or only the one named connection, with latency when latency
+// is set and a speed burst too when speed is set. Unmeasured connections
+// show their cached result, if any.
+func (e *Engine) WithConnections(ctx context.Context, v PeerView, connection string, latency, speed bool) (PeerConnections, error) {
+	o := PeerConnections{PeerView: v}
+	if !v.Paired {
+		return o, nil
+	}
+	o.Connections = e.ConnectionsOf(v)
+	cs := o.Connections
+	if connection != "" {
+		i := slices.IndexFunc(cs, func(c Connection) bool { return c.Name == connection })
+		if i < 0 {
+			return o, fmt.Errorf("%s has no %s connection (it has: %s)", orID(v), connection, connectionNames(cs))
+		}
+		cs = cs[i : i+1]
+	}
+	if latency || speed {
+		for _, r := range e.MeasureConnections(ctx, v.ID, cs, speed) {
+			i := slices.IndexFunc(o.Connections, func(c Connection) bool { return c.Name == r.Connection })
+			o.Connections[i].Measurement, o.Connections[i].Error = r.Measurement, r.Error
+		}
+	}
+	return o, nil
+}
+
+func orID(v PeerView) string {
+	if v.Name != "" {
+		return v.Name
+	}
+	return v.ID
+}
+
 // measureCache keeps measurements by peer ID and connection name.
 // ponytail: unbounded map, a few entries per paired peer.
 type measureCache struct {

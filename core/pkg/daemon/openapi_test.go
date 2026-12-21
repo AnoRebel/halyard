@@ -55,15 +55,19 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 	}
 
 	for name, v := range map[string]any{
-		"SendRequest": engine.SendRequest{},
-		"Target":      engine.Target{},
-		"SessionInfo": engine.SessionInfo{},
-		"PeerView":    engine.PeerView{},
-		"Endpoint":    transport.Endpoint{},
-		"Attempt":     transport.Attempt{},
-		"PeerState":   engine.PeerState{},
-		"InlineText":  manifest.InlineText{},
-		"Event":       events.Event{},
+		"SendRequest":      engine.SendRequest{},
+		"Target":           engine.Target{},
+		"SessionInfo":      engine.SessionInfo{},
+		"PeerView":         engine.PeerView{},
+		"PeerConnections":  engine.PeerConnections{},
+		"Connection":       engine.Connection{},
+		"Measurement":      engine.Measurement{},
+		"ConnectionResult": engine.ConnectionResult{},
+		"Endpoint":         transport.Endpoint{},
+		"Attempt":          transport.Attempt{},
+		"PeerState":        engine.PeerState{},
+		"InlineText":       manifest.InlineText{},
+		"Event":            events.Event{},
 	} {
 		var fields []string
 		rt := reflect.TypeOf(v)

@@ -98,16 +98,40 @@
     "/v1/peers": {
       "get": {
         "operationId": "listPeers",
-        "summary": "Paired and discovered devices with their sources",
-        "description": "Merges paired devices, an mDNS browse of about 2 s, and Tailscale/NetBird peers that answer a Halyard probe. A device found on several sources is listed once.",
+        "summary": "Paired and discovered devices with their sources and connections",
+        "description": "Merges paired devices, an mDNS browse of about 2 s, and Tailscale/NetBird peers that answer a Halyard probe. A device found on several sources is listed once. Each paired device carries its connections, measured as asked (pass your client's latency and speed-test settings).",
         "parameters": [{ "name": "source", "in": "query", "schema": { "type": "string" }, "example": "tailscale,netbird",
-          "description": "Comma-separated sources to look at: lan, tailscale, netbird, manual (default all)" }],
+          "description": "Comma-separated sources to look at: lan, tailscale, netbird, manual (default all)" },
+          { "name": "latency", "in": "query", "schema": { "type": "string", "enum": ["0", "1"], "default": "1" }, "description": "Measure each connection's latency while listing (a few small packets)" },
+          { "name": "speed", "in": "query", "schema": { "type": "string", "enum": ["0", "1"], "default": "0" }, "description": "Also run a speed test on each connection, one at a time (up to 32 MiB or 3 s each)" }],
         "responses": {
           "200": { "description": "Peers", "content": { "application/json": { "schema": {
             "type": "object", "required": ["peers"],
-            "properties": { "peers": { "type": "array", "items": { "$ref": "#/components/schemas/PeerView" } } } } } } },
+            "properties": { "peers": { "type": "array", "items": { "$ref": "#/components/schemas/PeerConnections" } } } } } } },
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/peers/{id}/test": {
+      "post": {
+        "operationId": "testPeer",
+        "summary": "Measure a paired device's latency and speed",
+        "description": "Tests one connection, or every connection when none is named: latency on all at once, then speed bursts one at a time. A device allows one speed test per connection every 30 s; a refused or unreachable connection reports its error in its result.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Paired device: name or device ID (prefix)" }],
+        "requestBody": { "required": false, "content": { "application/json": { "schema": {
+          "type": "object",
+          "properties": {
+            "connection": { "type": "string", "description": "One connection: lan, tailscale, netbird, manual, punched or relay (default all)" },
+            "speed": { "type": "boolean", "default": true, "description": "Run a speed test as well as latency" }
+          } } } } },
+        "responses": {
+          "200": { "description": "One result per connection tested", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["results"],
+            "properties": { "results": { "type": "array", "items": { "$ref": "#/components/schemas/ConnectionResult" } } } } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -176,6 +200,41 @@
           "part_size": { "type": "integer", "minimum": 0, "description": "Split into parts of about this many bytes" },
           "seeding": { "type": "boolean", "description": "Recipients may serve chunks to each other" },
           "no_compression": { "type": "boolean" }
+        }
+      },
+      "PeerConnections": {
+        "allOf": [{ "$ref": "#/components/schemas/PeerView" }],
+        "properties": {
+          "connections": { "type": "array", "items": { "$ref": "#/components/schemas/Connection" }, "description": "Paired devices only: one per source the device was found on, plus punched and relay when a server is set" }
+        }
+      },
+      "Connection": {
+        "type": "object", "required": ["name", "endpoints"],
+        "properties": {
+          "name": { "type": "string", "enum": ["lan", "tailscale", "netbird", "manual", "punched", "relay"] },
+          "endpoints": { "type": "array", "items": { "$ref": "#/components/schemas/Endpoint" } },
+          "measurement": { "$ref": "#/components/schemas/Measurement" },
+          "error": { "type": "string", "description": "Why the latest test of this connection failed" }
+        }
+      },
+      "Measurement": {
+        "type": "object", "required": ["path", "at"],
+        "properties": {
+          "path": { "type": "string", "description": "Transport the test ran over" },
+          "latencyMs": { "type": "number", "description": "Median round trip of 10 pings" },
+          "spreadMs": { "type": "number", "description": "p90 minus p10 of the round trips" },
+          "bytes": { "type": "integer", "format": "int64", "description": "Speed test: bytes the other device received" },
+          "ms": { "type": "integer", "format": "int64", "description": "Speed test: in this many milliseconds (the other device's clock)" },
+          "bytesPerSecond": { "type": "number" },
+          "at": { "type": "string", "format": "date-time", "description": "When the test started; results are shown for 5 minutes" }
+        }
+      },
+      "ConnectionResult": {
+        "type": "object", "required": ["connection"],
+        "properties": {
+          "connection": { "type": "string" },
+          "measurement": { "$ref": "#/components/schemas/Measurement" },
+          "error": { "type": "string" }
         }
       },
       "PeerState": {

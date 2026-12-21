@@ -63,9 +63,10 @@ export function Pause(id: string): $CancellablePromise<engine$0.SessionInfo> {
 }
 
 /**
- * Peers lists paired and discovered devices with where each was found.
+ * Peers lists paired and discovered devices with where each was found, and
+ * each paired device's connections with their latency.
  */
-export function Peers(): $CancellablePromise<engine$0.PeerView[]> {
+export function Peers(): $CancellablePromise<engine$0.PeerConnections[]> {
     return $Call.ByID(158321762).then(($result: any) => {
         return $$createType5($result);
     });
@@ -121,7 +122,7 @@ const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = $models.Core.createFrom;
 const $$createType2 = $Create.Nullable($$createType1);
 const $$createType3 = engine$0.SessionInfo.createFrom;
-const $$createType4 = engine$0.PeerView.createFrom;
+const $$createType4 = engine$0.PeerConnections.createFrom;
 const $$createType5 = $Create.Array($$createType4);
 const $$createType6 = $Create.Array($$createType3);
 const $$createType7 = $models.Status.createFrom;

@@ -91,8 +91,9 @@ func (s *Service) Cancel(ctx context.Context, id string) error {
 	return s.core.Cancel(ctx, id)
 }
 
-// Peers lists paired and discovered devices with where each was found.
-func (s *Service) Peers(ctx context.Context) ([]engine.PeerView, error) {
+// Peers lists paired and discovered devices with where each was found, and
+// each paired device's connections with their latency.
+func (s *Service) Peers(ctx context.Context) ([]engine.PeerConnections, error) {
 	if err := s.ready(); err != nil {
 		return nil, err
 	}
