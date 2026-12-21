@@ -160,8 +160,6 @@ func (h *Hub) Kick(id, reason string) {
 	}
 }
 
-func unused() {}
-
 // Register adds the hub's routes to mux.
 func (h *Hub) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/ws", h.serveWS)
