@@ -23,6 +23,14 @@ describe("locale parity", () => {
     });
   }
 
+  it("no em or en dashes in any app's visible strings", () => {
+    const root = join(import.meta.dirname, "../../..");
+    const files = [join(dir, "en.json"), join(root, "apps/web/locales/en.json"), join(root, "apps/desktop/frontend/locales/en.json")];
+    const strings = (m: unknown): string[] => (typeof m === "string" ? [m] : m && typeof m === "object" ? Object.values(m).flatMap(strings) : []);
+    const bad = files.flatMap((f) => strings(JSON.parse(readFileSync(f, "utf8"))).filter((v) => /[\u2013\u2014]/.test(v)).map((v) => `${f}: ${v}`));
+    expect(bad).toEqual([]);
+  });
+
   it("every key used in the apps exists in en.json", () => {
     const root = join(import.meta.dirname, "../../..");
     const used = new Set<string>();

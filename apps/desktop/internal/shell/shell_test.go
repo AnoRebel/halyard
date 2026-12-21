@@ -111,11 +111,11 @@ func TestTooltip(t *testing.T) {
 	if got := transferLine(Transfer{Label: "x", Waiting: true, Percent: 3}); got != "x · waiting for a path" {
 		t.Fatal(got)
 	}
-	if got := Tooltip("windows", one); got != "Halyard — a.iso → laptop · 42%" {
+	if got := Tooltip("windows", one); got != "Halyard: a.iso → laptop · 42%" {
 		t.Fatal(got)
 	}
 	two := []Transfer{{Label: "a", Percent: 1}, {Label: "b", Percent: 2}, {Label: "c", Percent: 3}}
-	if got := Tooltip("darwin", two); got != "Halyard — 3 transfers: a · 1%; b · 2%" {
+	if got := Tooltip("darwin", two); got != "Halyard: 3 transfers: a · 1%; b · 2%" {
 		t.Fatal(got)
 	}
 }
@@ -147,5 +147,30 @@ func TestSettingsRoundTrip(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, SettingsFile), []byte(`{"close":"explode"}`), 0o600)
 	if s, _ := LoadSettings(dir); s.Close != CloseAsk {
 		t.Fatal("unknown close value kept")
+	}
+}
+
+// Visible tray text has no em or en dashes (the product's writing rule).
+func TestNoDashes(t *testing.T) {
+	now := time.Date(2026, 12, 21, 15, 0, 0, 0, time.UTC)
+	ts := []Transfer{{Label: "a → b", Percent: 5}, {Label: "c", Paused: true}, {Label: "d", Waiting: true, Percent: -1}}
+	var texts []string
+	var walk func([]Item)
+	walk = func(items []Item) {
+		for _, it := range items {
+			texts = append(texts, it.Label)
+			walk(it.Sub)
+		}
+	}
+	for _, s := range []MenuState{{Now: now}, {Shown: true, Transfers: ts, Now: now}, {Transfers: ts, MutedUntil: now.Add(time.Hour), Now: now}} {
+		walk(BuildMenu(s))
+	}
+	for _, goos := range []string{"linux", "darwin", "windows"} {
+		texts = append(texts, Tooltip(goos, nil), Tooltip(goos, ts[:1]), Tooltip(goos, ts))
+	}
+	for _, s := range texts {
+		if strings.ContainsAny(s, "—–") {
+			t.Errorf("dash in %q", s)
+		}
 	}
 }

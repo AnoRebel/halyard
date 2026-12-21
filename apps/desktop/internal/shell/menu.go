@@ -148,5 +148,5 @@ func Tooltip(goos string, ts []Transfer) string {
 	if len(running) == 0 {
 		return "Halyard"
 	}
-	return "Halyard — " + line
+	return "Halyard: " + line
 }

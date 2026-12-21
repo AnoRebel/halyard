@@ -82,6 +82,7 @@ go under "Action required", which comes first in a version.
 
 ### Changed
 
+- (desktop) The tray tooltip reads "Halyard: …" (no dashes in the interface's text).
 - (cli) With `halyard daemon` (or the desktop app) running, `halyard send` starts its session there, so it shows in every client.
 - (server) The log names devices by their full ID, and the admin ban routes also accept the ID as `halyard pair` shows it (grouped with dashes, any case). Before, the log showed only 8 characters, too few to ban a device.
 - (web) The interface is built on the Crystal Neuo design system: its buttons, fields, menus, dialogs, and notices, in light or dark mode following the system setting. Its looks, modes, density, and platform styles become choices in Appearance.

@@ -345,6 +345,11 @@
         },
         {
           "type": "changed",
+          "component": "desktop",
+          "text": "The tray tooltip reads \"Halyard: …\" (no dashes in the interface's text)."
+        },
+        {
+          "type": "changed",
           "component": "cli",
           "text": "With `halyard daemon` (or the desktop app) running, `halyard send` starts its session there, so it shows in every client."
         },
