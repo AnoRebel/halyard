@@ -50,3 +50,14 @@ describe("tours", () => {
     expect(startTour("grants", t)).toBeNull();
   });
 });
+
+describe("tours seen", () => {
+  it("a damaged record counts as nothing seen", () => {
+    for (const raw of ["{", '{"welcome":true}', "[1,2]"]) {
+      localStorage.setItem("halyard.tours-seen", raw);
+      expect(tourSeen("welcome"), raw).toBe(false);
+    }
+    localStorage.setItem("halyard.tours-seen", '["welcome"]');
+    expect(tourSeen("welcome")).toBe(true);
+  });
+});

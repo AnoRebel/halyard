@@ -1,19 +1,16 @@
 <script setup lang="ts">
 // Settings → Workspace: snapping grid or free placement, and what opens first.
 import { SegmentedControl, Select } from "@crystal-neuo/vue";
-import { patchWorkspace, readWorkspace } from "../composables/useWorkspace";
+import { useWorkspaceChoices } from "../composables/useWorkspace";
 
 const props = defineProps<{ app: string; panels: { id: string; title: string }[] }>();
 const { $t } = useI18n();
-const mode = ref("grid");
-const openTo = ref("workspace");
-onMounted(() => {
-  const s = readWorkspace(props.app);
-  mode.value = s.mode;
-  openTo.value = props.panels.some((p) => p.id === s.openTo) ? s.openTo : "workspace";
+const saved = useWorkspaceChoices(props.app);
+const mode = computed({ get: () => saved.mode.value, set: (m: string) => (saved.mode.value = m === "free" ? "free" : "grid") });
+const openTo = computed({
+  get: () => (props.panels.some((p) => p.id === saved.openTo.value) ? saved.openTo.value : "workspace"),
+  set: (o: string) => (saved.openTo.value = o),
 });
-watch(mode, (m) => patchWorkspace(props.app, { mode: m === "free" ? "free" : "grid" }));
-watch(openTo, (o) => patchWorkspace(props.app, { openTo: o }));
 
 const modes = computed(() => [
   { value: "grid", label: String($t("workspace.grid")) },

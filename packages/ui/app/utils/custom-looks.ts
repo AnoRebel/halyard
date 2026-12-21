@@ -4,7 +4,9 @@
 // imported as JSON. Values reach CSS, so imports accept only #rrggbb colours,
 // the font keys below, and a bounded radius.
 import { MATERIALS, type Material } from "@crystal-neuo/tokens/runtime";
+import * as v from "valibot";
 import { BRANDS } from "./looks.ts";
+import { readStored, writeStored } from "./stored.ts";
 
 export const ROLES = ["canvas", "surface", "ink", "ink-2", "line", "accent", "accent-text", "on-accent", "success-text", "warning-text", "danger-text"] as const;
 export type Role = (typeof ROLES)[number];
@@ -39,15 +41,21 @@ const RADII = { "radius-xs": 6 / 14, "radius-sm": 10 / 14, "radius-md": 1, "radi
 export const isCustom = (id: string) => /^custom-[a-z0-9]+$/.test(id);
 export const newId = () => `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-export function customLooks(): CustomLook[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(list) ? list.filter((l) => isCustom(l?.id) && typeof l.css === "string") : [];
-  } catch {
-    return [];
-  }
-}
-export const saveCustomLooks = (list: CustomLook[]) => localStorage.setItem(KEY, JSON.stringify(list));
+// A look as kept on this device (made by compile(), so looser than an import).
+const StoredLook = v.looseObject({
+  id: v.pipe(v.string(), v.check(isCustom)),
+  label: v.string(),
+  base: v.picklist(MATERIALS),
+  light: v.record(v.string(), v.string()),
+  dark: v.record(v.string(), v.string()),
+  radius: v.optional(v.number()),
+  font: v.optional(v.picklist(Object.keys(FONTS) as FontKey[])),
+  css: v.string(),
+});
+
+/** The stored looks; a damaged entry is left out, the others kept. */
+export const customLooks = (): CustomLook[] => readStored(KEY, v.array(v.unknown()), []).filter((l): l is CustomLook => v.is(StoredLook, l));
+export const saveCustomLooks = (list: CustomLook[]) => writeStored(KEY, list);
 
 /** A draft copied from any look: a brand's overrides, or a material as it is. */
 export function duplicate(from: string, label: string, list = customLooks()): Omit<CustomLook, "css"> {

@@ -1,17 +1,11 @@
 // Whether listing devices measures latency (on by default) and runs a
 // speed test (off by default), kept on this device.
-import { ref, watch } from "vue";
+import { computed } from "vue";
+import * as v from "valibot";
+import { useCheckedStorage } from "@halyard/ui/app/utils/stored";
 
-const KEY = "halyard.measure";
-const saved = (() => {
-  try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "{}") as { latency?: boolean; speed?: boolean };
-  } catch {
-    return {};
-  }
-})();
-const latency = ref(saved.latency ?? true);
-const speed = ref(saved.speed ?? false);
-watch([latency, speed], ([l, s]) => localStorage.setItem(KEY, JSON.stringify({ latency: l, speed: s })));
+const stored = useCheckedStorage("halyard.measure", v.object({ latency: v.optional(v.boolean(), true), speed: v.optional(v.boolean(), false) }), { latency: true, speed: false });
+const latency = computed({ get: () => stored.value.latency, set: (x: boolean) => (stored.value = { ...stored.value, latency: x }) });
+const speed = computed({ get: () => stored.value.speed, set: (x: boolean) => (stored.value = { ...stored.value, speed: x }) });
 
 export const useMeasureSettings = () => ({ latency, speed });

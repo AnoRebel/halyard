@@ -133,3 +133,15 @@ describe("synced looks", () => {
     expect(seen).toEqual([`save Tide`, `active ${look.id}`, `delete ${look.id}`, "active halyard"]);
   });
 });
+
+describe("stored looks", () => {
+  it("leaves out a damaged entry and keeps the rest; a damaged list reads as none", () => {
+    const good = { id: "custom-ok1", label: "Mine", base: "refraction", light: {}, dark: {}, css: "x" };
+    localStorage.setItem("halyard.looks", JSON.stringify([good, { id: "custom-bad", css: 3 }, { id: "nope", label: "x", base: "refraction", light: {}, dark: {}, css: "" }, null]));
+    expect(customLooks().map((l) => l.id)).toEqual(["custom-ok1"]);
+    localStorage.setItem("halyard.looks", "{not json");
+    expect(customLooks()).toEqual([]);
+    localStorage.setItem("halyard.looks", '{"id":"custom-a"}');
+    expect(customLooks()).toEqual([]);
+  });
+});

@@ -4,6 +4,8 @@
 // the origin-private file system (OPFS): the drop is built once (its nonces
 // are random, so a rebuilt drop would differ) and downloads are appended in
 // committed pieces.
+import * as v from "valibot";
+import { readStored, writeStored } from "@halyard/ui/app/utils/stored";
 import { b64url, concat, equal, unb64, utf8 } from "./crypto/bytes";
 import * as wc from "./crypto/webcrypto";
 import { hashChunk, merkleRoot } from "./hash";
@@ -43,19 +45,22 @@ export function parseDropLink(link: string): { id: string; url: string; key: Uin
 
 // ---- Upload ----
 
-interface PendingUpload {
-  url: string;
-  token: string;
-  link: string;
-  file: string; // OPFS name
-  size: number;
-  expires: string;
-}
+const PendingUpload = v.nullable(
+  v.object({
+    url: v.string(),
+    token: v.string(),
+    link: v.string(),
+    file: v.string(), // OPFS name
+    size: v.number(),
+    expires: v.string(),
+  }),
+);
+type PendingUpload = NonNullable<v.InferOutput<typeof PendingUpload>>;
 
 const PENDING = "halyard.drop-upload";
 
 export function pendingUpload(): PendingUpload | null {
-  const p = JSON.parse(localStorage.getItem(PENDING) ?? "null") as PendingUpload | null;
+  const p = readStored(PENDING, PendingUpload, null);
   if (p && new Date(p.expires) < new Date()) {
     discardUpload();
     return null;
@@ -64,7 +69,7 @@ export function pendingUpload(): PendingUpload | null {
 }
 
 export function discardUpload() {
-  const p = JSON.parse(localStorage.getItem(PENDING) ?? "null") as PendingUpload | null;
+  const p = readStored(PENDING, PendingUpload, null);
   localStorage.removeItem(PENDING);
   if (p) navigator.storage.getDirectory().then((d) => d.removeEntry(p.file).catch(() => {}));
 }
@@ -100,7 +105,7 @@ export async function createDrop(out: Outgoing, onProgress: (stage: "preparing" 
   }
   const link = `${location.origin}/d/${r.drop}#${b64url(ck)}`;
   const p: PendingUpload = { url: String(r.url), token: String(r.token), link, file: name, size, expires: String(r.expires) };
-  localStorage.setItem(PENDING, JSON.stringify(p));
+  writeStored(PENDING, p);
   await resumeUpload((bp) => onProgress("transferring", bp));
   return link;
 }

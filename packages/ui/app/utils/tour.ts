@@ -5,6 +5,8 @@
 // the page are left out.
 import { driver, type Driver } from "driver.js";
 import "driver.js/dist/driver.css";
+import * as v from "valibot";
+import { readStored, writeStored } from "./stored";
 
 export interface TourStep {
   element?: string; // CSS selector; none: a centered step
@@ -18,15 +20,9 @@ const SEEN = "halyard.tours-seen";
 export const registerTour = (capability: string, steps: TourStep[]) => void tours.set(capability, steps);
 export const hasTour = (capability: string) => tours.has(capability);
 
-function seen(): string[] {
-  try {
-    return JSON.parse(localStorage.getItem(SEEN) ?? "[]");
-  } catch {
-    return [];
-  }
-}
+const seen = () => readStored(SEEN, v.array(v.string()), []);
 export const tourSeen = (capability: string) => seen().includes(capability);
-const markSeen = (capability: string) => !tourSeen(capability) && localStorage.setItem(SEEN, JSON.stringify([...seen(), capability]));
+const markSeen = (capability: string) => !tourSeen(capability) && writeStored(SEEN, [...seen(), capability]);
 
 /** The steps whose element is on the page (and those with none). */
 export const presentSteps = (steps: TourStep[], root: ParentNode = document) => steps.filter((s) => !s.element || root.querySelector(s.element));
