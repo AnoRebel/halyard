@@ -6,6 +6,11 @@
         {
           "type": "added",
           "component": "desktop",
+          "text": "The first-run tour now covers sending by drag and drop, the encryption choice, the tray and Help; Settings walks through Updates the first time it opens."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
           "text": "Help → Documentation opens this documentation in its own window; it's built into the app, so it works offline."
         },
         {

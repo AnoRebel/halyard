@@ -80,7 +80,7 @@ async function send(unencrypted = false) {
 
 <template>
   <div class="flex flex-col gap-4" data-testid="send-panel">
-    <div class="send-drop flex flex-col gap-2 rounded-lg p-3" data-file-drop-target data-testid="send-drop">
+    <div class="send-drop flex flex-col gap-2 rounded-lg p-3" data-file-drop-target data-testid="send-drop" data-tour="drop">
       <div v-if="files.length" class="flex flex-col gap-1">
         <div v-for="f in files" :key="f" class="flex items-center gap-2 text-sm">
           <File :size="16" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
@@ -125,7 +125,7 @@ async function send(unencrypted = false) {
       </div>
     </section>
 
-    <SegmentedControl v-model="mode" :label="String($t('desktop.send.modeLabel'))" :options="modes" size="sm" />
+    <SegmentedControl v-model="mode" :label="String($t('desktop.send.modeLabel'))" :options="modes" size="sm" data-tour="encryption" />
     <p class="m-0! -mt-2 text-xs text-muted">{{ $t(`desktop.send.modeHint.${mode}`) }}</p>
 
     <div class="flex items-center gap-3">

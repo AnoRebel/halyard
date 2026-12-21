@@ -36,6 +36,13 @@ beforeEach(() => {
 });
 
 describe("desktop update settings", () => {
+  it("tells Settings it's ready for the tour only when updates are on", async () => {
+    const on = await panel({});
+    expect(on.emitted("ready")).toHaveLength(1);
+    const off = await panel({ enabled: false });
+    expect(off.emitted("ready")).toBeUndefined();
+  });
+
   it("a build without an update source says so and offers nothing to press", async () => {
     const w = await panel({ enabled: false });
     expect(step(w)).toBe("unavailable");

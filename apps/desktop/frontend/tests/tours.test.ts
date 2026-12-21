@@ -1,0 +1,56 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { presentSteps, registerTour, startTour } from "@halyard/ui/app/utils/tour";
+import { desktopTours } from "../app/utils/tours";
+
+import DesktopSendPanel from "../app/components/DesktopSendPanel.vue";
+import HelpMenu from "../app/components/HelpMenu.vue";
+
+vi.mock("#bindings/core", () => ({ Service: { Peers: vi.fn(async () => []), Send: vi.fn(), PickFiles: vi.fn() } }));
+vi.mock("#bindings/help", () => ({ Service: { Available: vi.fn(async () => true), Open: vi.fn() } }));
+vi.mock("@wailsio/runtime", () => ({ Events: { On: () => () => {} } }));
+
+const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
+const global = { config: { globalProperties: { $t } }, stubs: { DeviceMark: true, Teleport: true } };
+const t = (k: string) => k;
+
+afterEach(() => {
+  document.querySelector(".driver-popover")?.remove();
+  document.body.innerHTML = "";
+  localStorage.clear();
+});
+
+describe("desktop tours", () => {
+  it("point at the real Send panel and Help menu", async () => {
+    mount(DesktopSendPanel, { attachTo: document.body, global });
+    mount(HelpMenu, { attachTo: document.body, global });
+    await flushPromises();
+    const shown = presentSteps(desktopTours.workspace!).map((s) => s.text);
+    for (const key of ["desktop-drop", "desktop-encryption", "desktop-tray", "desktop-help"]) {
+      expect(shown).toContain(`tours.${key}.text`);
+    }
+  });
+
+  it("run once on first use, and again when replayed", async () => {
+    mount(DesktopSendPanel, { attachTo: document.body, global });
+    await flushPromises();
+    registerTour("workspace", desktopTours.workspace!);
+    const first = startTour("workspace", t);
+    expect(first).not.toBeNull();
+    expect(document.querySelector(".driver-popover-title")?.textContent).toBe("tours.desktop-drop.title");
+    first!.destroy(); // closing it counts as seen
+    expect(startTour("workspace", t)).toBeNull();
+    const again = startTour("workspace", t, { replay: true });
+    expect(again).not.toBeNull();
+    again!.destroy();
+  });
+
+  it("show Updates the first time Settings opens", () => {
+    document.body.innerHTML = '<section id="updates"></section>';
+    registerTour("desktop-updates", desktopTours["desktop-updates"]!);
+    const d = startTour("desktop-updates", t);
+    expect(document.querySelector(".driver-popover-title")?.textContent).toBe("tours.desktop-updates.title");
+    d!.destroy();
+    expect(startTour("desktop-updates", t)).toBeNull();
+  });
+});

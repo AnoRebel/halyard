@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) The first-run tour now covers sending by drag and drop, the encryption choice, the tray and Help; Settings walks through Updates the first time it opens.
 - (desktop) Help → Documentation opens this documentation in its own window; it's built into the app, so it works offline.
 - (desktop) The full changelog, with search and filters, from Help → Changelog and from Settings (on macOS also the menu bar's Help menu); it's built in, so it works offline. The Help menu can also replay the tour.
 - (cli) `halyard update` and `--check` list the changes since your version, required actions first (also in `--json`); with required actions, or a list that couldn't be verified, it asks first or needs `--yes`.

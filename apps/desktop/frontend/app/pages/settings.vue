@@ -5,6 +5,7 @@ import { Button } from "@crystal-neuo/vue";
 import { NuxtLink } from "#components";
 
 const { $t } = useI18n();
+const tour = useTour();
 const panels = computed(() => ["send", "receive", "transfers"].map((id) => ({ id, title: String($t(`home.${id}`)) })));
 </script>
 
@@ -28,7 +29,7 @@ const panels = computed(() => ["send", "receive", "transfers"].map((id) => ({ id
     </section>
     <section id="updates" class="flex flex-col gap-4">
       <h2 class="m-0! text-xl! font-semibold!">{{ $t("desktop.updatesTitle") }}</h2>
-      <UpdateSettings />
+      <UpdateSettings @ready="tour('desktop-updates')" />
       <ChangelogButton />
     </section>
     <ShellDialogs />

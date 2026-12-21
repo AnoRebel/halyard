@@ -226,6 +226,26 @@
     "desktop-settings": {
       "title": "Settings",
       "text": "What closing the window does, opening at login, the workspace's layout and first page, and the look of the app."
+    },
+    "desktop-drop": {
+      "title": "Send files",
+      "text": "Drop files or folders anywhere on the window, or choose them. You can send text instead."
+    },
+    "desktop-encryption": {
+      "title": "Encryption",
+      "text": "End to end is the default: only the two devices can read what you send, even through a relay. In transit uses only the connection's own encryption, and None none at all; neither goes through a relay, and None asks you to confirm first."
+    },
+    "desktop-tray": {
+      "title": "The tray",
+      "text": "Halyard's tray icon shows transfers in progress, pauses or resumes them all, silences notifications, and can keep Halyard running when you close the window."
+    },
+    "desktop-help": {
+      "title": "Help",
+      "text": "This documentation, the changelog, and this tour again. They work offline."
+    },
+    "desktop-updates": {
+      "title": "Updates",
+      "text": "How often Halyard looks for a new version, and on which channel. Nothing installs until you choose, and you see what changes first."
     }
   },
   "settings": {

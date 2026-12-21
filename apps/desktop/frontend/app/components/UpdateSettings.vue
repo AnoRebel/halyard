@@ -3,7 +3,7 @@
 // (check, download, install, or the release page for copies that can't
 // replace themselves). Nothing installs without the user, and installing
 // first shows the update's verified changes, required actions first.
-import { computed, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref } from "vue";
 import { useI18n } from "#imports";
 import { Alert, Button, Checkbox, Select } from "@crystal-neuo/vue";
 import { Browser } from "@wailsio/runtime";
@@ -20,8 +20,13 @@ const changes = ref<Changes | null>(null); // the update's changelog, once fetch
 const previewOpen = ref(false);
 const error = ref("");
 
+// ready: its settings are on screen at full size (Settings starts their tour
+// then); builds without an update source have none, so it never comes.
+const emit = defineEmits<{ ready: [] }>();
 onMounted(async () => {
   [state.value, settings.value] = await Promise.all([Updates.UpdateState(), Updates.UpdateSettings()]);
+  await nextTick();
+  if (state.value?.enabled) emit("ready");
 });
 
 async function act(kind: "check" | "download", f: () => Promise<State>) {
