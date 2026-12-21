@@ -221,7 +221,7 @@
     },
     "desktop-transfers": {
       "title": "Your transfers",
-      "text": "Everything this device sends or receives shows here, including transfers started with the halyard command. Pause and resume them from here or the tray."
+      "text": "Everything this device sends or receives shows here, including transfers started with the halyard command: the path each one took (local network, Tailscale, relay…), its speed and time left. Pause, resume or cancel them here or from the tray."
     },
     "desktop-settings": {
       "title": "Settings",
