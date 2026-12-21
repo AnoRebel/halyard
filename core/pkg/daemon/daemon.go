@@ -156,6 +156,8 @@ var Routes = []string{
 	"GET /v1/server",
 	"PUT /v1/server",
 	"POST /v1/codes/join",
+	"GET /v1/visibility",
+	"POST /v1/visibility",
 }
 
 // Handler returns the API handler; every request needs token.
@@ -314,6 +316,21 @@ func Handler(e *engine.Engine, token string) http.Handler {
 				return
 			}
 			writeJSON(w, 200, p)
+		},
+		"GET /v1/visibility": func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, 200, e.Visibility())
+		},
+		// Show a hidden device for a while (seconds, at most a day); 0 hides
+		// it again.
+		"POST /v1/visibility": func(w http.ResponseWriter, r *http.Request) {
+			var req struct {
+				Seconds int `json:"seconds"`
+			}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil || req.Seconds < 0 || req.Seconds > 86400 {
+				writeJSON(w, 400, apiError{"a JSON body with seconds between 0 and 86400 is required"})
+				return
+			}
+			writeJSON(w, 200, e.ShowFor(time.Duration(req.Seconds)*time.Second))
 		},
 		"GET /v1/server": func(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 200, Server{URL: e.ServerURL()})

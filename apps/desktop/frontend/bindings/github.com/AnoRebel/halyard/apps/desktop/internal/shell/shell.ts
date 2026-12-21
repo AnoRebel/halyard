@@ -78,5 +78,13 @@ export function Settings(): $CancellablePromise<$models.View> {
     });
 }
 
+/**
+ * VisibilityChanged reads the device's visibility again and repaints; the
+ * window calls it after changing it in Settings.
+ */
+export function VisibilityChanged(): $CancellablePromise<void> {
+    return $Call.ByID(46750577);
+}
+
 // Private type creation functions
 const $$createType0 = $models.View.createFrom;

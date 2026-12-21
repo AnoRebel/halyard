@@ -86,6 +86,9 @@ func (e *Engine) probe(ctx context.Context, ep transport.Endpoint) (string, erro
 	}
 	defer conn.Close()
 	conn.SetDeadline(time.Now().Add(probeTimeout))
+	if err := secure.SendProbeHello(conn, e.id); err != nil {
+		return "", err
+	}
 	pub, err := secure.ReadHello(conn)
 	if err != nil {
 		return "", err
@@ -93,10 +96,15 @@ func (e *Engine) probe(ctx context.Context, ep transport.Endpoint) (string, erro
 	return identity.IDOf(pub), nil
 }
 
-// answerProbe sends this device's hello on a probe connection.
+// answerProbe reads the prober's hello and answers with this device's,
+// unless the device is hidden and the prober is not paired with it.
 func (e *Engine) answerProbe(conn net.Conn) {
 	defer conn.Close()
 	conn.SetDeadline(time.Now().Add(probeTimeout))
+	pub, err := secure.ReadProbeHello(conn)
+	if err != nil || (!e.Visibility().Visible && !e.pairedKey(pub)) {
+		return
+	}
 	secure.SendHello(conn, e.id)
 }
 

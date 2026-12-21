@@ -272,3 +272,19 @@ func (s *Service) Close() {
 		s.core.Close()
 	}
 }
+
+// Visibility says whether devices that aren't paired see this one now.
+func (s *Service) Visibility(ctx context.Context) (engine.Visibility, error) {
+	if err := s.ready(); err != nil {
+		return engine.Visibility{}, err
+	}
+	return s.core.Client.Visibility(ctx)
+}
+
+// ShowFor shows a hidden device for minutes (0 hides it again).
+func (s *Service) ShowFor(ctx context.Context, minutes int) (engine.Visibility, error) {
+	if err := s.ready(); err != nil {
+		return engine.Visibility{}, err
+	}
+	return s.core.Client.ShowFor(ctx, time.Duration(minutes)*time.Minute)
+}

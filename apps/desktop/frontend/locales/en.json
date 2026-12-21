@@ -214,6 +214,14 @@
       "restart": "Halyard uses {active} until it restarts; the saved server applies then.",
       "failed": "Can't connect: {error}",
       "linkOnly": "Halyard uses {active} for a link until it restarts. No server is saved."
+    },
+    "visibility": {
+      "title": "Visibility",
+      "visible": "Visible to devices on my networks",
+      "hint": "When this is off, Halyard doesn't announce this device on the local network and answers only paired devices on Tailscale and NetBird. Paired devices, pairing links and codes still work.",
+      "showFor": "Visible for 10 minutes",
+      "until": "Visible until {time}, then hidden again.",
+      "hideAgain": "Hide again now"
     }
   }
 }

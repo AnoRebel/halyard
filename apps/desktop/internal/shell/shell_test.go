@@ -3,6 +3,7 @@ package shell
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -197,5 +198,34 @@ func TestCanvasRGB(t *testing.T) {
 	}
 	if s, _ := LoadSettings(dir); s.Canvas != "#f2f3f5" {
 		t.Fatalf("canvas not kept: %+v", s)
+	}
+}
+
+// The visibility item says how the device stands and offers what changes it.
+func TestMenuVisibility(t *testing.T) {
+	now := time.Date(2026, 12, 21, 15, 0, 0, 0, time.UTC)
+	if _, ok := find(BuildMenu(MenuState{Now: now}), "Visible on my networks"); ok {
+		t.Fatal("a visibility item before the engine answered")
+	}
+	for _, c := range []struct {
+		v       Visibility
+		label   string
+		actions []string
+	}{
+		{Visibility{Known: true, Visible: true}, "Visible on my networks", []string{ActHide}},
+		{Visibility{Known: true, Hidden: true}, "Hidden from devices that aren't paired", []string{ActShowFor, ActUnhide}},
+		{Visibility{Known: true, Hidden: true, Visible: true, Until: now.Add(10 * time.Minute)}, "Visible until 15:10", []string{ActShowOff, ActUnhide}},
+	} {
+		it, ok := find(BuildMenu(MenuState{Visibility: c.v, Now: now}), c.label)
+		if !ok {
+			t.Fatalf("%+v: no %q", c.v, c.label)
+		}
+		var acts []string
+		for _, s := range it.Sub {
+			acts = append(acts, s.Action)
+		}
+		if !slices.Equal(acts, c.actions) {
+			t.Errorf("%q: %v", c.label, acts)
+		}
 	}
 }

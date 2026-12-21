@@ -202,6 +202,15 @@ export function SetServer(server: string, token: string): $CancellablePromise<$m
 }
 
 /**
+ * ShowFor shows a hidden device for minutes (0 hides it again).
+ */
+export function ShowFor(minutes: number): $CancellablePromise<engine$0.Visibility> {
+    return $Call.ByID(3751727415, minutes).then(($result: any) => {
+        return $$createType13($result);
+    });
+}
+
+/**
  * Size is the total size of files and folders, for the estimate before sending.
  */
 export function Size(paths: string[]): $CancellablePromise<number> {
@@ -213,7 +222,7 @@ export function Size(paths: string[]): $CancellablePromise<number> {
  */
 export function Status(): $CancellablePromise<$models.Status> {
     return $Call.ByID(455124771).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType14($result);
     });
 }
 
@@ -223,7 +232,7 @@ export function Status(): $CancellablePromise<$models.Status> {
  */
 export function TestPeer(peer: string, connection: string): $CancellablePromise<engine$0.ConnectionResult[]> {
     return $Call.ByID(2236260317, peer, connection).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType16($result);
     });
 }
 
@@ -242,6 +251,15 @@ export function UseLinkServer(server: string): $CancellablePromise<void> {
 export function UseLinkServerFromNow(server: string): $CancellablePromise<$models.ServerView> {
     return $Call.ByID(2509649097, server).then(($result: any) => {
         return $$createType11($result);
+    });
+}
+
+/**
+ * Visibility says whether devices that aren't paired see this one now.
+ */
+export function Visibility(): $CancellablePromise<engine$0.Visibility> {
+    return $Call.ByID(26872937).then(($result: any) => {
+        return $$createType13($result);
     });
 }
 
@@ -267,6 +285,7 @@ const $$createType9 = engine$0.Request.createFrom;
 const $$createType10 = $Create.Array($$createType9);
 const $$createType11 = $models.ServerView.createFrom;
 const $$createType12 = $Create.Array($$createType5);
-const $$createType13 = $models.Status.createFrom;
-const $$createType14 = engine$0.ConnectionResult.createFrom;
-const $$createType15 = $Create.Array($$createType14);
+const $$createType13 = engine$0.Visibility.createFrom;
+const $$createType14 = $models.Status.createFrom;
+const $$createType15 = engine$0.ConnectionResult.createFrom;
+const $$createType16 = $Create.Array($$createType15);

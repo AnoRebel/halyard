@@ -10,6 +10,9 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) Settings → Visibility and the tray hide the device from devices that aren't paired, or show a hidden device for 10 minutes.
+- (cli) `halyard recv --hidden` and `halyard daemon --hidden` hide the device for that run: no local-network announcement, and identity probes answered only for paired devices.
+- (core) The receive setting `hidden` and `GET`/`POST /v1/visibility` in the daemon API.
 - (desktop) Settings → Server sets the rendezvous server for transfers over the internet and one-time codes. A `halyard://receive` link now uses its code after you confirm, through the link's server for that run if Halyard has none, and what the other device sends waits in Receive.
 - (core) The daemon API connects a running daemon to a rendezvous server (`GET`/`PUT /v1/server`) and uses one-shot codes (`POST /v1/codes/join`); receiving starts through a server connected while running.
 - (desktop) Pair a device: on the Devices panel, Show my link creates a one-time pairing link to open on the other device, and Use a link pairs with a link or ticket from it. A `halyard://pair` link opens this with the link filled in.
@@ -121,6 +124,7 @@ go under "Action required", which comes first in a version.
 
 ### Changed
 
+- (core) The identity probe is mutual: the prober sends its own hello first (signed under `halyard/probe-hello/v1`), so a hidden device can answer paired devices only. Devices must run the same version to find each other on Tailscale and NetBird.
 - (web) The Arrange menu groups **Add panel** and **Presets** in submenus.
 - (desktop) The Arrange menu groups **Add panel** and **Presets** in submenus.
 - (desktop) The tray tooltip reads "Halyard: …" (no dashes in the interface's text).

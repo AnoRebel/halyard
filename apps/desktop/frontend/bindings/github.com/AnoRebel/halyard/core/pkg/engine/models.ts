@@ -299,6 +299,12 @@ export class ReceiveSettings {
      */
     "ask_paired": boolean;
 
+    /**
+     * Hidden stops announcing this device and answers identity probes only
+     * from paired devices (visibility.go).
+     */
+    "hidden": boolean;
+
     /** Creates a new ReceiveSettings instance. */
     constructor($$source: Partial<ReceiveSettings> = {}) {
         if (!("dest" in $$source)) {
@@ -306,6 +312,9 @@ export class ReceiveSettings {
         }
         if (!("ask_paired" in $$source)) {
             this["ask_paired"] = false;
+        }
+        if (!("hidden" in $$source)) {
+            this["hidden"] = false;
         }
 
         Object.assign(this, $$source);
@@ -449,6 +458,49 @@ export class SessionInfo {
             $$parsedSource["text"] = $$createField8_0($$parsedSource["text"]);
         }
         return new SessionInfo($$parsedSource as Partial<SessionInfo>);
+    }
+}
+
+/**
+ * Visibility says whether other devices on the user's networks see this one:
+ * a visible device announces itself on the local network (mDNS) and answers
+ * every identity probe; a hidden one does neither, except that it answers
+ * probes from paired devices.
+ */
+export class Visibility {
+    /**
+     * the setting, or Config.Hidden
+     */
+    "hidden": boolean;
+
+    /**
+     * announced and answering everyone now
+     */
+    "visible": boolean;
+
+    /**
+     * while hidden: visible until then
+     */
+    "until"?: string;
+
+    /** Creates a new Visibility instance. */
+    constructor($$source: Partial<Visibility> = {}) {
+        if (!("hidden" in $$source)) {
+            this["hidden"] = false;
+        }
+        if (!("visible" in $$source)) {
+            this["visible"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Visibility instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Visibility {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Visibility($$parsedSource as Partial<Visibility>);
     }
 }
 

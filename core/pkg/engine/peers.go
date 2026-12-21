@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"fmt"
-	"net"
 	"slices"
 	"strings"
 	"time"
@@ -194,16 +193,4 @@ func (e *Engine) resolveTargets(ctx context.Context, ts []Target) ([]Target, err
 		out = append(out, t)
 	}
 	return out, nil
-}
-
-// Announce advertises ln on the LAN with mDNS until stop is called, if ln is
-// a lan listener reachable from the network (not bound to loopback);
-// otherwise it does nothing.
-func (e *Engine) Announce(ln *Listener) (stop func(), err error) {
-	ua, ok := ln.Addr().(*net.UDPAddr)
-	if ln.Transport.Name() != discovery.TransportLAN || !ok || ua.IP.IsLoopback() {
-		return func() {}, nil
-	}
-	var lan discovery.LAN
-	return lan.Announce(discovery.Announcement{DeviceID: e.id.ID(), Port: ua.Port})
 }

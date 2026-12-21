@@ -29,6 +29,9 @@ type ReceiveSettings struct {
 	// AskPaired asks before receiving from paired devices too (devices
 	// trusted only for one transfer, through a code, are always asked).
 	AskPaired bool `json:"ask_paired"`
+	// Hidden stops announcing this device and answers identity probes only
+	// from paired devices (visibility.go).
+	Hidden bool `json:"hidden"`
 }
 
 const receiveSettingsFile = "receive.json"
@@ -68,7 +71,11 @@ func (e *Engine) SetReceiveSettings(s ReceiveSettings) error {
 		s.Dest = ""
 	}
 	b, _ := json.Marshal(s)
-	return os.WriteFile(filepath.Join(e.cfg.StateDir, receiveSettingsFile), b, 0o600)
+	if err := os.WriteFile(filepath.Join(e.cfg.StateDir, receiveSettingsFile), b, 0o600); err != nil {
+		return err
+	}
+	e.visibilityChanged()
+	return nil
 }
 
 // PeerPort is the port other devices reach this one on (LAN and overlays).

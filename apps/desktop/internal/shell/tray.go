@@ -24,6 +24,7 @@ const (
 	EventConfirmQuit = "halyard:confirm-quit" // quitting with transfers running (count)
 	EventNavigate    = "halyard:navigate"     // show a screen (route)
 	EventOpenSession = "halyard:open-session" // show a transfer (session ID)
+	EventVisibility  = "halyard:visibility"   // the tray changed visibility
 )
 
 // AtLoginArg is passed by the login item, so "Start in the tray" applies
@@ -37,6 +38,10 @@ type Sessions interface {
 	Pause(ctx context.Context, id string) (engine.SessionInfo, error)
 	Resume(ctx context.Context, id string) (engine.SessionInfo, error)
 	Events(ctx context.Context) (<-chan corevents.Event, error)
+	Visibility(ctx context.Context) (engine.Visibility, error)
+	ShowFor(ctx context.Context, d time.Duration) (engine.Visibility, error)
+	ReceiveSettings(ctx context.Context) (engine.ReceiveSettings, error)
+	SetReceiveSettings(ctx context.Context, s engine.ReceiveSettings) (engine.ReceiveSettings, error)
 }
 
 // Shell owns the tray and the window's close button, and is bound to the
@@ -51,6 +56,7 @@ type Shell struct {
 	quiet     *notify.Quiet
 	mu        sync.Mutex
 	settings  Settings
+	vis       Visibility
 	live      map[string]*Transfer
 	order     []string
 	painted   time.Time
@@ -81,7 +87,60 @@ func New(ctx context.Context, app *application.App, win application.Window, tray
 	tray.OnClick(func() { s.do(ActToggle) })
 	s.paint()
 	go s.follow(ctx)
+	go s.VisibilityChanged()
 	return s
+}
+
+// VisibilityChanged reads the device's visibility again and repaints; the
+// window calls it after changing it in Settings.
+func (s *Shell) VisibilityChanged() {
+	if s.core == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	v, err := s.core.Visibility(ctx)
+	if err != nil {
+		log.Printf("tray: %v", err)
+		return
+	}
+	s.mu.Lock()
+	s.vis = Visibility{Known: true, Hidden: v.Hidden, Visible: v.Visible, Until: v.Until}
+	s.mu.Unlock()
+	if d := time.Until(v.Until); d > 0 { // hidden again then: say so
+		time.AfterFunc(d+time.Second, s.VisibilityChanged)
+	}
+	s.repaint()
+}
+
+// visibility carries out a visibility action from the tray.
+func (s *Shell) visibility(act string) {
+	if s.core == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	var err error
+	switch act {
+	case ActShowFor:
+		_, err = s.core.ShowFor(ctx, 10*time.Minute)
+	case ActShowOff:
+		_, err = s.core.ShowFor(ctx, 0)
+	case ActHide, ActUnhide:
+		var rs engine.ReceiveSettings
+		if rs, err = s.core.ReceiveSettings(ctx); err == nil {
+			rs.Hidden = act == ActHide
+			_, err = s.core.SetReceiveSettings(ctx, rs)
+		}
+		if err == nil && act == ActUnhide {
+			_, err = s.core.ShowFor(ctx, 0)
+		}
+	}
+	if err != nil {
+		log.Printf("tray: %v", err)
+	}
+	s.app.Event.Emit(EventVisibility, nil) // Settings shows the change
+	s.VisibilityChanged()
 }
 
 // StartHidden reports whether this start should open without a window.
@@ -235,9 +294,9 @@ func (s *Shell) repaint() {
 func (s *Shell) paint() {
 	s.mu.Lock()
 	ts := s.transfers()
-	muted := s.settings.MutedUntil
+	muted, vis := s.settings.MutedUntil, s.vis
 	s.mu.Unlock()
-	st := MenuState{Shown: s.win.IsVisible(), Transfers: ts, MutedUntil: muted, Now: time.Now()}
+	st := MenuState{Shown: s.win.IsVisible(), Transfers: ts, MutedUntil: muted, Visibility: vis, Now: time.Now()}
 	m := application.NewMenu()
 	s.render(m, BuildMenu(st))
 	s.tray.SetMenu(m)
@@ -292,6 +351,8 @@ func (s *Shell) do(act string) {
 		s.mute(tomorrow(time.Now()))
 	case act == ActUnmute:
 		s.mute(time.Time{})
+	case act == ActHide || act == ActUnhide || act == ActShowFor || act == ActShowOff:
+		go s.visibility(act)
 	case act == ActQuit:
 		s.requestQuit()
 	}

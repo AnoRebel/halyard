@@ -16,8 +16,8 @@ import (
 )
 
 type recvFlags struct {
-	listen, dest, conflict, join string
-	allowNone, keep, code        bool
+	listen, dest, conflict, join  string
+	allowNone, keep, code, hidden bool
 }
 
 func (f *recvFlags) register(c *cobra.Command) {
@@ -25,6 +25,7 @@ func (f *recvFlags) register(c *cobra.Command) {
 	c.Flags().StringVarP(&f.dest, "dest", "d", ".", "directory to save received files in")
 	c.Flags().StringVar(&f.conflict, "on-conflict", "rename", "when a file exists: rename, overwrite, or skip")
 	c.Flags().BoolVar(&f.allowNone, "allow-unencrypted", false, "accept sessions sent with --encrypt=none")
+	c.Flags().BoolVar(&f.hidden, "hidden", false, "don't announce this device on the local network, and answer identity probes only from paired devices")
 }
 
 func (f *recvFlags) options() (engine.ReceiveOptions, error) {
@@ -47,6 +48,7 @@ func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
 		return err
 	}
 	o.Only = only
+	a.hidden = f.hidden
 	e, err := a.engine()
 	if err != nil {
 		return err

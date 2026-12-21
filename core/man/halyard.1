@@ -136,6 +136,9 @@ Run the local API that the desktop app and other clients use
 .TP
 \fBOPTIONS\fP
 .RS 4
+\fB--hidden\fP
+hide this device for this run, whatever the saved setting: no local-network announcement, identity probes answered only for paired devices
+.TP
 \fB--listen\fP
 unix:PATH or tcp:HOST:PORT (default: unix socket in the state directory; loopback TCP on Windows)
 .TP
@@ -365,6 +368,9 @@ show a one-shot code for a sender that is not paired (needs --server)
 \fB-d, --dest\fP
 directory to save received files in
 .TP
+\fB--hidden\fP
+don't announce this device on the local network, and answer identity probes only from paired devices
+.TP
 \fB--join\fP
 receive from the sender that shows this one-shot code (needs --server)
 .TP
@@ -405,6 +411,9 @@ accept sessions sent with --encrypt=none
 .TP
 \fB-d, --dest\fP
 directory to save received files in
+.TP
+\fB--hidden\fP
+don't announce this device on the local network, and answer identity probes only from paired devices
 .TP
 \fB--listen\fP
 address to listen on: HOST:PORT (loopback TCP) or lan:HOST:PORT (QUIC on the network, e\&.g\&. lan:0\&.0\&.0\&.0:47474)

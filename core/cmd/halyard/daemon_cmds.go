@@ -37,8 +37,9 @@ Only one Halyard process uses a state directory at a time; others, such as
 
 It also receives from paired devices (on the LAN and overlays, and through
 the server when one is set) into Halyard in the Downloads folder, like the
-desktop app. The API's /v1/receive changes the folder or makes it ask first;
---no-receive turns receiving off.
+desktop app. The API's /v1/receive changes the folder, makes it ask first,
+or hides the device (/v1/visibility shows it for a while); --no-receive
+turns receiving off.
 
 The API listens on an owner-only unix socket (Unix) or loopback TCP
 (Windows). Every request needs the token in <state>/daemon.token as an
@@ -80,6 +81,7 @@ unless --unsafe-allow-remote is given.`,
 	c.Flags().StringVar(&endpoint, "listen", "", "unix:PATH or tcp:HOST:PORT (default: unix socket in the state directory; loopback TCP on Windows)")
 	c.Flags().BoolVar(&allowRemote, "unsafe-allow-remote", false, "allow a non-loopback TCP address")
 	c.Flags().BoolVar(&noReceive, "no-receive", false, "don't receive transfers (only serve the API)")
+	c.Flags().BoolVar(&a.hidden, "hidden", false, "hide this device for this run, whatever the saved setting: no local-network announcement, identity probes answered only for paired devices")
 	return c
 }
 

@@ -39,6 +39,9 @@ type Config struct {
 	// Overlays list overlay peers to probe. Default: Tailscale and NetBird
 	// through their CLIs, on PeerPort.
 	Overlays []OverlaySource
+	// Hidden hides this device for the engine's run, whatever the saved
+	// setting says (halyard recv --hidden; see Visibility).
+	Hidden bool
 	// PeerPort is where Halyard listens on overlay peers (default
 	// discovery.DefaultPort).
 	PeerPort int
@@ -69,10 +72,13 @@ type Engine struct {
 	closers   []func() error      // rendezvous connection, UDP socket
 	rdv       *rendezvous.Client  // set by UseRendezvous; read through rendezvous()
 	rdvURL    string
-	rdvUp     chan struct{}   // closed when rdv is set
-	netAddrs  func() []string // the device's addresses; nil means localAddrs (tests replace it)
-	lock      *os.File        // the state directory's lock (statelock.go)
-	closeOnce sync.Once       // Close may be called more than once
+	rdvUp     chan struct{}                                // closed when rdv is set
+	visUntil  time.Time                                    // visible until then while hidden (visibility.go)
+	visCh     chan struct{}                                // closed and replaced when visibility may have changed
+	announce  func(discovery.Announcement) (func(), error) // nil means mDNS (tests replace it)
+	netAddrs  func() []string                              // the device's addresses; nil means localAddrs (tests replace it)
+	lock      *os.File                                     // the state directory's lock (statelock.go)
+	closeOnce sync.Once                                    // Close may be called more than once
 }
 
 // New creates an Engine: it creates StateDir (0700) and loads or creates the
@@ -118,7 +124,7 @@ func New(cfg Config) (*Engine, error) {
 		overlays = []OverlaySource{discovery.Tailscale{Port: cfg.PeerPort}, discovery.NetBird{Port: cfg.PeerPort}}
 	}
 	e := &Engine{cfg: cfg, id: l.Identity, warning: l.Warning, peers: peers.Open(cfg.StateDir),
-		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}, requests: map[string]*pending{}, tickets: map[string]*issued{}, rdvUp: make(chan struct{}), lock: lock}
+		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}, requests: map[string]*pending{}, tickets: map[string]*issued{}, rdvUp: make(chan struct{}), visCh: make(chan struct{}), lock: lock}
 	ok = true
 	ch, stop := e.raw.Subscribe(4096)
 	e.stopSub = stop

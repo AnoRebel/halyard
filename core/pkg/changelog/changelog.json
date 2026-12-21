@@ -6,6 +6,21 @@
         {
           "type": "added",
           "component": "desktop",
+          "text": "Settings → Visibility and the tray hide the device from devices that aren't paired, or show a hidden device for 10 minutes."
+        },
+        {
+          "type": "added",
+          "component": "cli",
+          "text": "`halyard recv --hidden` and `halyard daemon --hidden` hide the device for that run: no local-network announcement, and identity probes answered only for paired devices."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "The receive setting `hidden` and `GET`/`POST /v1/visibility` in the daemon API."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
           "text": "Settings → Server sets the rendezvous server for transfers over the internet and one-time codes. A `halyard://receive` link now uses its code after you confirm, through the link's server for that run if Halyard has none, and what the other device sends waits in Receive."
         },
         {
@@ -537,6 +552,11 @@
           "type": "added",
           "component": "cli",
           "text": "`halyard help pairing|encryption|paths`, a man page, and bash/zsh/fish/PowerShell completions (`halyard completion \u003cshell\u003e`)."
+        },
+        {
+          "type": "changed",
+          "component": "core",
+          "text": "The identity probe is mutual: the prober sends its own hello first (signed under `halyard/probe-hello/v1`), so a hidden device can answer paired devices only. Devices must run the same version to find each other on Tailscale and NetBird."
         },
         {
           "type": "changed",

@@ -225,7 +225,7 @@
     },
     "desktop-settings": {
       "title": "Settings",
-      "text": "What closing the window does, opening at login, where received files go and when to ask, the server for transfers over the internet, the workspace's layout and first page, and the look of the app."
+      "text": "What closing the window does, opening at login, where received files go and when to ask, whether devices that aren't paired see this one, the server for transfers over the internet, the workspace's layout and first page, and the look of the app."
     },
     "desktop-drop": {
       "title": "Send files",

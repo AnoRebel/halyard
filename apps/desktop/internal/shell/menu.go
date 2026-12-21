@@ -19,6 +19,10 @@ const (
 	ActMuteHour  = "mute:1h"
 	ActMuteDay   = "mute:tomorrow"
 	ActUnmute    = "unmute"
+	ActHide      = "hide"     // hide from devices that aren't paired
+	ActUnhide    = "unhide"   // stop hiding
+	ActShowFor   = "show:10m" // a hidden device: visible for 10 minutes
+	ActShowOff   = "show:off" // end that early
 	ActUpdates   = "route:/settings#updates"
 	ActAbout     = "route:/" // the version is on the start page
 	ActQuit      = "quit"
@@ -40,7 +44,15 @@ type MenuState struct {
 	Shown      bool
 	Transfers  []Transfer
 	MutedUntil time.Time
+	Visibility Visibility
 	Now        time.Time
+}
+
+// Visibility is what the tray shows of engine.Visibility; Known is false
+// until the engine answered (no item then).
+type Visibility struct {
+	Known, Hidden, Visible bool
+	Until                  time.Time
 }
 
 // Item is one menu entry; a zero Label is a separator.
@@ -98,6 +110,24 @@ func BuildMenu(st MenuState) []Item {
 			{Label: "For 1 hour", Action: ActMuteHour, Enabled: true},
 			{Label: "Until tomorrow", Action: ActMuteDay, Enabled: true},
 		}})
+	}
+	if v := st.Visibility; v.Known {
+		switch {
+		case !v.Hidden:
+			m = append(m, Item{Label: "Visible on my networks", Enabled: true, Sub: []Item{
+				{Label: "Hide from devices that aren't paired", Action: ActHide, Enabled: true},
+			}})
+		case v.Visible:
+			m = append(m, Item{Label: "Visible until " + until(st.Now, v.Until), Enabled: true, Sub: []Item{
+				{Label: "Hide again now", Action: ActShowOff, Enabled: true},
+				{Label: "Stop hiding", Action: ActUnhide, Enabled: true},
+			}})
+		default:
+			m = append(m, Item{Label: "Hidden from devices that aren't paired", Enabled: true, Sub: []Item{
+				{Label: "Visible for 10 minutes", Action: ActShowFor, Enabled: true},
+				{Label: "Stop hiding", Action: ActUnhide, Enabled: true},
+			}})
+		}
 	}
 	return append(m, sep,
 		Item{Label: "Check for updates…", Action: ActUpdates, Enabled: true},

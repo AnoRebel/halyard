@@ -10,5 +10,6 @@ export {
     PeerState,
     ReceiveSettings,
     Request,
-    SessionInfo
+    SessionInfo,
+    Visibility
 } from "./models.js";

@@ -190,6 +190,18 @@ func (c *Client) PairTicket(ctx context.Context, ticket, name string) (peers.Pee
 	return p, c.do(ctx, "POST", "/v1/pair", map[string]string{"ticket": ticket, "name": name}, &p)
 }
 
+// Visibility says whether unpaired devices see this one now.
+func (c *Client) Visibility(ctx context.Context) (engine.Visibility, error) {
+	var v engine.Visibility
+	return v, c.do(ctx, "GET", "/v1/visibility", nil, &v)
+}
+
+// ShowFor shows a hidden device for d (0 hides it again).
+func (c *Client) ShowFor(ctx context.Context, d time.Duration) (engine.Visibility, error) {
+	var v engine.Visibility
+	return v, c.do(ctx, "POST", "/v1/visibility", map[string]int{"seconds": int(d / time.Second)}, &v)
+}
+
 // Server returns the rendezvous server the engine uses.
 func (c *Client) Server(ctx context.Context) (Server, error) {
 	var s Server
