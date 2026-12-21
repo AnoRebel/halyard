@@ -196,13 +196,15 @@ func (e *Engine) Measure(ctx context.Context, ref, connection string, speed bool
 // paired peer peerID.
 func (e *Engine) MeasureConnections(ctx context.Context, peerID string, cs []Connection, speed bool) []ConnectionResult {
 	out := make([]ConnectionResult, len(cs))
+	measured := make([]*Measurement, len(cs)) // this run's own result per connection, for history
 	run := func(i int, speed bool) {
 		m, err := e.measureConnection(ctx, peerID, cs[i], speed)
 		out[i] = ConnectionResult{Connection: cs[i].Name}
 		if err != nil {
-			out[i].Error = err.Error()
+			out[i].Error = err.Error() // history keeps the latency found before a failed speed burst
 			return
 		}
+		measured[i] = &m
 		// The cached result: a latency-only test keeps an earlier speed.
 		e.measured.put(peerID+"/"+cs[i].Name, m)
 		out[i].Measurement = e.measured.get(peerID + "/" + cs[i].Name)
@@ -219,6 +221,12 @@ func (e *Engine) MeasureConnections(ctx context.Context, peerID string, cs []Con
 			if out[i].Error == "" { // unreachable connections were found above
 				run(i, true)
 			}
+		}
+	}
+	// One history entry per connection tested: the speed run's when there was one.
+	for i, m := range measured {
+		if m != nil {
+			_ = e.hist.add(peerID, HistoryEntry{At: m.At, Connection: cs[i].Name, LatencyMs: m.LatencyMs, BytesPerS: m.BytesPerS}) // best effort: a full disk doesn't fail a test
 		}
 	}
 	return out

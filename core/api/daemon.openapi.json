@@ -135,6 +135,21 @@
         }
       }
     },
+    "/v1/peers/{id}/history": {
+      "get": {
+        "operationId": "peerHistory",
+        "summary": "A paired device's latency and speed history",
+        "description": "The last 50 test results per connection, kept across restarts, oldest first. Each holds only when, over which connection, the latency and (for a speed test) the speed. Unpairing the device deletes them.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Paired device: name or device ID (prefix)" }],
+        "responses": {
+          "200": { "description": "The kept results", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["history"],
+            "properties": { "history": { "type": "array", "items": { "$ref": "#/components/schemas/HistoryEntry" } } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/v1/events": {
       "get": {
         "operationId": "streamEvents",
@@ -825,6 +840,15 @@
           "connection": { "type": "string" },
           "measurement": { "$ref": "#/components/schemas/Measurement" },
           "error": { "type": "string" }
+        }
+      },
+      "HistoryEntry": {
+        "type": "object", "required": ["at", "connection"],
+        "properties": {
+          "at": { "type": "string", "format": "date-time" },
+          "connection": { "type": "string", "description": "lan, tailscale, netbird, manual, punched or relay" },
+          "latencyMs": { "type": "number", "description": "Median round trip" },
+          "bytesPerSecond": { "type": "number", "description": "Speed; absent for a latency-only test" }
         }
       },
       "PeerState": {

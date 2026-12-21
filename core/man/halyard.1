@@ -426,6 +426,9 @@ List paired and discovered devices, their connections and how fast each is
 .TP
 \fBOPTIONS\fP
 .RS 4
+\fB--history\fP
+show a paired device's kept test results instead of listing
+.TP
 \fB--no-latency\fP
 don't measure latency while listing (env HALYARD_AUTO_LATENCY=0)
 .TP
@@ -446,6 +449,8 @@ how long to look for devices on this network
   halyard peers --test
 .PP
   halyard peers --test=laptop@tailscale
+.PP
+  halyard peers --history=laptop
 .PP
   halyard peers --source tailscale --source netbird --no-latency
 .PP

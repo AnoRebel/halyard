@@ -95,4 +95,16 @@ func TestPeerConnectionsThroughAPI(t *testing.T) {
 	if _, err := c.TestPeer(ctx, "nobody", "", false); !errors.As(err, &se) || se.Code != 404 {
 		t.Fatalf("unknown device: %v", err)
 	}
+
+	// Every result above is kept: the listing's latency and the speed test.
+	h, err := c.PeerHistory(ctx, "o")
+	if err != nil || len(h) < 2 {
+		t.Fatalf("history: %+v %v", h, err)
+	}
+	if last := h[len(h)-1]; last.Connection != "tailscale" || last.LatencyMs <= 0 || last.BytesPerS <= 0 {
+		t.Fatalf("newest entry is not the speed test: %+v", last)
+	}
+	if _, err := c.PeerHistory(ctx, "nobody"); !errors.As(err, &se) || se.Code != 404 {
+		t.Fatalf("history of an unknown device: %v", err)
+	}
 }

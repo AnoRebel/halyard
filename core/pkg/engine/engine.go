@@ -86,6 +86,7 @@ type Engine struct {
 	probes    probeCache
 	bursts    burstLimit // measure/1 speed bursts answered
 	measured  measureCache
+	hist      *history   // kept test results (measurements.json)
 	raw       events.Bus // what sessions emit; track folds it into state
 	events    events.Bus // raw events with speed and ETA added, for Events
 	stopSub   func()
@@ -177,7 +178,7 @@ func New(cfg Config) (*Engine, error) {
 	if overlays == nil {
 		overlays = []OverlaySource{discovery.Tailscale{Port: cfg.PeerPort}, discovery.NetBird{Port: cfg.PeerPort}}
 	}
-	e := &Engine{cfg: cfg, id: l.Identity, warning: l.Warning, peers: peers.Open(cfg.StateDir), grants: grants.Open(cfg.StateDir), syncs: foldersync.Open(cfg.StateDir), themes: themes.Open(cfg.StateDir), themeKick: make(chan struct{}, 1), syncing: map[string]bool{},
+	e := &Engine{cfg: cfg, id: l.Identity, warning: l.Warning, peers: peers.Open(cfg.StateDir), grants: grants.Open(cfg.StateDir), syncs: foldersync.Open(cfg.StateDir), themes: themes.Open(cfg.StateDir), hist: openHistory(cfg.StateDir), themeKick: make(chan struct{}, 1), syncing: map[string]bool{},
 		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}, requests: map[string]*pending{}, tickets: map[string]*issued{}, rdvUp: make(chan struct{}), visCh: make(chan struct{}), lock: lock}
 	ok = true
 	e.closers = append(e.closers, func() error { cfg.Plugins.Stop(context.Background()); return nil })

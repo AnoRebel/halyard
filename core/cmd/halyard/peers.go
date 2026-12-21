@@ -20,6 +20,7 @@ func newPeers(a *app) *cobra.Command {
 		wait      time.Duration
 		test      string
 		noLatency bool
+		history   string
 	)
 	c := &cobra.Command{
 		Use:   "peers",
@@ -45,12 +46,16 @@ on one connection with --test=NAME@CONNECTION. HALYARD_AUTO_SPEEDTEST=1 tests sp
 on every listing. A device allows one speed test per connection every 30
 seconds.
 
+--history=NAME shows a paired device's kept results instead: the last 50
+tests per connection (each listing's latency counts as one), oldest first.
+
 Send over one connection with "halyard send --peer NAME --via CONNECTION",
 over one source with "--source SOURCE", or to every paired device on a
 source with "--peer @SOURCE".`,
 		Example: `  halyard peers
   halyard peers --test
   halyard peers --test=laptop@tailscale
+  halyard peers --history=laptop
   halyard peers --source tailscale --source netbird --no-latency
   halyard peers --json`,
 		Args: cobra.NoArgs,
@@ -61,6 +66,17 @@ source with "--peer @SOURCE".`,
 				return err
 			}
 			defer e.Close()
+			if history != "" {
+				h, err := e.History(history)
+				if err != nil {
+					return usageError{err}
+				}
+				if h == nil {
+					h = []engine.HistoryEntry{} // JSON: [], not null
+				}
+				a.emit(h, func(w io.Writer) { printHistory(w, h) })
+				return nil
+			}
 			ps, err := e.Peers(cmd.Context(), engine.PeersOptions{Sources: sources, LANWait: wait})
 			if err != nil {
 				return usageError{err}
@@ -93,6 +109,7 @@ source with "--peer @SOURCE".`,
 	c.Flags().DurationVar(&wait, "wait", engine.DefaultLANWait, "how long to look for devices on this network")
 	c.Flags().StringVar(&test, "test", "", "also test speed: every paired device, or =NAME, or =NAME@CONNECTION")
 	c.Flags().Lookup("test").NoOptDefVal = "*"
+	c.Flags().StringVar(&history, "history", "", "show a paired device's kept test results instead of listing")
 	c.Flags().BoolVar(&noLatency, "no-latency", false, "don't measure latency while listing (env HALYARD_AUTO_LATENCY=0)")
 	return c
 }
@@ -130,6 +147,23 @@ func printPeers(w io.Writer, ps []engine.PeerConnections) {
 		for _, c := range p.Connections {
 			fmt.Fprintf(tw, "  %s\t%s\t\t\t\n", c.Name, connSummary(c))
 		}
+	}
+	tw.Flush()
+}
+
+func printHistory(w io.Writer, h []engine.HistoryEntry) {
+	if len(h) == 0 {
+		fmt.Fprintln(w, "No results kept yet. Test with: halyard peers --test=NAME")
+		return
+	}
+	tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
+	fmt.Fprintln(tw, "WHEN\tCONNECTION\tLATENCY\tSPEED")
+	for _, e := range h {
+		speed := "-"
+		if e.BytesPerS > 0 {
+			speed = units.Format(int64(e.BytesPerS)) + "/s"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%.1f ms\t%s\n", e.At.Local().Format("2006-01-02 15:04:05"), e.Connection, e.LatencyMs, speed)
 	}
 	tw.Flush()
 }

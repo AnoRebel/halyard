@@ -159,6 +159,7 @@ var Routes = []string{
 	"POST /v1/sessions/{id}/cancel",
 	"GET /v1/peers",
 	"POST /v1/peers/{id}/test",
+	"GET /v1/peers/{id}/history",
 	"GET /v1/events",
 	"GET /v1/receive",
 	"PUT /v1/receive",
@@ -315,6 +316,20 @@ func handler(e *engine.Engine, token string, an *anons) http.Handler {
 				writeJSON(w, 400, apiError{err.Error()})
 			default:
 				writeJSON(w, 200, map[string]any{"results": res})
+			}
+		},
+		"GET /v1/peers/{id}/history": func(w http.ResponseWriter, r *http.Request) {
+			h, err := e.History(r.PathValue("id"))
+			switch {
+			case errors.Is(err, peers.ErrNotFound):
+				writeJSON(w, 404, apiError{err.Error()})
+			case err != nil:
+				writeJSON(w, 400, apiError{err.Error()})
+			default:
+				if h == nil {
+					h = []engine.HistoryEntry{}
+				}
+				writeJSON(w, 200, map[string]any{"history": h})
 			}
 		},
 		"GET /v1/sessions": func(w http.ResponseWriter, r *http.Request) {

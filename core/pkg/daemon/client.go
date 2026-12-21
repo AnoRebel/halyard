@@ -153,6 +153,14 @@ func (c *Client) TestPeer(ctx context.Context, ref, connection string, speed boo
 	return r.Results, c.do(ctx, "POST", "/v1/peers/"+url.PathEscape(ref)+"/test", body, &r)
 }
 
+// PeerHistory returns the kept test results for a paired device, oldest first.
+func (c *Client) PeerHistory(ctx context.Context, ref string) ([]engine.HistoryEntry, error) {
+	var r struct {
+		History []engine.HistoryEntry `json:"history"`
+	}
+	return r.History, c.do(ctx, "GET", "/v1/peers/"+url.PathEscape(ref)+"/history", nil, &r)
+}
+
 // ReceiveSettings returns where transfers are saved and when to ask.
 func (c *Client) ReceiveSettings(ctx context.Context) (engine.ReceiveSettings, error) {
 	var s engine.ReceiveSettings

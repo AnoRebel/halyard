@@ -80,6 +80,23 @@ func TestPeersConnectionsAndVia(t *testing.T) {
 	if out, _, _ := as("peers", "--source", "tailscale"); !strings.Contains(out, "  tailscale") || !strings.Contains(out, " ms ±") {
 		t.Fatalf("table:\n%s", out)
 	}
+	// The results above are kept: the first listing's latency, the speed test (one entry
+	// for its run), and the table listing's latency. --no-latency measured nothing.
+	out, errOut, code := as("peers", "--history=b", "--json")
+	var h []struct {
+		Connection string  `json:"connection"`
+		LatencyMs  float64 `json:"latencyMs"`
+		BytesPerS  float64 `json:"bytesPerSecond"`
+	}
+	if code != 0 || json.Unmarshal([]byte(out), &h) != nil || len(h) != 3 || h[1].BytesPerS <= 0 || h[0].BytesPerS != 0 || h[2].BytesPerS != 0 || h[2].Connection != "tailscale" {
+		t.Fatalf("history: %d %s %s", code, out, errOut)
+	}
+	if out, _, _ := as("peers", "--history=b"); !strings.Contains(out, "CONNECTION") || !strings.Contains(out, "tailscale") || !strings.Contains(out, "/s") {
+		t.Fatalf("history table:\n%s", out)
+	}
+	if _, _, code := as("peers", "--history=nobody"); code != 2 {
+		t.Fatalf("history of an unknown device: %d", code)
+	}
 	if _, errOut, code := as("peers", "--source", "tailscale", "--test=b@relay"); code != 2 || !strings.Contains(errOut, "tailscale") {
 		t.Fatalf("unknown connection: %d %s", code, errOut)
 	}
