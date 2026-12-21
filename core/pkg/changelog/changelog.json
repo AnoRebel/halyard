@@ -6,6 +6,21 @@
         {
           "type": "added",
           "component": "cli",
+          "text": "`halyard sync add|list|run|on|off|remove`: keep a folder the same on two paired devices, with only changed chunks sent, a dry run, and conflict policies `keep-both`, `newest`, `prefer-local` and `prefer-remote`."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "Folder sync: the `sync/1` connection, per-pair indexes with tombstones, file watching with a periodic rescan, and automatic retries when the other device is away."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "Daemon API: `/v1/sync` routes for sync pairs and runs, and a `synced` event after each run; the daemon keeps pairs in sync by itself."
+        },
+        {
+          "type": "added",
+          "component": "cli",
           "text": "Remote folders: `halyard grant add/list/edit/revoke` lets a paired device reach one folder on this device, read-only unless `--write`, with an optional expiry. `halyard remote` lists, reads and writes the folders another device shares with you, and `halyard share` shares a folder for one session with a device that isn't paired, through a one-shot code."
         },
         {

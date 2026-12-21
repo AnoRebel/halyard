@@ -10,6 +10,7 @@ import (
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/events"
+	"github.com/AnoRebel/halyard/core/pkg/foldersync"
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
 	"github.com/AnoRebel/halyard/core/pkg/remotefs"
 	"github.com/AnoRebel/halyard/core/pkg/transport"
@@ -73,6 +74,9 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 		"Root":             remotefs.Root{},
 		"Entry":            remotefs.Entry{},
 		"RemoteResult":     remotefs.Result{},
+		"SyncRequest":      SyncRequest{},
+		"SyncEdit":         SyncEdit{},
+		"SyncResult":       foldersync.Result{},
 	} {
 		var fields []string
 		rt := reflect.TypeOf(v)

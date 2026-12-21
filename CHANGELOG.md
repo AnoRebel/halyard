@@ -10,6 +10,9 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) `halyard sync add|list|run|on|off|remove`: keep a folder the same on two paired devices, with only changed chunks sent, a dry run, and conflict policies `keep-both`, `newest`, `prefer-local` and `prefer-remote`.
+- (core) Folder sync: the `sync/1` connection, per-pair indexes with tombstones, file watching with a periodic rescan, and automatic retries when the other device is away.
+- (core) Daemon API: `/v1/sync` routes for sync pairs and runs, and a `synced` event after each run; the daemon keeps pairs in sync by itself.
 - (cli) Remote folders: `halyard grant add/list/edit/revoke` lets a paired device reach one folder on this device, read-only unless `--write`, with an optional expiry. `halyard remote` lists, reads and writes the folders another device shares with you, and `halyard share` shares a folder for one session with a device that isn't paired, through a one-shot code.
 - (core) The `fs/1` protocol for remote folders: list, stat, read and write inside a granted folder only, as verified, end-to-end encrypted chunks that resume after an interruption. Each request is an `audit` event on the local event stream.
 - (core) Daemon API: `/v1/grants` lists, adds, edits and revokes grants, and `POST /v1/remote` runs an operation on another device's shared folder.

@@ -751,6 +751,120 @@ List unfinished sessions
   halyard status --json
 .RE
 .TP
+\fBsync\fP
+.RS 4
+Keep a folder the same on two paired devices
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBadd\fP --peer NAME FOLDER
+.RS 4
+Sync a folder with a paired device
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--exclude\fP
+skip files and folders matching this pattern (repeatable)
+.TP
+\fB--id\fP
+join the pair the other device added (its ID)
+.TP
+\fB--include\fP
+sync only files matching this pattern (repeatable)
+.TP
+\fB--peer\fP
+the paired device (name or ID)
+.TP
+\fB--policy\fP
+conflict policy: keep-both, prefer-local, prefer-remote, newest
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard sync add --peer laptop ~/Notes
+.PP
+  halyard sync add --peer laptop --id 4c1d9e0a7b2f ~/Notes
+.PP
+  halyard sync add --peer nas ~/Photos --include '*\&.jpg' --include '*\&.heic' --policy newest
+.RE
+.TP
+\fBlist\fP
+.RS 4
+List sync pairs and how their last run went
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard sync list --json
+.RE
+.TP
+\fBoff\fP ID
+.RS 4
+Pause a pair (nothing syncs until on)
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard sync off 4c1d9e0a7b2f
+.RE
+.TP
+\fBon\fP ID
+.RS 4
+Turn a pair's syncing on
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard sync on 4c1d9e0a7b2f
+.RE
+.TP
+\fBremove\fP ID
+.RS 4
+Stop syncing a pair (its files stay)
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard sync remove 4c1d9e0a7b2f
+.RE
+.TP
+\fBrun\fP ID
+.RS 4
+Sync a pair now
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--addr\fP
+the other device's address, if it can't be found
+.TP
+\fB--dry-run\fP
+show what would change, change nothing
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard sync run 4c1d9e0a7b2f
+.PP
+  halyard sync run 4c1d9e0a7b2f --dry-run
+.RE
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard sync add --peer laptop ~/Notes
+.PP
+  halyard sync add --peer desktop --id 4c1d9e0a7b2f ~/Notes   # on the other device
+.PP
+  halyard sync list
+.PP
+  halyard sync run 4c1d9e0a7b2f --dry-run
+.PP
+  halyard sync off 4c1d9e0a7b2f
+.RE
+.TP
 \fBupdate\fP
 .RS 4
 Update halyard to the newest release

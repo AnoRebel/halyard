@@ -17,6 +17,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/chunkcodec"
 	"github.com/AnoRebel/halyard/core/pkg/discovery"
 	"github.com/AnoRebel/halyard/core/pkg/events"
+	"github.com/AnoRebel/halyard/core/pkg/foldersync"
 	"github.com/AnoRebel/halyard/core/pkg/grants"
 	"github.com/AnoRebel/halyard/core/pkg/identity"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
@@ -58,6 +59,8 @@ type Engine struct {
 	warning   string
 	peers     *peers.Store
 	grants    *grants.Store
+	syncs     *foldersync.Store
+	syncing   map[string]bool // sync pairs running now, either side (sync.go)
 	codec     *chunkcodec.Codec
 	reg       *transport.Registry
 	overlays  []OverlaySource
@@ -125,7 +128,7 @@ func New(cfg Config) (*Engine, error) {
 	if overlays == nil {
 		overlays = []OverlaySource{discovery.Tailscale{Port: cfg.PeerPort}, discovery.NetBird{Port: cfg.PeerPort}}
 	}
-	e := &Engine{cfg: cfg, id: l.Identity, warning: l.Warning, peers: peers.Open(cfg.StateDir), grants: grants.Open(cfg.StateDir),
+	e := &Engine{cfg: cfg, id: l.Identity, warning: l.Warning, peers: peers.Open(cfg.StateDir), grants: grants.Open(cfg.StateDir), syncs: foldersync.Open(cfg.StateDir), syncing: map[string]bool{},
 		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}, requests: map[string]*pending{}, tickets: map[string]*issued{}, rdvUp: make(chan struct{}), visCh: make(chan struct{}), lock: lock}
 	ok = true
 	ch, stop := e.raw.Subscribe(4096)

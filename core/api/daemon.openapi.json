@@ -339,6 +339,72 @@
         }
       }
     },
+    "/v1/sync": {
+      "get": {
+        "operationId": "listSyncs",
+        "summary": "List folder sync pairs",
+        "description": "Every pair with its device, folder, policy, on or off, and its last run.",
+        "responses": {
+          "200": { "description": "The pairs", "content": { "application/json": { "schema": { "type": "object", "required": ["pairs"], "properties": { "pairs": { "type": "array", "items": { "$ref": "#/components/schemas/SyncPair" } } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "operationId": "addSync",
+        "summary": "Sync a folder with a paired device",
+        "description": "Adds a pair, turned on. Pass the other device's pair ID as id to join the pair it added; otherwise a new ID is made, which the other device then joins. Folders may not overlap another pair's.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SyncRequest" } } } },
+        "responses": {
+          "201": { "description": "The pair", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SyncPair" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/sync/{id}": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "patch": {
+        "operationId": "editSync",
+        "summary": "Turn a pair on or off, or change its policy",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SyncEdit" } } } },
+        "responses": {
+          "200": { "description": "The pair", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SyncPair" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "removeSync",
+        "summary": "Stop syncing a pair",
+        "description": "Forgets the pair and its index on this device. The folder's files stay.",
+        "responses": {
+          "204": { "description": "Removed" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/sync/{id}/run": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "post": {
+        "operationId": "runSync",
+        "summary": "Sync a pair now",
+        "description": "Runs the pair once with its device (which must be running Halyard). With dry_run nothing changes on either device. Pairs that are on also sync by themselves while the daemon runs.",
+        "requestBody": { "required": false, "content": { "application/json": { "schema": { "type": "object", "properties": {
+          "dry_run": { "type": "boolean", "description": "Only report what would change" },
+          "addr": { "type": "string", "description": "Connect to this address only" }
+        } } } } },
+        "responses": {
+          "200": { "description": "What changed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SyncResult" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error", "description": "The pair is syncing already" },
+          "502": { "$ref": "#/components/responses/Error", "description": "The other device can't be reached (retried by itself while the daemon runs)" }
+        }
+      }
+    },
     "/v1/remote": {
       "post": {
         "operationId": "remote",
@@ -583,6 +649,57 @@
           "eta_seconds": { "type": "integer", "description": "Seconds left at the rolling speed; absent when unknown, paused or waiting" }
         }
       },
+      "SyncRequest": {
+        "type": "object", "required": ["peer", "root"],
+        "properties": {
+          "id": { "type": "string", "description": "Join the pair the other device added (its ID)" },
+          "peer": { "type": "string", "description": "The paired device (name or ID)" },
+          "root": { "type": "string", "description": "Absolute folder on this device" },
+          "policy": { "type": "string", "enum": ["keep-both", "prefer-local", "prefer-remote", "newest"], "description": "Default keep-both" },
+          "include": { "type": "array", "items": { "type": "string" }, "description": "Sync only files matching one of these patterns" },
+          "exclude": { "type": "array", "items": { "type": "string" }, "description": "Skip files and folders matching these patterns" }
+        }
+      },
+      "SyncEdit": {
+        "type": "object",
+        "properties": {
+          "enabled": { "type": "boolean" },
+          "policy": { "type": "string", "enum": ["keep-both", "prefer-local", "prefer-remote", "newest"] }
+        }
+      },
+      "SyncPair": {
+        "type": "object", "required": ["id", "peer", "root", "policy", "enabled", "created"],
+        "properties": {
+          "id": { "type": "string" },
+          "peer": { "type": "string", "description": "Device ID" },
+          "peer_name": { "type": "string" },
+          "root": { "type": "string" },
+          "include": { "type": "array", "items": { "type": "string" } },
+          "exclude": { "type": "array", "items": { "type": "string" } },
+          "policy": { "type": "string" },
+          "enabled": { "type": "boolean" },
+          "chunking": { "type": "object", "description": "Content-defined chunking parameters" },
+          "created": { "type": "string", "format": "date-time" },
+          "last": { "$ref": "#/components/schemas/SyncResult" }
+        }
+      },
+      "SyncResult": {
+        "type": "object", "required": ["at", "bytes"],
+        "properties": {
+          "at": { "type": "string", "format": "date-time" },
+          "dry_run": { "type": "boolean" },
+          "error": { "type": "string" },
+          "paused": { "type": "boolean", "description": "The device couldn't be reached; retried later" },
+          "pulled": { "type": "array", "items": { "type": "string" }, "description": "Received from the other device" },
+          "pushed": { "type": "array", "items": { "type": "string" }, "description": "Sent to the other device" },
+          "deleted": { "type": "array", "items": { "type": "string" }, "description": "Deleted here" },
+          "removed": { "type": "array", "items": { "type": "string" }, "description": "Deleted on the other device" },
+          "conflicts": { "type": "array", "items": { "type": "string" } },
+          "resolved": { "type": "array", "items": { "type": "string" }, "description": "How each conflict was resolved" },
+          "bytes": { "type": "integer", "format": "int64", "description": "Chunk bytes moved" },
+          "file_errors": { "type": "array", "items": { "type": "string" }, "description": "path: error, for files left for the next run" }
+        }
+      },
       "GrantRequest": {
         "type": "object",
         "properties": {
@@ -639,7 +756,7 @@
         "type": "object", "required": ["time", "kind", "session", "direction", "bytes", "total_bytes", "chunks"],
         "properties": {
           "time": { "type": "string", "format": "date-time" },
-          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled", "requested", "paired", "audit"], "description": "audit: a remote device used a grant on this device (op, grant, file, error); never sent anywhere" },
+          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled", "requested", "paired", "audit", "synced"], "description": "audit: a remote device used a grant or sync pair on this device (op, grant, file, error); never sent anywhere. synced: a folder sync run ended (grant is the pair ID, bytes, error)" },
           "session": { "type": "string", "description": "Empty on a `paired` event, which is about a device, not a session" },
           "direction": { "type": "string", "enum": ["send", "receive", ""], "description": "Empty on a `paired` event" },
           "peer": { "type": "string", "description": "The other device's ID (on `paired`, the device that used this device's ticket). Absent on a session's last event, which gives its final state once it has ended." },

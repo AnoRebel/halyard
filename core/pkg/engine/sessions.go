@@ -816,6 +816,9 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 			_, ok := e.peers.ByKey(key) // a code peer too (halyard share)
 			return ok
 		}
+		if isSync(sid) {
+			return e.pairedKey(key)
+		}
 		p, ok := e.peers.ByKey(key)
 		from = p
 		return ok && (o.Only == "" || string(sid) == o.Only)
@@ -829,6 +832,10 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 	}
 	if isFS(sid) {
 		e.answerFS(ctx, conn, tr, sid, peer)
+		return
+	}
+	if isSync(sid) {
+		e.answerSync(ctx, conn, tr, sid, peer)
 		return
 	}
 	conn.SetDeadline(time.Time{})

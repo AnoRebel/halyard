@@ -350,7 +350,12 @@ func (s *Store) Run(ctx context.Context, p Pair, c *remotefs.Client, o Options) 
 	for k, v := range base {
 		newBase[k] = v
 	}
+	errChanged := errors.New("changed during the sync; next run")
+	var broken error // the connection failed: stop, the base stays
 	note := func(op, path string, err error) {
+		if err != nil && broken == nil && !remotefs.Coded(err) && !errors.Is(err, errChanged) && !errors.Is(err, os.ErrNotExist) && !errors.Is(err, remotefs.ErrDenied) {
+			broken = err
+		}
 		if err != nil {
 			res.Errors = append(res.Errors, path+": "+err.Error())
 		}
@@ -417,12 +422,11 @@ func (s *Store) Run(ctx context.Context, p Pair, c *remotefs.Client, o Options) 
 		}
 		return st.Type == "file" && st.Size == e.Size && st.MTime == e.MTime
 	}
-	errChanged := errors.New("changed during the sync; next run")
 
 	// 1. Conflict copies: the losing version moves aside on its own side.
 	moved := map[string]bool{}
 	for _, d := range ds {
-		if d.copy == "" || ctx.Err() != nil {
+		if d.copy == "" || ctx.Err() != nil || broken != nil {
 			continue
 		}
 		var err error
@@ -443,7 +447,7 @@ func (s *Store) Run(ctx context.Context, p Pair, c *remotefs.Client, o Options) 
 	// 2. Folders to create, parents first.
 	slices.SortFunc(ds, func(a, b decision) int { return cmp.Compare(a.path, b.path) })
 	for _, d := range ds {
-		if d.final != "d" || d.from == "" || ctx.Err() != nil {
+		if d.final != "d" || d.from == "" || ctx.Err() != nil || broken != nil {
 			ok[d.path] = d.from == "" && d.copy == ""
 			continue
 		}
@@ -458,7 +462,7 @@ func (s *Store) Run(ctx context.Context, p Pair, c *remotefs.Client, o Options) 
 	}
 	// 3. Files, then 4. deletions, deepest first.
 	for _, d := range ds {
-		if !strings.HasPrefix(d.final, "f:") || d.from == "" || ctx.Err() != nil {
+		if !strings.HasPrefix(d.final, "f:") || d.from == "" || ctx.Err() != nil || broken != nil {
 			continue
 		}
 		if d.copy == "" && !moved[d.path] {
@@ -506,7 +510,7 @@ func (s *Store) Run(ctx context.Context, p Pair, c *remotefs.Client, o Options) 
 	}
 	// Conflict copies travel to the side that doesn't have them.
 	for _, d := range ds {
-		if d.copy == "" || !moved[d.path] || ctx.Err() != nil {
+		if d.copy == "" || !moved[d.path] || ctx.Err() != nil || broken != nil {
 			continue
 		}
 		var err error
@@ -531,7 +535,7 @@ func (s *Store) Run(ctx context.Context, p Pair, c *remotefs.Client, o Options) 
 	}
 	slices.SortFunc(ds, func(a, b decision) int { return cmp.Compare(b.path, a.path) })
 	for _, d := range ds {
-		if d.final != "" || d.from == "" || ctx.Err() != nil {
+		if d.final != "" || d.from == "" || ctx.Err() != nil || broken != nil {
 			continue
 		}
 		var err error
@@ -572,6 +576,9 @@ func (s *Store) Run(ctx context.Context, p Pair, c *remotefs.Client, o Options) 
 	sortResult(&res)
 	if err := ctx.Err(); err != nil {
 		return res, err // the base stays: the next run picks up from the files
+	}
+	if broken != nil {
+		return res, broken
 	}
 	if err := c.Call("commit", commitMsg{Base: newBase}, nil); err != nil {
 		return res, err

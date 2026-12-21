@@ -23,6 +23,8 @@ const (
 	// Grant, File, Error). It stays on this device: nothing sends events
 	// anywhere unless a consumer the user turned on does.
 	Audit = "audit"
+	// Synced ends a folder sync run (Grant is the pair, Error its failure).
+	Synced = "synced"
 )
 
 // Event describes something that happened in a session.

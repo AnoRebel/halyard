@@ -16,6 +16,7 @@ import (
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/events"
+	"github.com/AnoRebel/halyard/core/pkg/foldersync"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
 	"github.com/AnoRebel/halyard/core/pkg/remotefs"
 )
@@ -358,4 +359,35 @@ func (c *Client) RevokeGrant(ctx context.Context, id string) (GrantInfo, error) 
 func (c *Client) Remote(ctx context.Context, r RemoteRequest) (remotefs.Result, error) {
 	var v remotefs.Result
 	return v, c.do(ctx, "POST", "/v1/remote", r, &v)
+}
+
+// Syncs lists the sync pairs.
+func (c *Client) Syncs(ctx context.Context) ([]SyncInfo, error) {
+	var out struct {
+		Pairs []SyncInfo `json:"pairs"`
+	}
+	return out.Pairs, c.do(ctx, "GET", "/v1/sync", nil, &out)
+}
+
+// AddSync adds a sync pair.
+func (c *Client) AddSync(ctx context.Context, req SyncRequest) (SyncInfo, error) {
+	var out SyncInfo
+	return out, c.do(ctx, "POST", "/v1/sync", req, &out)
+}
+
+// EditSync turns a pair on or off or changes its policy.
+func (c *Client) EditSync(ctx context.Context, id string, req SyncEdit) (SyncInfo, error) {
+	var out SyncInfo
+	return out, c.do(ctx, "PATCH", "/v1/sync/"+url.PathEscape(id), req, &out)
+}
+
+// RemoveSync stops syncing a pair (its files stay).
+func (c *Client) RemoveSync(ctx context.Context, id string) error {
+	return c.do(ctx, "DELETE", "/v1/sync/"+url.PathEscape(id), nil, nil)
+}
+
+// RunSync runs a pair once.
+func (c *Client) RunSync(ctx context.Context, id string, o engine.SyncOptions) (foldersync.Result, error) {
+	var out foldersync.Result
+	return out, c.do(ctx, "POST", "/v1/sync/"+url.PathEscape(id)+"/run", o, &out)
 }

@@ -3,7 +3,6 @@ package remotefs
 import (
 	"encoding/json"
 	"errors"
-	"fmt"
 
 	"github.com/AnoRebel/halyard/core/pkg/grants"
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
@@ -61,6 +60,7 @@ var (
 	ErrExists  = errors.New("already exists (overwrite not allowed)")
 	ErrChanged = errors.New("file changed while being read")
 	ErrInvalid = errors.New("invalid request")
+	ErrBusy    = errors.New("busy: try again shortly")
 )
 
 var codes = []struct {
@@ -69,8 +69,24 @@ var codes = []struct {
 }{
 	{"denied", ErrDenied}, {"not_found", ErrNotFound}, {"exists", ErrExists},
 	{"expired", grants.ErrExpired}, {"revoked", grants.ErrRevoked},
-	{"changed", ErrChanged}, {"invalid", ErrInvalid},
+	{"changed", ErrChanged}, {"invalid", ErrInvalid}, {"busy", ErrBusy},
 }
+
+// Coded reports whether err is an answer from the other device (a coded
+// error), as opposed to the connection failing.
+func Coded(err error) bool {
+	for _, c := range codes {
+		if errors.Is(err, c.err) {
+			return true
+		}
+	}
+	var r *remoteErr
+	return errors.As(err, &r)
+}
+
+type remoteErr struct{ msg string }
+
+func (e *remoteErr) Error() string { return "remote: " + e.msg }
 
 func toWire(err error) errMsg {
 	for _, c := range codes {
@@ -87,5 +103,5 @@ func fromWire(m errMsg) error {
 			return c.err
 		}
 	}
-	return fmt.Errorf("remote: %s", m.Message)
+	return &remoteErr{m.Message}
 }

@@ -21,11 +21,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/foldersync"
 	"github.com/AnoRebel/halyard/core/pkg/grants"
 	"github.com/AnoRebel/halyard/core/pkg/journal"
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
@@ -172,6 +174,11 @@ var Routes = []string{
 	"PATCH /v1/grants/{id}",
 	"DELETE /v1/grants/{id}",
 	"POST /v1/remote",
+	"GET /v1/sync",
+	"POST /v1/sync",
+	"PATCH /v1/sync/{id}",
+	"DELETE /v1/sync/{id}",
+	"POST /v1/sync/{id}/run",
 }
 
 // Handler returns the API handler; every request needs token.
@@ -395,6 +402,76 @@ func Handler(e *engine.Engine, token string) http.Handler {
 			g, err := e.Grants().Revoke(r.PathValue("id"))
 			grantReply(w, e, g, err)
 		},
+		"GET /v1/sync": func(w http.ResponseWriter, r *http.Request) {
+			ps, err := Syncs(e.Syncs(), e.Paired())
+			if err != nil {
+				writeJSON(w, 500, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"pairs": ps})
+		},
+		"POST /v1/sync": func(w http.ResponseWriter, r *http.Request) {
+			var req SyncRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&req); err != nil || req.Peer == "" || req.Root == "" {
+				writeJSON(w, 400, apiError{"a JSON body with peer and root is required"})
+				return
+			}
+			p, err := AddSync(e.Syncs(), e.Paired(), req)
+			if err != nil {
+				writeJSON(w, 400, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 201, syncView(e.Paired(), p))
+		},
+		"PATCH /v1/sync/{id}": func(w http.ResponseWriter, r *http.Request) {
+			var req SyncEdit
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil {
+				writeJSON(w, 400, apiError{"a JSON body with enabled or policy is required"})
+				return
+			}
+			p, err := EditSync(e.Syncs(), r.PathValue("id"), req)
+			switch {
+			case errors.Is(err, foldersync.ErrNotFound):
+				writeJSON(w, 404, apiError{err.Error()})
+			case err != nil:
+				writeJSON(w, 400, apiError{err.Error()})
+			default:
+				writeJSON(w, 200, syncView(e.Paired(), p))
+			}
+		},
+		// Stops syncing; the folder's files stay.
+		"DELETE /v1/sync/{id}": func(w http.ResponseWriter, r *http.Request) {
+			if err := e.Syncs().Remove(r.PathValue("id")); errors.Is(err, foldersync.ErrNotFound) {
+				writeJSON(w, 404, apiError{err.Error()})
+				return
+			} else if err != nil {
+				writeJSON(w, 500, apiError{err.Error()})
+				return
+			}
+			w.WriteHeader(204)
+		},
+		"POST /v1/sync/{id}/run": func(w http.ResponseWriter, r *http.Request) {
+			var req engine.SyncOptions
+			if r.ContentLength != 0 {
+				if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&req); err != nil {
+					writeJSON(w, 400, apiError{"bad JSON body"})
+					return
+				}
+			}
+			res, err := e.SyncNow(r.Context(), r.PathValue("id"), req)
+			switch {
+			case errors.Is(err, foldersync.ErrNotFound):
+				writeJSON(w, 404, apiError{err.Error()})
+			case errors.Is(err, engine.ErrUnreachable):
+				writeJSON(w, 502, apiError{err.Error()})
+			case errors.Is(err, remotefs.ErrBusy):
+				writeJSON(w, 409, apiError{err.Error()})
+			case err != nil:
+				writeJSON(w, 400, apiError{err.Error()})
+			default:
+				writeJSON(w, 200, res)
+			}
+		},
 		// One operation on another device's shared folder (remotefs.Request);
 		// local paths are on this device.
 		"POST /v1/remote": func(w http.ResponseWriter, r *http.Request) {
@@ -569,6 +646,7 @@ func Receive(ctx context.Context, e *engine.Engine) error {
 	o := engine.ReceiveOptions{UseSettings: true, Collision: journal.CollisionRename}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	go e.AutoSync(ctx, engine.AutoSyncOptions{}) // folder sync pairs, kept in step
 	errc := make(chan error, 2)
 	go func() { errc <- e.ReceiveOn(ctx, []net.Listener{ln}, o) }()
 	go func() { // through the server too, as soon as the engine has one
@@ -704,6 +782,76 @@ func grantReply(w http.ResponseWriter, e *engine.Engine, g grants.Grant, err err
 	default:
 		writeJSON(w, 200, grantView(e, g))
 	}
+}
+
+// SyncRequest adds a sync pair: this device's folder Root with the paired
+// device Peer (name or ID). ID: the other device's pair ID, to join it.
+type SyncRequest struct {
+	ID      string   `json:"id,omitempty"`
+	Peer    string   `json:"peer"`
+	Root    string   `json:"root"`
+	Policy  string   `json:"policy,omitempty"`
+	Include []string `json:"include,omitempty"`
+	Exclude []string `json:"exclude,omitempty"`
+}
+
+// SyncEdit turns a pair on or off, or changes its conflict policy.
+type SyncEdit struct {
+	Enabled *bool  `json:"enabled,omitempty"`
+	Policy  string `json:"policy,omitempty"`
+}
+
+// SyncInfo is a sync pair for display.
+type SyncInfo struct {
+	foldersync.Pair
+	PeerName string `json:"peer_name,omitempty"`
+}
+
+func syncView(ps *peers.Store, p foldersync.Pair) SyncInfo {
+	v := SyncInfo{Pair: p}
+	if d, err := ps.Find(p.Peer); err == nil {
+		v.PeerName = d.Name
+	}
+	return v
+}
+
+// Syncs lists the sync pairs for display.
+func Syncs(s *foldersync.Store, ps *peers.Store) ([]SyncInfo, error) {
+	l, err := s.List()
+	out := make([]SyncInfo, 0, len(l))
+	for _, p := range l {
+		out = append(out, syncView(ps, p))
+	}
+	return out, err
+}
+
+// AddSync adds a pair with a paired device (only paired: a code contact
+// can't sync).
+func AddSync(s *foldersync.Store, ps *peers.Store, req SyncRequest) (foldersync.Pair, error) {
+	d, err := ps.Find(req.Peer)
+	if err != nil {
+		return foldersync.Pair{}, err
+	}
+	if _, ok := ps.ByKey(d.Key); !ok {
+		return foldersync.Pair{}, fmt.Errorf("%s isn't paired: pair first (halyard pair)", req.Peer)
+	}
+	return s.Add(foldersync.Pair{ID: req.ID, Peer: d.ID, Root: req.Root, Policy: req.Policy,
+		Include: req.Include, Exclude: req.Exclude, Enabled: true})
+}
+
+// EditSync applies a SyncEdit.
+func EditSync(s *foldersync.Store, id string, req SyncEdit) (foldersync.Pair, error) {
+	if req.Policy != "" && !slices.Contains(foldersync.Policies, req.Policy) {
+		return foldersync.Pair{}, fmt.Errorf("unknown policy %q (one of %s)", req.Policy, strings.Join(foldersync.Policies, ", "))
+	}
+	return s.Update(id, func(p *foldersync.Pair) {
+		if req.Enabled != nil {
+			p.Enabled = *req.Enabled
+		}
+		if req.Policy != "" {
+			p.Policy = req.Policy
+		}
+	})
 }
 
 // RemoteRequest is a remote operation on a device (peer name or ID).

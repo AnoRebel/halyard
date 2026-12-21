@@ -281,3 +281,74 @@ func TestDeletionsAndRecreation(t *testing.T) {
 		t.Fatalf("recreated: %v %+v", tr, res)
 	}
 }
+
+// cutConn fails once n bytes have been read through it.
+type cutConn struct {
+	net.Conn
+	n int
+}
+
+func (c *cutConn) Read(p []byte) (int, error) {
+	if c.n <= 0 {
+		c.Conn.Close()
+		return 0, net.ErrClosed
+	}
+	if len(p) > c.n {
+		p = p[:c.n]
+	}
+	k, err := c.Conn.Read(p)
+	c.n -= k
+	return k, err
+}
+
+func TestInterruptedSyncResumes(t *testing.T) {
+	a, b := newSides(t, KeepBoth, KeepBoth)
+	data := random(400 << 10)
+	write(t, b.root, "big.bin", data)
+	write(t, b.root, "small.txt", "s")
+
+	// The connection drops partway through the big file.
+	ca, cb := net.Pipe()
+	key := bytes.Repeat([]byte{7}, 32)
+	sid := []byte("sync/1:e2e:" + a.p.ID)
+	go b.s.Server(b.p).Serve(cb, secure.ModeE2E, key, sid)
+	c, _ := remotefs.NewClient(&cutConn{Conn: ca, n: 200 << 10}, secure.ModeE2E, key, sid)
+	c.Params = small
+	if _, err := a.s.Run(context.Background(), a.p, c, Options{LocalName: "A", RemoteName: "B"}); err == nil {
+		t.Fatal("cut sync succeeded")
+	}
+	c.Close()
+	if base, _ := a.s.LoadBase(a.p.ID); len(base) != 0 {
+		t.Fatalf("base saved after a failed run: %v", base)
+	}
+	if _, err := os.Stat(filepath.Join(a.root, "big.bin")); err == nil {
+		t.Fatal("a partial file appeared under its name")
+	}
+
+	// Back online: the run completes, without the chunks that already came.
+	res := syncOnce(t, a, b, Options{})
+	same(t, a, b)
+	if res.Bytes >= int64(len(data)) || res.Bytes == 0 {
+		t.Fatalf("resumed run moved %d of %d bytes", res.Bytes, len(data))
+	}
+}
+
+func TestDryRun(t *testing.T) {
+	a, b := newSides(t, KeepBoth, KeepBoth)
+	write(t, a.root, "x.txt", "x")
+	syncOnce(t, a, b, Options{})
+	write(t, a.root, "new.txt", "n")
+	write(t, b.root, "theirs.txt", "t")
+	os.Remove(filepath.Join(a.root, "x.txt"))
+	before, beforeB := tree(t, a.root), tree(t, b.root)
+	baseBefore, _ := a.s.LoadBase(a.p.ID)
+	res := syncOnce(t, a, b, Options{DryRun: true})
+	if !res.DryRun || len(res.Pushed) != 1 || len(res.Pulled) != 1 || len(res.Removed) != 1 {
+		t.Fatalf("plan: %+v", res)
+	}
+	after, afterB := tree(t, a.root), tree(t, b.root)
+	baseAfter, _ := a.s.LoadBase(a.p.ID)
+	if len(after) != len(before) || len(afterB) != len(beforeB) || len(baseAfter) != len(baseBefore) || res.Bytes != 0 {
+		t.Fatal("dry run changed something")
+	}
+}
