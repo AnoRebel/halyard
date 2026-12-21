@@ -11,6 +11,7 @@ import { FolderOpen } from "@lucide/vue";
 import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
 import { submitWith } from "@halyard/ui/app/utils/forms";
+import { useBusy } from "@halyard/ui/app/composables/useBusy";
 import { Service as Core } from "#bindings/core";
 import type { GrantInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
@@ -65,28 +66,36 @@ onMounted(async () => {
   emit("ready");
 });
 
+// The action running now: its control shows a spinner, the others wait.
+const { busy, run } = useBusy();
 async function choose() {
-  const cur = form.getFieldValue("folder");
-  form.setFieldValue("folder", (await Core.ChooseFolder(cur).catch(() => "")) || cur);
+  await run("choose", async () => {
+    const cur = form.getFieldValue("folder");
+    form.setFieldValue("folder", (await Core.ChooseFolder(cur).catch(() => "")) || cur);
+  });
 }
 async function setWrite(g: GrantInfo, w: boolean) {
-  try {
-    await Core.EditGrant(g.id, w, g.expires ?? null);
-    await load();
-  } catch (e) {
-    fail(e);
-  }
+  await run(`write:${g.id}`, async () => {
+    try {
+      await Core.EditGrant(g.id, w, g.expires ?? null);
+      await load();
+    } catch (e) {
+      fail(e);
+    }
+  });
 }
 async function revoke() {
   const g = revoking.value;
   revoking.value = null;
   if (!g) return;
-  try {
-    await Core.RevokeGrant(g.id);
-    await load();
-  } catch (e) {
-    fail(e);
-  }
+  await run(`revoke:${g.id}`, async () => {
+    try {
+      await Core.RevokeGrant(g.id);
+      await load();
+    } catch (e) {
+      fail(e);
+    }
+  });
 }
 const variant = (state: string) => (state === "active" ? "success" : state === "revoked" ? "danger" : "neutral");
 const when = (iso?: string | null) => formatDateTime(iso);
@@ -107,7 +116,7 @@ const when = (iso?: string | null) => formatDateTime(iso);
         </form.Field>
         <form.Field v-slot="{ field }" name="folder">
           <div class="flex items-center gap-2">
-            <Button type="button" variant="secondary" size="sm" data-testid="grant-folder" @click="choose">
+            <Button type="button" variant="secondary" size="sm" :loading="busy === 'choose'" :disabled="!!busy" data-testid="grant-folder" @click="choose">
               <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.grants.chooseFolder") }}
             </Button>
             <span class="min-w-0 truncate text-sm" :title="field.state.value">{{ field.state.value || $t("desktop.grants.noFolder") }}</span>
@@ -120,7 +129,7 @@ const when = (iso?: string | null) => formatDateTime(iso);
           <Select :model-value="field.state.value" :label="String($t('desktop.grants.lasts'))" :options="expiryOptions" size="sm" data-testid="grant-lasts" @update:model-value="(x: string) => v.is(v.picklist(LASTS), x) && field.handleChange(x)" />
         </form.Field>
         <form.Subscribe v-slot="{ canSubmit, isSubmitting, values }">
-          <Button class="self-start" type="submit" :disabled="!canSubmit || isSubmitting || !values.folder || !values.peer" data-testid="grant-add">{{ $t("desktop.grants.add") }}</Button>
+          <Button class="self-start" type="submit" :loading="isSubmitting" :disabled="!canSubmit || !!busy || !values.folder || !values.peer" data-testid="grant-add">{{ $t("desktop.grants.add") }}</Button>
         </form.Subscribe>
       </form>
     </section>
@@ -138,8 +147,8 @@ const when = (iso?: string | null) => formatDateTime(iso);
           <span class="truncate text-xs text-muted" :title="g.root">{{ g.root }}</span>
           <span v-if="g.expires && g.state === 'active'" class="text-xs text-muted">{{ $t("desktop.grants.until", { time: when(g.expires) }) }}</span>
           <div v-if="g.state === 'active'" class="flex flex-wrap items-center gap-3">
-            <Checkbox :checked="!!g.write" :label="String($t('desktop.grants.write'))" :data-testid="`grant-write-${g.id}`" @update:checked="(v: boolean) => setWrite(g, v)" />
-            <Button variant="ghost" size="sm" class="ml-auto" :data-testid="`grant-revoke-${g.id}`" @click="revoking = g">{{ $t("desktop.grants.revoke") }}</Button>
+            <Checkbox :checked="!!g.write" :disabled="!!busy" :label="String($t('desktop.grants.write'))" :data-testid="`grant-write-${g.id}`" @update:checked="(v: boolean) => setWrite(g, v)" />
+            <Button variant="ghost" size="sm" class="ml-auto" :loading="busy === `revoke:${g.id}`" :disabled="!!busy" :data-testid="`grant-revoke-${g.id}`" @click="revoking = g">{{ $t("desktop.grants.revoke") }}</Button>
           </div>
         </li>
       </ul>

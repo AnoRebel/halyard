@@ -105,4 +105,22 @@ describe("desktop Transfers panel", () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(line(0).exists()).toBe(false);
   });
+
+  it("says how much is done of the total, and shows a spinner while pausing", async () => {
+    const running = { ...paused, id: "s3", state: "running", peers: [{ ...paused.peers[0]!, state: "running" }] };
+    let answer = () => {};
+    core.Pause.mockImplementation(() => new Promise<void>((r) => (answer = r)));
+    core.Sessions.mockResolvedValue([running, done]);
+    const w = panel();
+    await flushPromises();
+    const row = (i: number) => w.findAll('[data-testid="session"]')[i]!;
+    expect(row(0).get('[data-testid="progress"]').text()).toBe('rate.progress {"done":"1.0 KB","total":"2.0 KB","pct":"50"}');
+    expect(row(1).get('[data-testid="progress"]').text()).toContain('"pct":"100"');
+    await row(0).get('[data-testid="toggle"]').trigger("click");
+    expect(row(0).get('[data-testid="toggle"]').attributes("aria-busy")).toBe("true");
+    expect(row(0).get('[data-testid="cancel"]').attributes("disabled")).toBeDefined(); // nothing else while it acts
+    answer();
+    await flushPromises();
+    expect(row(0).get('[data-testid="toggle"]').attributes("aria-busy")).toBeUndefined();
+  });
 });

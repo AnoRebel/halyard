@@ -14,6 +14,7 @@ import { Service as Core } from "#bindings/core";
 import { Shell } from "#bindings/shell";
 import type { Visibility } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 import { useReceiveSettings } from "../composables/useReceiveSettings";
+import { useBusy } from "@halyard/ui/app/composables/useBusy";
 
 const { $t } = useI18n();
 const { hidden, setHidden, load } = useReceiveSettings();
@@ -44,27 +45,33 @@ async function changed() {
   }
   Shell.VisibilityChanged().catch(() => {});
 }
+// One change at a time; the pressed button spins until it's applied.
+const { busy, run } = useBusy();
 async function setVisible(on: boolean) {
-  await setHidden(!on);
-  if (on) await Core.ShowFor(0).catch(() => {}); // nothing left to time out
-  await changed();
+  await run("visible", async () => {
+    await setHidden(!on);
+    if (on) await Core.ShowFor(0).catch(() => {}); // nothing left to time out
+    await changed();
+  });
 }
 async function showFor(minutes: number) {
-  await Core.ShowFor(minutes).catch(() => {});
-  await changed();
+  await run(minutes ? "show" : "hide", async () => {
+    await Core.ShowFor(minutes).catch(() => {});
+    await changed();
+  });
 }
 </script>
 
 <template>
   <div class="flex flex-col gap-3" data-testid="visibility-settings">
-    <Checkbox :checked="!hidden" :label="String($t('desktop.visibility.visible'))" data-testid="visible" @update:checked="setVisible" />
+    <Checkbox :checked="!hidden" :disabled="!!busy" :label="String($t('desktop.visibility.visible'))" data-testid="visible" @update:checked="setVisible" />
     <p class="m-0 text-sm text-muted">{{ $t("desktop.visibility.hint") }}</p>
     <div v-if="hidden" class="flex flex-wrap items-center gap-3">
       <template v-if="vis?.visible && until">
         <span class="text-sm" aria-live="polite" data-testid="visible-until">{{ $t("desktop.visibility.until", { time: until }) }}</span>
-        <Button variant="secondary" size="sm" data-testid="hide-again" @click="showFor(0)">{{ $t("desktop.visibility.hideAgain") }}</Button>
+        <Button variant="secondary" size="sm" :loading="busy === 'hide'" :disabled="!!busy" data-testid="hide-again" @click="showFor(0)">{{ $t("desktop.visibility.hideAgain") }}</Button>
       </template>
-      <Button v-else variant="secondary" size="sm" data-testid="show-for" @click="showFor(10)">{{ $t("desktop.visibility.showFor") }}</Button>
+      <Button v-else variant="secondary" size="sm" :loading="busy === 'show'" :disabled="!!busy" data-testid="show-for" @click="showFor(10)">{{ $t("desktop.visibility.showFor") }}</Button>
     </div>
   </div>
 </template>

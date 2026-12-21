@@ -90,7 +90,7 @@ function discard() {
       </div>
     </Card>
     <div class="flex flex-col gap-1">
-      <Button variant="secondary" class="self-start" :disabled="busy || !ready" data-testid="create-link" @click="drop()">{{ $t("drop.create") }}</Button>
+      <Button variant="secondary" class="self-start" :loading="busy" :disabled="busy || !ready" data-testid="create-link" @click="drop()">{{ $t("drop.create") }}</Button>
       <p class="text-sm text-muted">{{ $t("drop.createHint") }}</p>
     </div>
     <Card v-if="dropLink" size="sm" variant="raised">

@@ -12,6 +12,7 @@ import { FolderOpen } from "@lucide/vue";
 import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
 import { fieldError, submitWith } from "@halyard/ui/app/utils/forms";
+import { useBusy } from "@halyard/ui/app/composables/useBusy";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import { Service as Core } from "#bindings/core";
 import type { SyncInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
@@ -26,7 +27,6 @@ const pairs = shallowRef<SyncInfo[]>([]);
 const peers = shallowRef<PeerConnections[]>([]);
 const error = ref("");
 const looking = ref(true); // finding paired devices takes a few seconds (discovery)
-const busy = ref<string>(""); // the pair running
 const results = ref<Record<string, Result>>({}); // this session's runs and previews, by pair
 const added = ref<SyncInfo | null>(null); // just added: tell the user to join it on the other device
 const removing = ref<SyncInfo | null>(null);
@@ -73,41 +73,49 @@ onMounted(async () => {
   emit("ready");
 });
 
+// The action running now ("run:ID", "preview:ID", …): its control shows a spinner, the others wait.
+const { busy, run: act } = useBusy();
 async function choose() {
-  const cur = form.getFieldValue("folder");
-  form.setFieldValue("folder", (await Core.ChooseFolder(cur).catch(() => "")) || cur);
+  await act("choose", async () => {
+    const cur = form.getFieldValue("folder");
+    form.setFieldValue("folder", (await Core.ChooseFolder(cur).catch(() => "")) || cur);
+  });
 }
 async function run(p: SyncInfo, dryRun: boolean) {
-  busy.value = p.id;
-  try {
-    const r = await Core.RunSync(p.id, dryRun);
-    if (r) results.value = { ...results.value, [p.id]: r };
-    error.value = "";
-  } catch (e) {
-    fail(e);
-  } finally {
-    busy.value = "";
-    await load();
-  }
+  await act(`${dryRun ? "preview" : "run"}:${p.id}`, async () => {
+    try {
+      const r = await Core.RunSync(p.id, dryRun);
+      if (r) results.value = { ...results.value, [p.id]: r };
+      error.value = "";
+    } catch (e) {
+      fail(e);
+    } finally {
+      await load();
+    }
+  });
 }
 async function setOn(p: SyncInfo, on: boolean) {
-  try {
-    await Core.EditSync(p.id, { enabled: on });
-    await load();
-  } catch (e) {
-    fail(e);
-  }
+  await act(`on:${p.id}`, async () => {
+    try {
+      await Core.EditSync(p.id, { enabled: on });
+      await load();
+    } catch (e) {
+      fail(e);
+    }
+  });
 }
 async function remove() {
   const p = removing.value;
   removing.value = null;
   if (!p) return;
-  try {
-    await Core.RemoveSync(p.id);
-    await load();
-  } catch (e) {
-    fail(e);
-  }
+  await act(`remove:${p.id}`, async () => {
+    try {
+      await Core.RemoveSync(p.id);
+      await load();
+    } catch (e) {
+      fail(e);
+    }
+  });
 }
 
 /** One line for a run: when, and how it went. */
@@ -148,7 +156,7 @@ const { copy } = useClipboard({ legacy: true });
         </form.Field>
         <form.Field v-slot="{ field }" name="folder">
           <div class="flex items-center gap-2">
-            <Button type="button" variant="secondary" size="sm" data-testid="sync-folder" @click="choose">
+            <Button type="button" variant="secondary" size="sm" :loading="busy === 'choose'" :disabled="!!busy" data-testid="sync-folder" @click="choose">
               <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.sync.chooseFolder") }}
             </Button>
             <span class="min-w-0 truncate text-sm" :title="field.state.value">{{ field.state.value || $t("desktop.sync.noFolder") }}</span>
@@ -170,7 +178,7 @@ const { copy } = useClipboard({ legacy: true });
           />
         </form.Field>
         <form.Subscribe v-slot="{ canSubmit, isSubmitting, values }">
-          <Button class="self-start" type="submit" :disabled="!canSubmit || isSubmitting || !values.folder || !values.peer" data-testid="sync-add">{{ $t("desktop.sync.add") }}</Button>
+          <Button class="self-start" type="submit" :loading="isSubmitting" :disabled="!canSubmit || !!busy || !values.folder || !values.peer" data-testid="sync-add">{{ $t("desktop.sync.add") }}</Button>
         </form.Subscribe>
       </form>
       <Alert v-if="added" variant="info" data-testid="sync-added">
@@ -192,10 +200,10 @@ const { copy } = useClipboard({ legacy: true });
           <span class="text-xs text-muted" :data-testid="`sync-last-${p.id}`">{{ lastLine(p.last) }}</span>
           <span class="text-xs text-muted">{{ $t(`desktop.sync.policy.${p.policy}`) }} · {{ p.id }}</span>
           <div class="flex flex-wrap items-center gap-2">
-            <Checkbox :checked="p.enabled" :label="String($t('desktop.sync.on'))" :data-testid="`sync-on-${p.id}`" @update:checked="(v: boolean) => setOn(p, v)" />
-            <Button size="sm" class="ml-auto" :disabled="!!busy" :data-testid="`sync-run-${p.id}`" @click="run(p, false)">{{ $t("desktop.sync.run") }}</Button>
-            <Button variant="secondary" size="sm" :disabled="!!busy" :data-testid="`sync-preview-${p.id}`" @click="run(p, true)">{{ $t("desktop.sync.preview") }}</Button>
-            <Button variant="ghost" size="sm" :data-testid="`sync-remove-${p.id}`" @click="removing = p">{{ $t("desktop.sync.remove") }}</Button>
+            <Checkbox :checked="p.enabled" :disabled="!!busy" :label="String($t('desktop.sync.on'))" :data-testid="`sync-on-${p.id}`" @update:checked="(v: boolean) => setOn(p, v)" />
+            <Button size="sm" class="ml-auto" :loading="busy === `run:${p.id}`" :disabled="!!busy" :data-testid="`sync-run-${p.id}`" @click="run(p, false)">{{ $t("desktop.sync.run") }}</Button>
+            <Button variant="secondary" size="sm" :loading="busy === `preview:${p.id}`" :disabled="!!busy" :data-testid="`sync-preview-${p.id}`" @click="run(p, true)">{{ $t("desktop.sync.preview") }}</Button>
+            <Button variant="ghost" size="sm" :loading="busy === `remove:${p.id}`" :disabled="!!busy" :data-testid="`sync-remove-${p.id}`" @click="removing = p">{{ $t("desktop.sync.remove") }}</Button>
           </div>
           <div v-if="results[p.id]" class="flex flex-col gap-1 text-sm" aria-live="polite" :data-testid="`sync-result-${p.id}`">
             <p v-if="!lists(results[p.id]!).length" class="m-0">{{ $t("desktop.sync.inSync") }}</p>

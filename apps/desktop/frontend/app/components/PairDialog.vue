@@ -111,7 +111,7 @@ async function copy() {
         <p class="m-0 text-sm text-muted">{{ $t("desktop.pair.showHint") }}</p>
         <template v-if="!link">
           <Input v-model="name" :label="String($t('desktop.pair.name'))" data-testid="pair-name" />
-          <Button class="self-start" :disabled="busy" data-testid="pair-create" @click="create">{{ $t("desktop.pair.create") }}</Button>
+          <Button class="self-start" :loading="busy" :disabled="busy" data-testid="pair-create" @click="create">{{ $t("desktop.pair.create") }}</Button>
         </template>
         <template v-else>
           <p class="m-0 break-all font-mono text-xs select-all" data-testid="pair-link">{{ link }}</p>
@@ -145,7 +145,7 @@ async function copy() {
             />
           </join.Field>
           <join.Subscribe v-slot="{ canSubmit, isSubmitting, values }">
-            <Button class="self-start" type="submit" :disabled="!canSubmit || isSubmitting || !values.ticket.trim()" data-testid="pair-join">
+            <Button class="self-start" type="submit" :loading="isSubmitting" :disabled="!canSubmit || !values.ticket.trim()" data-testid="pair-join">
               {{ $t(isSubmitting ? "desktop.pair.joining" : "desktop.pair.join") }}
             </Button>
           </join.Subscribe>

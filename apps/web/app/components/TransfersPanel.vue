@@ -36,7 +36,7 @@ const trails = useSpeedTrails(() => tabTransfers.value.filter((t) => state(t.sta
       </div>
       <ProgressBar v-if="t.progress && t.stage !== 'error'" :value="t.stage === 'done' ? 100 : pct(t.progress)" :max="100" :label="String($t(`stage.${t.stage}`))" />
       <p v-if="t.progress" class="flex gap-3 text-xs text-muted tabular-nums">
-        <span>{{ formatBytes(t.progress.bytes) }} / {{ formatBytes(t.progress.total) }}</span>
+        <span data-testid="progress">{{ $t("rate.progress", { done: formatBytes(t.progress.bytes), total: formatBytes(t.progress.total), pct: String(t.stage === "done" ? 100 : pct(t.progress)) }) }}</span>
         <TransferRate :rate="t.rate" :state="state(t.stage)" />
         <SpeedLine v-if="state(t.stage) === 'running'" :samples="trails[t.id] ?? []" />
       </p>

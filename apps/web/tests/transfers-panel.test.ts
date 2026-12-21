@@ -33,4 +33,13 @@ describe("web Transfers panel", () => {
     await nextTick();
     expect(line(0).exists()).toBe(false);
   });
+
+  it("says how much is done of the total", () => {
+    list().value = [transfer(1, "transferring"), transfer(2, "done")];
+    const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
+    const w = mount(TransfersPanel, { global: { config: { globalProperties: { $t } } } });
+    const text = (i: number) => w.findAll('[data-testid="tab-transfer"]')[i]!.get('[data-testid="progress"]').text();
+    expect(text(0)).toBe('rate.progress {"done":"10 B","total":"100 B","pct":"10"}');
+    expect(text(1)).toContain('"pct":"100"');
+  });
 });

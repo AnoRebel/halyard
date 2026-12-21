@@ -4,12 +4,12 @@
 // content. Hidden (with a note) when the core doesn't offer statistics,
 // e.g. an older halyard daemon.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
-import { computed, onMounted, ref, shallowRef } from "vue";
+import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
 import { dayKey, formatDateTime, formatDayKey } from "@halyard/ui/app/utils/dates";
 import ChartFrame from "@halyard/ui/app/components/ChartFrame.vue";
 import type { ChartSpec } from "@halyard/ui/app/utils/charts";
-import { Alert, Button, Checkbox, Dialog } from "@crystal-neuo/vue";
+import { Alert, Button, Checkbox, Dialog, Input, Pagination, Select, Table } from "@crystal-neuo/vue";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import { Service as Core } from "#bindings/core";
 import type { Stats } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
@@ -20,6 +20,7 @@ const offered = ref<boolean | null>(null);
 const data = shallowRef<Stats | null>(null);
 const error = ref("");
 const busy = ref(false);
+const doing = ref(""); // "csv", "json" or "clear" while it runs
 const clearing = ref(false);
 const saved = ref(""); // the file the last export wrote
 
@@ -46,17 +47,71 @@ const settings = computed(() => data.value?.settings ?? { enabled: false, includ
 const set = (over: Partial<typeof settings.value>) => run(() => Core.SetStatsSettings({ ...settings.value, ...over }));
 const clear = () => {
   clearing.value = false;
-  return run(() => Core.ClearStats());
+  doing.value = "clear";
+  return run(() => Core.ClearStats()).finally(() => (doing.value = ""));
 };
 async function exportAs(format: "csv" | "json") {
   saved.value = "";
+  busy.value = true;
+  doing.value = format;
   try {
     saved.value = await Core.ExportStats(format); // "" when the user cancelled
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    busy.value = false;
+    doing.value = "";
   }
 }
-const recent = computed(() => [...(data.value?.rows ?? [])].reverse().slice(0, 10));
+// The table: every recorded run, newest first, searched and filtered, 10 to a page.
+const PAGE = 10;
+const query = ref("");
+const direction = ref("all");
+const result = ref("all");
+const path = ref("all");
+const page = ref(1);
+const rows = computed(() =>
+  [...(data.value?.rows ?? [])].reverse().map((r) => {
+    const dir = String($t(`desktop.stats.dir.${r.direction}`));
+    return {
+      raw: r,
+      when: when(r.end),
+      direction: r.anonymous ? String($t("desktop.stats.anonDir", { dir })) : dir,
+      size: formatBytes(r.bytes),
+      duration: seconds(r.duration_ms),
+      path: r.path,
+      result: String($t(`desktop.stats.result.${r.result}`)),
+    };
+  }),
+);
+const matching = computed(() => {
+  const q = query.value.trim().toLowerCase();
+  return rows.value.filter(
+    (r) =>
+      (direction.value === "all" || r.raw.direction === direction.value) &&
+      (result.value === "all" || r.raw.result === result.value) &&
+      (path.value === "all" || r.raw.path === path.value) &&
+      (!q || [r.when, r.direction, r.path, r.result].some((v) => (v ?? "").toLowerCase().includes(q))),
+  );
+});
+watch([query, direction, result, path], () => (page.value = 1)); // a new search starts on page 1
+const pages = computed(() => Math.max(1, Math.ceil(matching.value.length / PAGE)));
+const shown = computed(() => matching.value.slice((page.value - 1) * PAGE, page.value * PAGE).map(({ raw: _, ...cells }) => cells));
+const columns = computed(() =>
+  (["when", "direction", "size", "duration", "path", "result"] as const).map((key) => ({ key, header: String($t(`desktop.stats.col.${key}`)) })),
+);
+const any = computed(() => ({ value: "all", label: String($t("desktop.stats.any")) }));
+const directionOptions = computed(() => [any.value, ...["send", "receive"].map((v) => ({ value: v, label: String($t(`desktop.stats.dir.${v}`)) }))]);
+const resultOptions = computed(() => [any.value, ...["completed", "failed", "declined"].map((v) => ({ value: v, label: String($t(`desktop.stats.result.${v}`)) }))]);
+const pathOptions = computed(() => [any.value, ...[...new Set((data.value?.rows ?? []).map((r) => r.path).filter((p): p is string => !!p))].sort().map((v) => ({ value: v, label: v }))]);
+const pagerLabels = computed(() => ({
+  nav: String($t("pager.nav")),
+  first: String($t("pager.first")),
+  previous: String($t("pager.previous")),
+  next: String($t("pager.next")),
+  last: String($t("pager.last")),
+  page: (n: number) => String($t("pager.page", { n })),
+}));
 const when = (iso: string) => formatDateTime(iso);
 
 // Charts: bytes per local day (the last 30 days that had transfers), and how runs ended.
@@ -120,21 +175,30 @@ const seconds = (ms: number) => (ms < 1000 ? "<1 s" : `${Math.round(ms / 1000)} 
         <ChartFrame :spec="byResult" :label="String($t('desktop.stats.byResult'))" data-testid="stats-by-result" />
       </div>
       <p v-if="!data.rows.length" class="m-0 text-sm text-muted" data-testid="stats-empty">{{ $t(settings.enabled ? "desktop.stats.emptyOn" : "desktop.stats.emptyOff") }}</p>
-      <ul v-else class="m-0 flex list-none flex-col gap-1 p-0 text-sm" data-testid="stats-rows">
-        <li v-for="(r, i) in recent" :key="i" class="flex flex-wrap gap-x-3">
-          <span class="text-muted">{{ when(r.end) }}</span>
-          <span>{{ $t(`desktop.stats.dir.${r.direction}`) }}</span>
-          <span class="tabular-nums">{{ formatBytes(r.bytes) }}</span>
-          <span class="text-muted tabular-nums">{{ seconds(r.duration_ms) }}</span>
-          <span class="text-muted">{{ r.path }}</span>
-          <span v-if="r.anonymous" class="text-muted">{{ $t("desktop.stats.anon") }}</span>
-          <span :class="r.result === 'completed' ? 'text-muted' : 'text-danger'">{{ $t(`desktop.stats.result.${r.result}`) }}</span>
-        </li>
-      </ul>
+      <section v-else class="flex flex-col gap-3" data-testid="stats-table">
+        <div class="flex flex-wrap items-end gap-3">
+          <Input v-model="query" type="search" size="sm" class="min-w-48 flex-1" :label="String($t('desktop.stats.search'))" :hint="String($t('desktop.stats.searchHint'))" data-testid="stats-search" />
+          <Select v-model="direction" size="sm" :label="String($t('desktop.stats.filterDirection'))" :options="directionOptions" data-testid="stats-filter-direction" />
+          <Select v-model="result" size="sm" :label="String($t('desktop.stats.filterResult'))" :options="resultOptions" data-testid="stats-filter-result" />
+          <Select v-model="path" size="sm" :label="String($t('desktop.stats.filterPath'))" :options="pathOptions" data-testid="stats-filter-path" />
+        </div>
+        <p v-if="!matching.length" class="m-0 text-sm text-muted" role="status" data-testid="stats-no-match">{{ $t("desktop.stats.noMatch") }}</p>
+        <template v-else>
+          <div class="overflow-x-auto">
+            <Table size="sm" :columns="columns" :rows="shown" :caption="String($t('desktop.stats.tableCaption'))" class="tabular-nums" data-testid="stats-rows" />
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <span class="text-sm text-muted tabular-nums" role="status" data-testid="stats-showing">{{
+              $t("desktop.stats.showing", { from: (page - 1) * PAGE + 1, to: Math.min(page * PAGE, matching.length), n: matching.length })
+            }}</span>
+            <Pagination v-if="pages > 1" v-model:page="page" :page-count="pages" size="sm" class="ml-auto" :labels="pagerLabels" data-testid="stats-pages" />
+          </div>
+        </template>
+      </section>
       <div v-if="data.rows.length" class="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" size="sm" :disabled="busy" data-testid="stats-export-csv" @click="exportAs('csv')">{{ $t("desktop.stats.exportCsv") }}</Button>
-        <Button variant="secondary" size="sm" :disabled="busy" data-testid="stats-export-json" @click="exportAs('json')">{{ $t("desktop.stats.exportJson") }}</Button>
-        <Button variant="ghost" size="sm" class="ml-auto" :disabled="busy" data-testid="stats-clear" @click="clearing = true">{{ $t("desktop.stats.clear") }}</Button>
+        <Button variant="secondary" size="sm" :loading="doing === 'csv'" :disabled="busy" data-testid="stats-export-csv" @click="exportAs('csv')">{{ $t("desktop.stats.exportCsv") }}</Button>
+        <Button variant="secondary" size="sm" :loading="doing === 'json'" :disabled="busy" data-testid="stats-export-json" @click="exportAs('json')">{{ $t("desktop.stats.exportJson") }}</Button>
+        <Button variant="ghost" size="sm" class="ml-auto" :loading="doing === 'clear'" :disabled="busy" data-testid="stats-clear" @click="clearing = true">{{ $t("desktop.stats.clear") }}</Button>
       </div>
       <p v-if="saved" class="m-0 text-sm text-muted" role="status" data-testid="stats-saved">{{ $t("desktop.stats.saved", { path: saved }) }}</p>
     </section>

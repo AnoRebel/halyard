@@ -55,7 +55,7 @@ function fromHeader(e: PointerEvent) {
       <button
         v-if="!narrow"
         type="button"
-        class="ws-handle grid size-8 place-items-center rounded-md text-muted"
+        class="ws-handle grid size-8 cursor-grab place-items-center rounded-md text-muted active:cursor-grabbing"
         :aria-label="String($t('workspace.move', { panel: panel.title }))"
         :aria-pressed="picked"
         :aria-describedby="`${titleId}-help`"

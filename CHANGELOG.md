@@ -21,6 +21,11 @@ go under "Action required", which comes first in a version.
 - (core) Daemon API: `DELETE /v1/peers/{id}` unpairs a device; `GET /v1/peers/{id}/history` returns its last 50 latency and speed results per connection.
 - (cli) `halyard peers --history=NAME` lists a paired device's kept test results: every latency and speed result, the last 50 per connection, kept across restarts.
 - (desktop) The Statistics screen exports every recorded transfer as CSV or JSON, to a file you choose.
+- (desktop) The Statistics screen lists every recorded transfer in a table, ten to a page, with a search box and filters for direction, result and path.
+- (desktop) Transfers say how much is done of the total, such as "120.0 MB of 200.0 MB (60%)".
+- (web) Transfers say how much is done of the total, such as "120.0 MB of 200.0 MB (60%)".
+- (desktop) Buttons show a spinner while their action runs, and the controls it would clash with wait; device history shows a placeholder while it loads.
+- (web) Buttons show a spinner while their action runs.
 - (desktop) Transfers done anonymously are marked *anonymous* in the Transfers panel.
 - (core) Drop uploads and downloads count in statistics, with the path `drop`.
 - (server) While `/metrics` is served, its counters are kept in the database and carry on after a restart.
@@ -167,6 +172,8 @@ go under "Action required", which comes first in a version.
 
 ### Changed
 
+- (desktop) The pointer shows what a control does: a hand on anything you can press, a grab hand on panel handles, a not-allowed sign on disabled controls and a busy pointer while something loads.
+- (web) The pointer shows what a control does: a hand on anything you can press, a grab hand on panel handles, a not-allowed sign on disabled controls and a busy pointer while something loads.
 - (web) Every message from the other device and the server is checked before it is used; a malformed one ends the transfer with a clear error.
 - (desktop) Forms say what is wrong under the field as you type: the server address, a pairing link, a sync pair ID and a look's name.
 - (web) The code field says what is wrong with each code under it, and takes several codes separated by spaces or commas.

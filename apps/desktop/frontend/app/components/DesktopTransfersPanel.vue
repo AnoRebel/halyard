@@ -10,6 +10,7 @@ import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
 import TransferRate from "@halyard/ui/app/components/TransferRate.vue";
 import SpeedLine from "@halyard/ui/app/components/SpeedLine.vue";
 import { useSpeedTrails } from "@halyard/ui/app/composables/useSpeedTrails";
+import { useBusy } from "@halyard/ui/app/composables/useBusy";
 import type { Rate } from "@halyard/ui/app/utils/rate";
 import { Button, Dialog, Progress as ProgressBar } from "@crystal-neuo/vue";
 import { ArrowDownLeft, ArrowUpRight, Pause, Play, VenetianMask, X } from "@lucide/vue";
@@ -33,23 +34,33 @@ useIntervalFn(refresh, 1000);
 // The last minute of each running transfer's speed, for its line.
 const trails = useSpeedTrails(() => list.value.filter((s) => s.state === "running").map((s) => ({ id: s.id, bytesPerSecond: s.bytes_per_second })));
 
+// Pause, resume and cancel each show a spinner on their button until the core answers.
+const { busy, run } = useBusy();
 // Cancelling deletes what the session saved, so it asks first.
 const canceling = shallowRef<SessionInfo>();
 async function cancel() {
   const s = canceling.value;
   canceling.value = undefined;
   if (!s) return;
-  try {
-    await Sessions.Cancel(s.id);
-    await refresh();
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  }
+  await run(`cancel:${s.id}`, async () => {
+    try {
+      await Sessions.Cancel(s.id);
+      await refresh();
+    } catch (e) {
+      error.value = e instanceof Error ? e.message : String(e);
+    }
+  });
 }
 
 const total = (s: SessionInfo) => (s as unknown as { total_bytes?: number }).total_bytes ?? 0;
 const done = (s: SessionInfo) => s.peers.reduce((n, p) => n + p.bytes, 0);
 const pct = (s: SessionInfo) => (total(s) && s.peers.length ? Math.min(100, Math.floor((100 * done(s)) / (total(s) * s.peers.length))) : 0);
+// "120.0 MB of 200.0 MB (60%)": per recipient, averaged when there are several.
+const progress = (s: SessionInfo) => {
+  const n = Math.max(1, s.peers.length);
+  const p = s.state === "completed" ? 100 : pct(s);
+  return { done: formatBytes(s.state === "completed" ? total(s) : Math.min(total(s), Math.round(done(s) / n))), total: formatBytes(total(s)), pct: String(p) };
+};
 // Received files have names; a send is known by its size (as in the tray), text by its kind.
 const what = (s: SessionInfo) =>
   String(
@@ -73,8 +84,10 @@ const who = (s: SessionInfo) => s.peers.map((p) => p.name || p.id.slice(0, 9)).j
 const paused = (s: SessionInfo) => s.state === "paused" || (s.state === "failed" && s.direction === "send");
 const canToggle = (s: SessionInfo) => s.state === "running" || s.state === "waiting" || paused(s);
 async function toggle(s: SessionInfo) {
-  await (paused(s) ? Sessions.Resume(s.id) : Sessions.Pause(s.id)).catch((e) => (error.value = String(e)));
-  refresh();
+  await run(`toggle:${s.id}`, async () => {
+    await (paused(s) ? Sessions.Resume(s.id) : Sessions.Pause(s.id)).catch((e) => (error.value = String(e)));
+    await refresh();
+  });
 }
 </script>
 
@@ -95,16 +108,19 @@ async function toggle(s: SessionInfo) {
           <TransferRate class="text-xs" :rate="rate(s)" :state="s.state" />
           <span>{{ $t(`desktop.transfers.state.${s.state}`) }}</span>
         </span>
-        <Button v-if="canToggle(s)" variant="ghost" size="sm" @click="toggle(s)">
+        <Button v-if="canToggle(s)" variant="ghost" size="sm" :loading="busy === `toggle:${s.id}`" :disabled="!!busy" data-testid="toggle" @click="toggle(s)">
           <component :is="paused(s) ? Play : Pause" :size="14" :stroke-width="1.75" aria-hidden="true" />
           <span class="sr-only">{{ $t(paused(s) ? "desktop.transfers.resume" : "desktop.transfers.pause") }}</span>
         </Button>
-        <Button v-if="s.state !== 'completed' && s.state !== 'declined'" variant="ghost" size="sm" data-testid="cancel" @click="canceling = s">
+        <Button v-if="s.state !== 'completed' && s.state !== 'declined'" variant="ghost" size="sm" :loading="busy === `cancel:${s.id}`" :disabled="!!busy" data-testid="cancel" @click="canceling = s">
           <X :size="14" :stroke-width="1.75" aria-hidden="true" />
           <span class="sr-only">{{ $t("desktop.transfers.cancel") }}</span>
         </Button>
       </div>
-      <ProgressBar v-if="total(s) && s.state !== 'failed' && s.state !== 'declined'" :value="s.state === 'completed' ? 100 : pct(s)" :max="100" :label="what(s)" />
+      <template v-if="total(s) && s.state !== 'failed' && s.state !== 'declined'">
+        <ProgressBar :value="s.state === 'completed' ? 100 : pct(s)" :max="100" :label="what(s)" />
+        <p class="m-0 text-xs text-muted tabular-nums" data-testid="progress">{{ $t("rate.progress", progress(s)) }}</p>
+      </template>
       <!-- The core's error is worded for the CLI ("run halyard resume …"): shown as a tooltip only. -->
       <p v-if="s.state === 'failed'" class="text-xs text-muted" :title="s.error">{{ $t("desktop.transfers.failedHint") }}</p>
     </li>

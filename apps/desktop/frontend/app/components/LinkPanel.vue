@@ -79,11 +79,14 @@ async function receive(code: string, server: string) {
 }
 async function receiveDrop(link: string) {
   failed.value = "";
+  busy.value = true;
   try {
     drop.value = await Core.ReceiveDrop(link, anonymous.value);
     follow.start();
   } catch (e) {
     failed.value = message(e);
+  } finally {
+    busy.value = false;
   }
 }
 const { copy, copied } = useClipboard({ legacy: true });
@@ -173,13 +176,14 @@ onBeforeUnmount(() => off?.());
       </Button>
       <Button
         v-if="opened.link?.kind === 'receive' && !joined"
+        :loading="busy"
         :disabled="busy"
         data-testid="link-receive"
         @click="receive(opened.link.code ?? '', opened.link.server ?? '')"
       >
         {{ $t(busy ? "desktop.link.receiving" : "desktop.link.receiveAction") }}
       </Button>
-      <Button v-if="opened.link?.kind === 'drop' && !drop" data-testid="link-drop" @click="receiveDrop(opened.link.drop ?? '')">
+      <Button v-if="opened.link?.kind === 'drop' && !drop" :loading="busy" :disabled="busy" data-testid="link-drop" @click="receiveDrop(opened.link.drop ?? '')">
         {{ $t("desktop.link.receiveAction") }}
       </Button>
       <Button v-if="drop?.done && drop.text" variant="secondary" data-testid="drop-copy" @click="copy(drop.text.data)">

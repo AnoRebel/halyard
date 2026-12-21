@@ -26,8 +26,10 @@ onMounted(async () => {
   }
 });
 
+const saving = ref(false); // one change at a time
 async function save(next: { sync?: boolean; active?: boolean }) {
   const s = next.sync ?? sync.value;
+  saving.value = true;
   try {
     const v = await Core.SetThemeSettings({ sync: s, sync_active: s && (next.active ?? active.value) });
     sync.value = v.sync;
@@ -36,14 +38,16 @@ async function save(next: { sync?: boolean; active?: boolean }) {
     if (v.sync) await pull(Core); // looks made before it was on go up now
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    saving.value = false;
   }
 }
 </script>
 
 <template>
-  <div v-if="offered" class="flex flex-col gap-3" data-testid="theme-sync">
-    <Checkbox :checked="sync" :label="String($t('desktop.themeSync.sync'))" data-testid="theme-sync-on" @update:checked="(v: boolean) => save({ sync: v })" />
-    <Checkbox :checked="active" :disabled="!sync" :label="String($t('desktop.themeSync.active'))" data-testid="theme-sync-active" @update:checked="(v: boolean) => save({ active: v })" />
+  <div v-if="offered" class="flex flex-col gap-3" data-testid="theme-sync" :aria-busy="saving">
+    <Checkbox :checked="sync" :disabled="saving" :label="String($t('desktop.themeSync.sync'))" data-testid="theme-sync-on" @update:checked="(v: boolean) => save({ sync: v })" />
+    <Checkbox :checked="active" :disabled="saving || !sync" :label="String($t('desktop.themeSync.active'))" data-testid="theme-sync-active" @update:checked="(v: boolean) => save({ active: v })" />
     <p class="m-0 text-sm text-muted">{{ $t("desktop.themeSync.hint") }}</p>
     <p v-if="error" class="m-0 text-sm text-danger" role="alert">{{ error }}</p>
   </div>

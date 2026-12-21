@@ -49,7 +49,7 @@ watch(() => props.initial, (c) => c && form.setFieldValue("code", c));
         />
       </form.Field>
       <form.Subscribe v-slot="{ canSubmit, isSubmitting, values }">
-        <Button variant="secondary" type="submit" :disabled="disabled || !canSubmit || isSubmitting || !values.code.trim()" data-testid="join">{{ $t("code.join") }}</Button>
+        <Button variant="secondary" type="submit" :loading="isSubmitting" :disabled="disabled || !canSubmit || !values.code.trim()" data-testid="join">{{ $t("code.join") }}</Button>
       </form.Subscribe>
     </form>
   </div>

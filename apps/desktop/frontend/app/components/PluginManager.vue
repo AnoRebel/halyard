@@ -17,6 +17,7 @@ const offered = ref<boolean | null>(null);
 const plugins = shallowRef<Info[]>([]);
 const error = ref("");
 const busy = ref(false);
+const doing = ref(""); // the action running: its button spins
 const approving = ref<Info | null>(null);
 const removing = ref<Info | null>(null);
 
@@ -37,8 +38,9 @@ onMounted(async () => {
 });
 
 // run does one change, then shows the list as it now is.
-async function run(change: () => Promise<unknown>) {
+async function run(change: () => Promise<unknown>, key = "") {
   busy.value = true;
+  doing.value = key;
   try {
     await change();
     await load();
@@ -46,6 +48,7 @@ async function run(change: () => Promise<unknown>) {
     fail(e);
   } finally {
     busy.value = false;
+    doing.value = "";
   }
 }
 async function install() {
@@ -54,17 +57,17 @@ async function install() {
   await run(async () => {
     const p = await Core.InstallPlugin(dir);
     if (p?.pending?.length) approving.value = p; // ask right away
-  });
+  }, "install");
 }
 async function approve() {
   const p = approving.value;
   approving.value = null;
-  if (p) await run(() => Core.ApprovePlugin(p.name));
+  if (p) await run(() => Core.ApprovePlugin(p.name), `approve:${p.name}`);
 }
 async function remove() {
   const p = removing.value;
   removing.value = null;
-  if (p) await run(() => Core.RemovePlugin(p.name));
+  if (p) await run(() => Core.RemovePlugin(p.name), `remove:${p.name}`);
 }
 const setOn = (p: Info, on: boolean) => run(() => Core.SetPlugin(p.name, on));
 
@@ -93,7 +96,7 @@ const asks = (p: Info) => p.pending ?? [];
     <section class="flex flex-col gap-3" data-tour="plugin-install" :aria-label="String($t('desktop.plugins.installTitle'))">
       <h2 class="m-0 text-lg font-semibold">{{ $t("desktop.plugins.installTitle") }}</h2>
       <p class="m-0 max-w-prose text-sm text-muted">{{ $t("desktop.plugins.installText") }}</p>
-      <Button variant="secondary" size="sm" class="self-start" :disabled="busy" data-testid="plugin-install" @click="install">
+      <Button variant="secondary" size="sm" class="self-start" :loading="doing === 'install'" :disabled="busy" data-testid="plugin-install" @click="install">
         <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.plugins.install") }}
       </Button>
     </section>
@@ -119,7 +122,7 @@ const asks = (p: Info) => p.pending ?? [];
           </div>
           <p v-if="p.staged" class="m-0 text-sm" :data-testid="`plugin-staged-${p.name}`">{{ $t("desktop.plugins.staged", { version: p.staged.version }) }}</p>
           <div class="flex flex-wrap items-center gap-3">
-            <Button v-if="asks(p).length" size="sm" :disabled="busy" :data-testid="`plugin-approve-${p.name}`" @click="approving = p">{{ $t("desktop.plugins.review") }}</Button>
+            <Button v-if="asks(p).length" size="sm" :loading="doing === `approve:${p.name}`" :disabled="busy" :data-testid="`plugin-approve-${p.name}`" @click="approving = p">{{ $t("desktop.plugins.review") }}</Button>
             <Checkbox
               v-else
               :checked="p.enabled"
@@ -128,7 +131,7 @@ const asks = (p: Info) => p.pending ?? [];
               :data-testid="`plugin-on-${p.name}`"
               @update:checked="(v: boolean) => setOn(p, v)"
             />
-            <Button variant="ghost" size="sm" class="ml-auto" :disabled="busy" :data-testid="`plugin-remove-${p.name}`" @click="removing = p">{{ $t("desktop.plugins.remove") }}</Button>
+            <Button variant="ghost" size="sm" class="ml-auto" :loading="doing === `remove:${p.name}`" :disabled="busy" :data-testid="`plugin-remove-${p.name}`" @click="removing = p">{{ $t("desktop.plugins.remove") }}</Button>
           </div>
         </li>
       </ul>

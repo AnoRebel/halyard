@@ -65,6 +65,7 @@ describe("grant manager", () => {
     const w = mount(GrantManager, { global });
     await flushPromises();
     await w.get('[data-testid="grant-write-g1"]').setValue(true);
+    await flushPromises(); // one action at a time
     expect(core.EditGrant).toHaveBeenCalledWith("g1", true, null);
     await w.get('[data-testid="grant-revoke-g1"]').trigger("click");
     expect(core.RevokeGrant).not.toHaveBeenCalled();
@@ -164,6 +165,7 @@ describe("sync manager", () => {
     const w = mount(SyncManager, { global });
     await flushPromises();
     await w.get('[data-testid="sync-on-p1"]').setValue(false);
+    await flushPromises(); // one action at a time
     expect(core.EditSync).toHaveBeenCalledWith("p1", { enabled: false });
     await w.get('[data-testid="sync-remove-p2"]').trigger("click");
     w.getComponent({ name: "Dialog" }).vm.$emit("confirm");

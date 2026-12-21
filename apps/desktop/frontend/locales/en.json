@@ -424,7 +424,25 @@
       "byResult": "Transfers by result",
       "day": "Day",
       "bytes": "Bytes",
-      "resultAxis": "Result"
+      "resultAxis": "Result",
+      "tableCaption": "Recorded transfers, newest first",
+      "col": {
+        "when": "When",
+        "direction": "Direction",
+        "size": "Size",
+        "duration": "Duration",
+        "path": "Path",
+        "result": "Result"
+      },
+      "search": "Search",
+      "searchHint": "Matches the date, direction, path or result.",
+      "filterDirection": "Direction",
+      "filterResult": "Result",
+      "filterPath": "Path",
+      "any": "All",
+      "noMatch": "No recorded transfers match. Clear the search or a filter to see more.",
+      "showing": "{from} to {to} of {n}",
+      "anonDir": "{dir}, anonymous"
     }
   }
 }

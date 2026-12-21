@@ -61,6 +61,31 @@
         {
           "type": "added",
           "component": "desktop",
+          "text": "The Statistics screen lists every recorded transfer in a table, ten to a page, with a search box and filters for direction, result and path."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "Transfers say how much is done of the total, such as \"120.0 MB of 200.0 MB (60%)\"."
+        },
+        {
+          "type": "added",
+          "component": "web",
+          "text": "Transfers say how much is done of the total, such as \"120.0 MB of 200.0 MB (60%)\"."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "Buttons show a spinner while their action runs, and the controls it would clash with wait; device history shows a placeholder while it loads."
+        },
+        {
+          "type": "added",
+          "component": "web",
+          "text": "Buttons show a spinner while their action runs."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
           "text": "Transfers done anonymously are marked *anonymous* in the Transfers panel."
         },
         {
@@ -762,6 +787,16 @@
           "type": "added",
           "component": "cli",
           "text": "`halyard help pairing|encryption|paths`, a man page, and bash/zsh/fish/PowerShell completions (`halyard completion \u003cshell\u003e`)."
+        },
+        {
+          "type": "changed",
+          "component": "desktop",
+          "text": "The pointer shows what a control does: a hand on anything you can press, a grab hand on panel handles, a not-allowed sign on disabled controls and a busy pointer while something loads."
+        },
+        {
+          "type": "changed",
+          "component": "web",
+          "text": "The pointer shows what a control does: a hand on anything you can press, a grab hand on panel handles, a not-allowed sign on disabled controls and a busy pointer while something loads."
         },
         {
           "type": "changed",

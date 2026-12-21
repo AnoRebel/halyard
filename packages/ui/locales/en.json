@@ -421,5 +421,13 @@
     "speed": "{speed}/s",
     "average": "Average {speed}/s",
     "progress": "{done} of {total} ({pct}%)"
+  },
+  "pager": {
+    "nav": "Pages",
+    "first": "First page",
+    "previous": "Previous page",
+    "next": "Next page",
+    "last": "Last page",
+    "page": "Page {n}"
   }
 }

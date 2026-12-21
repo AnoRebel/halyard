@@ -38,12 +38,41 @@ describe("stats view", () => {
     expect(w.get('[data-testid="stats-failed"]').text()).toBe("1");
     expect(w.get('[data-testid="stats-sent"]').text()).toBe("3.0 MB");
     expect(w.get('[data-testid="stats-received"]').text()).toBe("250 B");
-    const rows = w.findAll('[data-testid="stats-rows"] li');
+    expect(w.findAll('[data-testid="stats-rows"] th').map((h) => h.text())).toEqual(["when", "direction", "size", "duration", "path", "result"].map((c) => `desktop.stats.col.${c}`));
+    const rows = w.findAll('[data-testid="stats-rows"] tbody tr');
     expect(rows).toHaveLength(2);
-    expect(rows[0]!.text()).toContain("desktop.stats.dir.receive");
-    expect(rows[0]!.text()).toContain("desktop.stats.anon");
+    expect(rows[0]!.text()).toContain('desktop.stats.anonDir {"dir":"desktop.stats.dir.receive"}');
     expect(rows[0]!.text()).toContain("desktop.stats.result.failed");
     expect(w.emitted("ready")).toHaveLength(1);
+  });
+
+  it("searches, filters and pages through every recorded transfer", async () => {
+    const many = Array.from({ length: 23 }, (_, i) =>
+      row({ end: `2026-12-${String(1 + (i % 20)).padStart(2, "0")}T10:00:04Z`, path: i % 2 ? "relay" : "lan", result: i === 5 ? "failed" : "completed" }),
+    );
+    core.Stats.mockResolvedValue(stats({ rows: many }));
+    const w = mount(StatsView, { global });
+    await flushPromises();
+    const body = () => w.findAll('[data-testid="stats-rows"] tbody tr');
+    expect(body()).toHaveLength(10); // 10 to a page
+    expect(w.get('[data-testid="stats-showing"]').text()).toBe('desktop.stats.showing {"from":1,"to":10,"n":23}');
+    w.getComponent({ name: "Pagination" }).vm.$emit("update:page", 3);
+    await flushPromises();
+    expect(body()).toHaveLength(3);
+    // a filter narrows the rows and goes back to page 1
+    w.findAllComponents({ name: "Select" })[2]!.vm.$emit("update:modelValue", "lan");
+    await flushPromises();
+    expect(w.get('[data-testid="stats-showing"]').text()).toBe('desktop.stats.showing {"from":1,"to":10,"n":12}');
+    expect(body().every((r) => r.text().includes("lan"))).toBe(true);
+    // the search matches the shown text
+    await w.get('input[type="search"]').setValue("failed");
+    await flushPromises();
+    expect(body()).toHaveLength(0);
+    expect(w.find('[data-testid="stats-no-match"]').exists()).toBe(true); // the one failure went by relay
+    w.findAllComponents({ name: "Select" })[2]!.vm.$emit("update:modelValue", "all");
+    await flushPromises();
+    expect(body()).toHaveLength(1);
+    expect(w.find('[data-testid="stats-pages"]').exists()).toBe(false); // one page needs no pager
   });
 
   it("exports every row as CSV or JSON, and says where it saved them", async () => {

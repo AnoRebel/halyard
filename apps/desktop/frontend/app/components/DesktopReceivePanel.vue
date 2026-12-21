@@ -36,7 +36,7 @@ onMounted(async () => {
 });
 
 async function answer(r: Request, accept: boolean) {
-  answering.value = r.session;
+  answering.value = `${r.session}:${accept ? "accept" : "decline"}`; // the pressed button spins
   answerError.value = "";
   try {
     await Sessions.Answer(r.session, accept);
@@ -77,8 +77,8 @@ function what(r: Request) {
         </div>
         <p class="m-0 break-words text-sm text-muted" data-testid="request-what">{{ what(r) }}</p>
         <div class="flex gap-2">
-          <Button size="sm" :disabled="answering === r.session" data-testid="accept" @click="answer(r, true)">{{ $t("desktop.receive.accept") }}</Button>
-          <Button variant="ghost" size="sm" :disabled="answering === r.session" data-testid="decline" @click="answer(r, false)">{{ $t("desktop.receive.decline") }}</Button>
+          <Button size="sm" :loading="answering === `${r.session}:accept`" :disabled="!!answering" data-testid="accept" @click="answer(r, true)">{{ $t("desktop.receive.accept") }}</Button>
+          <Button variant="ghost" size="sm" :loading="answering === `${r.session}:decline`" :disabled="!!answering" data-testid="decline" @click="answer(r, false)">{{ $t("desktop.receive.decline") }}</Button>
         </div>
       </li>
     </ul>

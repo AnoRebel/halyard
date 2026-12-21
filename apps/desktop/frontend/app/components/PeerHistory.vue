@@ -10,6 +10,7 @@ import { formatDateTime, formatTick } from "@halyard/ui/app/utils/dates";
 import { formatSpeed } from "@halyard/ui/app/utils/rate";
 import { Service as Sessions } from "#bindings/core";
 import type { HistoryEntry } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
+import { Skeleton } from "@crystal-neuo/vue";
 
 const props = defineProps<{ peer: string; name: string; refresh?: number }>();
 const { $t, $has } = useI18n();
@@ -61,7 +62,7 @@ const since = computed(() => (entries.value[0] ? formatDateTime(entries.value[0]
 </script>
 
 <template>
-  <section class="flex flex-col gap-3" data-testid="peer-history" :aria-label="String($t('desktop.devices.historyOf', { name }))">
+  <section class="flex flex-col gap-3" data-testid="peer-history" :aria-busy="!loaded && !error" :aria-label="String($t('desktop.devices.historyOf', { name }))">
     <p v-if="error" class="m-0 text-xs text-danger" role="alert">{{ error }}</p>
     <p v-else-if="loaded && !hasData(latency)" class="m-0 text-xs text-muted" data-testid="history-empty">{{ $t("desktop.devices.historyNone") }}</p>
     <template v-else-if="loaded">
@@ -70,5 +71,6 @@ const since = computed(() => (entries.value[0] ? formatDateTime(entries.value[0]
       <ChartFrame :spec="speed" :label="String($t('desktop.devices.speedChart', { name }))" :height="140" data-testid="history-speed" />
       <p v-if="!hasData(speed)" class="m-0 text-xs text-muted" data-testid="history-no-speed">{{ $t("desktop.devices.historyNoSpeed") }}</p>
     </template>
+    <Skeleton v-else variant="block" class="h-36" aria-hidden="true" data-testid="history-loading" />
   </section>
 </template>

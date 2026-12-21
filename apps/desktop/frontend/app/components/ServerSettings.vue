@@ -94,7 +94,7 @@ const status = computed(() => {
       />
     </form.Field>
     <form.Subscribe v-slot="{ canSubmit, isSubmitting }">
-      <Button class="self-start" type="submit" :disabled="!canSubmit || isSubmitting" data-testid="server-save">{{ $t("desktop.server.save") }}</Button>
+      <Button class="self-start" type="submit" :loading="isSubmitting" :disabled="!canSubmit" data-testid="server-save">{{ $t("desktop.server.save") }}</Button>
     </form.Subscribe>
     <p v-if="status" class="m-0 text-sm text-muted" aria-live="polite" data-testid="server-status">{{ status }}</p>
     <Alert v-if="error || view?.error" variant="danger" live data-testid="server-error">

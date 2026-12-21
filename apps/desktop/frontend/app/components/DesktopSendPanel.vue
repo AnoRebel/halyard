@@ -181,7 +181,7 @@ async function send(unencrypted = false) {
     <p class="m-0 -mt-2 text-xs text-muted">{{ $t(`desktop.send.modeHint.${mode}`) }}</p>
 
     <div class="flex items-center gap-3">
-      <Button :disabled="!ready" data-testid="send" @click="send()">{{ label }}</Button>
+      <Button :loading="busy" :disabled="!ready" data-testid="send" @click="send()">{{ label }}</Button>
       <p v-if="sent" class="m-0 text-sm text-muted" role="status">{{ sent }}</p>
     </div>
     <Alert v-if="error" variant="danger" live>{{ error }}</Alert>
