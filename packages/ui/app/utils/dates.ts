@@ -1,0 +1,45 @@
+// Every date or time the apps show goes through here (date-fns): in the
+// device's time zone unless one is given, with the 12- or 24-hour clock from
+// Settings → Appearance ("system" follows the system's locale). A missing or
+// invalid date (it may come from the other device) formats as "".
+import { addMilliseconds, differenceInMilliseconds, format, isPast, isValid } from "date-fns";
+import { tz } from "@date-fns/tz";
+import { enUS, type Locale } from "date-fns/locale";
+
+export type Clock = "12h" | "24h";
+export type ClockSetting = Clock | "system";
+type When = Date | string | number;
+interface Opts {
+  clock?: Clock;
+  locale?: string; // the app's locale code
+  timeZone?: string; // IANA name; the device's when unset
+}
+
+const LOCALES: Record<string, Locale> = { en: enUS }; // the app's locales (nuxt-i18n-micro)
+const prefs: { clock: ClockSetting; locale: string } = { clock: "system", locale: "en" };
+
+/** Settings → Appearance and the i18n locale set these. */
+export const setDatePrefs = (p: Partial<typeof prefs>) => void Object.assign(prefs, p);
+
+/** The clock the system uses (its locale's hour cycle). */
+export function systemClock(): Clock {
+  const hc = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle;
+  return hc === "h11" || hc === "h12" ? "12h" : "24h";
+}
+export const resolveClock = (c: ClockSetting = prefs.clock): Clock => (c === "system" ? systemClock() : c);
+
+const ctx = (o: Opts) => ({ locale: LOCALES[o.locale ?? prefs.locale] ?? enUS, ...(o.timeZone ? { in: tz(o.timeZone) } : {}) });
+const time = (o: Opts) => ((o.clock ?? resolveClock()) === "12h" ? "h:mm a" : "HH:mm");
+const fmt = (d: When | null | undefined, pattern: string, o: Opts) => (d != null && d !== "" && isValid(new Date(d)) ? format(d, pattern, ctx(o)) : "");
+
+export const formatTime = (d: When | null | undefined, o: Opts = {}) => fmt(d, time(o), o);
+export const formatDateTime = (d: When | null | undefined, o: Opts = {}) => fmt(d, `PP, ${time(o)}`, o);
+export const formatDay = (d: When | null | undefined, o: Opts = {}) => fmt(d, "PP", o);
+/** The calendar day (yyyy-MM-dd) a moment falls on, for grouping by day. */
+export const dayKey = (d: When, o: Opts = {}) => fmt(d, "yyyy-MM-dd", o);
+
+/** The moment ms from now (or from `from`). */
+export const after = (ms: number, from: When = new Date()) => addMilliseconds(from, ms);
+/** Milliseconds until d; negative once it has passed. */
+export const msUntil = (d: When) => differenceInMilliseconds(d, new Date());
+export { isPast };

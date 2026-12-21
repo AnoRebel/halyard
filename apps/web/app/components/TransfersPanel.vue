@@ -4,6 +4,7 @@ import { Progress as ProgressBar } from "@crystal-neuo/vue";
 import { ArrowDownLeft, ArrowUpRight } from "@lucide/vue";
 import TransferRate from "@halyard/ui/app/components/TransferRate.vue";
 import { formatBytes, tabTransfers } from "~/composables/useCodeTransfer";
+import { formatTime } from "@halyard/ui/app/utils/dates";
 
 const { $t } = useI18n();
 const pct = (p: { bytes: number; total: number } | null) => (p && p.total ? Math.floor((100 * p.bytes) / p.total) : 0);
@@ -21,7 +22,7 @@ const state = (stage: string) => (stage === "transferring" || stage === "uploadi
       <div class="flex items-center gap-2 text-sm">
         <component :is="t.direction === 'send' ? ArrowUpRight : ArrowDownLeft" :size="16" :stroke-width="1.75" class="text-muted" aria-hidden="true" />
         <span class="font-medium">{{ $t(t.direction === "send" ? "home.sending" : "home.receiving") }}</span>
-        <span class="text-muted">{{ t.started.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }}</span>
+        <span class="text-muted">{{ formatTime(t.started) }}</span>
         <span class="ml-auto text-muted">
           <template v-if="t.stage === 'error'">{{ $t("home.failed", { error: t.error }) }}</template>
           <template v-else-if="t.stage !== 'idle'">{{ $t(`stage.${t.stage}`) }}</template>

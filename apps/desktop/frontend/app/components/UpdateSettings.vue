@@ -5,6 +5,7 @@
 // first shows the update's verified changes, required actions first.
 import { computed, nextTick, onMounted, ref } from "vue";
 import { useI18n } from "#imports";
+import { formatDateTime } from "@halyard/ui/app/utils/dates";
 import { Alert, Button, Checkbox, Select } from "@crystal-neuo/vue";
 import { Browser } from "@wailsio/runtime";
 import { Service as Updates } from "#bindings/updater";
@@ -88,7 +89,7 @@ const off = computed(() => settings.value?.every === "off");
 // before a restart may have found something, so then just say when.
 const checkedAt = computed(() => {
   const t = settings.value?.lastChecked;
-  return t && !t.startsWith("0001-") ? new Date(t).toLocaleString() : "";
+  return t && !t.startsWith("0001-") ? formatDateTime(t) : ""; // 0001-: never (Go's zero time)
 });
 const problem = computed(() => error.value || state.value?.problem || "");
 const step = computed(() => {

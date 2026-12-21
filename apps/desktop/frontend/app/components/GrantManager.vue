@@ -5,6 +5,7 @@
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { useI18n } from "#imports";
+import { after, formatDateTime } from "@halyard/ui/app/utils/dates";
 import { Alert, Badge, Button, Checkbox, Dialog, Select } from "@crystal-neuo/vue";
 import { FolderOpen } from "@lucide/vue";
 import { Service as Core } from "#bindings/core";
@@ -29,7 +30,7 @@ const revoking = ref<GrantInfo | null>(null);
 const DURATIONS: Record<string, number> = { hour: 3600e3, day: 86400e3, week: 7 * 86400e3 };
 const expiryOptions = computed(() => ["never", "hour", "day", "week"].map((value) => ({ value, label: String($t(`desktop.grants.for.${value}`)) })));
 const peerOptions = computed(() => peers.value.map((p) => ({ value: p.id, label: p.name || p.id.slice(0, 9) })));
-const until = (d: string) => (DURATIONS[d] ? new Date(Date.now() + DURATIONS[d]!).toISOString() : null);
+const until = (d: string) => (DURATIONS[d] ? after(DURATIONS[d]!).toISOString() : null);
 
 const fail = (e: unknown) => (error.value = e instanceof Error ? e.message : String(e));
 async function load() {
@@ -88,7 +89,7 @@ async function revoke() {
   }
 }
 const variant = (state: string) => (state === "active" ? "success" : state === "revoked" ? "danger" : "neutral");
-const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "");
+const when = (iso?: string | null) => formatDateTime(iso);
 </script>
 
 <template>

@@ -6,6 +6,7 @@
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { useClipboard } from "@vueuse/core";
 import { useI18n } from "#imports";
+import { formatDateTime } from "@halyard/ui/app/utils/dates";
 import { Alert, Badge, Button, Checkbox, Dialog, Input, Select } from "@crystal-neuo/vue";
 import { FolderOpen } from "@lucide/vue";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
@@ -108,7 +109,7 @@ async function remove() {
 /** One line for a run: when, and how it went. */
 function lastLine(r?: Result | null) {
   if (!r) return String($t("desktop.sync.never"));
-  const at = new Date(r.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  const at = formatDateTime(r.at);
   if (r.paused) return String($t("desktop.sync.waiting", { at }));
   if (r.error) return String($t("desktop.sync.failed", { at, error: r.error }));
   if (r.file_errors?.length) return String($t("desktop.sync.left", { at, n: r.file_errors.length }));

@@ -6,6 +6,7 @@
 // committed pieces.
 import * as v from "valibot";
 import { readStored, writeStored } from "@halyard/ui/app/utils/stored";
+import { isPast } from "@halyard/ui/app/utils/dates";
 import { b64url, concat, equal, unb64, utf8 } from "./crypto/bytes";
 import * as wc from "./crypto/webcrypto";
 import { hashChunk, merkleRoot } from "./hash";
@@ -61,7 +62,7 @@ const PENDING = "halyard.drop-upload";
 
 export function pendingUpload(): PendingUpload | null {
   const p = readStored(PENDING, PendingUpload, null);
-  if (p && new Date(p.expires) < new Date()) {
+  if (p && isPast(p.expires)) {
     discardUpload();
     return null;
   }

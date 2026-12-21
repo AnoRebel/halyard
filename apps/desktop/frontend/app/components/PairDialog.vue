@@ -4,6 +4,7 @@
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "#imports";
+import { formatTime } from "@halyard/ui/app/utils/dates";
 import { Alert, Button, Input, Modal, SegmentedControl, Textarea } from "@crystal-neuo/vue";
 import { Clipboard } from "@wailsio/runtime";
 import { Service as Core } from "#bindings/core";
@@ -50,7 +51,7 @@ async function create() {
   try {
     const it = await Core.IssueTicket(who);
     link.value = it.link;
-    until.value = new Date(it.expires).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    until.value = formatTime(it.expires);
   } catch (e) {
     w.cancel();
     error.value = message(e);

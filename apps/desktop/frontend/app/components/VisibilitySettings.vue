@@ -7,6 +7,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useTimeoutFn } from "@vueuse/core";
 import { useI18n } from "#imports";
+import { formatTime, msUntil } from "@halyard/ui/app/utils/dates";
 import { Button, Checkbox } from "@crystal-neuo/vue";
 import { Events } from "@wailsio/runtime";
 import { Service as Core } from "#bindings/core";
@@ -32,13 +33,11 @@ onMounted(async () => {
   await refresh();
 });
 onBeforeUnmount(() => off?.());
-const until = computed(() =>
-  vis.value?.until ? new Date(vis.value.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "",
-);
+const until = computed(() => formatTime(vis.value?.until));
 async function changed() {
   await refresh();
   hideAgain.stop();
-  const ms = vis.value?.until ? new Date(vis.value.until).getTime() - Date.now() : 0;
+  const ms = vis.value?.until ? msUntil(vis.value.until) : 0;
   if (ms > 0) {
     wait.value = ms + 1000;
     hideAgain.start();

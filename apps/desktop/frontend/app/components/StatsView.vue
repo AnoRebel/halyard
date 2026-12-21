@@ -6,6 +6,7 @@
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { useI18n } from "#imports";
+import { formatDateTime } from "@halyard/ui/app/utils/dates";
 import { Alert, Button, Checkbox, Dialog } from "@crystal-neuo/vue";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import { Service as Core } from "#bindings/core";
@@ -54,7 +55,7 @@ async function exportAs(format: "csv" | "json") {
   }
 }
 const recent = computed(() => [...(data.value?.rows ?? [])].reverse().slice(0, 10));
-const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const when = (iso: string) => formatDateTime(iso);
 const seconds = (ms: number) => (ms < 1000 ? "<1 s" : `${Math.round(ms / 1000)} s`);
 </script>
 
