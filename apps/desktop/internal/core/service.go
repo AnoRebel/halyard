@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -494,4 +496,47 @@ func (s *Service) ClearStats(ctx context.Context) error {
 		return err
 	}
 	return s.core.Client.ClearStats(ctx)
+}
+
+// ExportStats asks where to save, then writes every recorded run there as
+// csv or json. It returns the file written, or "" when the user cancelled.
+func (s *Service) ExportStats(ctx context.Context, format string) (string, error) {
+	if format != "csv" && format != "json" {
+		return "", fmt.Errorf("format must be csv or json, not %q", format)
+	}
+	if err := s.ready(); err != nil {
+		return "", err
+	}
+	v, err := s.core.Client.Stats(ctx)
+	if err != nil {
+		return "", err
+	}
+	path, err := application.Get().Dialog.SaveFile().
+		SetFilename("halyard-statistics-"+time.Now().Format("2006-01-02")+"."+format).
+		AddFilter(strings.ToUpper(format), "*."+format).
+		CanCreateDirectories(true).
+		PromptForSingleSelection()
+	if err != nil || path == "" {
+		return "", err
+	}
+	return path, writeStats(path, format, v.Rows)
+}
+
+// writeStats writes rows to path as csv or json.
+func writeStats(path, format string, rows []stats.Row) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	if format == "csv" {
+		err = stats.WriteCSV(f, rows)
+	} else {
+		enc := json.NewEncoder(f)
+		enc.SetIndent("", "  ")
+		err = enc.Encode(rows)
+	}
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }

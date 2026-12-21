@@ -1,10 +1,13 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"time"
 
+	"github.com/AnoRebel/halyard/core/pkg/manifest"
 	"github.com/AnoRebel/halyard/core/pkg/stats"
+	"github.com/AnoRebel/halyard/core/pkg/transfer"
 )
 
 // ErrNoStats: this engine keeps no statistics (an anonymous engine on its
@@ -35,6 +38,30 @@ func (e *Engine) record(i SessionInfo, started time.Time) {
 		}
 	}
 	e.cfg.Stats.Record(r) // best effort: a full disk must not fail a transfer
+}
+
+// recordDrop adds a finished drop upload or download to the stats, if they
+// are on. A drop the user cancelled isn't a run.
+func (e *Engine) recordDrop(direction string, started time.Time, m *manifest.Manifest, err error) {
+	if e.cfg.Stats == nil || errors.Is(err, context.Canceled) {
+		return
+	}
+	end := time.Now()
+	r := stats.Row{Start: started, End: end, Direction: direction, Recipients: 1, DurationMS: end.Sub(started).Milliseconds(),
+		Path: "drop", Mode: "e2e", Anonymous: e.cfg.Anonymous, Result: StateCompleted}
+	switch {
+	case errors.Is(err, transfer.ErrDeclined):
+		r.Result = StateDeclined
+	case err != nil:
+		r.Result = StateFailed
+	}
+	if m != nil {
+		r.Bytes, r.Chunks = m.TotalSize, len(m.Chunks)
+		if m.Text != nil { // carried inside the manifest
+			r.Bytes += int64(len(m.Text.Data))
+		}
+	}
+	e.cfg.Stats.Record(r)
 }
 
 // StatsSettings returns the device's statistics opt-ins.

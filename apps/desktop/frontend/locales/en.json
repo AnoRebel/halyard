@@ -77,7 +77,9 @@
       "cancelSend": "The rest won't be sent, and it can't be resumed. What the other device already received in full stays there.",
       "cancelReceive": "The partial data is deleted and it can't be resumed. Files already received in full stay where they are.",
       "cancelConfirm": "Cancel transfer",
-      "keep": "Keep it"
+      "keep": "Keep it",
+      "anonymous": "anonymous",
+      "anonymousHint": "Done with a throwaway identity, not this device's. It leaves this list a while after it ends and can't be resumed once Halyard closes."
     },
     "updatesTitle": "Updates",
     "send": {
@@ -397,7 +399,10 @@
       "anon": "anonymous",
       "clear": "Clear statistics",
       "clearTitle": "Clear all statistics?",
-      "clearText": "This deletes {n} recorded transfers from this device. It can't be undone."
+      "clearText": "This deletes {n} recorded transfers from this device. It can't be undone.",
+      "exportCsv": "Export as CSV",
+      "exportJson": "Export as JSON",
+      "saved": "Saved to {path}"
     }
   }
 }

@@ -18,6 +18,7 @@ const data = shallowRef<Stats | null>(null);
 const error = ref("");
 const busy = ref(false);
 const clearing = ref(false);
+const saved = ref(""); // the file the last export wrote
 
 async function run(change?: () => Promise<unknown>) {
   busy.value = true;
@@ -44,6 +45,14 @@ const clear = () => {
   clearing.value = false;
   return run(() => Core.ClearStats());
 };
+async function exportAs(format: "csv" | "json") {
+  saved.value = "";
+  try {
+    saved.value = await Core.ExportStats(format); // "" when the user cancelled
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  }
+}
 const recent = computed(() => [...(data.value?.rows ?? [])].reverse().slice(0, 10));
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 const seconds = (ms: number) => (ms < 1000 ? "<1 s" : `${Math.round(ms / 1000)} s`);
@@ -86,7 +95,12 @@ const seconds = (ms: number) => (ms < 1000 ? "<1 s" : `${Math.round(ms / 1000)} 
           <span :class="r.result === 'completed' ? 'text-muted' : 'text-danger'">{{ $t(`desktop.stats.result.${r.result}`) }}</span>
         </li>
       </ul>
-      <Button v-if="data.rows.length" variant="ghost" size="sm" class="self-start" :disabled="busy" data-testid="stats-clear" @click="clearing = true">{{ $t("desktop.stats.clear") }}</Button>
+      <div v-if="data.rows.length" class="flex flex-wrap items-center gap-2">
+        <Button variant="secondary" size="sm" :disabled="busy" data-testid="stats-export-csv" @click="exportAs('csv')">{{ $t("desktop.stats.exportCsv") }}</Button>
+        <Button variant="secondary" size="sm" :disabled="busy" data-testid="stats-export-json" @click="exportAs('json')">{{ $t("desktop.stats.exportJson") }}</Button>
+        <Button variant="ghost" size="sm" class="ml-auto" :disabled="busy" data-testid="stats-clear" @click="clearing = true">{{ $t("desktop.stats.clear") }}</Button>
+      </div>
+      <p v-if="saved" class="m-0 text-sm text-muted" role="status" data-testid="stats-saved">{{ $t("desktop.stats.saved", { path: saved }) }}</p>
     </section>
 
     <Dialog

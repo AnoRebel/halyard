@@ -113,14 +113,17 @@ func (e *Engine) SendDrop(ctx context.Context, req DropRequest) (DropResult, err
 	if err != nil {
 		return DropResult{}, err
 	}
+	started := time.Now()
 	var progress func(int64)
 	if req.Progress != nil {
 		progress = func(n int64) { req.Progress(n, size) }
 	}
 	if err := rendezvous.UploadDrop(ctx, nil, d, f, size, progress); err != nil {
 		e.rendezvous().DeleteDrop(context.WithoutCancel(ctx), d.ID)
+		e.recordDrop("send", started, m, err)
 		return DropResult{}, err
 	}
+	e.recordDrop("send", started, m, nil)
 	res.ID, res.Session, res.Size, res.Expires = d.ID, m.SessionID, size, d.Expires
 	if to == nil {
 		if res.Link, err = rendezvous.DropLink(d.URL, s.Key.Bytes()); err != nil {
@@ -197,9 +200,11 @@ func (e *Engine) ReceiveDrop(ctx context.Context, f DropFetch) (*transfer.Result
 	if err != nil {
 		return nil, err
 	}
+	started := time.Now()
 	h := sha256.Sum256([]byte(url))
 	part := filepath.Join(dir, "download-"+hex.EncodeToString(h[:8]))
 	if err := rendezvous.DownloadDrop(ctx, nil, url, part, f.Progress); err != nil {
+		e.recordDrop("receive", started, nil, err)
 		return nil, err
 	}
 	file, err := os.Open(part)
@@ -214,9 +219,11 @@ func (e *Engine) ReceiveDrop(ctx context.Context, f DropFetch) (*transfer.Result
 		if errors.Is(err, transfer.ErrBadDrop) {
 			os.Remove(part) // damaged or not for us: a retry downloads afresh
 		}
+		e.recordDrop("receive", started, nil, err)
 		return nil, err
 	}
 	os.Remove(part)
+	e.recordDrop("receive", started, res.Manifest, nil)
 	if self != nil {
 		_, id, _ := strings.Cut(url, "/v1/drops/")
 		if err := e.rendezvous().DeleteDrop(ctx, id); err != nil {

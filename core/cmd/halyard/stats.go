@@ -2,10 +2,8 @@ package main
 
 import (
 	"bufio"
-	"encoding/csv"
 	"fmt"
 	"io"
-	"strconv"
 	"strings"
 	"time"
 
@@ -66,7 +64,13 @@ and nothing is ever sent anywhere. Anonymous transfers are recorded only with
 	on := &cobra.Command{
 		Use:   "on",
 		Short: "Start recording finished transfers on this device",
-		Args:  cobra.NoArgs,
+		Long: `Start recording each finished transfer on this device: when, direction,
+size, duration, path, encryption mode and result. Never file names,
+devices or content, and nothing leaves the device. Anonymous transfers are
+left out unless --include-anonymous is given.`,
+		Example: `  halyard stats on
+  halyard stats on --include-anonymous`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return setStats(a, stats.Settings{Enabled: true, IncludeAnonymous: includeAnon})
 		},
@@ -75,14 +79,22 @@ and nothing is ever sent anywhere. Anonymous transfers are recorded only with
 	off := &cobra.Command{
 		Use:   "off",
 		Short: "Stop recording (the rows kept so far stay until cleared)",
-		Args:  cobra.NoArgs,
-		RunE:  func(cmd *cobra.Command, args []string) error { return setStats(a, stats.Settings{}) },
+		Long: `Stop recording finished transfers. What was recorded so far stays until
+"halyard stats clear" deletes it.`,
+		Example: `  halyard stats off
+  halyard stats off && halyard stats clear --yes`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, args []string) error { return setStats(a, stats.Settings{}) },
 	}
 	var format string
 	export := &cobra.Command{
 		Use:   "export",
 		Short: "Print every recorded transfer as JSON or CSV",
-		Args:  cobra.NoArgs,
+		Long: `Print every recorded transfer, oldest first, as a JSON array (the default)
+or as CSV with a header line. Times are in UTC.`,
+		Example: `  halyard stats export > transfers.json
+  halyard stats export --format csv > transfers.csv`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			v, err := loadStats(a)
 			if err != nil {
@@ -94,7 +106,7 @@ and nothing is ever sent anywhere. Anonymous transfers are recorded only with
 				a.emit(v.Rows, nil)
 				return nil
 			case "csv":
-				return writeCSV(a.stdout, v.Rows)
+				return stats.WriteCSV(a.stdout, v.Rows)
 			}
 			return usagef("--format must be json or csv")
 		},
@@ -104,7 +116,11 @@ and nothing is ever sent anywhere. Anonymous transfers are recorded only with
 	clear := &cobra.Command{
 		Use:   "clear",
 		Short: "Delete every recorded transfer",
-		Args:  cobra.NoArgs,
+		Long: `Delete every recorded transfer from this device. It asks first; when not
+run at a terminal (or with --json) it needs --yes.`,
+		Example: `  halyard stats clear
+  halyard stats clear --yes`,
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !yes {
 				if !isTerminal(a.stdin) || a.jsonOut {
@@ -157,16 +173,4 @@ func setStats(a *app, s stats.Settings) error {
 		}
 	})
 	return nil
-}
-
-func writeCSV(w io.Writer, rows []stats.Row) error {
-	cw := csv.NewWriter(w)
-	cw.Write([]string{"start", "end", "direction", "recipients", "bytes", "chunks", "duration_ms", "path", "mode", "anonymous", "result"})
-	for _, r := range rows {
-		cw.Write([]string{r.Start.UTC().Format(time.RFC3339), r.End.UTC().Format(time.RFC3339), r.Direction,
-			strconv.Itoa(r.Recipients), strconv.FormatInt(r.Bytes, 10), strconv.Itoa(r.Chunks),
-			strconv.FormatInt(r.DurationMS, 10), r.Path, r.Mode, strconv.FormatBool(r.Anonymous), r.Result})
-	}
-	cw.Flush()
-	return cw.Error()
 }

@@ -10,6 +10,10 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) The Statistics screen exports every recorded transfer as CSV or JSON, to a file you choose.
+- (desktop) Transfers done anonymously are marked *anonymous* in the Transfers panel.
+- (core) Drop uploads and downloads count in statistics, with the path `drop`.
+- (server) While `/metrics` is served, its counters are kept in the database and carry on after a restart.
 - (desktop) **Statistics** on the start page: keep a record of your transfers on this device (off by default), see the totals and latest transfers, include anonymous transfers or not, and clear them.
 - (server) Optional statistics: with `[stats] enabled`, aggregate counters per day by path, mode and result (no devices, addresses or names) at `GET/PUT/DELETE /v1/admin/stats`. Anonymous sessions only add to the daily total unless `include_anonymous` is on.
 - (server) Prometheus `/metrics`, off by default: on its own address (`metrics_listen`, optional `metrics_token`) or on the main listener behind the admin token (`metrics_on_main`).

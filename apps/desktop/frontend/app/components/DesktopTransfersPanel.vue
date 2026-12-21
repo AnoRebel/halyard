@@ -9,7 +9,7 @@ import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
 import TransferRate from "@halyard/ui/app/components/TransferRate.vue";
 import type { Rate } from "@halyard/ui/app/utils/rate";
 import { Button, Dialog, Progress as ProgressBar } from "@crystal-neuo/vue";
-import { ArrowDownLeft, ArrowUpRight, Pause, Play, X } from "@lucide/vue";
+import { ArrowDownLeft, ArrowUpRight, Pause, Play, VenetianMask, X } from "@lucide/vue";
 import { Service as Sessions } from "#bindings/core";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import type { SessionInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
@@ -88,7 +88,7 @@ async function toggle(s: SessionInfo) {
       <div class="flex items-center gap-2 text-sm">
         <component :is="s.direction === 'send' ? ArrowUpRight : ArrowDownLeft" :size="16" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
         <span class="min-w-0 truncate font-medium">{{ what(s) }}</span>
-        <span class="flex min-w-0 items-center gap-1.5 text-muted"><DeviceMark v-for="p in s.peers.slice(0, 3)" :id="p.id" :key="p.id" /><span class="truncate">{{ who(s) }}</span><span v-if="via(s)" class="shrink-0 text-xs" data-testid="path">{{ $t("desktop.transfers.via", { path: via(s) }) }}</span></span>
+        <span class="flex min-w-0 items-center gap-1.5 text-muted"><DeviceMark v-for="p in s.peers.slice(0, 3)" :id="p.id" :key="p.id" /><span class="truncate">{{ who(s) }}</span><span v-if="via(s)" class="shrink-0 text-xs" data-testid="path">{{ $t("desktop.transfers.via", { path: via(s) }) }}</span><span v-if="s.anonymous" class="flex shrink-0 items-center gap-1 text-xs" :title="String($t('desktop.transfers.anonymousHint'))" data-testid="anonymous"><VenetianMask :size="12" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.transfers.anonymous") }}</span></span>
         <span class="ml-auto flex shrink-0 items-baseline gap-2 text-muted">
           <TransferRate class="text-xs" :rate="rate(s)" :state="s.state" />
           <span>{{ $t(`desktop.transfers.state.${s.state}`) }}</span>

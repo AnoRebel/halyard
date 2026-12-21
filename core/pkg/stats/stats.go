@@ -5,10 +5,13 @@ package stats
 
 import (
 	"bufio"
+	"encoding/csv"
 	"encoding/json"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"sync"
 	"time"
 )
@@ -176,4 +179,17 @@ func (j *JSONL) Clear() error {
 		return err
 	}
 	return nil
+}
+
+// WriteCSV writes rows as CSV with a header line (times in UTC, RFC 3339).
+func WriteCSV(w io.Writer, rows []Row) error {
+	cw := csv.NewWriter(w)
+	cw.Write([]string{"start", "end", "direction", "recipients", "bytes", "chunks", "duration_ms", "path", "mode", "anonymous", "result"})
+	for _, r := range rows {
+		cw.Write([]string{r.Start.UTC().Format(time.RFC3339), r.End.UTC().Format(time.RFC3339), r.Direction,
+			strconv.Itoa(r.Recipients), strconv.FormatInt(r.Bytes, 10), strconv.Itoa(r.Chunks),
+			strconv.FormatInt(r.DurationMS, 10), r.Path, r.Mode, strconv.FormatBool(r.Anonymous), r.Result})
+	}
+	cw.Flush()
+	return cw.Error()
 }

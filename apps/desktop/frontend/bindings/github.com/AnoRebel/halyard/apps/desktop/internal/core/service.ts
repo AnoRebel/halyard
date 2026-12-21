@@ -157,6 +157,14 @@ export function EditSync(id: string, req: daemon$0.SyncEdit): $CancellablePromis
 }
 
 /**
+ * ExportStats asks where to save, then writes every recorded run there as
+ * csv or json. It returns the file written, or "" when the user cancelled.
+ */
+export function ExportStats(format: string): $CancellablePromise<string> {
+    return $Call.ByID(4102711418, format);
+}
+
+/**
  * Grants lists the folders this device lets paired devices reach.
  */
 export function Grants(): $CancellablePromise<daemon$0.GrantInfo[]> {

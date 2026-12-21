@@ -93,21 +93,51 @@ func (h *Hub) countSession(path, mode, result string, n int64, dur time.Duration
 		hg.n++
 	}
 	m.mu.Unlock()
-	if !set.Enabled {
+	if !set.Enabled && !h.metricsOn() {
 		return
 	}
 	day := store.Day(h.now())
 	go func() { // never under the hub's lock: it may be held by the caller
 		ctx := context.Background()
-		if err := h.store.AddStat(ctx, day, "all", "", "", n); err != nil {
-			h.log.Error("recording statistics", "err", err)
-		}
-		if detailed {
+		if detailed { // before the total, so a reader that sees the total sees this too
 			if err := h.store.AddStat(ctx, day, path, mode, result, n); err != nil {
 				h.log.Error("recording statistics", "err", err)
 			}
 		}
+		if err := h.store.AddStat(ctx, day, "all", "", "", n); err != nil {
+			h.log.Error("recording statistics", "err", err)
+		}
 	}()
+}
+
+// metricsOn: /metrics is served, so the counters are kept in the database
+// too and survive a restart.
+func (h *Hub) metricsOn() bool {
+	return h.cfg.Stats.MetricsListen != "" || h.cfg.Stats.MetricsOnMain
+}
+
+// loadMetrics starts the metrics' counters from the totals kept in the
+// database, so they carry on across restarts. The duration histogram
+// starts empty: durations aren't kept.
+func (h *Hub) loadMetrics(ctx context.Context) error {
+	rows, err := h.store.StatTotals(ctx)
+	if err != nil {
+		return err
+	}
+	m := &h.metrics
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, r := range rows {
+		if r.Path == "all" {
+			m.all = statVal{r.Sessions, r.Bytes}
+			continue
+		}
+		if m.by == nil {
+			m.by, m.dur = map[statKey]*statVal{}, map[string]*histogram{}
+		}
+		m.by[statKey{r.Path, r.Mode, r.Result}] = &statVal{r.Sessions, r.Bytes}
+	}
+	return nil
 }
 
 // relayResult names how a relay ended, for statistics.

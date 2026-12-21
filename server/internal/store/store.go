@@ -308,3 +308,21 @@ func (s *Store) ClearStats(ctx context.Context) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM stats`)
 	return err
 }
+
+// StatTotals sums every counter over all days, by path, mode and result.
+func (s *Store) StatTotals(ctx context.Context) ([]StatRow, error) {
+	q, err := s.db.QueryContext(ctx, `SELECT path, mode, result, SUM(sessions), SUM(bytes) FROM stats GROUP BY path, mode, result`)
+	if err != nil {
+		return nil, err
+	}
+	defer q.Close()
+	var out []StatRow
+	for q.Next() {
+		var r StatRow
+		if err := q.Scan(&r.Path, &r.Mode, &r.Result, &r.Sessions, &r.Bytes); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, q.Err()
+}

@@ -52,6 +52,18 @@ describe("desktop Transfers panel", () => {
     expect(rows[0]!.get('[data-testid="path"]').text()).toContain("desktop.transfers.via");
     expect(rows[0]!.find('[data-testid="cancel"]').exists()).toBe(true);
     expect(rows[1]!.find('[data-testid="cancel"]').exists()).toBe(false);
+    expect(rows[0]!.find('[data-testid="anonymous"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it("marks transfers done with a throwaway identity", async () => {
+    core.Sessions.mockResolvedValue([{ ...paused, anonymous: true }, done]);
+    const w = panel();
+    await flushPromises();
+    const rows = w.findAll('[data-testid="session"]');
+    expect(rows[0]!.get('[data-testid="anonymous"]').text()).toBe("desktop.transfers.anonymous");
+    expect(rows[0]!.get('[data-testid="anonymous"]').attributes("title")).toBe("desktop.transfers.anonymousHint");
+    expect(rows[1]!.find('[data-testid="anonymous"]').exists()).toBe(false);
     w.unmount();
   });
 

@@ -4,7 +4,7 @@ import { registerTour, startTour } from "@halyard/ui/app/utils/tour";
 import StatsView from "../app/components/StatsView.vue";
 import { desktopTours } from "../app/utils/tours";
 
-const core = vi.hoisted(() => ({ Capabilities: vi.fn(), Stats: vi.fn(), SetStatsSettings: vi.fn(), ClearStats: vi.fn() }));
+const core = vi.hoisted(() => ({ Capabilities: vi.fn(), Stats: vi.fn(), SetStatsSettings: vi.fn(), ClearStats: vi.fn(), ExportStats: vi.fn() }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 
 const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
@@ -44,6 +44,20 @@ describe("stats view", () => {
     expect(rows[0]!.text()).toContain("desktop.stats.anon");
     expect(rows[0]!.text()).toContain("desktop.stats.result.failed");
     expect(w.emitted("ready")).toHaveLength(1);
+  });
+
+  it("exports every row as CSV or JSON, and says where it saved them", async () => {
+    core.ExportStats.mockResolvedValueOnce("/home/u/halyard-statistics.csv").mockResolvedValueOnce("");
+    const w = mount(StatsView, { global });
+    await flushPromises();
+    await w.get('[data-testid="stats-export-csv"]').trigger("click");
+    await flushPromises();
+    expect(core.ExportStats).toHaveBeenCalledWith("csv");
+    expect(w.get('[data-testid="stats-saved"]').text()).toContain("/home/u/halyard-statistics.csv");
+    await w.get('[data-testid="stats-export-json"]').trigger("click"); // cancelled in the dialog
+    await flushPromises();
+    expect(core.ExportStats).toHaveBeenLastCalledWith("json");
+    expect(w.find('[data-testid="stats-saved"]').exists()).toBe(false);
   });
 
   it("clears every row only after confirming", async () => {

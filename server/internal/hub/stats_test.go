@@ -3,6 +3,7 @@ package hub
 import (
 	"bytes"
 	"context"
+	"log/slog"
 	"regexp"
 	"strings"
 	"testing"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
+	"github.com/AnoRebel/halyard/core/pkg/stats"
 	"github.com/AnoRebel/halyard/server/internal/config"
 	"github.com/AnoRebel/halyard/server/internal/store"
 )
@@ -160,5 +162,102 @@ func TestServerStatsOff(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	if rows, _ := env.st.Stats(ctx); len(rows) != 0 {
 		t.Fatalf("stored while off: %+v", rows)
+	}
+}
+
+// Drops count in a device's statistics: an upload as a sent run, a
+// download as a received one, both with path "drop".
+func TestDropsInDeviceStats(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cfg := config.Defaults(config.SelfHost)
+	cfg.STUNListen = ""
+	env := start(t, cfg)
+	mk := func() (*engine.Engine, string) {
+		dir := t.TempDir()
+		if err := stats.SaveSettings(dir, stats.Settings{Enabled: true}); err != nil {
+			t.Fatal(err)
+		}
+		e, err := engine.New(engine.Config{StateDir: dir, FileKeyStore: true, Stats: &stats.Recorder{StateDir: dir, Store: stats.OpenJSONL(dir)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { e.Close() })
+		if err := e.UseRendezvous(ctx, env.url, ""); err != nil {
+			t.Fatal(err)
+		}
+		return e, dir
+	}
+	a, adir := mk()
+	b, bdir := mk()
+	const text = "a drop to count"
+	d, err := a.SendDrop(ctx, engine.DropRequest{Text: text})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.ReceiveDrop(ctx, engine.DropFetch{Ref: d.Link, Dest: t.TempDir()}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ dir, direction string }{{adir, "send"}, {bdir, "receive"}} {
+		rows, _ := stats.OpenJSONL(c.dir).Rows()
+		if len(rows) != 1 || rows[0].Direction != c.direction || rows[0].Path != "drop" || rows[0].Result != "completed" || rows[0].Bytes != int64(len(text)) {
+			t.Fatalf("%s rows: %+v", c.direction, rows)
+		}
+	}
+	// A link that doesn't work is a failed receive.
+	gone := strings.Replace(d.Link, "/d/"+d.ID, "/d/"+strings.Repeat("0", len(d.ID)), 1)
+	if gone == d.Link {
+		t.Fatalf("link %q doesn't hold the ID %q", d.Link, d.ID)
+	}
+	if _, err := b.ReceiveDrop(ctx, engine.DropFetch{Ref: gone, Dest: t.TempDir()}); err == nil {
+		t.Fatal("a missing drop was received")
+	}
+	if rows, _ := stats.OpenJSONL(bdir).Rows(); len(rows) != 2 || rows[1].Result != "failed" {
+		t.Fatalf("after a failed receive: %+v", rows)
+	}
+}
+
+// With /metrics served, its counters carry on across a restart, and are
+// kept even with [stats] enabled off.
+func TestMetricsSurviveRestart(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	cfg := config.Defaults(config.SelfHost)
+	cfg.Stats.MetricsListen = "127.0.0.1:0"
+	log := slog.New(slog.DiscardHandler)
+	h := New(cfg, st, log)
+	h.countSession("relay", "e2e", "ended", 1000, time.Second, false)
+	h.countSession("relay", "e2e", "ended", 500, time.Second, true) // anonymous: total only
+	for i := 0; i < 100; i++ {
+		if rows, _ := st.StatTotals(context.Background()); len(rows) == 2 {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	h.Close()
+
+	var m bytes.Buffer
+	New(cfg, st, log).WriteMetrics(&m)
+	for _, want := range []string{
+		"halyard_sessions_all_total 2", "halyard_session_bytes_all_total 1500",
+		`halyard_sessions_total{path="relay",mode="e2e",result="ended"} 1`,
+		`halyard_session_bytes_total{path="relay",mode="e2e",result="ended"} 1000`,
+	} {
+		if !strings.Contains(m.String(), want) {
+			t.Fatalf("after a restart, missing %q:\n%s", want, m.String())
+		}
+	}
+
+	// Without metrics and stats, nothing is kept.
+	st2, _ := store.Open(t.TempDir())
+	defer st2.Close()
+	h2 := New(config.Defaults(config.SelfHost), st2, log)
+	h2.countSession("relay", "e2e", "ended", 1, time.Second, false)
+	time.Sleep(100 * time.Millisecond)
+	if rows, _ := st2.Stats(context.Background()); len(rows) != 0 {
+		t.Fatalf("kept with metrics and stats off: %+v", rows)
 	}
 }

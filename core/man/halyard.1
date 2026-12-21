@@ -858,6 +858,13 @@ Delete every recorded transfer
 don't ask for confirmation
 .RE
 .TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard stats clear
+.PP
+  halyard stats clear --yes
+.RE
+.TP
 \fBexport\fP
 .RS 4
 Print every recorded transfer as JSON or CSV
@@ -869,9 +876,23 @@ Print every recorded transfer as JSON or CSV
 json or csv
 .RE
 .TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard stats export > transfers\&.json
+.PP
+  halyard stats export --format csv > transfers\&.csv
+.RE
+.TP
 \fBoff\fP
 .RS 4
 Stop recording (the rows kept so far stay until cleared)
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard stats off
+.PP
+  halyard stats off && halyard stats clear --yes
 .RE
 .TP
 \fBon\fP
@@ -883,6 +904,13 @@ Start recording finished transfers on this device
 .RS 4
 \fB--include-anonymous\fP
 record anonymous transfers too (otherwise they leave no history)
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard stats on
+.PP
+  halyard stats on --include-anonymous
 .RE
 .RE
 .TP

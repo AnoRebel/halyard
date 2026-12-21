@@ -113,6 +113,11 @@ func New(cfg config.Config, st *store.Store, log *slog.Logger) *Hub {
 	h.quota.Store(&cfg.Quota)
 	h.statsSet = StatsSettings{Enabled: cfg.Stats.Enabled, IncludeAnonymous: cfg.Stats.IncludeAnonymous}
 	h.retention.Store(int64(cfg.UsageRetentionDays))
+	if h.metricsOn() {
+		if err := h.loadMetrics(context.Background()); err != nil {
+			log.Error("loading the metrics' totals", "err", err)
+		}
+	}
 	return h
 }
 
