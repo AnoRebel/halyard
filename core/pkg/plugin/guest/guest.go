@@ -29,6 +29,17 @@ var (
 // Handle registers h for method.
 func Handle(method string, h Handler) { handlers[method] = h }
 
+func init() {
+	// The host asks which methods a plugin implements when it loads it.
+	Handle("halyard.methods", func(json.RawMessage) (any, error) {
+		ms := make([]string, 0, len(handlers))
+		for m := range handlers {
+			ms = append(ms, m)
+		}
+		return ms, nil
+	})
+}
+
 //go:wasmexport halyard_abi
 func abi() int32 { return 1 }
 

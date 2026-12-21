@@ -100,18 +100,28 @@ func TestMethodErrors(t *testing.T) {
 }
 
 // module builds a minimal module exporting the ABI functions, with
-// halyard_abi returning abi; noCall leaves out halyard_call.
-func module(abi byte, noCall bool) []byte {
+// halyard_abi returning abi; noCall leaves out halyard_call, noMem the
+// memory. Its halyard_call answers an empty (malformed) response.
+func module(abi byte, noCall bool, noMem ...bool) []byte {
 	sec := func(id byte, body ...byte) []byte { return append([]byte{id, byte(len(body))}, body...) }
-	exp := func(name string, idx byte) []byte { return append(append([]byte{byte(len(name))}, name...), 0, idx) }
-	exports := append(exp("halyard_abi", 0), exp("halyard_alloc", 1)...)
+	exp := func(name string, kind, idx byte) []byte {
+		return append(append([]byte{byte(len(name))}, name...), kind, idx)
+	}
+	exports := append(exp("halyard_abi", 0, 0), exp("halyard_alloc", 0, 1)...)
 	n := byte(2)
 	if !noCall {
-		exports, n = append(exports, exp("halyard_call", 2)...), 3
+		exports, n = append(exports, exp("halyard_call", 0, 2)...), n+1
+	}
+	mem := len(noMem) == 0 || !noMem[0]
+	if mem {
+		exports, n = append(exports, exp("memory", 2, 0)...), n+1
 	}
 	b := []byte{0, 'a', 's', 'm', 1, 0, 0, 0}
 	b = append(b, sec(1, 3, 0x60, 0, 1, 0x7f, 0x60, 1, 0x7f, 1, 0x7f, 0x60, 2, 0x7f, 0x7f, 1, 0x7e)...)
 	b = append(b, sec(3, 3, 0, 1, 2)...)
+	if mem {
+		b = append(b, sec(5, 1, 0, 1)...)
+	}
 	b = append(b, sec(7, append([]byte{n}, exports...)...)...)
 	b = append(b, sec(10, 3, 4, 0, 0x41, abi, 0x0b, 4, 0, 0x41, 0, 0x0b, 4, 0, 0x42, 0, 0x0b)...)
 	return b
@@ -130,6 +140,9 @@ func TestABICheck(t *testing.T) {
 	}
 	if _, err := Load(ctx, "half", module(1, true), nil, Limits{}, nil); err == nil || !strings.Contains(err.Error(), "halyard_call") {
 		t.Fatalf("missing export: %v", err)
+	}
+	if _, err := Load(ctx, "nomem", module(1, false, true), nil, Limits{}, nil); err == nil || !strings.Contains(err.Error(), "memory") {
+		t.Fatalf("module without memory: %v", err)
 	}
 	if _, err := Load(ctx, "junk", []byte("not wasm"), nil, Limits{}, nil); err == nil {
 		t.Fatal("junk loaded")

@@ -113,6 +113,9 @@ func Load(ctx context.Context, name string, wasm []byte, caps Caps, limits Limit
 		return fail(fmt.Errorf("plugin %s: not a WebAssembly module: %w", name, err))
 	}
 	p.cm = cm
+	if len(cm.ExportedMemories()) == 0 {
+		return fail(fmt.Errorf("plugin %s: not a Halyard plugin (exports no memory)", name))
+	}
 	for _, e := range []string{"halyard_abi", "halyard_alloc", "halyard_call"} {
 		if _, ok := cm.ExportedFunctions()[e]; !ok {
 			return fail(fmt.Errorf("plugin %s: not a Halyard plugin (no %s export; requires %s)", name, e, ABI))
@@ -207,6 +210,9 @@ func (p *Plugin) Call(ctx context.Context, method string, params, out any) error
 }
 
 func (p *Plugin) roundTrip(ctx context.Context, req []byte) ([]byte, error) {
+	if p.mod.Memory() == nil {
+		return nil, errors.New("module has no memory")
+	}
 	res, err := p.mod.ExportedFunction("halyard_alloc").Call(ctx, api.EncodeI32(int32(len(req))))
 	if err != nil {
 		return nil, err
@@ -233,6 +239,10 @@ func (p *Plugin) roundTrip(ctx context.Context, req []byte) ([]byte, error) {
 // hostCall runs inside a plugin call (p.mu is held).
 func (p *Plugin) hostCall(ctx context.Context, m api.Module, stack []uint64) {
 	ptr, n := uint32(stack[0]), uint32(stack[1])
+	if m.Memory() == nil {
+		stack[0] = 0
+		return
+	}
 	resp := func(v any, err error) []byte {
 		var b []byte
 		if err != nil {
@@ -267,6 +277,9 @@ func (p *Plugin) hostCall(ctx context.Context, m api.Module, stack []uint64) {
 }
 
 func (p *Plugin) hostResult(_ context.Context, m api.Module, stack []uint64) {
+	if m.Memory() == nil {
+		return
+	}
 	m.Memory().Write(uint32(stack[0]), p.pending)
 	p.pending = nil
 }
