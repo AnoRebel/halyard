@@ -22,11 +22,15 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/journal"
+	"github.com/AnoRebel/halyard/core/pkg/manifest"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
+	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
+	"github.com/AnoRebel/halyard/core/pkg/transfer"
 	"github.com/AnoRebel/halyard/core/pkg/version"
 )
 
@@ -158,6 +162,8 @@ var Routes = []string{
 	"POST /v1/codes/join",
 	"GET /v1/visibility",
 	"POST /v1/visibility",
+	"POST /v1/drops/receive",
+	"GET /v1/drops/receive/{id}",
 }
 
 // Handler returns the API handler; every request needs token.
@@ -171,7 +177,31 @@ func Handler(e *engine.Engine, token string) http.Handler {
 		}
 		return engine.SessionInfo{}, false
 	}
+	fetches := &dropFetches{m: map[string]*DropReceive{}}
 	h := map[string]http.HandlerFunc{
+		// Receive a link drop into the receive folder in the background; poll
+		// GET /v1/drops/receive/{id} for progress and the result.
+		"POST /v1/drops/receive": func(w http.ResponseWriter, r *http.Request) {
+			var req struct {
+				Link string `json:"link"`
+			}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil {
+				writeJSON(w, 400, apiError{"invalid JSON body: " + err.Error()})
+				return
+			}
+			if _, _, err := rendezvous.ParseDropLink(req.Link); err != nil {
+				writeJSON(w, 400, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 202, fetches.start(e, req.Link))
+		},
+		"GET /v1/drops/receive/{id}": func(w http.ResponseWriter, r *http.Request) {
+			if d, ok := fetches.get(r.PathValue("id")); ok {
+				writeJSON(w, 200, d)
+				return
+			}
+			writeJSON(w, 404, apiError{"no such drop receive"})
+		},
 		"GET /v1/version": func(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 200, About{Version: version.Version, Capabilities: engine.Capabilities()})
 		},
@@ -481,4 +511,67 @@ func Receive(ctx context.Context, e *engine.Engine) error {
 // Server is the rendezvous server the engine uses ("" for none).
 type Server struct {
 	URL string `json:"url"`
+}
+
+// DropReceive is a link drop being received into the receive folder.
+type DropReceive struct {
+	ID      string               `json:"id"`
+	Got     int64                `json:"got"`   // bytes downloaded
+	Total   int64                `json:"total"` // -1 until known
+	Done    bool                 `json:"done"`
+	Error   string               `json:"error,omitempty"`
+	Session string               `json:"session,omitempty"`
+	From    string               `json:"from,omitempty"` // the sender's device ID
+	Dest    string               `json:"dest"`
+	Paths   []string             `json:"paths,omitempty"` // relative to dest
+	Text    *manifest.InlineText `json:"text,omitempty"`
+}
+
+type dropFetches struct {
+	mu sync.Mutex
+	m  map[string]*DropReceive
+}
+
+func (f *dropFetches) start(e *engine.Engine, link string) DropReceive {
+	dest := e.ReceiveSettings().Dest
+	d := &DropReceive{ID: rand.Text(), Total: -1, Dest: dest}
+	f.mu.Lock()
+	f.m[d.ID] = d
+	snap := *d
+	f.mu.Unlock()
+	go func() {
+		// ponytail: not cancellable; an interrupted download resumes next time.
+		err := os.MkdirAll(dest, 0o755)
+		var res *transfer.Result
+		if err == nil {
+			res, err = e.ReceiveDrop(context.Background(), engine.DropFetch{Ref: link, Dest: dest,
+				Collision: journal.CollisionRename, Progress: func(got, total int64) {
+					f.mu.Lock()
+					d.Got, d.Total = got, total
+					f.mu.Unlock()
+				}})
+		}
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		d.Done = true
+		if err != nil {
+			d.Error = err.Error()
+		}
+		if res != nil {
+			d.Session, d.Paths, d.Text = res.SessionID, res.Paths, res.Text
+			d.From = res.Manifest.Sender.ID
+		}
+		time.AfterFunc(time.Hour, func() { f.mu.Lock(); delete(f.m, d.ID); f.mu.Unlock() })
+	}()
+	return snap
+}
+
+func (f *dropFetches) get(id string) (DropReceive, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, ok := f.m[id]
+	if !ok {
+		return DropReceive{}, false
+	}
+	return *d, true
 }

@@ -145,7 +145,7 @@ the next time.`,
 			}
 			defer e.Close()
 			if !a.jsonOut && isTerminal(stderrFile(a)) {
-				f.Progress = func(got int64) { fmt.Fprintf(a.stderr, "\rDownloading %s", units.Format(got)) }
+				f.Progress = func(got, _ int64) { fmt.Fprintf(a.stderr, "\rDownloading %s", units.Format(got)) }
 			}
 			res, err := e.ReceiveDrop(cmd.Context(), f)
 			if f.Progress != nil {

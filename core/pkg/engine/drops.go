@@ -154,7 +154,7 @@ type DropFetch struct {
 	Dest      string
 	Collision journal.Collision
 	Accept    func(m *manifest.Manifest) bool
-	Progress  func(got int64)
+	Progress  func(got, total int64) // total is -1 when unknown
 }
 
 // ReceiveDrop downloads a drop, decrypts it into Dest, and for a drop sealed

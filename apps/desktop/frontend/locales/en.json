@@ -12,7 +12,6 @@
       "pair": "This link asks to pair this device with another one.",
       "receive": "This link asks to receive with code {code} from {host}.",
       "drop": "This link opens a drop on {host}.",
-      "later": "Nothing was done: opening drops in the app comes in a later build. For now, use halyard drop get with this link.",
       "error": "This link can't be used: {error}",
       "dismiss": "Dismiss",
       "pairAction": "Pair…",
@@ -20,7 +19,13 @@
       "receiving": "Connecting…",
       "joined": "Connected to {name}. What it sends shows in Receive for you to accept.",
       "useServer": "Use {host} from now on",
-      "serverSaved": "Saved. Restart Halyard to use {host}."
+      "serverSaved": "Saved. Restart Halyard to use {host}.",
+      "dropHint": "Receiving saves it in your receive folder. Anyone with the link can open it, so it came from whoever gave you the link.",
+      "downloading": "Downloading the drop",
+      "dropSaved": "Saved in {dest}:",
+      "dropText": "The drop is this text:",
+      "copy": "Copy",
+      "copied": "Copied"
     },
     "shell": {
       "askTitle": "Keep Halyard running?",

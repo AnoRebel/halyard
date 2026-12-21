@@ -3,10 +3,13 @@
 // for; nothing happens until the user confirms here. A pair link opens Pair
 // a device with its ticket filled in; a receive link uses the code (through
 // the link's server for this run when Halyard has none), and what the other
-// device then sends waits in Receive to be accepted.
+// device then sends waits in Receive to be accepted. A drop link downloads
+// the drop into the receive folder, showing progress, then what arrived.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { Alert, Button, Card } from "@crystal-neuo/vue";
+import { Alert, Button, Card, Progress as ProgressBar } from "@crystal-neuo/vue";
+import { formatBytes } from "@halyard/ui/app/utils/bytes";
+import type { DropReceive } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
 import { Events } from "@wailsio/runtime";
 import { Service as Links } from "#bindings/links";
 import type { Opened } from "#bindings/links";
@@ -24,9 +27,13 @@ const failed = ref(""); // why the receive link didn't work
 const otherServer = ref(false); // Halyard uses another server than the link's
 const joined = ref(""); // the device whose code was used
 const saved = ref(false); // the link's server is saved for next time
+const drop = ref<DropReceive | null>(null); // a drop link being received
+let timer: ReturnType<typeof setTimeout> | undefined;
 watch(opened, () => {
   failed.value = joined.value = "";
   otherServer.value = saved.value = false;
+  drop.value = null;
+  clearTimeout(timer);
 });
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 async function receive(code: string, server: string) {
@@ -46,6 +53,27 @@ async function receive(code: string, server: string) {
   } finally {
     busy.value = false;
   }
+}
+async function receiveDrop(link: string) {
+  failed.value = "";
+  try {
+    drop.value = await Core.ReceiveDrop(link);
+    const follow = async () => {
+      const d = drop.value;
+      if (!d || d.done) return;
+      drop.value = await Core.DropReceive(d.id);
+      if (drop.value.error) failed.value = drop.value.error;
+      if (!drop.value.done) timer = setTimeout(follow, 300);
+    };
+    timer = setTimeout(follow, 300);
+  } catch (e) {
+    failed.value = message(e);
+  }
+}
+const copied = ref(false);
+async function copy(text: string) {
+  await navigator.clipboard.writeText(text);
+  copied.value = true;
 }
 async function useFromNow(server: string) {
   busy.value = true;
@@ -71,7 +99,10 @@ onMounted(async () => {
   off = Events.On("halyard:link", (ev) => (opened.value = ev.data as Opened));
   opened.value ??= await Links.Pending();
 });
-onBeforeUnmount(() => off?.());
+onBeforeUnmount(() => {
+  off?.();
+  clearTimeout(timer);
+});
 </script>
 
 <template>
@@ -87,7 +118,30 @@ onBeforeUnmount(() => off?.());
         </template>
         <template v-else>{{ $t("desktop.link.drop", { host: host(opened.link.drop) }) }}</template>
       </p>
-      <p v-if="opened.link.kind === 'drop'" class="text-sm text-muted">{{ $t("desktop.link.later") }}</p>
+      <p v-if="opened.link.kind === 'drop' && !drop" class="m-0 text-sm text-muted">{{ $t("desktop.link.dropHint") }}</p>
+      <template v-if="drop && !drop.done">
+        <ProgressBar
+          :value="drop.total > 0 ? Math.round((drop.got / drop.total) * 100) : 0"
+          :max="100"
+          :label="String($t('desktop.link.downloading'))"
+          data-testid="drop-progress"
+        />
+        <p class="m-0 text-sm text-muted">
+          {{ drop.total > 0 ? `${formatBytes(drop.got)} / ${formatBytes(drop.total)}` : formatBytes(drop.got) }}
+        </p>
+      </template>
+      <template v-if="drop?.done && !drop.error">
+        <template v-if="drop.text">
+          <p class="m-0 text-sm" data-testid="drop-text-label">{{ $t("desktop.link.dropText") }}</p>
+          <pre class="m-0 max-h-40 overflow-auto whitespace-pre-wrap rounded p-2 text-sm" data-testid="drop-text">{{ drop.text.data }}</pre>
+        </template>
+        <div v-else aria-live="polite" data-testid="drop-done">
+          <p class="m-0 text-sm">{{ $t("desktop.link.dropSaved", { dest: drop.dest }) }}</p>
+          <ul class="m-0 pl-5 text-sm">
+            <li v-for="p in drop.paths" :key="p">{{ p }}</li>
+          </ul>
+        </div>
+      </template>
       <p v-if="joined" class="m-0 text-sm" aria-live="polite" data-testid="link-joined">{{ $t("desktop.link.joined", { name: joined }) }}</p>
       <Alert v-if="failed" variant="danger" live data-testid="link-failed">{{ failed }}</Alert>
       <p v-if="saved" class="m-0 text-sm" aria-live="polite" data-testid="link-saved">
@@ -105,6 +159,12 @@ onBeforeUnmount(() => off?.());
         @click="receive(opened.link.code ?? '', opened.link.server ?? '')"
       >
         {{ $t(busy ? "desktop.link.receiving" : "desktop.link.receiveAction") }}
+      </Button>
+      <Button v-if="opened.link?.kind === 'drop' && !drop" data-testid="link-drop" @click="receiveDrop(opened.link.drop ?? '')">
+        {{ $t("desktop.link.receiveAction") }}
+      </Button>
+      <Button v-if="drop?.done && drop.text" variant="secondary" data-testid="drop-copy" @click="copy(drop.text.data)">
+        {{ $t(copied ? "desktop.link.copied" : "desktop.link.copy") }}
       </Button>
       <Button
         v-if="otherServer && !saved"

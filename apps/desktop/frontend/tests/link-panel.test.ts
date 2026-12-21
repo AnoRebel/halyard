@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import LinkPanel from "../app/components/LinkPanel.vue";
 import ServerSettings from "../app/components/ServerSettings.vue";
 
-const core = vi.hoisted(() => ({ UseLinkServer: vi.fn(), UseLinkServerFromNow: vi.fn(), JoinCode: vi.fn(), Server: vi.fn(), SetServer: vi.fn() }));
+const core = vi.hoisted(() => ({ ReceiveDrop: vi.fn(), DropReceive: vi.fn(), UseLinkServer: vi.fn(), UseLinkServerFromNow: vi.fn(), JoinCode: vi.fn(), Server: vi.fn(), SetServer: vi.fn() }));
 const links = vi.hoisted(() => ({ Pending: vi.fn() }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 vi.mock("#bindings/links", () => ({ Service: links }));
@@ -91,5 +91,56 @@ describe("Server settings", () => {
     const w = mount(ServerSettings, { global });
     await flushPromises();
     expect(w.get('[data-testid="server-status"]').text()).toContain("desktop.server.linkOnly");
+  });
+});
+
+describe("drop links", () => {
+  const dropLink = { link: { kind: "drop", drop: "https://relay.example/d/abc#key" } };
+  const start = { id: "j1", got: 0, total: -1, done: false, dest: "/dl" };
+
+  it("do nothing until confirmed, then show progress and what arrived", async () => {
+    vi.useFakeTimers();
+    links.Pending.mockResolvedValue(dropLink);
+    core.ReceiveDrop.mockResolvedValue(start);
+    core.DropReceive.mockResolvedValueOnce({ ...start, got: 512, total: 1024 })
+      .mockResolvedValueOnce({ ...start, got: 1024, total: 1024, done: true, paths: ["plan.txt"] });
+    const w = mount(LinkPanel, { global });
+    await flushPromises();
+    expect(core.ReceiveDrop).not.toHaveBeenCalled();
+    await click(w, "link-drop");
+    expect(core.ReceiveDrop).toHaveBeenCalledWith("https://relay.example/d/abc#key");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(w.find('[data-testid="drop-progress"]').exists()).toBe(true);
+    await vi.advanceTimersByTimeAsync(300);
+    expect(w.find('[data-testid="drop-progress"]').exists()).toBe(false);
+    expect(w.get('[data-testid="drop-done"]').text()).toContain("plan.txt");
+    expect(core.DropReceive).toHaveBeenCalledTimes(2);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(core.DropReceive).toHaveBeenCalledTimes(2); // stops when done
+    vi.useRealTimers();
+  });
+
+  it("show a text drop with Copy, and say why one failed", async () => {
+    vi.useFakeTimers();
+    links.Pending.mockResolvedValue(dropLink);
+    core.ReceiveDrop.mockResolvedValue(start);
+    core.DropReceive.mockResolvedValueOnce({ ...start, done: true, text: { content_type: "text/plain", data: "door code 4711" } });
+    const w = mount(LinkPanel, { global });
+    await flushPromises();
+    await click(w, "link-drop");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(w.get('[data-testid="drop-text"]').text()).toBe("door code 4711");
+    expect(w.find('[data-testid="drop-copy"]').exists()).toBe(true);
+
+    core.ReceiveDrop.mockResolvedValue(start);
+    core.DropReceive.mockResolvedValueOnce({ ...start, done: true, error: "drop expired" });
+    links.Pending.mockResolvedValue(dropLink);
+    const w2 = mount(LinkPanel, { global });
+    await flushPromises();
+    await click(w2, "link-drop");
+    await vi.advanceTimersByTimeAsync(300);
+    expect(w2.get('[data-testid="link-failed"]').text()).toContain("drop expired");
+    expect(w2.find('[data-testid="drop-done"]').exists()).toBe(false);
+    vi.useRealTimers();
   });
 });

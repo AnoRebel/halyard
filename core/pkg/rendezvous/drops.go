@@ -125,7 +125,7 @@ func UploadDrop(ctx context.Context, hc *http.Client, d proto.DropCreated, r io.
 
 // DownloadDrop fetches a complete drop into path, resuming a partial file
 // with a Range request.
-func DownloadDrop(ctx context.Context, hc *http.Client, dropURL, path string, progress func(got int64)) error {
+func DownloadDrop(ctx context.Context, hc *http.Client, dropURL, path string, progress func(got, total int64)) error {
 	hc = client(hc)
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
 	if err != nil {
@@ -159,7 +159,11 @@ func DownloadDrop(ctx context.Context, hc *http.Client, dropURL, path string, pr
 				return fmt.Errorf("download: %w", err)
 			}
 			var n int64
-			n, err = io.Copy(f, &progressReader{res.Body, have, progress})
+			total := int64(-1)
+			if res.ContentLength >= 0 {
+				total = have + res.ContentLength
+			}
+			n, err = io.Copy(f, &progressReader{res.Body, have, total, progress})
 			res.Body.Close()
 			if err == nil {
 				return f.Sync()
@@ -180,16 +184,17 @@ func DownloadDrop(ctx context.Context, hc *http.Client, dropURL, path string, pr
 }
 
 type progressReader struct {
-	r    io.Reader
-	n    int64
-	tell func(int64)
+	r     io.Reader
+	n     int64
+	total int64 // -1 when unknown
+	tell  func(got, total int64)
 }
 
 func (p *progressReader) Read(b []byte) (int, error) {
 	n, err := p.r.Read(b)
 	p.n += int64(n)
 	if p.tell != nil && n > 0 {
-		p.tell(p.n)
+		p.tell(p.n, p.total)
 	}
 	return n, err
 }

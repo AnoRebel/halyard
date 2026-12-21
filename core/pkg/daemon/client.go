@@ -190,6 +190,18 @@ func (c *Client) PairTicket(ctx context.Context, ticket, name string) (peers.Pee
 	return p, c.do(ctx, "POST", "/v1/pair", map[string]string{"ticket": ticket, "name": name}, &p)
 }
 
+// ReceiveDrop starts receiving a link drop into the receive folder.
+func (c *Client) ReceiveDrop(ctx context.Context, link string) (DropReceive, error) {
+	var d DropReceive
+	return d, c.do(ctx, "POST", "/v1/drops/receive", map[string]string{"link": link}, &d)
+}
+
+// DropReceive reports a drop receive that ReceiveDrop started.
+func (c *Client) DropReceive(ctx context.Context, id string) (DropReceive, error) {
+	var d DropReceive
+	return d, c.do(ctx, "GET", "/v1/drops/receive/"+url.PathEscape(id), nil, &d)
+}
+
 // Visibility says whether unpaired devices see this one now.
 func (c *Client) Visibility(ctx context.Context) (engine.Visibility, error) {
 	var v engine.Visibility

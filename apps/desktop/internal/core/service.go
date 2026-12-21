@@ -288,3 +288,20 @@ func (s *Service) ShowFor(ctx context.Context, minutes int) (engine.Visibility, 
 	}
 	return s.core.Client.ShowFor(ctx, time.Duration(minutes)*time.Minute)
 }
+
+// ReceiveDrop starts receiving a link drop into the receive folder; follow
+// it with DropReceive.
+func (s *Service) ReceiveDrop(ctx context.Context, link string) (daemon.DropReceive, error) {
+	if err := s.ready(); err != nil {
+		return daemon.DropReceive{}, err
+	}
+	return s.core.Client.ReceiveDrop(ctx, strings.TrimSpace(link))
+}
+
+// DropReceive reports a drop receive that ReceiveDrop started.
+func (s *Service) DropReceive(ctx context.Context, id string) (daemon.DropReceive, error) {
+	if err := s.ready(); err != nil {
+		return daemon.DropReceive{}, err
+	}
+	return s.core.Client.DropReceive(ctx, id)
+}

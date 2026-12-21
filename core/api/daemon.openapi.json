@@ -241,6 +241,32 @@
         }
       }
     },
+    "/v1/drops/receive": {
+      "post": {
+        "operationId": "receiveDrop",
+        "summary": "Receive a link drop into the receive folder",
+        "description": "Starts in the background; poll GET /v1/drops/receive/{id}. Needs no server setting: the link names the server.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["link"], "properties": { "link": { "type": "string", "description": "https://host/d/ID#KEY" } } } } } },
+        "responses": {
+          "202": { "description": "Started", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DropReceive" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/drops/receive/{id}": {
+      "get": {
+        "operationId": "getDropReceive",
+        "summary": "Progress and result of a drop receive",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+        "responses": {
+          "200": { "description": "The receive", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DropReceive" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/v1/visibility": {
       "get": {
         "operationId": "getVisibility",
@@ -334,6 +360,21 @@
           "ticket": { "type": "string", "description": "halyard1:…" },
           "link": { "type": "string", "description": "halyard://pair?t=…, opens the desktop app at pairing" },
           "expires": { "type": "string", "format": "date-time" }
+        }
+      },
+      "DropReceive": {
+        "type": "object", "required": ["id", "got", "total", "done", "dest"],
+        "properties": {
+          "id": { "type": "string" },
+          "got": { "type": "integer", "description": "Bytes downloaded" },
+          "total": { "type": "integer", "description": "Bytes to download; -1 until known" },
+          "done": { "type": "boolean" },
+          "error": { "type": "string" },
+          "session": { "type": "string" },
+          "from": { "type": "string", "description": "The sender's device ID" },
+          "dest": { "type": "string" },
+          "paths": { "type": "array", "items": { "type": "string" }, "description": "Saved files, relative to dest" },
+          "text": { "type": "object", "properties": { "content_type": { "type": "string" }, "data": { "type": "string" } } }
         }
       },
       "Visibility": {

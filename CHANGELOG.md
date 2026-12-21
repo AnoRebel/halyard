@@ -10,6 +10,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) Drop links open in the app: **Receive…** downloads the drop into the receive folder with progress, then lists the files or shows the text with Copy.
+- (core) `POST /v1/drops/receive` and `GET /v1/drops/receive/{id}` in the daemon API receive a link drop in the background with progress.
 - (desktop) Settings → Visibility and the tray hide the device from devices that aren't paired, or show a hidden device for 10 minutes.
 - (cli) `halyard recv --hidden` and `halyard daemon --hidden` hide the device for that run: no local-network announcement, and identity probes answered only for paired devices.
 - (core) The receive setting `hidden` and `GET`/`POST /v1/visibility` in the daemon API.

@@ -6,6 +6,16 @@
         {
           "type": "added",
           "component": "desktop",
+          "text": "Drop links open in the app: **Receive…** downloads the drop into the receive folder with progress, then lists the files or shows the text with Copy."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "`POST /v1/drops/receive` and `GET /v1/drops/receive/{id}` in the daemon API receive a link drop in the background with progress."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
           "text": "Settings → Visibility and the tray hide the device from devices that aren't paired, or show a hidden device for 10 minutes."
         },
         {
