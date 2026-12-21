@@ -21,7 +21,8 @@ const pairing = usePairing();
 const devices = shallowRef<PeerConnections[]>([]);
 const loading = ref(false);
 const testing = ref(""); // "peer" or "peer/connection" while a test runs
-const error = ref("");
+const error = ref(""); // the list couldn't be read: shown instead of it
+const failed = ref(""); // a test or unpair failed: shown above the list, which stays
 const history = ref(""); // the device whose history shows
 const tested = ref(0); // bumps after a test, so an open history reloads
 
@@ -41,6 +42,7 @@ watch(pairing.paired, load); // a device was just paired
 
 async function test(p: PeerConnections, connection = "") {
   testing.value = connection ? `${p.id}/${connection}` : p.id;
+  failed.value = "";
   try {
     const results = (await Sessions.TestPeer(p.id, connection)) ?? [];
     // Fold the results into the list (a new array, so the view updates).
@@ -56,7 +58,7 @@ async function test(p: PeerConnections, connection = "") {
           },
     );
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    failed.value = e instanceof Error ? e.message : String(e);
   } finally {
     testing.value = "";
     tested.value++;
@@ -70,11 +72,15 @@ async function remove() {
   const p = removing.value;
   removing.value = null;
   if (!p) return;
+  failed.value = "";
+  testing.value = `remove:${p.id}`; // its Unpair spins; the rest wait
   try {
     await Sessions.RemovePeer(p.id);
     devices.value = devices.value.filter((d) => d.id !== p.id);
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    failed.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    testing.value = "";
   }
 }
 
@@ -94,6 +100,7 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
         <span class="sr-only">{{ $t("desktop.devices.refresh") }}</span>
       </Button>
     </div>
+    <p v-if="failed && !error" class="m-0 text-sm text-danger" role="alert" data-testid="devices-failed">{{ failed }}</p>
     <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
     <div v-else-if="!devices.length && !loading" class="grid flex-1 place-content-center gap-1 text-center" data-testid="devices-empty">
       <p class="font-semibold">{{ $t("desktop.devices.none") }}</p>
@@ -118,7 +125,7 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
             <ChartLine :size="14" :stroke-width="1.75" aria-hidden="true" />
             <span class="sr-only">{{ $t("desktop.devices.historyOf", { name: p.name || p.id.slice(0, 9) }) }}</span>
           </Button>
-          <Button variant="ghost" size="sm" :disabled="!!testing" :title="String($t('desktop.devices.remove'))" data-testid="unpair" @click="removing = p">
+          <Button variant="ghost" size="sm" :loading="testing === `remove:${p.id}`" :disabled="!!testing" :title="String($t('desktop.devices.remove'))" data-testid="unpair" @click="removing = p">
             <Unlink :size="14" :stroke-width="1.75" aria-hidden="true" />
             <span class="sr-only">{{ $t("desktop.devices.removeLabel", { name: p.name || p.id.slice(0, 9) }) }}</span>
           </Button>

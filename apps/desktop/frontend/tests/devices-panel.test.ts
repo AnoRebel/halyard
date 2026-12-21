@@ -115,7 +115,8 @@ describe("desktop Devices panel", () => {
     await w.get('[data-testid="unpair"]').trigger("click");
     w.getComponent({ name: "Dialog" }).vm.$emit("confirm");
     await flushPromises();
-    expect(w.get('[role="alert"]').text()).toBe("disk full");
+    expect(w.get('[data-testid="devices-failed"]').text()).toBe("disk full");
+    expect(w.find('[data-testid="unpair"]').exists()).toBe(true); // the list stays
   });
 
   it("shows a device's history on demand and reloads it after a test", async () => {

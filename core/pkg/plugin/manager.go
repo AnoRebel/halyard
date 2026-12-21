@@ -81,10 +81,7 @@ func (m *Manager) Enable(ctx context.Context, name string) error {
 	}
 	m.Registry.Remove(ctx, name)
 	l := m.Limits
-	if l.CacheDir == "" {
-		// ponytail: never pruned (~18 MB per Go plugin version); clear it on remove/update if it grows.
-		l.CacheDir = filepath.Join(m.Store.dir, ".cache")
-	}
+	l.CacheDir = m.cacheDir()
 	p, err := m.Store.Load(ctx, name, l, m.methods())
 	if err == nil {
 		p.onCall = m.observe
@@ -258,6 +255,7 @@ func (m *Manager) Update(ctx context.Context, dir string) (Info, error) {
 	if err != nil {
 		return Info{}, err
 	}
+	m.pruneCache()
 	if in.Enabled {
 		err = m.Enable(ctx, in.Name)
 	} else {
@@ -274,6 +272,7 @@ func (m *Manager) Approve(ctx context.Context, name string) (Info, error) {
 	if _, err := m.Store.Approve(name); err != nil {
 		return Info{}, err
 	}
+	m.pruneCache()
 	err := m.Enable(ctx, name)
 	in, gerr := m.Store.Get(name)
 	if err == nil {
@@ -299,5 +298,29 @@ func (m *Manager) Set(ctx context.Context, name string, on bool) (Info, error) {
 // Remove stops and uninstalls a plugin.
 func (m *Manager) Remove(ctx context.Context, name string) error {
 	m.Registry.Remove(ctx, name)
-	return m.Store.Remove(name)
+	if err := m.Store.Remove(name); err != nil {
+		return err
+	}
+	m.pruneCache()
+	return nil
+}
+
+// cacheDir holds compiled plugins, so starting one skips compiling it.
+func (m *Manager) cacheDir() string {
+	if m.Limits.CacheDir != "" {
+		return m.Limits.CacheDir
+	}
+	return filepath.Join(m.Store.dir, ".cache")
+}
+
+// pruneCache empties the compile cache when the installed code changes, so
+// replaced and removed plugins don't stay in it (about 18 MB each for Go).
+// Entries are named by content hash, not plugin, so it can't drop just one;
+// the plugins still installed compile once again at their next start.
+// A cache directory set in Limits belongs to whoever set it and is left alone.
+func (m *Manager) pruneCache() {
+	if m.Limits.CacheDir != "" {
+		return
+	}
+	_ = os.RemoveAll(m.cacheDir()) // only an optimisation: a stale cache wastes space, nothing else
 }

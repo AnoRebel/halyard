@@ -208,3 +208,44 @@ func TestStorageNamespaces(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// The default compile cache is emptied when installed code is replaced or
+// removed, so old plugins don't keep taking space; a cache directory set
+// in Limits is left to whoever set it.
+func TestPruneCache(t *testing.T) {
+	ctx := context.Background()
+	a := newPublisher(t)
+	dir := t.TempDir()
+	m := NewManager(OpenStore(dir))
+	cached := filepath.Join(dir, "plugins", ".cache", "compiled")
+	fill := func() {
+		os.MkdirAll(filepath.Dir(cached), 0o700)
+		os.WriteFile(cached, []byte("x"), 0o600)
+	}
+	if _, err := m.Install(a.pack(t, "1.0.0", nil)); err != nil {
+		t.Fatal(err)
+	}
+	fill()
+	if _, err := m.Update(ctx, a.pack(t, "1.1.0", nil)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(cached); !os.IsNotExist(err) {
+		t.Fatal("cache kept after an update")
+	}
+	fill()
+	if err := m.Remove(ctx, "probe"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(cached); !os.IsNotExist(err) {
+		t.Fatal("cache kept after a remove")
+	}
+
+	own := t.TempDir()
+	m.Limits.CacheDir = own
+	os.WriteFile(filepath.Join(own, "compiled"), []byte("x"), 0o600)
+	m.Install(a.pack(t, "1.0.0", nil))
+	m.Remove(ctx, "probe")
+	if _, err := os.Stat(filepath.Join(own, "compiled")); err != nil {
+		t.Fatal("cleared a cache it was given")
+	}
+}
