@@ -89,13 +89,13 @@ func (r *Registry) Get(name string) *Plugin {
 }
 
 // With lists the plugins holding capability kind (with argument arg, if
-// not empty), sorted by name so the order is stable.
+// not empty; kind "" lists every plugin), sorted by name.
 func (r *Registry) With(kind, arg string) []*Plugin {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	var ps []*Plugin
 	for _, p := range r.plugins {
-		if slices.ContainsFunc(p.Caps, func(c Cap) bool { return c.Kind == kind && (arg == "" || c.Arg == arg || c.Arg == "*") }) {
+		if kind == "" || slices.ContainsFunc(p.Caps, func(c Cap) bool { return c.Kind == kind && (arg == "" || c.Arg == arg || c.Arg == "*") }) {
 			ps = append(ps, p)
 		}
 	}

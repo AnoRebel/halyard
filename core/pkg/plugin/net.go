@@ -301,7 +301,7 @@ func (p *Plugin) lend(ctx context.Context, b *blob, method string, params, out a
 	defer p.blobMu.Unlock()
 	p.blob = b
 	defer func() { p.blob = nil }()
-	return p.Call(ctx, method, params, out)
+	return p.call(ctx, method, params, out, p.limits.StreamTimeout)
 }
 
 // StoreFile hands a finished, verified file to a storage-backend plugin
@@ -327,8 +327,9 @@ func (o ObjectStore) Put(ctx context.Context, id string, r io.ReaderAt, size int
 	return o.P.lend(ctx, &blob{r: r, size: size}, "put", map[string]any{"id": id, "size": size}, nil)
 }
 
-func (o ObjectStore) Get(ctx context.Context, id string, w io.Writer) error {
-	return o.P.lend(ctx, &blob{w: w}, "get", map[string]any{"id": id}, nil)
+// Get writes object id to w from byte offset on.
+func (o ObjectStore) Get(ctx context.Context, id string, offset int64, w io.Writer) error {
+	return o.P.lend(ctx, &blob{w: w}, "get", map[string]any{"id": id, "offset": offset}, nil)
 }
 
 func (o ObjectStore) Delete(ctx context.Context, id string) error {

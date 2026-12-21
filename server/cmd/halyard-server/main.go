@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/AnoRebel/halyard/core/pkg/plugin"
 	"github.com/AnoRebel/halyard/core/pkg/version"
 	"github.com/AnoRebel/halyard/server/internal/advisory"
 	"github.com/AnoRebel/halyard/server/internal/config"
@@ -32,6 +33,9 @@ func main() {
 // run is main without process globals, for tests. Exit codes: 0 ok, 1
 // runtime error, 2 invalid flags or configuration.
 func run(args []string, getenv func(string) string, stdout, stderr io.Writer) int {
+	if len(args) > 0 && args[0] == "plugin" {
+		return pluginCmd(args[1:], getenv, stdout, stderr)
+	}
 	fs := flag.NewFlagSet("halyard-server", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	path := fs.String("config", getenv("HALYARD_SERVER_CONFIG"), "TOML configuration file (env HALYARD_SERVER_CONFIG)")
@@ -96,6 +100,17 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	defer st.Close()
 	s := server.New(cfg, st, log)
+	if cfg.Plugins.Enabled {
+		m := plugin.NewManager(plugin.OpenStore(cfg.DataDir))
+		m.Logf = func(format string, a ...any) { log.Warn(fmt.Sprintf(format, a...)) }
+		m.Start(ctx)
+		s.Hub.SetPlugins(m)
+		names := []string{}
+		for _, in := range m.Registry.With("", "") {
+			names = append(names, in.Name)
+		}
+		log.Info("plugins loaded", "plugins", strings.Join(names, ", "))
+	}
 	if cfg.AdvisoryCheck {
 		m := updateManifest
 		if e := os.Getenv("HALYARD_UPDATE_MANIFEST"); e != "" {

@@ -43,7 +43,10 @@ var ABIVersions = []int32{1}
 type Limits struct {
 	MemoryPages uint32        // 64 KiB pages; default 1024 (64 MiB)
 	CallTimeout time.Duration // per call into the plugin; default 5s
-	MaxMessage  int           // largest request or response; default 1 MiB
+	// StreamTimeout bounds a call that streams a file through blob.read or
+	// blob.write (storage); default 1h.
+	StreamTimeout time.Duration
+	MaxMessage    int // largest request or response; default 1 MiB
 }
 
 func (l Limits) withDefaults() Limits {
@@ -55,6 +58,9 @@ func (l Limits) withDefaults() Limits {
 	}
 	if l.MaxMessage == 0 {
 		l.MaxMessage = 1 << 20
+	}
+	if l.StreamTimeout == 0 {
+		l.StreamTimeout = time.Hour
 	}
 	return l
 }
@@ -170,7 +176,11 @@ func (p *Plugin) Close(ctx context.Context) error {
 // Call sends method and params to the plugin and decodes its result into
 // out (if not nil). A *Fault means the plugin failed; an error from the
 // plugin's own handler is returned as-is.
-func (p *Plugin) Call(ctx context.Context, method string, params, out any) (err error) {
+func (p *Plugin) Call(ctx context.Context, method string, params, out any) error {
+	return p.call(ctx, method, params, out, p.limits.CallTimeout)
+}
+
+func (p *Plugin) call(ctx context.Context, method string, params, out any, timeout time.Duration) (err error) {
 	if p.onCall != nil {
 		defer func() { p.onCall(p, err) }()
 	}
@@ -191,7 +201,7 @@ func (p *Plugin) Call(ctx context.Context, method string, params, out any) (err 
 			return err
 		}
 	}
-	cctx, cancel := context.WithTimeout(ctx, p.limits.CallTimeout)
+	cctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	resp, err := p.roundTrip(cctx, req)
 	if err != nil {

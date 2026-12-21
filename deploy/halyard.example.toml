@@ -45,3 +45,9 @@ advisory_channel = "stable"
 # requests_per_minute = 120   # per device and per client address
 # drop_ttl = "24h"            # longest a store-and-forward drop is kept (session_bytes caps its size)
 # drop_storage = "5GB"        # space all drops may take on disk
+
+# Plugins (see the docs: Self-hosting > Plugins). Install and approve them
+# with `halyard-server plugin ...`; changes apply when the server restarts.
+[plugins]
+enabled = false
+# drop_storage = "s3-drops"   # a storage plugin that keeps finished drops

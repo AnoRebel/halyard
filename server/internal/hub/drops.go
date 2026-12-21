@@ -114,7 +114,9 @@ func (h *Hub) deleteDrop(ctx context.Context, d *device, id string) proto.Messag
 }
 
 func (h *Hub) removeDrop(ctx context.Context, id string) error {
-	if err := os.Remove(h.dropPath(id)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	if err := os.Remove(h.dropPath(id)); errors.Is(err, os.ErrNotExist) {
+		h.removePluginDrop(ctx, id)
+	} else if err != nil {
 		return err
 	}
 	return h.store.DeleteDrop(ctx, id)
@@ -242,6 +244,9 @@ func (h *Hub) dropPatch(w http.ResponseWriter, r *http.Request) {
 		err = h.store.SetReceived(context.WithoutCancel(r.Context()), d.ID, got)
 		if err != nil {
 			failed = err
+		} else if got == d.Size {
+			f.Close()
+			h.offloadDrop(context.WithoutCancel(r.Context()), d.ID, d.Size)
 		}
 	}
 	w.Header().Set("Upload-Offset", strconv.FormatInt(got, 10))
@@ -267,6 +272,10 @@ func (h *Hub) dropGet(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f, err := os.Open(h.dropPath(d.ID))
+	if errors.Is(err, os.ErrNotExist) {
+		h.servePluginDrop(w, r, d.ID, d.Size) // handed to the storage plugin
+		return
+	}
 	if err != nil {
 		http.Error(w, "server error", http.StatusInternalServerError)
 		return

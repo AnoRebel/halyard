@@ -8,6 +8,7 @@ import (
 	"crypto/ed25519"
 	"crypto/rand"
 	"encoding/base64"
+	"github.com/AnoRebel/halyard/core/pkg/plugin"
 	"log/slog"
 	mrand "math/rand/v2"
 	"net"
@@ -56,6 +57,8 @@ type Hub struct {
 
 	quota     atomic.Pointer[config.Quota] // changed at run time by admins
 	retention atomic.Int64                 // days of usage counters kept; 0 = forever
+
+	plugins *plugin.Manager // nil: no plugins
 }
 
 // via is how a device reached the server, for the addresses it is given.
@@ -349,6 +352,10 @@ func (h *Hub) authenticate(ctx context.Context, v via, c frameConn) (*device, er
 	} else if banned {
 		h.log.Info("refused banned device", "device", id)
 		return refuse(proto.CodeForbidden, "this device is banned on this server")
+	}
+	if no, why := h.pluginRefuses(actx, id, v.ip); no {
+		h.log.Info("sign-in refused by a plugin", "device", id, "reason", why)
+		return refuse(proto.CodeForbidden, "this server's sign-in rules refused this device")
 	}
 	d := &device{id: id, key: a.Key, conn: c, via: v, limit: perMinute(h.Quota().RequestsPerMinute)}
 	h.mu.Lock()

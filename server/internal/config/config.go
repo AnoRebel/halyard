@@ -43,9 +43,21 @@ type Config struct {
 	// AdvisoryCheck looks for newer Halyard releases daily and tells the
 	// admin (log and admin API); it never updates the server. Off by
 	// default: the check is a request to the release host.
-	AdvisoryCheck   bool   `toml:"advisory_check"`
-	AdvisoryChannel string `toml:"advisory_channel"` // stable | beta
-	Quota           Quota  `toml:"quota"`
+	AdvisoryCheck   bool    `toml:"advisory_check"`
+	AdvisoryChannel string  `toml:"advisory_channel"` // stable | beta
+	Quota           Quota   `toml:"quota"`
+	Plugins         Plugins `toml:"plugins"`
+}
+
+// Plugins configures server plugins (installed with halyard-server
+// plugin, kept under data_dir/plugins).
+type Plugins struct {
+	// Enabled loads the enabled plugins at start: auth plugins can refuse
+	// a device's sign-in.
+	Enabled bool `toml:"enabled"`
+	// DropStorage names a storage-backend plugin that keeps finished
+	// drops instead of data_dir/drops.
+	DropStorage string `toml:"drop_storage"`
 }
 
 // Quota limits relay and upload use.
