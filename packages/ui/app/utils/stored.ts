@@ -27,7 +27,9 @@ export const readStored = <S extends v.GenericSchema>(key: string, schema: S, fa
 export const writeStored = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
 
 export function useCheckedStorage<S extends v.GenericSchema>(key: MaybeRefOrGetter<string>, schema: S, fallback: Out<S>, opts: UseStorageOptions<Out<S>> = {}) {
-  return useStorage<Out<S>>(key, () => structuredClone(fallback), undefined, {
+  // One object for the default and the first read of a missing value: a
+  // fresh one there would look like a change and be saved.
+  return useStorage<Out<S>>(key, structuredClone(fallback), undefined, {
     writeDefaults: false,
     ...opts,
     serializer: { read: (raw) => parseStored(schema, raw, fallback), write: (x) => JSON.stringify(x) },

@@ -48,6 +48,14 @@ export function SetCanvas(hex: string): $CancellablePromise<void> {
 }
 
 /**
+ * SetClock takes how the page shows times (its resolved time format
+ * setting: "12h" or "24h"), so the tray shows them the same way.
+ */
+export function SetClock(clock: string): $CancellablePromise<void> {
+    return $Call.ByID(2195822029, clock);
+}
+
+/**
  * SetClose sets what closing the window does ("tray", "quit", or "" to ask again).
  */
 export function SetClose(close: string): $CancellablePromise<void> {

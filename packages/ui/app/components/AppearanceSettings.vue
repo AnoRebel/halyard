@@ -7,6 +7,7 @@ import { computed, getCurrentInstance, onBeforeUnmount, ref, watchEffect } from 
 import { DENSITIES, MODES, PLATFORMS, TEXT_SIZES, deleteLook, readAppearance, saveLook, setDensityPref, setLook, setMode, setPlatformPref, setTextSize } from "../utils/appearance";
 import { customLooks, duplicate, exportLook, importLook, isCustom, type CustomLook } from "../utils/custom-looks";
 import { BUILTIN_LOOKS } from "../utils/looks";
+import { CLOCKS, clockSetting, formatTime } from "../utils/dates";
 
 const proxy = getCurrentInstance()!.proxy!;
 const t = (key: string, params?: Record<string, string>) => String(proxy.$t(key, params));
@@ -33,6 +34,7 @@ const options = (values: readonly string[], key: string) => values.map((v) => ({
 const mode = computed({ get: () => state.value.mode, set: (v) => (setMode(v), refresh()) });
 const density = computed({ get: () => state.value.density, set: (v) => (setDensityPref(v), refresh()) });
 const platform = computed({ get: () => state.value.platform, set: (v) => (setPlatformPref(v), refresh()) });
+const clockExample = computed(() => t("appearance.clockExample", { time: formatTime(new Date()) }));
 const textSize = computed({ get: () => String(state.value.textSize), set: (v: string) => (setTextSize(Number(v)), refresh()) });
 
 const editing = ref<{ draft: Omit<CustomLook, "css">; readonly: boolean; source: string } | null>(null);
@@ -127,6 +129,11 @@ async function upload(e: Event) {
     <div class="flex flex-col gap-2">
       <p class="font-semibold" aria-hidden="true">{{ t("appearance.densityLabel") }}</p>
       <SegmentedControl v-model="density" :label="t('appearance.densityLabel')" :options="options(DENSITIES, 'density')" data-testid="density" />
+    </div>
+    <div class="flex flex-col gap-2">
+      <p class="font-semibold" aria-hidden="true">{{ t("appearance.clockLabel") }}</p>
+      <SegmentedControl v-model="clockSetting" :label="t('appearance.clockLabel')" :options="options(CLOCKS, 'clock')" data-testid="clock" />
+      <p class="m-0 text-sm text-muted" data-testid="clock-example">{{ clockExample }}</p>
     </div>
     <div class="flex flex-wrap gap-4">
       <Select v-model="platform" :label="t('appearance.platformLabel')" :options="options(['auto', ...PLATFORMS], 'platform')" data-testid="platform" />

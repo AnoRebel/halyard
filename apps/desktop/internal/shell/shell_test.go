@@ -229,3 +229,28 @@ func TestMenuVisibility(t *testing.T) {
 		}
 	}
 }
+
+// The tray shows times the way the page's time format setting resolved.
+func TestTrayClock(t *testing.T) {
+	now := time.Date(2026, 12, 21, 15, 0, 0, 0, time.UTC)
+	v := Visibility{Known: true, Hidden: true, Visible: true, Until: now.Add(17 * time.Minute)}
+	for clock, want := range map[string]string{Clock24: "Visible until 15:17", Clock12: "Visible until 3:17 PM", "": "Visible until 15:17"} {
+		if _, ok := find(BuildMenu(MenuState{Visibility: v, Now: now, Clock: clock}), want); !ok {
+			t.Errorf("clock %q: no %q", clock, want)
+		}
+	}
+	tomorrow := now.Add(24 * time.Hour)
+	if got := until(now, tomorrow, Clock12); got != "Tue 3:00 PM" {
+		t.Errorf("another day, 12-hour: %q", got)
+	}
+	if got := until(now, tomorrow, Clock24); got != "Tue 15:00" {
+		t.Errorf("another day, 24-hour: %q", got)
+	}
+	dir := t.TempDir()
+	if err := (Settings{Clock: Clock12}).Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	if s, err := LoadSettings(dir); err != nil || s.Clock != Clock12 {
+		t.Fatalf("kept: %+v %v", s, err)
+	}
+}

@@ -294,9 +294,9 @@ func (s *Shell) repaint() {
 func (s *Shell) paint() {
 	s.mu.Lock()
 	ts := s.transfers()
-	muted, vis := s.settings.MutedUntil, s.vis
+	muted, vis, clock := s.settings.MutedUntil, s.vis, s.settings.Clock
 	s.mu.Unlock()
-	st := MenuState{Shown: s.win.IsVisible(), Transfers: ts, MutedUntil: muted, Visibility: vis, Now: time.Now()}
+	st := MenuState{Shown: s.win.IsVisible(), Transfers: ts, MutedUntil: muted, Visibility: vis, Now: time.Now(), Clock: clock}
 	m := application.NewMenu()
 	s.render(m, BuildMenu(st))
 	s.tray.SetMenu(m)
@@ -528,6 +528,25 @@ func (s *Shell) SetCanvas(hex string) error {
 		return nil
 	}
 	return s.save(func(st *Settings) { st.Canvas = hex })
+}
+
+// SetClock takes how the page shows times (its resolved time format
+// setting: "12h" or "24h"), so the tray shows them the same way.
+func (s *Shell) SetClock(clock string) error {
+	if clock != Clock12 && clock != Clock24 {
+		return fmt.Errorf("not a clock: %q", clock)
+	}
+	s.mu.Lock()
+	same := s.settings.Clock == clock
+	s.mu.Unlock()
+	if same {
+		return nil
+	}
+	if err := s.save(func(st *Settings) { st.Clock = clock }); err != nil {
+		return err
+	}
+	s.repaint()
+	return nil
 }
 
 // SetStartInTray sets whether a start at login opens without a window.

@@ -46,6 +46,7 @@ type MenuState struct {
 	MutedUntil time.Time
 	Visibility Visibility
 	Now        time.Time
+	Clock      string // Clock12 or Clock24 (anything else: 24-hour)
 }
 
 // Visibility is what the tray shows of engine.Visibility; Known is false
@@ -104,7 +105,7 @@ func BuildMenu(st MenuState) []Item {
 		Item{Label: "Receive…", Action: ActReceive, Enabled: true},
 		sep)
 	if st.Now.Before(st.MutedUntil) {
-		m = append(m, Item{Label: "Turn notifications back on (off until " + until(st.Now, st.MutedUntil) + ")", Action: ActUnmute, Enabled: true})
+		m = append(m, Item{Label: "Turn notifications back on (off until " + until(st.Now, st.MutedUntil, st.Clock) + ")", Action: ActUnmute, Enabled: true})
 	} else {
 		m = append(m, Item{Label: "Do not disturb", Enabled: true, Sub: []Item{
 			{Label: "For 1 hour", Action: ActMuteHour, Enabled: true},
@@ -118,7 +119,7 @@ func BuildMenu(st MenuState) []Item {
 				{Label: "Hide from devices that aren't paired", Action: ActHide, Enabled: true},
 			}})
 		case v.Visible:
-			m = append(m, Item{Label: "Visible until " + until(st.Now, v.Until), Enabled: true, Sub: []Item{
+			m = append(m, Item{Label: "Visible until " + until(st.Now, v.Until, st.Clock), Enabled: true, Sub: []Item{
 				{Label: "Hide again now", Action: ActShowOff, Enabled: true},
 				{Label: "Stop hiding", Action: ActUnhide, Enabled: true},
 			}})
@@ -155,11 +156,15 @@ func transferLine(t Transfer) string {
 	return t.Label
 }
 
-func until(now, t time.Time) string {
-	if t.YearDay() != now.YearDay() || t.Year() != now.Year() {
-		return t.Format("Mon 15:04")
+func until(now, t time.Time, clock string) string {
+	layout := "15:04"
+	if clock == Clock12 {
+		layout = "3:04 PM"
 	}
-	return t.Format("15:04")
+	if t.YearDay() != now.YearDay() || t.Year() != now.Year() {
+		layout = "Mon " + layout
+	}
+	return t.Format(layout)
 }
 
 // Tooltip is the tray's hover text, the one live surface every platform

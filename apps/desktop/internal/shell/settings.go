@@ -32,7 +32,16 @@ type Settings struct {
 	// Canvas is the active look's page background (#rrggbb), the window's
 	// colour before the page paints, so a light look doesn't flash dark.
 	Canvas string `json:"canvas,omitempty"`
+	// Clock is how the tray shows times, as the page resolved its time
+	// format setting: Clock12 or Clock24 (until it reports, 24-hour).
+	Clock string `json:"clock,omitempty"`
 }
+
+// The tray's clocks (Settings.Clock).
+const (
+	Clock12 = "12h"
+	Clock24 = "24h"
+)
 
 // DefaultCanvas is the Halyard look's dark canvas, used until a look has
 // reported its own.

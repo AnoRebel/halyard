@@ -25,6 +25,14 @@ describe("stored values", () => {
     a.n = 99;
     expect(fallback.n).toBe(1);
   });
+  it("doesn't save the default until something changes it", async () => {
+    const s = useCheckedStorage("d", Schema, fallback);
+    await nextTick();
+    expect(localStorage.getItem("d")).toBeNull();
+    s.value = { on: true, n: 2 };
+    await nextTick();
+    expect(localStorage.getItem("d")).toBe('{"on":true,"n":2}');
+  });
   it("keeps reactive state in storage, and a damaged value reads as the fallback", async () => {
     localStorage.setItem("r", "{broken");
     const s = useCheckedStorage("r", Schema, fallback);

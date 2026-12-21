@@ -317,6 +317,8 @@
     "densityLabel": "Density",
     "platformLabel": "Platform style",
     "textSizeLabel": "Text size",
+    "clockLabel": "Time format",
+    "clockExample": "Times look like {time}",
     "mode": {
       "system": "System",
       "light": "Light",
@@ -327,6 +329,11 @@
       "compact": "Compact",
       "comfortable": "Comfortable",
       "spacious": "Spacious"
+    },
+    "clock": {
+      "system": "System",
+      "12h": "12-hour",
+      "24h": "24-hour"
     },
     "platform": {
       "auto": "Automatic",

@@ -5,9 +5,12 @@
 import { addMilliseconds, differenceInMilliseconds, format, isPast, isValid } from "date-fns";
 import { tz } from "@date-fns/tz";
 import { enUS, type Locale } from "date-fns/locale";
+import * as v from "valibot";
+import { useCheckedStorage } from "./stored";
 
 export type Clock = "12h" | "24h";
-export type ClockSetting = Clock | "system";
+export const CLOCKS = ["system", "12h", "24h"] as const;
+export type ClockSetting = (typeof CLOCKS)[number];
 type When = Date | string | number;
 interface Opts {
   clock?: Clock;
@@ -16,17 +19,21 @@ interface Opts {
 }
 
 const LOCALES: Record<string, Locale> = { en: enUS }; // the app's locales (nuxt-i18n-micro)
-const prefs: { clock: ClockSetting; locale: string } = { clock: "system", locale: "en" };
+/** Settings → Appearance → Time format, kept on this device; times shown in computed values follow it. */
+export const clockSetting = useCheckedStorage("halyard.clock", v.picklist(CLOCKS), "system");
+const prefs = { locale: "en" };
 
-/** Settings → Appearance and the i18n locale set these. */
-export const setDatePrefs = (p: Partial<typeof prefs>) => void Object.assign(prefs, p);
+export function setDatePrefs(p: { clock?: ClockSetting; locale?: string }) {
+  if (p.clock) clockSetting.value = p.clock;
+  if (p.locale) prefs.locale = p.locale;
+}
 
 /** The clock the system uses (its locale's hour cycle). */
 export function systemClock(): Clock {
   const hc = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hourCycle;
   return hc === "h11" || hc === "h12" ? "12h" : "24h";
 }
-export const resolveClock = (c: ClockSetting = prefs.clock): Clock => (c === "system" ? systemClock() : c);
+export const resolveClock = (c: ClockSetting = clockSetting.value): Clock => (c === "system" ? systemClock() : c);
 
 const ctx = (o: Opts) => ({ locale: LOCALES[o.locale ?? prefs.locale] ?? enUS, ...(o.timeZone ? { in: tz(o.timeZone) } : {}) });
 const time = (o: Opts) => ((o.clock ?? resolveClock()) === "12h" ? "h:mm a" : "HH:mm");
