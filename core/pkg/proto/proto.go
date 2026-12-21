@@ -62,6 +62,9 @@ type Auth struct {
 	Key   []byte `json:"key"`
 	Sig   []byte `json:"sig"`
 	Token string `json:"token,omitempty"` // instance token, if required
+	// Anonymous says the key is throwaway: the server then keeps nothing
+	// that names it once it disconnects (no logs, usage or drop sender).
+	Anonymous bool `json:"anonymous,omitempty"`
 }
 
 // Server → device: authenticated.

@@ -134,7 +134,11 @@ func (h *Hub) chargeDay(ctx context.Context, dev, ip string, n int) error {
 	}
 	day := store.Day(h.now())
 	// ponytail: one SQLite write per frame or upload block (≤ 1 MiB); batch if busy
-	for _, s := range []string{"device:" + dev, "ip:" + ip} {
+	subjects := []string{"ip:" + ip}
+	if dev != "" { // anonymous devices are charged by IP only
+		subjects = append(subjects, "device:"+dev)
+	}
+	for _, s := range subjects {
 		total, err := h.store.AddUsage(ctx, day, s, int64(n))
 		if err != nil {
 			return err

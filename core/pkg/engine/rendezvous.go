@@ -22,7 +22,7 @@ func (e *Engine) UseRendezvous(ctx context.Context, url, token string) error {
 	if u := e.ServerURL(); u != "" {
 		return &ServerSetError{URL: u}
 	}
-	c, err := rendezvous.Dial(ctx, url, e.id, token)
+	c, err := rendezvous.DialWith(ctx, url, e.id, token, rendezvous.Options{Anonymous: e.cfg.Anonymous})
 	if err != nil {
 		return err
 	}

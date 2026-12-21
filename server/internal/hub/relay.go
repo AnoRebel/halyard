@@ -39,7 +39,7 @@ type relaySide struct {
 // anything but e2e (devices check the same rule themselves).
 func (h *Hub) openRelay(ctx context.Context, d *device, m *proto.RelayOpen) proto.Message {
 	if m.Mode != "e2e" {
-		h.log.Info("relay refused: not e2e", "device", d.id, "mode", m.Mode)
+		h.log.Info("relay refused: not e2e", "device", d.logID(), "mode", m.Mode)
 		return errMsg(proto.CodeForbidden, "the relay carries end-to-end encrypted (e2e) sessions only")
 	}
 	refuse := func(err error) proto.Message {
@@ -67,14 +67,14 @@ func (h *Hub) openRelay(ctx context.Context, d *device, m *proto.RelayOpen) prot
 	now := h.now()
 	used := new(atomic.Int64)
 	side := func(dev *device, peer string) *relaySide {
-		return &relaySide{session: m.Session, opener: d, dev: dev.id, ip: dev.via.ip, used: used, bw: h.bandwidth(),
+		return &relaySide{session: m.Session, opener: d, dev: dev.usageID(), ip: dev.via.ip, used: used, bw: h.bandwidth(),
 			opened: now, peer: peer, conn: make(chan frameConn, 1), joinBy: now.Add(relayJoinTimeout), done: make(chan struct{})}
 	}
 	h.relays[ready.Token] = side(d, other.Token)
 	h.relays[other.Token] = side(to, ready.Token)
 	d.relays++
 	h.mu.Unlock()
-	h.log.Info("relay opened", "from", d.id, "to", to.id)
+	h.log.Info("relay opened", "from", d.logID(), "to", to.logID())
 	send(ctx, to.conn, other, "")
 	return &ready
 }

@@ -78,6 +78,8 @@ type Options struct {
 	// HTTPClient makes the requests (default http.DefaultClient, which honors
 	// HTTPS_PROXY).
 	HTTPClient *http.Client
+	// Anonymous tells the server self is a throwaway identity (proto.Auth).
+	Anonymous bool
 }
 
 // Dial connects to url and authenticates as self. token is the instance
@@ -114,7 +116,7 @@ func DialWith(ctx context.Context, url string, self identity.Identity, token str
 		return fail(&ServerError{proto.CodeUnauthorized, "this server needs an instance token"})
 	}
 	sig := self.Sign(append([]byte(proto.AuthLabel), ch.Nonce...))
-	if err := write(ctx, conn, proto.Auth{Key: self.Public(), Sig: sig, Token: token}, ""); err != nil {
+	if err := write(ctx, conn, proto.Auth{Key: self.Public(), Sig: sig, Token: token, Anonymous: o.Anonymous}, ""); err != nil {
 		return fail(err)
 	}
 	m, err = read(ctx, conn)

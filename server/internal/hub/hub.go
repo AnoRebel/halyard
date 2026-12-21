@@ -77,6 +77,24 @@ type device struct {
 	accepts   []string      // transports it accepts (Register.Transports)
 	relays    int           // open relays (quota)
 	limit     *rate.Limiter // requests per minute; nil = unlimited
+	anon      bool          // proto.Auth.Anonymous: never logged or stored
+}
+
+// logID names d in logs: anonymous devices are not named.
+func (d *device) logID() string {
+	if d.anon {
+		return "anonymous"
+	}
+	return d.id
+}
+
+// usageID is the device d's bytes are charged to; anonymous devices are
+// charged by IP address only.
+func (d *device) usageID() string {
+	if d.anon {
+		return ""
+	}
+	return d.id
 }
 
 type ticket struct {
@@ -347,24 +365,28 @@ func (h *Hub) authenticate(ctx context.Context, v via, c frameConn) (*device, er
 		return refuse(proto.CodeUnauthorized, "instance token required")
 	}
 	id := identity.IDOf(a.Key)
+	logID := id
+	if a.Anonymous {
+		logID = "anonymous"
+	}
 	if banned, err := h.store.Banned(ctx, id); err != nil {
 		return refuse(proto.CodeBadRequest, "server error")
 	} else if banned {
-		h.log.Info("refused banned device", "device", id)
+		h.log.Info("refused banned device", "device", logID)
 		return refuse(proto.CodeForbidden, "this device is banned on this server")
 	}
 	if no, why := h.pluginRefuses(actx, id, v.ip); no {
-		h.log.Info("sign-in refused by a plugin", "device", id, "reason", why)
+		h.log.Info("sign-in refused by a plugin", "device", logID, "reason", why)
 		return refuse(proto.CodeForbidden, "this server's sign-in rules refused this device")
 	}
-	d := &device{id: id, key: a.Key, conn: c, via: v, limit: perMinute(h.Quota().RequestsPerMinute)}
+	d := &device{id: id, key: a.Key, conn: c, via: v, limit: perMinute(h.Quota().RequestsPerMinute), anon: a.Anonymous}
 	h.mu.Lock()
 	if old := h.devices[id]; old != nil { // the same device reconnected
 		old.conn.Close("replaced by a new connection")
 	}
 	h.devices[id] = d
 	h.mu.Unlock()
-	h.log.Info("device connected", "device", id)
+	h.log.Info("device connected", "device", logID)
 	return d, send(ctx, c, proto.Welcome{DeviceID: id, STUN: v.stun}, "")
 }
 
@@ -379,7 +401,7 @@ func (h *Hub) disconnect(d *device) {
 		}
 	}
 	h.mu.Unlock()
-	h.log.Info("device disconnected", "device", d.id)
+	h.log.Info("device disconnected", "device", d.logID())
 }
 
 func (h *Hub) peerLocked(id string) proto.Message {
@@ -433,7 +455,7 @@ func (h *Hub) handle(ctx context.Context, d *device, m proto.Message) proto.Mess
 		}
 		m.From = d.id
 		// Only metadata is logged: never m.Data.
-		h.log.Debug("signal", "kind", m.Kind, "from", d.id, "to", m.To)
+		h.log.Debug("signal", "kind", m.Kind, "from", d.logID(), "to", m.To)
 		send(ctx, to.conn, m, "")
 		return nil
 	case *proto.RelayOpen:

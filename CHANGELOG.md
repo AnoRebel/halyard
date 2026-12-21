@@ -10,6 +10,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (server) Devices that sign in as anonymous are never named in logs, are charged to their IP address only, and leave drops without a sender, so the server keeps nothing that names them once they disconnect.
+- (core) Anonymous engines (`engine.Config.Anonymous`): a throwaway identity kept in memory and a temporary state folder removed on close; they tell the server they are anonymous (`auth` field `anonymous`).
 - (desktop) A Plugins screen: install a plugin from its folder, see in plain words what each may do and its publisher, allow what a new one asks for, turn plugins on or off, see why one stopped, and remove it, with a short first-visit tour.
 - (cli) `halyard plugin install|update|approve|enable|disable|remove|list` manages plugins: each runs sandboxed, stays off until you approve what it asks for, and keeps its publisher pinned so an update signed by another key is refused.
 - (core) Plugins: discovery sources (`--source plugin:NAME`), transports, receive storage, accept checks, manifest transforms (manifest `meta`) and post-transfer hooks, as signed WebAssembly modules with explicit capabilities (ABI `halyard.plugin/v1`). Every Halyard process loads the enabled ones; their log lines and faults go to `<state>/plugins/audit.log`.

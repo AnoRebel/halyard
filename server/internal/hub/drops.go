@@ -59,7 +59,7 @@ func (h *Hub) createDrop(ctx context.Context, d *device, m *proto.DropCreate) pr
 		ttl = min(ttl, time.Duration(q.DropTTL))
 	}
 	token := random()
-	drop := store.Drop{ID: random(), Sender: d.id, Recipient: m.Recipient, Size: m.Size,
+	drop := store.Drop{ID: random(), Sender: d.usageID(), Recipient: m.Recipient, Size: m.Size,
 		TokenHash: tokenHash(token), Expires: h.now().Add(ttl).UTC().Truncate(time.Second)}
 	h.dropMu.Lock() // the storage check and the reservation are one step
 	defer h.dropMu.Unlock()
