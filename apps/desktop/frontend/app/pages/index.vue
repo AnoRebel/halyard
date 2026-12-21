@@ -1,8 +1,12 @@
 <script setup lang="ts">
-// The desktop shell's first page: which build this is, from the Go side,
-// and the shared Appearance area. Transfers come with tasks 3.x.
+// The desktop start page: the workspace. Send and Receive are placeholders
+// until their screens land (desktop-app 3.1); Transfers come from the core.
+import { Button } from "@crystal-neuo/vue";
+import { ArrowLeftRight, Download, Send, Settings } from "@lucide/vue";
+import type { PanelDef } from "@halyard/ui/app/composables/useWorkspace";
 import { Service as About } from "#bindings/about";
 import { Service as Sessions } from "#bindings/core";
+import { ComingPanel, DesktopTransfersPanel, NuxtLink } from "#components";
 
 const { $t } = useI18n();
 const version = ref("");
@@ -12,26 +16,33 @@ onMounted(async () => {
   const s = await Sessions.Status();
   engine.value = String(s.error ? $t("desktop.engine.failed", { error: s.error }) : $t(`desktop.engine.${s.mode}`));
 });
+
+const coming = (what: "send" | "receive") => () => h(ComingPanel, { what });
+const panels = computed<PanelDef[]>(() => [
+  { id: "send", title: String($t("home.send")), icon: Send, component: coming("send"), w: 8, h: 9, minW: 4, minH: 6 },
+  { id: "receive", title: String($t("home.receive")), icon: Download, component: coming("receive"), w: 4, h: 9, minW: 3, minH: 6 },
+  { id: "transfers", title: String($t("home.transfers")), icon: ArrowLeftRight, component: DesktopTransfersPanel, w: 12, h: 7, minW: 4, minH: 4 },
+]);
 </script>
 
 <template>
-  <main class="mx-auto flex min-h-dvh max-w-3xl flex-col gap-6 p-6">
-    <header class="flex items-center gap-3 text-sail-text">
-      <HalyardMark :size="36" />
-      <h1 class="text-2xl font-semibold">{{ $t("app.name") }}</h1>
-    </header>
-    <p class="text-muted">{{ $t("desktop.tagline") }}</p>
-    <p v-if="version" class="text-sm text-muted" data-testid="version">{{ $t("desktop.version", { version }) }}</p>
-    <p v-if="engine" class="text-sm text-muted" data-testid="engine">{{ engine }}</p>
+  <main class="mx-auto flex min-h-dvh max-w-6xl flex-col gap-4 px-4 pt-4 pb-8 md:px-6">
     <LinkPanel />
-    <section class="flex flex-col gap-4">
-      <h2 class="text-xl font-semibold">{{ $t("desktop.startupTitle") }}</h2>
-      <StartupSettings />
-    </section>
-    <section class="flex flex-col gap-4">
-      <h2 class="text-xl font-semibold">{{ $t("desktop.appearance") }}</h2>
-      <AppearanceSettings />
-    </section>
+    <Workspace app="desktop" :panels="panels">
+      <template #title>
+        <header class="flex min-w-0 items-center gap-3 text-sail-text">
+          <HalyardMark :size="28" />
+          <h1 class="m-0! text-xl! font-semibold!">{{ $t("app.name") }}</h1>
+          <p class="hidden truncate text-sm text-muted lg:block" data-testid="engine" :title="version ? String($t('desktop.version', { version })) : undefined">{{ engine }}</p>
+        </header>
+      </template>
+      <template #actions>
+        <Button href="/settings" :link-as="NuxtLink" variant="ghost" data-testid="open-settings">
+          <Settings :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("settings.title") }}
+        </Button>
+      </template>
+    </Workspace>
+    <p v-if="version" class="text-xs text-muted" data-testid="version">{{ $t("desktop.version", { version }) }}</p>
     <ShellDialogs />
   </main>
 </template>

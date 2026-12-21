@@ -40,6 +40,30 @@
       },
       "atLogin": "Open Halyard at login",
       "inTray": "Start in the tray (no window) when opened at login"
-    }
+    },
+    "transfers": {
+      "none": "No transfers yet.",
+      "noneHint": "Transfers this device sends or receives appear here, including ones started with the halyard command.",
+      "files": "{n} files",
+      "text": "Text",
+      "pause": "Pause",
+      "resume": "Resume",
+      "state": {
+        "running": "Running",
+        "paused": "Paused",
+        "waiting": "Waiting for a path",
+        "completed": "Done",
+        "failed": "Failed",
+        "declined": "Declined"
+      },
+      "failedHint": "Not delivered. Resume tries again."
+    },
+    "coming": {
+      "send": "Sending from the app comes in a later build.",
+      "receive": "Receiving in the app comes in a later build.",
+      "hint": "Until then, the halyard command does it, and its transfers show below."
+    },
+    "updatesTitle": "Updates",
+    "updatesLater": "Checking for and installing updates comes in a later build."
   }
 }

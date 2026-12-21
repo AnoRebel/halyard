@@ -67,12 +67,4 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
 /** The code from a link (#c=CODE). */
 export const codeFromLink = () => new URLSearchParams(location.hash.slice(1)).get("c") ?? "";
 
-export function formatBytes(n: number): string {
-  const u = ["B", "KB", "MB", "GB", "TB"];
-  let i = 0;
-  while (n >= 1000 && i < u.length - 1) {
-    n /= 1000;
-    i++;
-  }
-  return `${i ? n.toFixed(1) : n} ${u[i]}`;
-}
+export { formatBytes } from "@halyard/ui/app/utils/bytes";

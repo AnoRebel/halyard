@@ -1,0 +1,76 @@
+<script setup lang="ts">
+// Transfers in the core (this app's engine or halyard daemon), newest first,
+// refreshed every second while shown; pause and resume each one.
+// ponytail: polls Sessions(); switch to the shell's event stream if it ever matters.
+import { Button, Progress as ProgressBar } from "@crystal-neuo/vue";
+import { ArrowDownLeft, ArrowUpRight, Pause, Play } from "@lucide/vue";
+import { Service as Sessions } from "#bindings/core";
+import { formatBytes } from "@halyard/ui/app/utils/bytes";
+import type { SessionInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
+
+const { $t } = useI18n();
+const list = shallowRef<SessionInfo[]>([]);
+const error = ref("");
+let timer: ReturnType<typeof setInterval> | undefined;
+async function refresh() {
+  try {
+    list.value = ((await Sessions.Sessions()) ?? []).filter(Boolean) as SessionInfo[];
+    error.value = "";
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  }
+}
+onMounted(() => {
+  refresh();
+  timer = setInterval(refresh, 1000);
+});
+onBeforeUnmount(() => clearInterval(timer));
+
+const total = (s: SessionInfo) => (s as unknown as { total_bytes?: number }).total_bytes ?? 0;
+const done = (s: SessionInfo) => s.peers.reduce((n, p) => n + p.bytes, 0);
+const pct = (s: SessionInfo) => (total(s) && s.peers.length ? Math.min(100, Math.floor((100 * done(s)) / (total(s) * s.peers.length))) : 0);
+// Received files have names; a send is known by its size (as in the tray), text by its kind.
+const what = (s: SessionInfo) =>
+  String(
+    s.paths?.length
+      ? s.paths.length === 1
+        ? s.paths[0]!.split("/").pop()
+        : $t("desktop.transfers.files", { n: s.paths.length })
+      : s.text
+        ? $t("desktop.transfers.text")
+        : formatBytes(total(s)),
+  );
+const who = (s: SessionInfo) => s.peers.map((p) => p.name || p.id.slice(0, 9)).join(", ");
+// Failed sends can be resumed too: resume tries the recipients again.
+const paused = (s: SessionInfo) => s.state === "paused" || (s.state === "failed" && s.direction === "send");
+const canToggle = (s: SessionInfo) => s.state === "running" || s.state === "waiting" || paused(s);
+async function toggle(s: SessionInfo) {
+  await (paused(s) ? Sessions.Resume(s.id) : Sessions.Pause(s.id)).catch((e) => (error.value = String(e)));
+  refresh();
+}
+</script>
+
+<template>
+  <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
+  <div v-else-if="!list.length" class="grid h-full place-content-center gap-1 text-center" data-testid="transfers-empty">
+    <p class="font-semibold">{{ $t("desktop.transfers.none") }}</p>
+    <p class="max-w-[44ch] text-sm text-muted">{{ $t("desktop.transfers.noneHint") }}</p>
+  </div>
+  <ul v-else class="flex flex-col gap-4" aria-live="polite">
+    <li v-for="s in list" :key="s.id" class="flex flex-col gap-1.5" data-testid="session" :data-state="s.state">
+      <div class="flex items-center gap-2 text-sm">
+        <component :is="s.direction === 'send' ? ArrowUpRight : ArrowDownLeft" :size="16" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
+        <span class="min-w-0 truncate font-medium">{{ what(s) }}</span>
+        <span class="min-w-0 truncate text-muted">{{ who(s) }}</span>
+        <span class="ml-auto shrink-0 text-muted">{{ $t(`desktop.transfers.state.${s.state}`) }}</span>
+        <Button v-if="canToggle(s)" variant="ghost" size="sm" @click="toggle(s)">
+          <component :is="paused(s) ? Play : Pause" :size="14" :stroke-width="1.75" aria-hidden="true" />
+          <span class="sr-only">{{ $t(paused(s) ? "desktop.transfers.resume" : "desktop.transfers.pause") }}</span>
+        </Button>
+      </div>
+      <ProgressBar v-if="total(s) && s.state !== 'failed' && s.state !== 'declined'" :value="s.state === 'completed' ? 100 : pct(s)" :max="100" :label="what(s)" />
+      <!-- The core's error is worded for the CLI ("run halyard resume …"): shown as a tooltip only. -->
+      <p v-if="s.state === 'failed'" class="text-xs text-muted" :title="s.error">{{ $t("desktop.transfers.failedHint") }}</p>
+    </li>
+  </ul>
+</template>

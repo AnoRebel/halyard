@@ -255,7 +255,8 @@ watch(
     <template v-else>
       <div class="flex min-h-12 items-center gap-3" :class="toolbarClass">
         <slot name="title" />
-        <Menu :items="arrange" trigger-variant="ghost" class="ml-auto" data-testid="arrange" data-tour="arrange">
+        <div class="ml-auto flex items-center gap-2"><slot name="actions" /></div>
+        <Menu :items="arrange" trigger-variant="ghost" data-testid="arrange" data-tour="arrange">
           <template #trigger><LayoutGrid :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("workspace.arrange") }}</template>
         </Menu>
       </div>
