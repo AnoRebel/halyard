@@ -24,6 +24,8 @@ type PeerView struct {
 	// manual for addresses saved with a paired peer.
 	Sources   []string             `json:"sources"`
 	Endpoints []transport.Endpoint `json:"endpoints,omitempty"`
+	// bySource keeps each source's own endpoints, for Connections.
+	bySource map[string][]transport.Endpoint
 }
 
 // PeersOptions selects what Peers looks at.
@@ -74,6 +76,12 @@ func (e *Engine) Peers(ctx context.Context, o PeersOptions) ([]PeerView, error) 
 		for _, ep := range p.Endpoints {
 			if !slices.Contains(v.Endpoints, ep) {
 				v.Endpoints = append(v.Endpoints, ep)
+			}
+			if v.bySource == nil {
+				v.bySource = map[string][]transport.Endpoint{}
+			}
+			if !slices.Contains(v.bySource[p.Source], ep) {
+				v.bySource[p.Source] = append(v.bySource[p.Source], ep)
 			}
 		}
 	}

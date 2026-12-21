@@ -1,0 +1,177 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
+	"github.com/AnoRebel/halyard/core/pkg/transport"
+)
+
+// Connection names beyond the discovery sources (lan, tailscale, netbird,
+// manual): hole-punched QUIC and the relay, when a server is configured.
+const (
+	ConnPunched = "punched"
+	ConnRelay   = rendezvous.TransportRelay
+)
+
+// measureTTL is how long a measurement is shown before it counts as stale.
+const measureTTL = 5 * time.Minute
+
+// Connection is one way to reach a paired peer, with its latest measurement
+// (under measureTTL old) if any.
+type Connection struct {
+	Name        string               `json:"name"`
+	Endpoints   []transport.Endpoint `json:"endpoints"`
+	Measurement *Measurement         `json:"measurement,omitempty"`
+}
+
+// ConnectionResult is one connection's outcome in Measure.
+type ConnectionResult struct {
+	Connection  string       `json:"connection"`
+	Measurement *Measurement `json:"measurement,omitempty"`
+	Error       string       `json:"error,omitempty"`
+}
+
+// measureCache keeps measurements by peer ID and connection name.
+// ponytail: unbounded map, a few entries per paired peer.
+type measureCache struct {
+	mu sync.Mutex
+	m  map[string]Measurement
+}
+
+func (c *measureCache) get(key string) *Measurement {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if m, ok := c.m[key]; ok && time.Since(m.At) < measureTTL {
+		return &m
+	}
+	return nil
+}
+
+func (c *measureCache) put(key string, m Measurement) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.m == nil {
+		c.m = map[string]Measurement{}
+	}
+	c.m[key] = m
+}
+
+// Connections lists the ways to reach the paired peer ref: one per
+// discovery source that found it (and its saved addresses, as manual), then
+// punched and relay when those transports are set up.
+func (e *Engine) Connections(ctx context.Context, ref string) ([]Connection, error) {
+	p, err := e.peers.Find(ref)
+	if err != nil {
+		return nil, err
+	}
+	views, err := e.Peers(ctx, PeersOptions{})
+	if err != nil {
+		return nil, err
+	}
+	var cs []Connection
+	if i := slices.IndexFunc(views, func(v PeerView) bool { return v.ID == p.ID }); i >= 0 {
+		for _, src := range views[i].Sources {
+			cs = append(cs, Connection{Name: src, Endpoints: views[i].bySource[src]})
+		}
+	}
+	for _, t := range e.reg.Transports() {
+		d, ok := t.(transport.ByDevice)
+		if !ok || !d.ByDevice() || t.Name() == rendezvous.TransportWebRTC {
+			continue // webrtc is for browser peers
+		}
+		name := t.Name()
+		if name == rendezvous.TransportPunch {
+			name = ConnPunched
+		}
+		cs = append(cs, Connection{Name: name, Endpoints: []transport.Endpoint{{Transport: t.Name(), Addr: p.ID}}})
+	}
+	for i := range cs {
+		cs[i].Measurement = e.measured.get(p.ID + "/" + cs[i].Name)
+	}
+	return cs, nil
+}
+
+// Measure tests the paired peer ref over one connection, or every
+// connection when connection is "": latency for all of them at once, then,
+// when speed is set, a speed burst on each in turn (they would share the
+// link otherwise). Results are kept for Connections.
+func (e *Engine) Measure(ctx context.Context, ref, connection string, speed bool) ([]ConnectionResult, error) {
+	p, err := e.peers.Find(ref)
+	if err != nil {
+		return nil, err
+	}
+	cs, err := e.Connections(ctx, p.ID)
+	if err != nil {
+		return nil, err
+	}
+	if connection != "" {
+		i := slices.IndexFunc(cs, func(c Connection) bool { return c.Name == connection })
+		if i < 0 {
+			return nil, fmt.Errorf("%s has no %s connection (it has: %s)", ref, connection, connectionNames(cs))
+		}
+		cs = cs[i : i+1]
+	}
+	if len(cs) == 0 {
+		return nil, fmt.Errorf("no connection to %s found", ref)
+	}
+	out := make([]ConnectionResult, len(cs))
+	run := func(i int, speed bool) {
+		m, err := e.measureConnection(ctx, p.ID, cs[i], speed)
+		out[i] = ConnectionResult{Connection: cs[i].Name}
+		if err != nil {
+			out[i].Error = err.Error()
+			return
+		}
+		out[i].Measurement = &m
+		e.measured.put(p.ID+"/"+cs[i].Name, m)
+	}
+	if !speed || len(cs) > 1 {
+		var wg sync.WaitGroup
+		for i := range cs {
+			wg.Go(func() { run(i, false) })
+		}
+		wg.Wait()
+	}
+	if speed {
+		for i := range cs {
+			if out[i].Error == "" { // unreachable connections were found above
+				run(i, true)
+			}
+		}
+	}
+	return out, nil
+}
+
+// measureConnection tests c over its endpoints in turn; the first that
+// answers is used. A refusal is final (the peer answered).
+func (e *Engine) measureConnection(ctx context.Context, peerID string, c Connection, speed bool) (Measurement, error) {
+	err := errors.New("no endpoint")
+	for _, ep := range c.Endpoints {
+		var m Measurement
+		if m, err = e.measureAddr(ctx, peerID, ep.String(), c.Name, speed); err == nil {
+			return m, nil
+		}
+		if _, refused := errors.AsType[*RefusedError](err); refused || ctx.Err() != nil {
+			return m, err
+		}
+	}
+	return Measurement{}, err
+}
+
+func connectionNames(cs []Connection) string {
+	var ns []string
+	for _, c := range cs {
+		ns = append(ns, c.Name)
+	}
+	if len(ns) == 0 {
+		return "none"
+	}
+	return strings.Join(ns, ", ")
+}

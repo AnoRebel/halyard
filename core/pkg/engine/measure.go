@@ -64,6 +64,9 @@ type (
 	mBurst struct {
 		MaxBytes int64 `json:"max_bytes"`
 		MaxMs    int64 `json:"max_ms"`
+		// Connection names the tester's connection (a source, punched or
+		// relay); the rate limit is per peer and connection.
+		Connection string `json:"connection,omitempty"`
 	}
 	mResult struct {
 		Bytes int64 `json:"bytes"`
@@ -132,7 +135,11 @@ func (e *Engine) answerMeasure(conn net.Conn, peerID string, paired bool, path s
 			if f.Decode(&b) != nil {
 				return
 			}
-			if wait := e.bursts.take(peerID+"/"+path, time.Now()); wait > 0 {
+			conn := path // the listener's transport when the tester doesn't say
+			if slices.Contains(KnownSources, b.Connection) || b.Connection == ConnPunched || b.Connection == ConnRelay {
+				conn = b.Connection
+			}
+			if wait := e.bursts.take(peerID+"/"+conn, time.Now()); wait > 0 {
 				w.Send("refused", mRefused{Reason: "rate_limited", RetryAfterMs: wait.Milliseconds()})
 				continue
 			}
@@ -184,6 +191,10 @@ func receiveBurst(w *wire.Conn, maxBytes int64, maxTime time.Duration) (mResult,
 // MeasureAddr tests the paired peer at addr: latency, and speed when speed
 // is set. It dials that address only.
 func (e *Engine) MeasureAddr(ctx context.Context, peerID, addr string, speed bool) (Measurement, error) {
+	return e.measureAddr(ctx, peerID, addr, "", speed)
+}
+
+func (e *Engine) measureAddr(ctx context.Context, peerID, addr, connection string, speed bool) (Measurement, error) {
 	p, err := e.peers.Find(peerID)
 	if err != nil {
 		return Measurement{}, err
@@ -196,10 +207,10 @@ func (e *Engine) MeasureAddr(ctx context.Context, peerID, addr string, speed boo
 	}
 	defer conn.Close()
 	defer context.AfterFunc(ctx, func() { conn.Close() })()
-	return measureConn(conn, e, ed25519.PublicKey(p.Key), tr.Name(), speed)
+	return measureConn(conn, e, ed25519.PublicKey(p.Key), tr.Name(), connection, speed)
 }
 
-func measureConn(conn net.Conn, e *Engine, key ed25519.PublicKey, path string, speed bool) (Measurement, error) {
+func measureConn(conn net.Conn, e *Engine, key ed25519.PublicKey, path, connection string, speed bool) (Measurement, error) {
 	sid := make([]byte, 16)
 	rand.Read(sid)
 	if _, err := secure.Initiate(conn, e.id, []byte(measurePrefix+hex.EncodeToString(sid)), key); err != nil {
@@ -232,7 +243,7 @@ func measureConn(conn net.Conn, e *Engine, key ed25519.PublicKey, path string, s
 	if !speed {
 		return m, nil
 	}
-	if err := w.Send("burst", mBurst{MaxBytes: BurstMaxBytes, MaxMs: BurstMaxTime.Milliseconds()}); err != nil {
+	if err := w.Send("burst", mBurst{MaxBytes: BurstMaxBytes, MaxMs: BurstMaxTime.Milliseconds(), Connection: connection}); err != nil {
 		return m, err
 	}
 	f, err := w.Recv()

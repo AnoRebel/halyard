@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (core) An engine lists a paired device's connections (each discovery source it was found on, its saved addresses, punched and relay) and measures one or all of them: latency for all at once, then speed bursts one at a time. Results are kept for 5 minutes.
 - (core) The `measure/1` protocol: a paired device answers latency pings and short speed bursts over any connection (direct, punched or relayed), at most one burst per peer and connection every 30 s, capped at 32 MiB and 3 s; others are refused as not paired.
 - (desktop) The first-run tour now covers sending by drag and drop, the encryption choice, the tray and Help; Settings walks through Updates the first time it opens.
 - (desktop) Help → Documentation opens this documentation in its own window; it's built into the app, so it works offline.

@@ -6,6 +6,11 @@
         {
           "type": "added",
           "component": "core",
+          "text": "An engine lists a paired device's connections (each discovery source it was found on, its saved addresses, punched and relay) and measures one or all of them: latency for all at once, then speed bursts one at a time. Results are kept for 5 minutes."
+        },
+        {
+          "type": "added",
+          "component": "core",
           "text": "The `measure/1` protocol: a paired device answers latency pings and short speed bursts over any connection (direct, punched or relayed), at most one burst per peer and connection every 30 s, capped at 32 MiB and 3 s; others are refused as not paired."
         },
         {

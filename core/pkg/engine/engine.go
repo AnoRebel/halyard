@@ -58,6 +58,7 @@ type Engine struct {
 	overlays  []OverlaySource
 	probes    probeCache
 	bursts    burstLimit // measure/1 speed bursts answered
+	measured  measureCache
 	events    events.Bus
 	stopSub   func()
 	mu        sync.Mutex
