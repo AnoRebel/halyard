@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) `halyard update` installs the newest release in place, verified with Halyard's release key first; `--check` only reports, `--channel beta` follows pre-releases. Package-managed copies are left to their package manager.
 - (desktop) Update checks: daily by default on the stable channel, or weekly, only when you ask, or never; a beta channel. Updates are verified with Halyard's release key and never install without you.
 - (core) Signed releases: one update manifest per channel (the Wails updater's endpoint format) with a SHA-256 digest and an Ed25519 signature per file; `core/pkg/update` verifies it without Wails, and maintainers sign with `halyard-release` and `deploy/releases/publish.sh`.
 - (core) `GET /v1/version` also lists the daemon's `capabilities` (`Client.About` in Go), so clients show a feature only where the running daemon offers it.

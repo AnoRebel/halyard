@@ -17,7 +17,7 @@ import (
 
 var manDate = regexp.MustCompile(`(?m)^(\.TH \S+ \d+ )"[0-9-]+"`)
 
-var update = flag.Bool("update", false, "rewrite generated man pages, completions, and CLI reference")
+var updateGolden = flag.Bool("update", false, "rewrite generated man pages, completions, and CLI reference")
 
 // Generated files, relative to core/cmd/halyard.
 const (
@@ -101,7 +101,7 @@ func generated(t *testing.T) map[string]string {
 //	go test ./cmd/halyard -run TestGeneratedFilesFresh -update
 func TestGeneratedFilesFresh(t *testing.T) {
 	files := generated(t)
-	if *update {
+	if *updateGolden {
 		os.RemoveAll(cliRefDir) // drop pages of removed commands
 		for p, content := range files {
 			os.MkdirAll(filepath.Dir(p), 0o755)

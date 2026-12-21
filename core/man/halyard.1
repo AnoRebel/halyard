@@ -480,6 +480,29 @@ List unfinished sessions
   halyard status --json
 .RE
 .TP
+\fBupdate\fP
+.RS 4
+Update halyard to the newest release
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--channel\fP
+release channel: stable or beta
+.TP
+\fB--check\fP
+only report whether a newer release exists
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard update --check
+.PP
+  halyard update
+.PP
+  halyard update --channel beta
+.RE
+.TP
 \fBversion\fP
 .RS 4
 Print the Halyard version
