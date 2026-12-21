@@ -232,6 +232,100 @@
       "sync": "Sync my custom looks with my paired devices",
       "active": "Use the same look on all of them",
       "hint": "Looks sync with paired devices that turned this on too. Editing a look on any of them changes it everywhere, and deleting one deletes it everywhere."
+    },
+    "grants": {
+      "title": "Shared folders",
+      "unavailable": "The Halyard running on this device can't share folders. Update it to use them.",
+      "addTitle": "Share a folder",
+      "noPeers": "Pair a device first: folders are shared with paired devices only.",
+      "device": "With",
+      "chooseFolder": "Choose folder",
+      "noFolder": "No folder chosen",
+      "write": "Can add, change and delete files",
+      "lasts": "For",
+      "for": {
+        "never": "Until I stop it",
+        "hour": "One hour",
+        "day": "One day",
+        "week": "One week"
+      },
+      "add": "Share folder",
+      "listTitle": "Shared with your devices",
+      "empty": "No folders shared yet. A shared folder lets that device reach this folder and nothing outside it.",
+      "to": "with {name}",
+      "state": {
+        "active": "Shared",
+        "expired": "Ended",
+        "revoked": "Stopped",
+        "pending": "Waiting"
+      },
+      "until": "Until {time}",
+      "revoke": "Stop sharing",
+      "revokeTitle": "Stop sharing {name}?",
+      "revokeText": "The device loses access at once, even mid-transfer. Its files on this device stay.",
+      "looking": "Finding your paired devices…"
+    },
+    "sync": {
+      "title": "Synced folders",
+      "unavailable": "The Halyard running on this device can't sync folders. Update it to use them.",
+      "addTitle": "Sync a folder",
+      "noPeers": "Pair a device first: folders sync with paired devices only.",
+      "device": "With",
+      "chooseFolder": "Choose folder",
+      "noFolder": "No folder chosen",
+      "policyLabel": "When both devices change the same file",
+      "policy": {
+        "keep-both": "Keep both",
+        "newest": "Keep the newest",
+        "prefer-local": "Keep this device's",
+        "prefer-remote": "Keep the other device's"
+      },
+      "policyHint": {
+        "keep-both": "The newer version keeps the name; the other is kept beside it as a conflict copy.",
+        "newest": "The newer version replaces the other.",
+        "prefer-local": "This device's version wins. On the other device, choose \"Keep the other device's\".",
+        "prefer-remote": "The other device's version wins. On the other device, choose \"Keep this device's\"."
+      },
+      "join": "Pair ID from the other device (if it added this pair first)",
+      "add": "Sync folder",
+      "joinThere": "Now add a folder on {name} with pair ID {id}.",
+      "copyId": "Copy pair ID",
+      "listTitle": "Your synced folders",
+      "empty": "No synced folders yet. A synced folder stays the same on both devices.",
+      "with": "with {name}",
+      "conflicts": "{n} conflicts last time",
+      "never": "Not synced yet",
+      "waiting": "{at}: waiting for the other device",
+      "failed": "{at}: failed, {error}",
+      "left": "{at}: {n} files left for next time",
+      "ok": "{at}: in sync",
+      "on": "Sync by itself",
+      "run": "Sync now",
+      "preview": "Preview",
+      "remove": "Stop syncing",
+      "removeTitle": "Stop syncing this folder?",
+      "removeText": "The folder and its files stay as they are on both devices.",
+      "inSync": "Already in sync.",
+      "moved": "{size} moved",
+      "result": {
+        "would": {
+          "pulled": "Would receive {n}",
+          "pushed": "Would send {n}",
+          "deleted": "Would delete here {n}",
+          "removed": "Would delete on the other device {n}",
+          "resolved": "Conflicts {n}",
+          "fileErrors": "Not synced {n}"
+        },
+        "did": {
+          "pulled": "Received {n}",
+          "pushed": "Sent {n}",
+          "deleted": "Deleted here {n}",
+          "removed": "Deleted on the other device {n}",
+          "resolved": "Conflicts {n}",
+          "fileErrors": "Not synced {n}"
+        }
+      },
+      "looking": "Finding your paired devices…"
     }
   }
 }

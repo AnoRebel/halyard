@@ -13,6 +13,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/daemon"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/events"
+	"github.com/AnoRebel/halyard/core/pkg/foldersync"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
 	"github.com/AnoRebel/halyard/core/pkg/themes"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -347,4 +348,76 @@ func (s *Service) SetActiveTheme(ctx context.Context, id string) error {
 		return err
 	}
 	return s.core.Client.SetActiveTheme(ctx, id)
+}
+
+// Grants lists the folders this device lets paired devices reach.
+func (s *Service) Grants(ctx context.Context) ([]daemon.GrantInfo, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	return s.core.Client.Grants(ctx)
+}
+
+// AddGrant lets a paired device reach a folder (read-only unless write).
+func (s *Service) AddGrant(ctx context.Context, g daemon.GrantRequest) (daemon.GrantInfo, error) {
+	if err := s.ready(); err != nil {
+		return daemon.GrantInfo{}, err
+	}
+	return s.core.Client.AddGrant(ctx, g)
+}
+
+// EditGrant changes a grant's write permission and expiry (nil: never).
+func (s *Service) EditGrant(ctx context.Context, id string, write bool, expires *time.Time) (daemon.GrantInfo, error) {
+	if err := s.ready(); err != nil {
+		return daemon.GrantInfo{}, err
+	}
+	return s.core.Client.EditGrant(ctx, id, write, expires)
+}
+
+// RevokeGrant ends a grant now.
+func (s *Service) RevokeGrant(ctx context.Context, id string) (daemon.GrantInfo, error) {
+	if err := s.ready(); err != nil {
+		return daemon.GrantInfo{}, err
+	}
+	return s.core.Client.RevokeGrant(ctx, id)
+}
+
+// Syncs lists the folder sync pairs with their last runs.
+func (s *Service) Syncs(ctx context.Context) ([]daemon.SyncInfo, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	return s.core.Client.Syncs(ctx)
+}
+
+// AddSync syncs a folder with a paired device (id: join its pair).
+func (s *Service) AddSync(ctx context.Context, req daemon.SyncRequest) (daemon.SyncInfo, error) {
+	if err := s.ready(); err != nil {
+		return daemon.SyncInfo{}, err
+	}
+	return s.core.Client.AddSync(ctx, req)
+}
+
+// EditSync turns a pair on or off or changes its policy.
+func (s *Service) EditSync(ctx context.Context, id string, req daemon.SyncEdit) (daemon.SyncInfo, error) {
+	if err := s.ready(); err != nil {
+		return daemon.SyncInfo{}, err
+	}
+	return s.core.Client.EditSync(ctx, id, req)
+}
+
+// RemoveSync stops syncing a pair; its files stay.
+func (s *Service) RemoveSync(ctx context.Context, id string) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	return s.core.Client.RemoveSync(ctx, id)
+}
+
+// RunSync syncs a pair now; a dry run changes nothing.
+func (s *Service) RunSync(ctx context.Context, id string, dryRun bool) (foldersync.Result, error) {
+	if err := s.ready(); err != nil {
+		return foldersync.Result{}, err
+	}
+	return s.core.Client.RunSync(ctx, id, engine.SyncOptions{DryRun: dryRun})
 }

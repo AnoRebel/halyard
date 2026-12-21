@@ -2,6 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h } from "vue";
 import SurfaceLinks from "../app/components/SurfaceLinks.vue";
+import { NuxtLink } from "#components";
 import { availableSurfaces, registerSurface } from "../app/utils/surfaces";
 
 const core = vi.hoisted(() => ({ Capabilities: vi.fn() }));
@@ -18,6 +19,7 @@ describe("capability-keyed surfaces", () => {
     const w = mount(SurfaceLinks);
     await flushPromises();
     expect(w.get('[data-testid="surface-test"]').text()).toContain("test.title");
+    expect(w.findComponent(NuxtLink).props("href")).toBe("/test"); // in-app navigation, not a page load
   });
 
   it("hides it when the capability is absent, or the core can't be asked", async () => {

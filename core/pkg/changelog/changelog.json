@@ -6,6 +6,11 @@
         {
           "type": "added",
           "component": "desktop",
+          "text": "Shared folders and Synced folders screens: share a folder with a paired device and stop sharing it, and add, preview, run, pause and remove folder sync pairs, each with a short first-visit tour."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
           "text": "Settings, Appearance: sync your custom looks with your paired devices, and optionally the look in use; deletions reach every device."
         },
         {

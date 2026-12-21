@@ -11,6 +11,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "#imports": here("./tests/stubs/imports.ts"),
+      "#components": here("./tests/stubs/components.ts"),
       "#bindings": here("./bindings/github.com/AnoRebel/halyard/apps/desktop/internal"),
     },
   },

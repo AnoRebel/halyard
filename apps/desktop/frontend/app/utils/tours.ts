@@ -21,4 +21,8 @@ export const desktopTours: Record<string, TourStep[]> = {
   ],
   // Settings, the first time it opens.
   "desktop-updates": [s("#updates", "desktop-updates")],
+  // Shared folders and synced folders, the first time each opens (only
+  // where the core offers them: the steps' elements exist only then).
+  "desktop-grants": [s('[data-tour="grant-add"]', "desktop-grant-add"), s('[data-tour="grant-list"]', "desktop-grant-list")],
+  "desktop-sync": [s('[data-tour="sync-add"]', "desktop-sync-add"), s('[data-tour="sync-list"]', "desktop-sync-list")],
 };

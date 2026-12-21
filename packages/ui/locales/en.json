@@ -254,6 +254,22 @@
     "desktop-devices": {
       "title": "Devices and connections",
       "text": "Each paired device with every way to reach it and how quick it is. Pair a device shows a link for another device to open, or takes one from it. Test speed measures one connection; when sending, pick a connection and see about how long it will take."
+    },
+    "desktop-grant-add": {
+      "title": "Share a folder",
+      "text": "Pick a paired device and a folder. It can reach that folder and nothing outside it, read-only unless you allow changes, for as long as you choose."
+    },
+    "desktop-grant-list": {
+      "title": "Who can reach what",
+      "text": "Every shared folder is listed with its device and how long it lasts. Stop sharing at any time: the device loses access at once."
+    },
+    "desktop-sync-add": {
+      "title": "Sync a folder",
+      "text": "Pick a paired device and a folder, then add the same pair on the other device with the pair ID shown here. Choose what happens when both change the same file."
+    },
+    "desktop-sync-list": {
+      "title": "Your synced folders",
+      "text": "Each folder syncs by itself while Halyard runs. Preview shows what a sync would do without changing anything; Sync now runs it at once."
     }
   },
   "settings": {

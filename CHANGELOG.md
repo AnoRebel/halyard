@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) Shared folders and Synced folders screens: share a folder with a paired device and stop sharing it, and add, preview, run, pause and remove folder sync pairs, each with a short first-visit tour.
 - (desktop) Settings, Appearance: sync your custom looks with your paired devices, and optionally the look in use; deletions reach every device.
 - (core) Theme sync between paired devices (`themes/1`), the `/v1/themes` daemon routes and a `themes` event; the newest edit of a theme wins.
 - (cli) `halyard sync add|list|run|on|off|remove`: keep a folder the same on two paired devices, with only changed chunks sent, a dry run, and conflict policies `keep-both`, `newest`, `prefer-local` and `prefer-remote`.

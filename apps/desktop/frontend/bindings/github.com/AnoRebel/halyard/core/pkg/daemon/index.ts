@@ -3,5 +3,10 @@
 
 export {
     DropReceive,
+    GrantInfo,
+    GrantRequest,
+    SyncEdit,
+    SyncInfo,
+    SyncRequest,
     ThemesView
 } from "./models.js";

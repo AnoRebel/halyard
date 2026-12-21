@@ -7,6 +7,12 @@ import { Create as $Create } from "@wailsio/runtime";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as chunk$0 from "../chunk/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as foldersync$0 from "../foldersync/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as manifest$0 from "../manifest/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -82,6 +88,250 @@ export class DropReceive {
 }
 
 /**
+ * GrantInfo is a grant with its state and the device's name.
+ */
+export class GrantInfo {
+    "id": string;
+
+    /**
+     * device ID; empty until a code grant is redeemed
+     */
+    "peer"?: string;
+
+    /**
+     * made by `halyard share` for a one-shot code
+     */
+    "code"?: boolean;
+
+    /**
+     * canonical absolute directory
+     */
+    "root": string;
+    "write"?: boolean;
+    "expires"?: string | null;
+    "created": string;
+    "revoked"?: string | null;
+
+    /**
+     * what the other device sees
+     */
+    "name": string;
+
+    /**
+     * active, expired, revoked, pending
+     */
+    "state": string;
+    "peer_name"?: string;
+
+    /** Creates a new GrantInfo instance. */
+    constructor($$source: Partial<GrantInfo> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("root" in $$source)) {
+            this["root"] = "";
+        }
+        if (!("created" in $$source)) {
+            this["created"] = "0001-01-01T00:00:00.000Z";
+        }
+        if (!("name" in $$source)) {
+            this["name"] = "";
+        }
+        if (!("state" in $$source)) {
+            this["state"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GrantInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GrantInfo {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new GrantInfo($$parsedSource as Partial<GrantInfo>);
+    }
+}
+
+/**
+ * GrantRequest adds (peer, root) or edits (write, expires) a grant.
+ */
+export class GrantRequest {
+    /**
+     * name or device ID
+     */
+    "peer"?: string;
+
+    /**
+     * absolute folder
+     */
+    "root"?: string;
+    "write"?: boolean;
+
+    /**
+     * none: never expires
+     */
+    "expires"?: string | null;
+
+    /** Creates a new GrantRequest instance. */
+    constructor($$source: Partial<GrantRequest> = {}) {
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new GrantRequest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): GrantRequest {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new GrantRequest($$parsedSource as Partial<GrantRequest>);
+    }
+}
+
+/**
+ * SyncEdit turns a pair on or off, or changes its conflict policy.
+ */
+export class SyncEdit {
+    "enabled"?: boolean | null;
+    "policy"?: string;
+
+    /** Creates a new SyncEdit instance. */
+    constructor($$source: Partial<SyncEdit> = {}) {
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SyncEdit instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SyncEdit {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SyncEdit($$parsedSource as Partial<SyncEdit>);
+    }
+}
+
+/**
+ * SyncInfo is a sync pair for display.
+ */
+export class SyncInfo {
+    "id": string;
+
+    /**
+     * device ID
+     */
+    "peer": string;
+
+    /**
+     * canonical absolute folder
+     */
+    "root": string;
+    "include"?: string[];
+    "exclude"?: string[];
+    "policy": string;
+    "enabled": boolean;
+
+    /**
+     * both sides cut identical chunks
+     */
+    "chunking": chunk$0.Params;
+    "created": string;
+    "last"?: foldersync$0.Result | null;
+    "peer_name"?: string;
+
+    /** Creates a new SyncInfo instance. */
+    constructor($$source: Partial<SyncInfo> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("peer" in $$source)) {
+            this["peer"] = "";
+        }
+        if (!("root" in $$source)) {
+            this["root"] = "";
+        }
+        if (!("policy" in $$source)) {
+            this["policy"] = "";
+        }
+        if (!("enabled" in $$source)) {
+            this["enabled"] = false;
+        }
+        if (!("chunking" in $$source)) {
+            this["chunking"] = (new chunk$0.Params());
+        }
+        if (!("created" in $$source)) {
+            this["created"] = "0001-01-01T00:00:00.000Z";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SyncInfo instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SyncInfo {
+        const $$createField3_0 = $$createType0;
+        const $$createField4_0 = $$createType0;
+        const $$createField7_0 = $$createType3;
+        const $$createField9_0 = $$createType5;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("include" in $$parsedSource) {
+            $$parsedSource["include"] = $$createField3_0($$parsedSource["include"]);
+        }
+        if ("exclude" in $$parsedSource) {
+            $$parsedSource["exclude"] = $$createField4_0($$parsedSource["exclude"]);
+        }
+        if ("chunking" in $$parsedSource) {
+            $$parsedSource["chunking"] = $$createField7_0($$parsedSource["chunking"]);
+        }
+        if ("last" in $$parsedSource) {
+            $$parsedSource["last"] = $$createField9_0($$parsedSource["last"]);
+        }
+        return new SyncInfo($$parsedSource as Partial<SyncInfo>);
+    }
+}
+
+/**
+ * SyncRequest adds a sync pair: this device's folder Root with the paired
+ * device Peer (name or ID). ID: the other device's pair ID, to join it.
+ */
+export class SyncRequest {
+    "id"?: string;
+    "peer": string;
+    "root": string;
+    "policy"?: string;
+    "include"?: string[];
+    "exclude"?: string[];
+
+    /** Creates a new SyncRequest instance. */
+    constructor($$source: Partial<SyncRequest> = {}) {
+        if (!("peer" in $$source)) {
+            this["peer"] = "";
+        }
+        if (!("root" in $$source)) {
+            this["root"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SyncRequest instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SyncRequest {
+        const $$createField4_0 = $$createType0;
+        const $$createField5_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("include" in $$parsedSource) {
+            $$parsedSource["include"] = $$createField4_0($$parsedSource["include"]);
+        }
+        if ("exclude" in $$parsedSource) {
+            $$parsedSource["exclude"] = $$createField5_0($$parsedSource["exclude"]);
+        }
+        return new SyncRequest($$parsedSource as Partial<SyncRequest>);
+    }
+}
+
+/**
  * ThemesView is the theme store: this device's opt-ins and the themes.
  */
 export class ThemesView {
@@ -105,9 +355,9 @@ export class ThemesView {
      * Creates a new ThemesView instance from a string or object.
      */
     static createFrom($$source: any = {}): ThemesView {
-        const $$createField0_0 = $$createType3;
-        const $$createField1_0 = $$createType5;
-        const $$createField2_0 = $$createType7;
+        const $$createField0_0 = $$createType6;
+        const $$createField1_0 = $$createType8;
+        const $$createField2_0 = $$createType10;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("settings" in $$parsedSource) {
             $$parsedSource["settings"] = $$createField0_0($$parsedSource["settings"]);
@@ -126,8 +376,11 @@ export class ThemesView {
 const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = manifest$0.InlineText.createFrom;
 const $$createType2 = $Create.Nullable($$createType1);
-const $$createType3 = themes$0.Settings.createFrom;
-const $$createType4 = themes$0.Theme.createFrom;
-const $$createType5 = $Create.Map($Create.Any, $$createType4);
-const $$createType6 = themes$0.Active.createFrom;
-const $$createType7 = $Create.Nullable($$createType6);
+const $$createType3 = chunk$0.Params.createFrom;
+const $$createType4 = foldersync$0.Result.createFrom;
+const $$createType5 = $Create.Nullable($$createType4);
+const $$createType6 = themes$0.Settings.createFrom;
+const $$createType7 = themes$0.Theme.createFrom;
+const $$createType8 = $Create.Map($Create.Any, $$createType7);
+const $$createType9 = themes$0.Active.createFrom;
+const $$createType10 = $Create.Nullable($$createType9);
