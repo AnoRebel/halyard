@@ -8,6 +8,7 @@ import (
 	"embed"
 	"log"
 	"os"
+	"path/filepath"
 	"runtime"
 	"time"
 
@@ -20,7 +21,10 @@ import (
 	"github.com/AnoRebel/halyard/apps/desktop/internal/links"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/notify"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/shell"
+	"github.com/AnoRebel/halyard/apps/desktop/internal/updater"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/update"
+	"github.com/AnoRebel/halyard/core/pkg/version"
 )
 
 // eventLink tells the window a halyard:// link was opened (links.Opened).
@@ -56,6 +60,22 @@ const trayName = "Halyard"
 
 const appID = "net.anorebel.halyard"
 
+// Where updates come from, set by release builds with -ldflags -X
+// main.<name>=...; empty in development builds, which then never check.
+// updateManifest may contain {{channel}}; updateKey is the base64 release
+// public key (developer guide: Signed releases). HALYARD_UPDATE_MANIFEST
+// points at another manifest for trying an update locally: what it offers
+// must still be signed with updateKey.
+var (
+	updateManifest string
+	updateKey      string
+	releasePage    string
+)
+
+// updateFirstCheck delays the first background check: the app's first
+// moments are for the user, not a request about itself.
+const updateFirstCheck = time.Minute
+
 // revealFallback shows the window even if the page never says it painted
 // (it failed to load): a window that never appears is worse than a flash.
 const revealFallback = 3 * time.Second
@@ -73,6 +93,19 @@ func main() {
 	quiet := &notify.Quiet{} // Do not disturb, set from the tray (internal/shell)
 	linkSvc := &links.Service{}
 	ctx, stop := context.WithCancel(context.Background())
+	manifest := updateManifest
+	if m := os.Getenv("HALYARD_UPDATE_MANIFEST"); m != "" {
+		manifest = m
+	}
+	var pinned []byte
+	if updateKey != "" {
+		k, err := update.ParsePublicKey(updateKey)
+		if err != nil {
+			log.Fatalf("the built-in update key: %v", err) // a broken release build
+		}
+		pinned = k
+	}
+	updates := updater.NewService(manifest, pinned, version.Version, releasePage, filepath.Join(state, "updates.json"))
 
 	var window application.Window
 	var app *application.App
@@ -97,6 +130,7 @@ func main() {
 			application.NewService(sessions),
 			application.NewService(linkSvc),
 			application.NewService(notifier),
+			application.NewService(updates),
 		},
 		// Sessions stay resumable; an attached daemon keeps running.
 		OnShutdown: func() { stop(); sessions.Close() },
@@ -192,6 +226,13 @@ func main() {
 			app.Event.Emit(shell.EventOpenSession, id)
 		}
 	})
+
+	// Updates check only once the app is up, as the settings say.
+	if err := updater.Use(updates, app.Updater); err != nil {
+		log.Printf("updates are off: %v", err)
+	} else {
+		updater.Start(ctx, updates, updateFirstCheck)
+	}
 
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

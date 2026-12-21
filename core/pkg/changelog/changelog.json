@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "desktop",
+          "text": "Update checks: daily by default on the stable channel, or weekly, only when you ask, or never; a beta channel. Updates are verified with Halyard's release key and never install without you."
+        },
+        {
+          "type": "added",
           "component": "core",
           "text": "Signed releases: one update manifest per channel (the Wails updater's endpoint format) with a SHA-256 digest and an Ed25519 signature per file; `core/pkg/update` verifies it without Wails, and maintainers sign with `halyard-release` and `deploy/releases/publish.sh`."
         },
