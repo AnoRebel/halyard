@@ -21,7 +21,7 @@ type Manager struct {
 	Store    *Store
 	Registry *Registry
 	Limits   Limits
-	Host     map[string]HostFunc // extra host methods (fs.* and storage.* are always there)
+	Host     map[string]HostFunc // extra host methods (fs.*, storage.*, net.*, blob.* are always there)
 	// Logf reports faults and auto-disables (audit). Never nil after New.
 	Logf func(format string, a ...any)
 
@@ -36,6 +36,8 @@ func NewManager(store *Store) *Manager {
 func (m *Manager) methods() map[string]HostFunc {
 	h := FSMethods()
 	maps.Copy(h, StorageMethods())
+	maps.Copy(h, NetMethods())
+	maps.Copy(h, BlobMethods())
 	maps.Copy(h, m.Host)
 	return h
 }

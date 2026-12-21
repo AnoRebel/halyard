@@ -118,7 +118,7 @@ func (e *Engine) OverlayPeers(ctx context.Context) ([]discovery.Peer, error) {
 // overlayPeers probes only peers whose source want accepts.
 func (e *Engine) overlayPeers(ctx context.Context, want func(source string) bool) ([]discovery.Peer, error) {
 	var all []discovery.Peer
-	for _, src := range e.overlays {
+	for _, src := range e.sources() {
 		ps, err := src.Peers(ctx)
 		if errors.Is(err, discovery.ErrUnavailable) {
 			continue

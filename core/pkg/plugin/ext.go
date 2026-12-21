@@ -166,12 +166,12 @@ func endpoint(a string) (transport.Endpoint, bool) {
 		if scheme == "" || rest == "" || strings.ContainsAny(scheme, ":/ ") {
 			return transport.Endpoint{}, false
 		}
-		return transport.Endpoint{Transport: "plugin:" + scheme, Addr: a}, true
+		return transport.Endpoint{Transport: "plugin", Addr: a}, true
 	}
 	if _, _, err := net.SplitHostPort(a); err != nil {
 		return transport.Endpoint{}, false
 	}
-	return transport.Endpoint{Transport: "quic", Addr: a}, true
+	return transport.Endpoint{Transport: "lan", Addr: a}, true
 }
 
 // AuthRequest is what an auth plugin is asked about. Where is "server"

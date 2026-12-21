@@ -31,6 +31,9 @@ type Options struct {
 	Params      chunk.Params // zero value means chunk.Default
 	Parts       int          // split into N parts (0 = no split)
 	MaxPartSize int64        // or split into parts of about this size
+	// Keep, when set, picks the files to send by their path in the
+	// transfer (folders are always kept). See List.
+	Keep func(rel string) bool
 }
 
 // Sources maps manifest file index -> absolute source path.
@@ -95,7 +98,6 @@ func Prepare(inputs []string, o Options) (m *manifest.Manifest, src Sources, ski
 		return nil, nil, nil, err
 	}
 	src = Sources{}
-	tops := map[string]bool{}
 	add := func(abs, rel string, d fs.FileInfo) error {
 		switch {
 		case d.IsDir():
@@ -103,6 +105,9 @@ func Prepare(inputs []string, o Options) (m *manifest.Manifest, src Sources, ski
 			return nil
 		case !d.Mode().IsRegular():
 			skipped = append(skipped, abs)
+			return nil
+		}
+		if o.Keep != nil && !o.Keep(rel) {
 			return nil
 		}
 		f := manifest.File{Path: rel, Type: "file", Mode: uint32(d.Mode().Perm()), MTime: d.ModTime().UnixNano(), FirstChunk: len(m.Chunks)}
@@ -132,31 +137,14 @@ func Prepare(inputs []string, o Options) (m *manifest.Manifest, src Sources, ski
 		m.TotalSize += f.Size
 		return nil
 	}
-	for _, in := range inputs {
-		abs, err := filepath.Abs(in)
-		if err != nil {
-			return nil, nil, nil, err
+	if err := walk(inputs, func(abs, rel string, info fs.FileInfo) error {
+		if info.Mode()&fs.ModeSymlink != 0 {
+			skipped = append(skipped, abs)
+			return nil
 		}
-		base := filepath.Base(abs)
-		if tops[base] {
-			return nil, nil, nil, fmt.Errorf("transfer: two inputs named %q", base)
-		}
-		tops[base] = true
-		err = filepath.Walk(abs, func(p string, info fs.FileInfo, err error) error {
-			if err != nil {
-				return err
-			}
-			rel, _ := filepath.Rel(abs, p)
-			rel = path.Join(base, filepath.ToSlash(rel))
-			if info.Mode()&fs.ModeSymlink != 0 {
-				skipped = append(skipped, p)
-				return nil
-			}
-			return add(p, rel, info)
-		})
-		if err != nil {
-			return nil, nil, nil, err
-		}
+		return add(abs, rel, info)
+	}); err != nil {
+		return nil, nil, nil, err
 	}
 	hashes := make([][]byte, len(m.Chunks))
 	for i, c := range m.Chunks {
@@ -205,4 +193,50 @@ func SplitParts(chunks []manifest.Chunk, n int, maxSize int64) ([]manifest.Part,
 		parts = append(parts, cur)
 	}
 	return parts, nil
+}
+
+// walk visits every input and what's under it, with its path in the
+// transfer (the input's base name, then slash-separated).
+func walk(inputs []string, f func(abs, rel string, info fs.FileInfo) error) error {
+	tops := map[string]bool{}
+	for _, in := range inputs {
+		abs, err := filepath.Abs(in)
+		if err != nil {
+			return err
+		}
+		base := filepath.Base(abs)
+		if tops[base] {
+			return fmt.Errorf("transfer: two inputs named %q", base)
+		}
+		tops[base] = true
+		if err := filepath.Walk(abs, func(p string, info fs.FileInfo, err error) error {
+			if err != nil {
+				return err
+			}
+			rel, _ := filepath.Rel(abs, p)
+			return f(p, path.Join(base, filepath.ToSlash(rel)), info)
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Listed is a regular file Prepare would send.
+type Listed struct {
+	Path string // in the transfer
+	Size int64
+}
+
+// List returns the regular files Prepare would send for inputs, without
+// reading them.
+func List(inputs []string) ([]Listed, error) {
+	var out []Listed
+	err := walk(inputs, func(_, rel string, info fs.FileInfo) error {
+		if info.Mode().IsRegular() {
+			out = append(out, Listed{rel, info.Size()})
+		}
+		return nil
+	})
+	return out, err
 }

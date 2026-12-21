@@ -32,6 +32,9 @@ type ReceiveSettings struct {
 	// Hidden stops announcing this device and answers identity probes only
 	// from paired devices (visibility.go).
 	Hidden bool `json:"hidden"`
+	// Store names a storage-backend plugin that received files are handed
+	// to once verified (and then removed here); empty keeps them here.
+	Store string `json:"store,omitempty"`
 }
 
 const receiveSettingsFile = "receive.json"

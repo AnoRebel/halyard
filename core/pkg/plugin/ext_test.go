@@ -42,7 +42,7 @@ func TestDiscoveryOutput(t *testing.T) {
 	p := load(t, []string{"discovery:provide"}, Limits{})
 	peers, err := Discovery{p}.Peers(ctx)
 	if err != nil || len(peers) != 1 || peers[0].Source != "plugin:probe" || len(peers[0].Endpoints) != 2 ||
-		peers[0].Endpoints[0].Transport != "quic" || peers[0].Endpoints[1].Transport != "plugin:echo" {
+		peers[0].Endpoints[0].Transport != "lan" || peers[0].Endpoints[1].Transport != "plugin" {
 		t.Fatalf("%+v %v", peers, err)
 	}
 	for _, m := range []string{"bad", "many"} {

@@ -31,6 +31,9 @@ type Manifest struct {
 	Text          *InlineText `json:"text,omitempty"`
 	TotalSize     int64       `json:"total_size"`
 	MerkleRoot    []byte      `json:"merkle_root,omitempty"`
+	// Meta is free-form metadata a sender's manifest-transform plugin
+	// attached (at most 32 keys, values up to 1 KiB). Signed with the rest.
+	Meta map[string]string `json:"meta,omitempty"`
 }
 
 // Party is a device in the session.
@@ -121,6 +124,14 @@ func (m *Manifest) Validate() error {
 	}
 	if m.SessionID == "" {
 		return bad("missing session_id")
+	}
+	if len(m.Meta) > 32 {
+		return bad("%d meta keys", len(m.Meta))
+	}
+	for k, v := range m.Meta {
+		if len(k) > 64 || len(v) > 1024 {
+			return bad("meta %.40q too long", k)
+		}
 	}
 	switch m.Mode {
 	case "e2e", "transport", "none":

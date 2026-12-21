@@ -344,6 +344,9 @@ func (e *Engine) finish(s *session, f func(*SessionInfo)) {
 	if k := endKinds[i.State]; k != "" {
 		e.raw.Emit(events.Event{Kind: k, Session: i.ID, Direction: i.Direction, TotalBytes: i.TotalBytes, Error: i.Error})
 	}
+	if e.cfg.Plugins != nil {
+		go e.afterSession(i)
+	}
 }
 
 var endKinds = map[string]string{StateCompleted: events.Completed, StateFailed: events.Failed, StateDeclined: events.Declined, StatePaused: events.Paused}
@@ -423,14 +426,17 @@ func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error)
 	}
 	var m *manifest.Manifest
 	var src transfer.Sources
+	var meta map[string]string
 	if req.Text != "" {
 		m, err = transfer.PrepareText(req.Text, req.ContentType, o)
 	} else {
+		o.Keep, meta = e.pluginTransform(ctx, req.Paths)
 		m, src, _, err = transfer.Prepare(req.Paths, o)
 	}
 	if err != nil {
 		return SessionInfo{}, err
 	}
+	m.Meta = meta
 	enc, err := manifest.Encode(m)
 	if err != nil {
 		return SessionInfo{}, err
@@ -872,6 +878,9 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 				return false
 			}
 			if o.Accept != nil && !o.Accept(m, from) {
+				return false
+			}
+			if paired && !e.pluginAllows(rctx, peer.ID, from.Name) {
 				return false
 			}
 			return !ask || e.ask(rctx, sess, m, paired)

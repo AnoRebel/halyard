@@ -91,6 +91,9 @@ type Plugin struct {
 	pending []byte // host_call response awaiting host_result
 	data    string // storage area (set by Store.Load)
 	onCall  func(*Plugin, error)
+	conns   conns      // host-mediated connections
+	blobMu  sync.Mutex // one lent blob at a time
+	blob    *blob
 }
 
 // Load compiles wasm, checks its ABI version and starts it. host holds the
@@ -158,8 +161,11 @@ func (p *Plugin) start(ctx context.Context) error {
 	return nil
 }
 
-// Close stops the plugin and frees its memory.
-func (p *Plugin) Close(ctx context.Context) error { return p.rt.Close(ctx) }
+// Close stops the plugin, its connections, and frees its memory.
+func (p *Plugin) Close(ctx context.Context) error {
+	p.conns.closeAll()
+	return p.rt.Close(ctx)
+}
 
 // Call sends method and params to the plugin and decodes its result into
 // out (if not nil). A *Fault means the plugin failed; an error from the

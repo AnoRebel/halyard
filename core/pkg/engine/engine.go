@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/AnoRebel/halyard/core/pkg/plugin"
 	"net"
 	"os"
 	"strings"
@@ -51,6 +52,10 @@ type Config struct {
 	// AutoResume keeps retrying a recipient with no path until one returns
 	// (or the session is paused), instead of failing the session.
 	AutoResume bool
+	// Plugins, when set, are the plugins the engine uses: discovery
+	// sources, a "plugin" transport, accept checks, manifest transforms,
+	// a receive storage target and session hooks (plugins.go).
+	Plugins *plugin.Manager
 }
 
 // Engine is one running instance of the transfer engine.
@@ -126,6 +131,9 @@ func New(cfg Config) (*Engine, error) {
 	reg := cfg.Transports
 	if reg == nil {
 		reg = DefaultTransports()
+	}
+	if cfg.Plugins != nil && !reg.Has("plugin") {
+		reg.Add(plugin.Transport{Registry: cfg.Plugins.Registry}, DialTimeout)
 	}
 	overlays := cfg.Overlays
 	if overlays == nil {
