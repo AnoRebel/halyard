@@ -137,6 +137,18 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 			}
 		}()
 	}
+	if cfg.Stats.MetricsListen != "" {
+		mux := http.NewServeMux()
+		mux.Handle("GET /metrics", s.Hub.MetricsHandler(cfg.Stats.MetricsToken))
+		msrv := &http.Server{Addr: cfg.Stats.MetricsListen, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+		go func() {
+			if err := msrv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+				errc <- fmt.Errorf("metrics_listen: %w", err)
+			}
+		}()
+		defer msrv.Close()
+		log.Info("metrics listening", "addr", cfg.Stats.MetricsListen)
+	}
 	srv := &http.Server{Addr: cfg.Listen, Handler: s, ReadHeaderTimeout: 10 * time.Second}
 	go func() { errc <- srv.ListenAndServe() }()
 	log.Info("halyard-server listening", "addr", cfg.Listen, "profile", cfg.Profile, "version", version.Version)

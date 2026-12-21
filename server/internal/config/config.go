@@ -47,6 +47,27 @@ type Config struct {
 	AdvisoryChannel string  `toml:"advisory_channel"` // stable | beta
 	Quota           Quota   `toml:"quota"`
 	Plugins         Plugins `toml:"plugins"`
+	Stats           Stats   `toml:"stats"`
+}
+
+// Stats configures the server's own statistics: aggregate counters only
+// (sessions and bytes by path, mode and result, per UTC day), never
+// devices, addresses or file names. Everything is off by default.
+type Stats struct {
+	// Enabled keeps the counters in the database (GET /v1/admin/stats).
+	Enabled bool `toml:"enabled"`
+	// IncludeAnonymous counts anonymous sessions in the detailed counters
+	// and metrics too; without it they only add to the daily total.
+	IncludeAnonymous bool `toml:"include_anonymous"`
+	// MetricsListen serves Prometheus /metrics on this separate address
+	// (e.g. 127.0.0.1:9100); "" serves none there.
+	MetricsListen string `toml:"metrics_listen"`
+	// MetricsToken, when set, is the bearer token /metrics needs on
+	// MetricsListen.
+	MetricsToken string `toml:"metrics_token"`
+	// MetricsOnMain also serves /metrics on the main listener, behind the
+	// admin token.
+	MetricsOnMain bool `toml:"metrics_on_main"`
 }
 
 // Plugins configures server plugins (installed with halyard-server

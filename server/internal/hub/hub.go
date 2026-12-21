@@ -58,7 +58,10 @@ type Hub struct {
 	quota     atomic.Pointer[config.Quota] // changed at run time by admins
 	retention atomic.Int64                 // days of usage counters kept; 0 = forever
 
-	plugins *plugin.Manager // nil: no plugins
+	plugins  *plugin.Manager // nil: no plugins
+	statsMu  sync.Mutex
+	statsSet StatsSettings // stats.go
+	metrics  metrics
 }
 
 // via is how a device reached the server, for the addresses it is given.
@@ -108,6 +111,7 @@ func New(cfg config.Config, st *store.Store, log *slog.Logger) *Hub {
 	h := &Hub{cfg: cfg, store: st, log: log, now: time.Now,
 		devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}, streams: map[string]*stream{}, ips: map[string]*ipLimit{}, uploading: map[string]bool{}}
 	h.quota.Store(&cfg.Quota)
+	h.statsSet = StatsSettings{Enabled: cfg.Stats.Enabled, IncludeAnonymous: cfg.Stats.IncludeAnonymous}
 	h.retention.Store(int64(cfg.UsageRetentionDays))
 	return h
 }

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/AnoRebel/halyard/server/internal/hub"
 	"github.com/AnoRebel/halyard/server/internal/store"
 )
 
@@ -66,7 +67,8 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 		t.Errorf("server.openapi.json differs from the registered routes:\n spec:   %v\n routes: %v", documented, routes)
 	}
 
-	for name, v := range map[string]any{"PublicConfig": PublicConfig{}, "Limits": Limits{}, "Settings": Settings{}, "Ban": store.Ban{}, "AdvisoryStatus": AdvisoryStatus{}} {
+	for name, v := range map[string]any{"PublicConfig": PublicConfig{}, "Limits": Limits{}, "Settings": Settings{}, "Ban": store.Ban{}, "AdvisoryStatus": AdvisoryStatus{},
+		"StatsView": StatsView{}, "StatsSettings": hub.StatsSettings{}, "StatRow": store.StatRow{}} {
 		var fields, props []string
 		rt := reflect.TypeOf(v)
 		for _, f := range reflect.VisibleFields(rt) { // embedded structs' fields too

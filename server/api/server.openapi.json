@@ -825,6 +825,97 @@
           }
         }
       }
+    },
+    "/v1/admin/stats": {
+      "get": {
+        "operationId": "getStats",
+        "summary": "The server's statistics",
+        "description": "The switches in force and every aggregate counter, newest day first. Counters exist only while stats are enabled; they never hold devices, addresses or file names. Path \"all\" is the day's total, anonymous sessions included; the other counters leave anonymous sessions out unless include_anonymous is on.",
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Statistics",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsView"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AdminUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/AdminOff"
+          }
+        }
+      },
+      "put": {
+        "operationId": "putStats",
+        "summary": "Turn statistics on or off",
+        "description": "Applies at once, until the server restarts; the config file's [stats] is what persists. Turning them off keeps the counters already stored.",
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatsSettings"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The switches",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsSettings"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad body"
+          },
+          "401": {
+            "$ref": "#/components/responses/AdminUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/AdminOff"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "clearStats",
+        "summary": "Delete every counter",
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Cleared"
+          },
+          "401": {
+            "$ref": "#/components/responses/AdminUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/AdminOff"
+          }
+        }
+      }
     }
   },
   "components": {
@@ -1071,6 +1162,69 @@
           "at": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "StatsSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Keep counters in the database"
+          },
+          "include_anonymous": {
+            "type": "boolean",
+            "description": "Count anonymous sessions in the detailed counters and metrics too"
+          }
+        }
+      },
+      "StatRow": {
+        "type": "object",
+        "required": [
+          "day",
+          "path",
+          "sessions",
+          "bytes"
+        ],
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "UTC day, YYYY-MM-DD"
+          },
+          "path": {
+            "type": "string",
+            "description": "relay, drop, or all (the day's total)"
+          },
+          "mode": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string",
+            "description": "relay: ended, unjoined, limit, kicked; drop: stored, limit"
+          },
+          "sessions": {
+            "type": "integer"
+          },
+          "bytes": {
+            "type": "integer"
+          }
+        }
+      },
+      "StatsView": {
+        "type": "object",
+        "required": [
+          "settings",
+          "counters"
+        ],
+        "properties": {
+          "settings": {
+            "$ref": "#/components/schemas/StatsSettings"
+          },
+          "counters": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatRow"
+            }
           }
         }
       }

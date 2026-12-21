@@ -51,3 +51,16 @@ advisory_channel = "stable"
 [plugins]
 enabled = false
 # drop_storage = "s3-drops"   # a storage plugin that keeps finished drops
+
+# The server's own statistics: aggregate counters only (sessions and bytes by
+# path, mode and result, per UTC day), never devices, addresses or file
+# names. Anonymous sessions only add to the daily total unless
+# include_anonymous is on. All off by default; see GET /v1/admin/stats.
+[stats]
+enabled = false
+include_anonymous = false
+# Prometheus /metrics on a separate address, optionally with a bearer token:
+# metrics_listen = "127.0.0.1:9100"
+# metrics_token = ""
+# Or on the main listener, behind admin_token:
+metrics_on_main = false

@@ -82,12 +82,17 @@ func (h *Hub) openRelay(ctx context.Context, d *device, m *proto.RelayOpen) prot
 // dropRelayLocked forgets both sides of the relay that has side token k,
 // telling the devices why (reason "" = a normal end).
 func (h *Hub) dropRelayLocked(k string, r *relaySide, reason string) {
+	joined, anon, found := true, false, false
 	for _, t := range []string{k, r.peer} {
 		if s := h.relays[t]; s != nil {
 			delete(h.relays, t)
 			s.reason = reason
 			close(s.done)
+			joined, anon, found = joined && s.joined, anon || s.dev == "", true
 		}
+	}
+	if found {
+		h.countSession("relay", "e2e", relayResult(joined, reason), r.used.Load(), h.now().Sub(r.opened), anon)
 	}
 	if r.opener.relays > 0 {
 		r.opener.relays--

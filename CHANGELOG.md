@@ -10,6 +10,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (server) Optional statistics: with `[stats] enabled`, aggregate counters per day by path, mode and result (no devices, addresses or names) at `GET/PUT/DELETE /v1/admin/stats`. Anonymous sessions only add to the daily total unless `include_anonymous` is on.
+- (server) Prometheus `/metrics`, off by default: on its own address (`metrics_listen`, optional `metrics_token`) or on the main listener behind the admin token (`metrics_on_main`).
 - (cli) `halyard stats` shows this device's transfer statistics; `stats on [--include-anonymous]` and `stats off` turn recording on and off, `stats export --format json|csv` prints every run, and `stats clear` deletes them.
 - (core) Daemon API: `GET /v1/stats`, `PUT /v1/stats/settings` and `DELETE /v1/stats`.
 - (core) Local statistics, off by default: when turned on (`stats.json` in the state folder), each finished transfer adds a row (times, direction, recipients, bytes, chunks, duration, path, mode, anonymous, result; never names, peers or content) to `stats.jsonl`. Anonymous transfers are recorded only with `include_anonymous`. Embedders can use `stats/sqlitestats` instead, and the CLI does when built with `-tags sqlitestats`.

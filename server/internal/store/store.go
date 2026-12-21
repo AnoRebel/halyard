@@ -27,6 +27,9 @@ var migrations = []string{
 	                     size INTEGER NOT NULL, received INTEGER NOT NULL DEFAULT 0,
 	                     token_hash BLOB NOT NULL, expires INTEGER NOT NULL) WITHOUT ROWID;
 	 CREATE INDEX drops_recipient ON drops (recipient);`,
+	`CREATE TABLE stats (day TEXT NOT NULL, path TEXT NOT NULL, mode TEXT NOT NULL, result TEXT NOT NULL,
+	                     sessions INTEGER NOT NULL, bytes INTEGER NOT NULL,
+	                     PRIMARY KEY (day, path, mode, result)) WITHOUT ROWID;`,
 }
 
 // Store is the server database.
@@ -261,4 +264,47 @@ func (s *Store) DropBytes(ctx context.Context) (int64, error) {
 	var n int64
 	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(SUM(size), 0) FROM drops`).Scan(&n)
 	return n, err
+}
+
+// StatRow is one aggregate counter: sessions and bytes for a UTC day by
+// path, mode and result. Path "all" (mode and result empty) is the day's
+// total, anonymous sessions included.
+type StatRow struct {
+	Day      string `json:"day"`
+	Path     string `json:"path"`
+	Mode     string `json:"mode,omitempty"`
+	Result   string `json:"result,omitempty"`
+	Sessions int64  `json:"sessions"`
+	Bytes    int64  `json:"bytes"`
+}
+
+// AddStat adds one session of n bytes to a counter.
+func (s *Store) AddStat(ctx context.Context, day, path, mode, result string, n int64) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO stats (day, path, mode, result, sessions, bytes) VALUES (?, ?, ?, ?, 1, ?)
+		ON CONFLICT (day, path, mode, result) DO UPDATE SET sessions = sessions + 1, bytes = bytes + excluded.bytes`, day, path, mode, result, n)
+	return err
+}
+
+// Stats lists every counter, newest day first.
+func (s *Store) Stats(ctx context.Context) ([]StatRow, error) {
+	q, err := s.db.QueryContext(ctx, `SELECT day, path, mode, result, sessions, bytes FROM stats ORDER BY day DESC, path, mode, result`)
+	if err != nil {
+		return nil, err
+	}
+	defer q.Close()
+	out := []StatRow{}
+	for q.Next() {
+		var r StatRow
+		if err := q.Scan(&r.Day, &r.Path, &r.Mode, &r.Result, &r.Sessions, &r.Bytes); err != nil {
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	return out, q.Err()
+}
+
+// ClearStats deletes every counter.
+func (s *Store) ClearStats(ctx context.Context) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM stats`)
+	return err
 }

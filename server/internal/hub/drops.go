@@ -245,6 +245,7 @@ func (h *Hub) dropPatch(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			failed = err
 		} else if got == d.Size {
+			h.countSession("drop", "e2e", "stored", d.Size, 0, d.Sender == "")
 			f.Close()
 			h.offloadDrop(context.WithoutCancel(r.Context()), d.ID, d.Size)
 		}
@@ -252,6 +253,7 @@ func (h *Hub) dropPatch(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Upload-Offset", strconv.FormatInt(got, 10))
 	switch q, isQuota := failed.(quotaError); {
 	case isQuota:
+		h.countSession("drop", "e2e", "limit", got, 0, d.Sender == "")
 		http.Error(w, q.Error(), http.StatusForbidden)
 	case failed != nil && strings.HasPrefix(failed.Error(), "body is longer"):
 		http.Error(w, failed.Error(), http.StatusRequestEntityTooLarge)

@@ -32,6 +32,9 @@ func New(cfg config.Config, st *store.Store, log *slog.Logger) *Server {
 	s.mux.HandleFunc("GET /version", s.version)
 	s.mux.HandleFunc("GET /v1/config", s.publicConfig)
 	s.mux.Handle("/v1/admin/", s.admin(st))
+	if cfg.Stats.MetricsOnMain {
+		s.mux.Handle("GET /metrics", s.requireAdmin(s.Hub.MetricsHandler("")))
+	}
 	s.mux.Handle("/docs/", web.DocsHandler(cfg.DocsDir))
 	s.mux.Handle("GET /docs", http.RedirectHandler("/docs/", http.StatusMovedPermanently))
 	s.mux.Handle("/", web.Handler(cfg.WebDir))

@@ -8,6 +8,7 @@ import (
 
 	"github.com/AnoRebel/halyard/core/pkg/version"
 	"github.com/AnoRebel/halyard/server/internal/advisory"
+	"github.com/AnoRebel/halyard/server/internal/hub"
 	"github.com/AnoRebel/halyard/server/internal/store"
 )
 
@@ -102,6 +103,38 @@ func (s *Server) admin(st *store.Store) http.Handler {
 		s.Hub.Prune(r.Context())
 		writeJSON(w, http.StatusOK, in)
 	})
+	mux.HandleFunc("GET /v1/admin/stats", func(w http.ResponseWriter, r *http.Request) {
+		rows, err := st.Stats(r.Context())
+		if err != nil {
+			http.Error(w, "server error", http.StatusInternalServerError)
+			return
+		}
+		writeJSON(w, http.StatusOK, StatsView{Settings: s.Hub.StatsSettings(), Counters: rows})
+	})
+	mux.HandleFunc("PUT /v1/admin/stats", func(w http.ResponseWriter, r *http.Request) {
+		var in hub.StatsSettings
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+		dec.DisallowUnknownFields()
+		if err := dec.Decode(&in); err != nil {
+			http.Error(w, "body: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		s.Hub.SetStatsSettings(in)
+		writeJSON(w, http.StatusOK, in)
+	})
+	mux.HandleFunc("DELETE /v1/admin/stats", func(w http.ResponseWriter, r *http.Request) {
+		if err := st.ClearStats(r.Context()); err != nil {
+			http.Error(w, "server error", http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	return s.requireAdmin(mux)
+}
+
+// requireAdmin lets requests through to h only with the admin token; with
+// no admin_token set, h does not exist.
+func (s *Server) requireAdmin(h http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.cfg.AdminToken == "" {
 			http.Error(w, "the admin API is off; set admin_token to use it", http.StatusNotFound)
@@ -114,8 +147,15 @@ func (s *Server) admin(st *store.Store) http.Handler {
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		mux.ServeHTTP(w, r)
+		h.ServeHTTP(w, r)
 	})
+}
+
+// StatsView is GET /v1/admin/stats: the switches in force and every
+// counter, newest day first.
+type StatsView struct {
+	Settings hub.StatsSettings `json:"settings"`
+	Counters []store.StatRow   `json:"counters"`
 }
 
 // deviceID is the {device} path value, also accepted as displayed

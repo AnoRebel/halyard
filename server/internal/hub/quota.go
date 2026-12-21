@@ -114,7 +114,7 @@ func (h *Hub) checkDay(ctx context.Context, dev, ip string) error {
 // charge accounts n bytes a relay side sent, then waits for bandwidth.
 func (h *Hub) charge(ctx context.Context, me *relaySide, n int) error {
 	q := h.Quota()
-	if q.SessionBytes > 0 && me.used.Add(int64(n)) > int64(q.SessionBytes) {
+	if used := me.used.Add(int64(n)); q.SessionBytes > 0 && used > int64(q.SessionBytes) { // counted always: statistics
 		return quotaErr("this relay reached the per-session limit of %s", units.Format(int64(q.SessionBytes)))
 	}
 	if err := h.chargeDay(ctx, me.dev, me.ip, n); err != nil {
