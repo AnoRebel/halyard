@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"io"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/AnoRebel/halyard/core/pkg/changelog"
 	"github.com/AnoRebel/halyard/core/pkg/update"
 	"github.com/AnoRebel/halyard/core/pkg/version"
 )
@@ -39,10 +41,29 @@ type updateResult struct {
 	SelfUpdate  bool   `json:"selfUpdate"`
 	Reason      string `json:"reason,omitempty"` // why it can't update itself
 	ReleasePage string `json:"releasePage,omitempty"`
+	// Changes are the versions after Current up to Available, required
+	// actions first, from the release's signed changelog; nil (with
+	// ChangesProblem) when it didn't verify, since then it isn't shown.
+	Changes        *changelog.Changelog `json:"changes,omitempty"`
+	ChangesProblem string               `json:"changesProblem,omitempty"`
+}
+
+// needsConfirm: the update asks the user to do something, or what it asks
+// can't be known because the changelog didn't verify.
+func (r updateResult) needsConfirm() bool {
+	if r.Changes == nil {
+		return true
+	}
+	for _, v := range r.Changes.Versions {
+		if len(v.Actions) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func newUpdate(a *app) *cobra.Command {
-	var check bool
+	var check, yes bool
 	var channel string
 	cmd := &cobra.Command{
 		Use:   "update",
@@ -50,8 +71,11 @@ func newUpdate(a *app) *cobra.Command {
 		Long: "Look for a newer release and install it in place of this binary. The release is\n" +
 			"verified with Halyard's release key before anything is replaced; if verification or the\n" +
 			"swap fails, the installed binary is left as it was. Copies installed by a package manager\n" +
-			"are updated with that package manager instead (HALYARD_NO_SELF_UPDATE=1 opts out too).",
-		Example: "  halyard update --check\n  halyard update\n  halyard update --channel beta",
+			"are updated with that package manager instead (HALYARD_NO_SELF_UPDATE=1 opts out too).\n\n" +
+			"It lists what changed since your version, steps you must take (\"Action required\") first.\n" +
+			"When there are such steps, or the list couldn't be verified, it asks before installing;\n" +
+			"--yes answers for scripts (without a terminal, or with --json, --yes is required).",
+		Example: "  halyard update --check\n  halyard update\n  halyard update --yes --json\n  halyard update --channel beta",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if channel != "stable" && channel != "beta" {
@@ -82,6 +106,13 @@ func newUpdate(a *app) *cobra.Command {
 			art, ok := m.Pick(runtime.GOOS, runtime.GOARCH)
 			if ok && update.Newer(m.Version, version.Version) {
 				r.Available = m.Version
+				if c, err := update.FetchChangelog(cmd.Context(), client, manifest, m, pub); err != nil {
+					r.ChangesProblem = err.Error()
+				} else if rng, err := c.Filter(changelog.Query{Since: version.Version, Until: m.Version}); err != nil {
+					r.ChangesProblem = err.Error()
+				} else {
+					r.Changes = &rng
+				}
 			}
 			exe, err := os.Executable()
 			if err == nil {
@@ -97,6 +128,18 @@ func newUpdate(a *app) *cobra.Command {
 					a.emit(r, func(w io.Writer) { printUpdate(w, r) })
 					return fmt.Errorf("can't update this copy: %s", r.Reason)
 				}
+				if r.needsConfirm() && !yes {
+					if !isTerminal(a.stdin) || a.jsonOut {
+						a.emit(r, func(w io.Writer) { printUpdate(w, r) })
+						return reportedError{usagef("this update needs confirmation (see the required actions above): add --yes")}
+					}
+					printUpdate(a.stdout, r)
+					fmt.Fprintf(a.stderr, "Install halyard %s now? [y/N] ", r.Available)
+					ans, _ := bufio.NewReader(a.stdin).ReadString('\n')
+					if s := strings.ToLower(strings.TrimSpace(ans)); s != "y" && s != "yes" {
+						return usagef("cancelled")
+					}
+				}
 				if err := update.Apply(cmd.Context(), client, manifest, art, pub, exe); err != nil {
 					return fmt.Errorf("the update was not installed: %w", err)
 				}
@@ -108,10 +151,23 @@ func newUpdate(a *app) *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&check, "check", false, "only report whether a newer release exists")
 	cmd.Flags().StringVar(&channel, "channel", "stable", "release channel: stable or beta")
+	cmd.Flags().BoolVarP(&yes, "yes", "y", false, "install without asking, even when the update lists required actions")
 	return cmd
 }
 
 func printUpdate(w io.Writer, r updateResult) {
+	defer func() {
+		if r.Available == "" || r.Updated {
+			return
+		}
+		fmt.Fprintln(w)
+		switch {
+		case r.Changes != nil && len(r.Changes.Versions) > 0:
+			printChangelog(w, *r.Changes)
+		case r.Changes == nil:
+			fmt.Fprintf(w, "The list of changes couldn't be verified (%s), so it isn't shown.\n", r.ChangesProblem)
+		}
+	}()
 	switch {
 	case r.Updated:
 		fmt.Fprintf(w, "Updated halyard %s → %s.\n", r.Current, r.Available)

@@ -42,13 +42,29 @@ func TestSelfUpdate(t *testing.T) {
 	build(t, newer, "1.1.0", key)
 	art, _ := os.ReadFile(newer)
 
-	var tampered atomic.Bool
+	var tampered, noActions, tamperLog atomic.Bool
 	a, _ := update.Sign(priv, bytes.NewReader(art))
 	a.URL, a.Platform, a.Arch = "halyard-1.1.0", runtime.GOOS, runtime.GOARCH
+	logs := map[bool][]byte{ // noActions → changelog
+		false: []byte(`{"versions":[{"version":"1.1.0","actions":[{"type":"action","text":"Update your server first."}],"entries":[{"type":"added","text":"Drops."}]},{"version":"1.0.0","entries":[{"type":"added","text":"Old news."}]}]}`),
+		true:  []byte(`{"versions":[{"version":"1.1.0","entries":[{"type":"fixed","text":"A quieter tray."}]}]}`),
+	}
+	sign := func(b []byte) update.Artifact {
+		c, _ := update.Sign(priv, bytes.NewReader(b))
+		c.URL = "changelog.json"
+		return c
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/stable/latest.json":
-			json.NewEncoder(w).Encode(update.Manifest{SchemaVersion: 1, Version: "1.1.0", Channel: "stable", Artifacts: []update.Artifact{a}})
+			json.NewEncoder(w).Encode(update.Manifest{SchemaVersion: 1, Version: "1.1.0", Channel: "stable", Artifacts: []update.Artifact{a},
+				Metadata: map[string]any{"changelog": sign(logs[noActions.Load()])}})
+		case "/stable/changelog.json":
+			b := logs[noActions.Load()]
+			if tamperLog.Load() {
+				b = bytes.Replace(b, []byte("server"), []byte("router"), 1)
+			}
+			w.Write(b)
 		case "/stable/halyard-1.1.0":
 			b := art
 			if tampered.Load() {
@@ -76,15 +92,36 @@ func TestSelfUpdate(t *testing.T) {
 
 	out, code := run("update", "--check", "--json")
 	var r updateResult
-	if json.Unmarshal([]byte(out), &r); code != 0 || r.Available != "1.1.0" || r.Updated || !r.SelfUpdate {
+	if json.Unmarshal([]byte(out), &r); code != 0 || r.Available != "1.1.0" || r.Updated || !r.SelfUpdate ||
+		r.Changes == nil || len(r.Changes.Versions) != 1 || r.Changes.Versions[0].Actions[0].Text != "Update your server first." {
 		t.Fatalf("check: %d %s", code, out)
+	}
+	if out, _ := run("update", "--check"); !strings.Contains(out, "Action required:") || strings.Contains(out, "Old news.") {
+		t.Fatalf("check lists the range's changes, actions first: %s", out)
+	}
+
+	// Required actions: no terminal and no --yes → refused, listing them.
+	if out, code := run("update"); code != 2 || !strings.Contains(out, "Update your server first.") || !strings.Contains(out, "--yes") {
+		t.Fatalf("without --yes: %d %s", code, out)
+	}
+	if out, code := run("update", "--json"); code != 2 || strings.Count(out, `"available"`) != 1 {
+		t.Fatalf("--json without --yes: one JSON object and exit 2: %d %s", code, out)
+	}
+	// A changelog that doesn't verify isn't shown, and also needs --yes.
+	tamperLog.Store(true)
+	if out, code := run("update"); code != 2 || strings.Contains(out, "router") || !strings.Contains(out, "couldn't be verified") {
+		t.Fatalf("unverified changelog: %d %s", code, out)
+	}
+	tamperLog.Store(false)
+	if ver() != "1.0.0" {
+		t.Fatal("replaced without confirmation")
 	}
 	if ver() != "1.0.0" {
 		t.Fatal("--check replaced the binary")
 	}
 
 	tampered.Store(true)
-	if out, code := run("update"); code == 0 || !strings.Contains(out, "not installed") {
+	if out, code := run("update", "--yes"); code == 0 || !strings.Contains(out, "not installed") {
 		t.Fatalf("tampered release: %d %s", code, out)
 	}
 	if ver() != "1.0.0" {
@@ -92,6 +129,7 @@ func TestSelfUpdate(t *testing.T) {
 	}
 
 	tampered.Store(false)
+	noActions.Store(true) // nothing to confirm: installs without --yes
 	if out, code := run("update"); code != 0 || !strings.Contains(out, "Updated halyard 1.0.0 → 1.1.0") {
 		t.Fatalf("update: %d %s", code, out)
 	}

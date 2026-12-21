@@ -492,6 +492,9 @@ release channel: stable or beta
 .TP
 \fB--check\fP
 only report whether a newer release exists
+.TP
+\fB-y, --yes\fP
+install without asking, even when the update lists required actions
 .RE
 .TP
 \fBEXAMPLES\fP
@@ -499,6 +502,8 @@ only report whether a newer release exists
   halyard update --check
 .PP
   halyard update
+.PP
+  halyard update --yes --json
 .PP
   halyard update --channel beta
 .RE
