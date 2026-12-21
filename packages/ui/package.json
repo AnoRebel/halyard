@@ -15,7 +15,14 @@
     "@lucide/vue": "^1.94.0",
     "driver.js": "^1.14.0",
     "nuxt-i18n-micro": "^4.1.7",
-    "vue": "catalog:vue"
+    "vue": "catalog:vue",
+    "@vueuse/core": "catalog:libs",
+    "@vueuse/nuxt": "catalog:libs",
+    "date-fns": "catalog:libs",
+    "@date-fns/tz": "catalog:libs",
+    "valibot": "catalog:libs",
+    "@tanstack/vue-form": "catalog:libs",
+    "@tanstack/vue-charts": "catalog:libs"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

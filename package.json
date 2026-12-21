@@ -35,6 +35,15 @@
         "vitest": "^5.1.2",
         "@vue/test-utils": "^2.6.0",
         "happy-dom": "^21.0.4"
+      },
+      "libs": {
+        "@vueuse/core": "^15.1.0",
+        "@vueuse/nuxt": "^15.1.0",
+        "date-fns": "^4.4.0",
+        "@date-fns/tz": "^1.5.0",
+        "valibot": "^1.6.0",
+        "@tanstack/vue-form": "^1.33.6",
+        "@tanstack/vue-charts": "^1.5.1"
       }
     }
   },

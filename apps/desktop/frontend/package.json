@@ -21,7 +21,10 @@
     "@wailsio/runtime": "^3.1.0",
     "nuxt": "catalog:vue",
     "vue": "catalog:vue",
-    "vue-router": "catalog:vue"
+    "vue-router": "catalog:vue",
+    "@vueuse/core": "catalog:libs",
+    "valibot": "catalog:libs",
+    "@tanstack/vue-form": "catalog:libs"
   },
   "devDependencies": {
     "@nuxt/eslint": "catalog:tooling",

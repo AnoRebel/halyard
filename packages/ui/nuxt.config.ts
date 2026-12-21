@@ -10,7 +10,7 @@ const here = fileURLToPath(new URL(".", import.meta.url));
 
 export default defineNuxtConfig({
   $meta: { name: "ui" },
-  modules: ["nuxt-i18n-micro"],
+  modules: ["nuxt-i18n-micro", "@vueuse/nuxt"],
   css: [`${here}app/assets/css/main.css`],
   // The look, before anything paints (utils/appearance.ts).
   app: { head: { script: [{ innerHTML: PREPAINT, tagPriority: "critical" }] } },

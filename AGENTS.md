@@ -26,6 +26,13 @@ UI work follows `.impeccable.md` (users, personality: calm, precise, trustworthy
 
 - Check the latest stable version online before adding or updating a dependency.
   JS: caret ranges in Bun catalogs. TypeScript stays on 6.x until vue-tsc supports TS 7.
+- Frontend code (web, desktop, `packages/ui`) uses these instead of hand-written versions:
+  VueUse for storage, media queries, clipboard, timers, listeners and resize observers
+  (`lib/net.ts` protocol timeouts and the pre-paint script excepted); the date helper in
+  `packages/ui` (date-fns, `@date-fns/tz`) for every displayed date or time, never `toLocale*`;
+  Valibot for untrusted or stored JSON (wire messages, imports, storage); TanStack Form
+  (Valibot directly, no adapter) for forms; the `packages/ui` chart wrapper (TanStack Charts)
+  for charts.
 - `e2e` encryption is AES-256-GCM only. Only `e2e` sessions may use a relay.
 - Keep the core embeddable (no global state) and the wire protocol language-neutral
   (mobile apps are planned).
