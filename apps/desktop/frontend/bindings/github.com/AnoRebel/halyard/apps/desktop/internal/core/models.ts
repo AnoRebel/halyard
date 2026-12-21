@@ -102,6 +102,52 @@ export class SendInput {
 }
 
 /**
+ * ServerView is the saved server and what the engine uses now.
+ */
+export class ServerView {
+    "url": string;
+    "token": string;
+
+    /**
+     * the server the engine uses now ("" for none)
+     */
+    "active": string;
+
+    /**
+     * why connecting failed
+     */
+    "error"?: string;
+
+    /**
+     * Restart: the engine keeps the server it has until Halyard restarts.
+     */
+    "restart"?: boolean;
+
+    /** Creates a new ServerView instance. */
+    constructor($$source: Partial<ServerView> = {}) {
+        if (!("url" in $$source)) {
+            this["url"] = "";
+        }
+        if (!("token" in $$source)) {
+            this["token"] = "";
+        }
+        if (!("active" in $$source)) {
+            this["active"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ServerView instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ServerView {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ServerView($$parsedSource as Partial<ServerView>);
+    }
+}
+
+/**
  * Status says how the app reaches its engine.
  */
 export class Status {

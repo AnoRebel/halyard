@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -66,21 +67,30 @@ type entry struct {
 	timeout time.Duration
 }
 
-// Registry holds transports in preference order. It is not safe to Add
-// while dialing; build it once.
+// Registry holds transports in preference order. Transports may be added
+// while it is in use (a rendezvous server connected at runtime).
 type Registry struct {
+	mu   sync.RWMutex
 	list []entry
+}
+
+func (r *Registry) entries() []entry {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.list[:len(r.list):len(r.list)]
 }
 
 // Add appends t (lower preference than those added before); each dial
 // attempt on it is bounded by timeout (0 means only ctx bounds it).
 func (r *Registry) Add(t Transport, timeout time.Duration) {
+	r.mu.Lock()
 	r.list = append(r.list, entry{t, timeout})
+	r.mu.Unlock()
 }
 
 // Get returns the transport named name.
 func (r *Registry) Get(name string) (Transport, bool) {
-	for _, e := range r.list {
+	for _, e := range r.entries() {
 		if e.t.Name() == name {
 			return e.t, true
 		}
@@ -93,8 +103,9 @@ func (r *Registry) Has(name string) bool { _, ok := r.Get(name); return ok }
 
 // Transports lists the transports in preference order.
 func (r *Registry) Transports() []Transport {
-	out := make([]Transport, len(r.list))
-	for i, e := range r.list {
+	list := r.entries()
+	out := make([]Transport, len(list))
+	for i, e := range list {
 		out[i] = e.t
 	}
 	return out
@@ -112,7 +123,7 @@ func (r *Registry) Dial(ctx context.Context, eps []Endpoint, allow func(Transpor
 			attempts = append(attempts, Attempt{ep, "unknown transport"})
 		}
 	}
-	for _, e := range r.list {
+	for _, e := range r.entries() {
 		for _, ep := range eps {
 			if ep.Transport != e.t.Name() {
 				continue

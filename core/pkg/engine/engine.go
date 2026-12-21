@@ -67,10 +67,12 @@ type Engine struct {
 	requests  map[string]*pending // received transfers waiting for an answer (receiving.go)
 	tickets   map[string]*issued  // pairing tickets this device issued, by token (ticket.go)
 	closers   []func() error      // rendezvous connection, UDP socket
-	rdv       *rendezvous.Client  // set by UseRendezvous
-	netAddrs  func() []string     // the device's addresses; nil means localAddrs (tests replace it)
-	lock      *os.File            // the state directory's lock (statelock.go)
-	closeOnce sync.Once           // Close may be called more than once
+	rdv       *rendezvous.Client  // set by UseRendezvous; read through rendezvous()
+	rdvURL    string
+	rdvUp     chan struct{}   // closed when rdv is set
+	netAddrs  func() []string // the device's addresses; nil means localAddrs (tests replace it)
+	lock      *os.File        // the state directory's lock (statelock.go)
+	closeOnce sync.Once       // Close may be called more than once
 }
 
 // New creates an Engine: it creates StateDir (0700) and loads or creates the
@@ -116,7 +118,7 @@ func New(cfg Config) (*Engine, error) {
 		overlays = []OverlaySource{discovery.Tailscale{Port: cfg.PeerPort}, discovery.NetBird{Port: cfg.PeerPort}}
 	}
 	e := &Engine{cfg: cfg, id: l.Identity, warning: l.Warning, peers: peers.Open(cfg.StateDir),
-		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}, requests: map[string]*pending{}, tickets: map[string]*issued{}, lock: lock}
+		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}, requests: map[string]*pending{}, tickets: map[string]*issued{}, rdvUp: make(chan struct{}), lock: lock}
 	ok = true
 	ch, stop := e.raw.Subscribe(4096)
 	e.stopSub = stop
@@ -133,9 +135,10 @@ func (e *Engine) Close() error {
 			s.cancel()
 		}
 	}
+	closers := e.closers
 	e.mu.Unlock()
 	e.stopSub()
-	for _, c := range e.closers {
+	for _, c := range closers {
 		c()
 	}
 	e.closeOnce.Do(func() { e.lock.Close() })

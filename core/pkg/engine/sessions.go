@@ -35,7 +35,7 @@ const handshakeTimeout = 30 * time.Second
 // feature's screens only where it exists (a desktop app may attach to an
 // older halyard daemon). Later features add their names here.
 func Capabilities() []string {
-	return []string{"send", "receive", "pair", "drop", "cancel", "events", "measure"}
+	return []string{"send", "receive", "pair", "drop", "cancel", "events", "measure", "server", "codes"}
 }
 
 // Session states.

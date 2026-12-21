@@ -12,10 +12,15 @@
       "pair": "This link asks to pair this device with another one.",
       "receive": "This link asks to receive with code {code} from {host}.",
       "drop": "This link opens a drop on {host}.",
-      "later": "Nothing was done: acting on links comes with the transfer screens in a later build.",
+      "later": "Nothing was done: opening drops in the app comes in a later build. For now, use halyard drop get with this link.",
       "error": "This link can't be used: {error}",
       "dismiss": "Dismiss",
-      "pairAction": "Pair…"
+      "pairAction": "Pair…",
+      "receiveAction": "Receive…",
+      "receiving": "Connecting…",
+      "joined": "Connected to {name}. What it sends shows in Receive for you to accept.",
+      "useServer": "Use {host} from now on",
+      "serverSaved": "Saved. Restart Halyard to use {host}."
     },
     "shell": {
       "askTitle": "Keep Halyard running?",
@@ -198,6 +203,17 @@
       "done": "Paired with {name}.",
       "close": "Done",
       "open": "Pair a device"
+    },
+    "server": {
+      "title": "Server",
+      "url": "Server address",
+      "token": "Instance token (if the server needs one)",
+      "save": "Save",
+      "none": "No server: transfers stay on your networks (local, Tailscale, NetBird). A server adds transfers over the internet and one-time codes.",
+      "connected": "Connected to {host}.",
+      "restart": "Halyard uses {active} until it restarts; the saved server applies then.",
+      "failed": "Can't connect: {error}",
+      "linkOnly": "Halyard uses {active} for a link until it restarts. No server is saved."
     }
   }
 }

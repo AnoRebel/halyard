@@ -46,10 +46,10 @@ type codeResult struct {
 
 // NewCode reserves a code slot on the server.
 func (e *Engine) NewCode(ctx context.Context) (*Code, error) {
-	if e.rdv == nil {
+	if e.rendezvous() == nil {
 		return nil, ErrCodeNeedsServer
 	}
-	t, err := e.rdv.IssueCode(ctx)
+	t, err := e.rendezvous().IssueCode(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -90,10 +90,10 @@ func (e *Engine) JoinCode(ctx context.Context, code string) (peers.Peer, error) 
 	if err != nil {
 		return peers.Peer{}, err
 	}
-	if e.rdv == nil {
+	if e.rendezvous() == nil {
 		return peers.Peer{}, ErrCodeNeedsServer
 	}
-	p, err := e.rdv.RedeemTicket(ctx, slot)
+	p, err := e.rendezvous().RedeemTicket(ctx, slot)
 	var se *rendezvous.ServerError
 	if errors.As(err, &se) && se.Code == proto.CodeNotFound {
 		return peers.Peer{}, errors.New("code not found or expired (ask for a new one)")

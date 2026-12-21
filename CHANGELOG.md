@@ -10,6 +10,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) Settings → Server sets the rendezvous server for transfers over the internet and one-time codes. A `halyard://receive` link now uses its code after you confirm, through the link's server for that run if Halyard has none, and what the other device sends waits in Receive.
+- (core) The daemon API connects a running daemon to a rendezvous server (`GET`/`PUT /v1/server`) and uses one-shot codes (`POST /v1/codes/join`); receiving starts through a server connected while running.
 - (desktop) Pair a device: on the Devices panel, Show my link creates a one-time pairing link to open on the other device, and Use a link pairs with a link or ticket from it. A `halyard://pair` link opens this with the link filled in.
 - (cli) Pairing with a ticket: `halyard pair --ticket` shows a one-time ticket and `halyard://pair` link naming this device's addresses (local network, Tailscale, NetBird); `halyard pair <ticket or link>` on the other device pairs without typing a code or an address.
 - (core) Ticket pairing in the daemon API: `POST /v1/pair/tickets` issues a ticket the daemon answers while it receives, `POST /v1/pair` uses one, and a `paired` event reports a device that used this device's ticket.

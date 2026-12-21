@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/daemon"
@@ -21,6 +22,9 @@ import (
 type Service struct {
 	core *Core
 	err  error
+
+	mu        sync.Mutex
+	serverErr string // why connecting to the saved server failed (server.go)
 }
 
 // NewService starts the core for stateDir.
@@ -28,7 +32,11 @@ func NewService(stateDir string, cfg engine.Config) *Service {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	c, err := Start(ctx, stateDir, cfg)
-	return &Service{core: c, err: err}
+	s := &Service{core: c, err: err}
+	if err == nil {
+		go s.connectSaved()
+	}
+	return s
 }
 
 // Status says how the app reaches its engine.

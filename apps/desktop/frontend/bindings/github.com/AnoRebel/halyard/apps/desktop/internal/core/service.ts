@@ -81,6 +81,16 @@ export function IssueTicket(name: string): $CancellablePromise<engine$0.IssuedTi
 }
 
 /**
+ * JoinCode uses a one-shot code another device shows; what it sends then
+ * waits in Receive for an answer.
+ */
+export function JoinCode(code: string): $CancellablePromise<peers$0.Peer> {
+    return $Call.ByID(627494452, code).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
  * PairTicket pairs with the device that issued ticket (its text or link).
  */
 export function PairTicket(ticket: string, name: string): $CancellablePromise<peers$0.Peer> {
@@ -155,11 +165,20 @@ export function Send($in: $models.SendInput): $CancellablePromise<engine$0.Sessi
 }
 
 /**
+ * Server returns the saved server and the one in use.
+ */
+export function Server(): $CancellablePromise<$models.ServerView> {
+    return $Call.ByID(2631649190).then(($result: any) => {
+        return $$createType11($result);
+    });
+}
+
+/**
  * Sessions lists sessions (running, paused, and resumable).
  */
 export function Sessions(): $CancellablePromise<engine$0.SessionInfo[]> {
     return $Call.ByID(1440899248).then(($result: any) => {
-        return $$createType11($result);
+        return $$createType12($result);
     });
 }
 
@@ -169,6 +188,16 @@ export function Sessions(): $CancellablePromise<engine$0.SessionInfo[]> {
 export function SetReceiveSettings($in: engine$0.ReceiveSettings): $CancellablePromise<engine$0.ReceiveSettings> {
     return $Call.ByID(3296793601, $in).then(($result: any) => {
         return $$createType8($result);
+    });
+}
+
+/**
+ * SetServer saves the server to use (empty for none) and connects to it
+ * now when the engine has none yet.
+ */
+export function SetServer(server: string, token: string): $CancellablePromise<$models.ServerView> {
+    return $Call.ByID(3784377948, server, token).then(($result: any) => {
+        return $$createType11($result);
     });
 }
 
@@ -184,7 +213,7 @@ export function Size(paths: string[]): $CancellablePromise<number> {
  */
 export function Status(): $CancellablePromise<$models.Status> {
     return $Call.ByID(455124771).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType13($result);
     });
 }
 
@@ -194,7 +223,25 @@ export function Status(): $CancellablePromise<$models.Status> {
  */
 export function TestPeer(peer: string, connection: string): $CancellablePromise<engine$0.ConnectionResult[]> {
     return $Call.ByID(2236260317, peer, connection).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType15($result);
+    });
+}
+
+/**
+ * UseLinkServer connects to a link's server for this run, without saving
+ * it, when the engine has no server; a link for another server than the
+ * one in use is refused.
+ */
+export function UseLinkServer(server: string): $CancellablePromise<void> {
+    return $Call.ByID(2038464259, server);
+}
+
+/**
+ * UseLinkServerFromNow saves a link's server as the one to use.
+ */
+export function UseLinkServerFromNow(server: string): $CancellablePromise<$models.ServerView> {
+    return $Call.ByID(2509649097, server).then(($result: any) => {
+        return $$createType11($result);
     });
 }
 
@@ -218,7 +265,8 @@ const $$createType7 = $Create.Array($$createType6);
 const $$createType8 = engine$0.ReceiveSettings.createFrom;
 const $$createType9 = engine$0.Request.createFrom;
 const $$createType10 = $Create.Array($$createType9);
-const $$createType11 = $Create.Array($$createType5);
-const $$createType12 = $models.Status.createFrom;
-const $$createType13 = engine$0.ConnectionResult.createFrom;
-const $$createType14 = $Create.Array($$createType13);
+const $$createType11 = $models.ServerView.createFrom;
+const $$createType12 = $Create.Array($$createType5);
+const $$createType13 = $models.Status.createFrom;
+const $$createType14 = engine$0.ConnectionResult.createFrom;
+const $$createType15 = $Create.Array($$createType14);

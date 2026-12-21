@@ -6,6 +6,16 @@
         {
           "type": "added",
           "component": "desktop",
+          "text": "Settings → Server sets the rendezvous server for transfers over the internet and one-time codes. A `halyard://receive` link now uses its code after you confirm, through the link's server for that run if Halyard has none, and what the other device sends waits in Receive."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "The daemon API connects a running daemon to a rendezvous server (`GET`/`PUT /v1/server`) and uses one-shot codes (`POST /v1/codes/join`); receiving starts through a server connected while running."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
           "text": "Pair a device: on the Devices panel, Show my link creates a one-time pairing link to open on the other device, and Use a link pairs with a link or ticket from it. A `halyard://pair` link opens this with the link filled in."
         },
         {

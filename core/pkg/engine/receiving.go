@@ -82,7 +82,7 @@ func (e *Engine) PeerPort() int {
 // ServerListeners accept through the rendezvous server (hole punching,
 // WebRTC, relay); none without one (UseRendezvous).
 func (e *Engine) ServerListeners(ctx context.Context) ([]net.Listener, error) {
-	if e.rdv == nil {
+	if e.rendezvous() == nil {
 		return nil, nil
 	}
 	var lns []net.Listener

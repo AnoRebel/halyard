@@ -190,6 +190,24 @@ func (c *Client) PairTicket(ctx context.Context, ticket, name string) (peers.Pee
 	return p, c.do(ctx, "POST", "/v1/pair", map[string]string{"ticket": ticket, "name": name}, &p)
 }
 
+// Server returns the rendezvous server the engine uses.
+func (c *Client) Server(ctx context.Context) (Server, error) {
+	var s Server
+	return s, c.do(ctx, "GET", "/v1/server", nil, &s)
+}
+
+// UseServer connects the engine to a rendezvous server (once).
+func (c *Client) UseServer(ctx context.Context, url, token string) (Server, error) {
+	var s Server
+	return s, c.do(ctx, "PUT", "/v1/server", map[string]string{"url": url, "token": token}, &s)
+}
+
+// JoinCode uses a one-shot code another device shows.
+func (c *Client) JoinCode(ctx context.Context, code string) (peers.Peer, error) {
+	var p peers.Peer
+	return p, c.do(ctx, "POST", "/v1/codes/join", map[string]string{"code": code}, &p)
+}
+
 // Send starts a session in the daemon.
 func (c *Client) Send(ctx context.Context, req engine.SendRequest) (engine.SessionInfo, error) {
 	var i engine.SessionInfo

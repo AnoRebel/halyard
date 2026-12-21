@@ -54,7 +54,7 @@ func (e *Engine) dropDir() (string, error) {
 // SendDrop packs files or text into an encrypted drop and uploads it to the
 // server, where it waits for the recipient. It needs UseRendezvous.
 func (e *Engine) SendDrop(ctx context.Context, req DropRequest) (DropResult, error) {
-	if e.rdv == nil {
+	if e.rendezvous() == nil {
 		return DropResult{}, ErrNoServer
 	}
 	if (len(req.Paths) == 0) == (req.Text == "") {
@@ -109,7 +109,7 @@ func (e *Engine) SendDrop(ctx context.Context, req DropRequest) (DropResult, err
 	if err != nil {
 		return DropResult{}, err
 	}
-	d, err := e.rdv.CreateDrop(ctx, size, res.To, req.TTL)
+	d, err := e.rendezvous().CreateDrop(ctx, size, res.To, req.TTL)
 	if err != nil {
 		return DropResult{}, err
 	}
@@ -118,7 +118,7 @@ func (e *Engine) SendDrop(ctx context.Context, req DropRequest) (DropResult, err
 		progress = func(n int64) { req.Progress(n, size) }
 	}
 	if err := rendezvous.UploadDrop(ctx, nil, d, f, size, progress); err != nil {
-		e.rdv.DeleteDrop(context.WithoutCancel(ctx), d.ID)
+		e.rendezvous().DeleteDrop(context.WithoutCancel(ctx), d.ID)
 		return DropResult{}, err
 	}
 	res.ID, res.Session, res.Size, res.Expires = d.ID, m.SessionID, size, d.Expires
@@ -132,18 +132,18 @@ func (e *Engine) SendDrop(ctx context.Context, req DropRequest) (DropResult, err
 
 // ListDrops lists drops sealed to this device that wait on the server.
 func (e *Engine) ListDrops(ctx context.Context) ([]proto.DropInfo, error) {
-	if e.rdv == nil {
+	if e.rendezvous() == nil {
 		return nil, ErrNoServer
 	}
-	return e.rdv.ListDrops(ctx)
+	return e.rendezvous().ListDrops(ctx)
 }
 
 // DeleteDrop deletes a drop this device uploaded or that is sealed to it.
 func (e *Engine) DeleteDrop(ctx context.Context, id string) error {
-	if e.rdv == nil {
+	if e.rendezvous() == nil {
 		return ErrNoServer
 	}
-	return e.rdv.DeleteDrop(ctx, id)
+	return e.rendezvous().DeleteDrop(ctx, id)
 }
 
 // DropFetch says which drop to receive and where.
@@ -171,10 +171,10 @@ func (e *Engine) ReceiveDrop(ctx context.Context, f DropFetch) (*transfer.Result
 		}
 		self = nil
 	} else {
-		if e.rdv == nil {
+		if e.rendezvous() == nil {
 			return nil, ErrNoServer
 		}
-		ds, err := e.rdv.ListDrops(ctx)
+		ds, err := e.rendezvous().ListDrops(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -219,7 +219,7 @@ func (e *Engine) ReceiveDrop(ctx context.Context, f DropFetch) (*transfer.Result
 	os.Remove(part)
 	if self != nil {
 		_, id, _ := strings.Cut(url, "/v1/drops/")
-		if err := e.rdv.DeleteDrop(ctx, id); err != nil {
+		if err := e.rendezvous().DeleteDrop(ctx, id); err != nil {
 			return res, fmt.Errorf("received, but could not delete it from the server: %w", err)
 		}
 	}

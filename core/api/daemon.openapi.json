@@ -240,6 +240,49 @@
           "401": { "$ref": "#/components/responses/Unauthorized" }
         }
       }
+    },
+    "/v1/server": {
+      "get": {
+        "operationId": "getServer",
+        "summary": "The rendezvous server in use",
+        "responses": {
+          "200": { "description": "The server in use", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Server" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "put": {
+        "operationId": "useServer",
+        "summary": "Connect to a rendezvous server",
+        "description": "Connects the running engine to a rendezvous server for internet transfers and one-shot codes; receiving starts through it too. An engine keeps its server until it stops: the same URL again is a no-op, another one is refused (409).",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["url"],
+          "properties": {
+            "url": { "type": "string", "description": "wss://host/v1/ws, or https://host for HTTP-only mode" },
+            "token": { "type": "string", "description": "Instance token, if the server requires one" }
+          } } } } },
+        "responses": {
+          "200": { "description": "Connected", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Server" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "502": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/codes/join": {
+      "post": {
+        "operationId": "joinCode",
+        "summary": "Use a one-shot code another device shows",
+        "description": "Runs the code exchange through the rendezvous server with the device showing the code (SLOT-NNNN-NNNN). The device is trusted until the engine stops, not saved; what it sends waits for an answer (see /v1/requests). 409 when the engine has no server.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["code"], "properties": { "code": { "type": "string" } } } } } },
+        "responses": {
+          "200": { "description": "The device that showed the code", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PairedPeer" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
     }
   },
   "components": {
@@ -269,6 +312,10 @@
           "link": { "type": "string", "description": "halyard://pair?t=…, opens the desktop app at pairing" },
           "expires": { "type": "string", "format": "date-time" }
         }
+      },
+      "Server": {
+        "type": "object", "required": ["url"],
+        "properties": { "url": { "type": "string", "description": "The rendezvous server the engine uses; empty for none" } }
       },
       "PairedPeer": {
         "type": "object", "required": ["id", "key", "paired_at"],

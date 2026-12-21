@@ -153,6 +153,9 @@ var Routes = []string{
 	"POST /v1/requests/{id}/decline",
 	"POST /v1/pair/tickets",
 	"POST /v1/pair",
+	"GET /v1/server",
+	"PUT /v1/server",
+	"POST /v1/codes/join",
 }
 
 // Handler returns the API handler; every request needs token.
@@ -312,6 +315,55 @@ func Handler(e *engine.Engine, token string) http.Handler {
 			}
 			writeJSON(w, 200, p)
 		},
+		"GET /v1/server": func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, 200, Server{URL: e.ServerURL()})
+		},
+		// Connect to a rendezvous server now (once: an engine keeps its
+		// server); the receive loop starts listening through it too.
+		"PUT /v1/server": func(w http.ResponseWriter, r *http.Request) {
+			var req struct {
+				URL   string `json:"url"`
+				Token string `json:"token"`
+			}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil || req.URL == "" {
+				writeJSON(w, 400, apiError{"a JSON body with url is required"})
+				return
+			}
+			if e.ServerURL() == req.URL {
+				writeJSON(w, 200, Server{URL: req.URL})
+				return
+			}
+			var set *engine.ServerSetError
+			switch err := e.UseRendezvous(r.Context(), req.URL, req.Token); {
+			case errors.As(err, &set):
+				writeJSON(w, 409, apiError{err.Error()})
+			case err != nil:
+				writeJSON(w, 502, apiError{"cannot connect to the server: " + err.Error()})
+			default:
+				writeJSON(w, 200, Server{URL: req.URL})
+			}
+		},
+		// Use a one-shot code another device shows (SLOT-NNNN-NNNN): the
+		// device is trusted for this run, and what it sends waits for an
+		// answer (Requests).
+		"POST /v1/codes/join": func(w http.ResponseWriter, r *http.Request) {
+			var req struct {
+				Code string `json:"code"`
+			}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil {
+				writeJSON(w, 400, apiError{"invalid JSON body: " + err.Error()})
+				return
+			}
+			p, err := e.JoinCode(r.Context(), req.Code)
+			switch {
+			case errors.Is(err, engine.ErrCodeNeedsServer):
+				writeJSON(w, 409, apiError{err.Error()})
+			case err != nil:
+				writeJSON(w, 400, apiError{err.Error()})
+			default:
+				writeJSON(w, 200, p)
+			}
+		},
 		// A stream of session events, one JSON object per line, until the
 		// client hangs up or the daemon stops.
 		"GET /v1/events": func(w http.ResponseWriter, r *http.Request) {
@@ -379,13 +431,37 @@ func Receive(ctx context.Context, e *engine.Engine) error {
 	if err != nil {
 		return fmt.Errorf("cannot receive on port %d: %w", e.PeerPort(), err)
 	}
-	lns, err := e.ServerListeners(ctx)
-	if err != nil {
-		ln.Close()
-		return err
-	}
 	if stop, err := e.Announce(ln); err == nil {
 		defer stop()
 	}
-	return e.ReceiveOn(ctx, append([]net.Listener{ln}, lns...), engine.ReceiveOptions{UseSettings: true, Collision: journal.CollisionRename})
+	o := engine.ReceiveOptions{UseSettings: true, Collision: journal.CollisionRename}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	errc := make(chan error, 2)
+	go func() { errc <- e.ReceiveOn(ctx, []net.Listener{ln}, o) }()
+	go func() { // through the server too, as soon as the engine has one
+		select {
+		case <-ctx.Done():
+			errc <- nil
+			return
+		case <-e.ServerReady():
+		}
+		lns, err := e.ServerListeners(ctx)
+		if err != nil {
+			errc <- err
+			return
+		}
+		errc <- e.ReceiveOn(ctx, lns, o)
+	}()
+	err = <-errc
+	cancel()
+	if err2 := <-errc; err == nil {
+		err = err2
+	}
+	return err
+}
+
+// Server is the rendezvous server the engine uses ("" for none).
+type Server struct {
+	URL string `json:"url"`
 }
