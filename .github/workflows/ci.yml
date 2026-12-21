@@ -16,6 +16,8 @@ jobs:
       # Go and Bun at the versions pinned in mise.toml.
       - uses: jdx/mise-action@v5
       - run: bun install --frozen-lockfile
+      - name: Build the AssemblyScript plugin example (the Go tests load it)
+        run: bun run --cwd packages/plugin-sdk build:examples
       - name: Go vet and tests (includes man page, completion, CLI reference, and OpenAPI freshness checks)
         run: bun run vet:go && bun run test:go
       - name: Docs build, offline check (loads every page, fails on any external request)

@@ -21,7 +21,7 @@ type Manager struct {
 	Store    *Store
 	Registry *Registry
 	Limits   Limits
-	Host     map[string]HostFunc // extra host methods (fs.*, storage.*, net.*, blob.* are always there)
+	Host     map[string]HostFunc // extra host methods (log, plugin.caps, fs.*, storage.*, net.*, blob.* are always there)
 	// Logf reports faults and auto-disables (audit). Never nil after New.
 	Logf func(format string, a ...any)
 
@@ -38,6 +38,18 @@ func (m *Manager) methods() map[string]HostFunc {
 	maps.Copy(h, StorageMethods())
 	maps.Copy(h, NetMethods())
 	maps.Copy(h, BlobMethods())
+	h["log"] = func(_ context.Context, p *Plugin, raw json.RawMessage) (any, error) {
+		var a struct{ Message string }
+		if err := json.Unmarshal(raw, &a); err != nil {
+			return nil, err
+		}
+		if len(a.Message) > 2000 {
+			a.Message = a.Message[:2000] + "…"
+		}
+		m.Logf("plugin %s: %s", p.Name, a.Message)
+		return nil, nil
+	}
+	h["plugin.caps"] = func(_ context.Context, p *Plugin, _ json.RawMessage) (any, error) { return p.Caps.Strings(), nil }
 	maps.Copy(h, m.Host)
 	return h
 }

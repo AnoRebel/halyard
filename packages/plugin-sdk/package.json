@@ -1,0 +1,15 @@
+{
+  "name": "@halyard/plugin-sdk",
+  "version": "0.1.0",
+  "description": "Write Halyard plugins (ABI halyard.plugin/v1) in AssemblyScript",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "files": ["assembly"],
+  "scripts": {
+    "build:examples": "asc examples/hook/index.ts --outFile examples/hook/build/plugin.wasm --optimize --use abort=assembly/index/halyardAbort"
+  },
+  "devDependencies": {
+    "assemblyscript": "catalog:tooling"
+  }
+}
