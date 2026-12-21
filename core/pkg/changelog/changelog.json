@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "core",
+          "text": "Local statistics, off by default: when turned on (`stats.json` in the state folder), each finished transfer adds a row (times, direction, recipients, bytes, chunks, duration, path, mode, anonymous, result; never names, peers or content) to `stats.jsonl`. Anonymous transfers are recorded only with `include_anonymous`. Embedders can use `stats/sqlitestats` instead, and the CLI does when built with `-tags sqlitestats`."
+        },
+        {
+          "type": "added",
           "component": "desktop",
           "text": "Receive and drop links can be received anonymously: a throwaway identity is used instead of this device's, and nothing but the files is kept."
         },

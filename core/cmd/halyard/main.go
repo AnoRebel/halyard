@@ -15,6 +15,7 @@ import (
 
 	"charm.land/fang/v2"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/stats"
 	"github.com/AnoRebel/halyard/core/pkg/version"
 	"github.com/spf13/cobra"
 )
@@ -65,8 +66,10 @@ func (a *app) state() string {
 func (a *app) engine() (*engine.Engine, error) {
 	cfg := engine.Config{StateDir: a.state(), FileKeyStore: a.fileStore,
 		AutoResume: a.autoResume || os.Getenv("HALYARD_AUTO_RESUME") == "1", Hidden: a.hidden}
+	cfg.Stats = &stats.Recorder{StateDir: a.state(), Store: openStats(a.state())}
 	if a.anonymous { // its own temporary folder; the device's state is not touched
-		cfg = engine.Config{Anonymous: true, Hidden: a.hidden}
+		cfg = engine.Config{Anonymous: true, Hidden: a.hidden,
+			Stats: &stats.Recorder{StateDir: a.state(), Store: openStats(a.state())}} // kept only if the device includes anonymous runs
 	}
 	if p := os.Getenv("HALYARD_PEER_PORT"); p != "" {
 		n, err := strconv.Atoi(p)
@@ -178,3 +181,7 @@ func run(ctx context.Context, args []string, stdin *os.File, stdout, stderr io.W
 func main() {
 	os.Exit(run(context.Background(), os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
+
+// openStats opens the device's statistics store: a JSON-lines file, or
+// SQLite in builds with -tags sqlitestats (stats_sqlite.go).
+var openStats = func(stateDir string) stats.Store { return stats.OpenJSONL(stateDir) }

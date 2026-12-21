@@ -215,10 +215,11 @@ type SessionInfo struct {
 }
 
 type session struct {
-	info   SessionInfo
-	rates  map[string]*rate // by peer ID
-	cancel context.CancelFunc
-	done   chan struct{}
+	info    SessionInfo
+	started time.Time        // this run
+	rates   map[string]*rate // by peer ID
+	cancel  context.CancelFunc
+	done    chan struct{}
 }
 
 func (e *Engine) peerName(id string) string {
@@ -331,7 +332,7 @@ func (e *Engine) register(info SessionInfo, cancel context.CancelFunc) (*session
 		return nil, fmt.Errorf("session %s is already running", info.ID)
 	}
 	info.Anonymous = e.cfg.Anonymous
-	s := &session{info: info, cancel: cancel, done: make(chan struct{})}
+	s := &session{info: info, started: time.Now(), cancel: cancel, done: make(chan struct{})}
 	e.sessions[info.ID] = s
 	return s, nil
 }
@@ -341,6 +342,7 @@ func (e *Engine) finish(s *session, f func(*SessionInfo)) {
 	f(&s.info)
 	i := s.info
 	e.mu.Unlock()
+	e.record(i, s.started) // before Wait returns, so callers see the row
 	close(s.done)
 	// The session's own last event, without a peer: per-peer events arrive
 	// before the session's state settles, so followers learn the outcome here.

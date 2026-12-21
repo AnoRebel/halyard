@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (core) Local statistics, off by default: when turned on (`stats.json` in the state folder), each finished transfer adds a row (times, direction, recipients, bytes, chunks, duration, path, mode, anonymous, result; never names, peers or content) to `stats.jsonl`. Anonymous transfers are recorded only with `include_anonymous`. Embedders can use `stats/sqlitestats` instead, and the CLI does when built with `-tags sqlitestats`.
 - (desktop) Receive and drop links can be received anonymously: a throwaway identity is used instead of this device's, and nothing but the files is kept.
 - (core) Daemon API: `POST /v1/codes/join` and `POST /v1/drops/receive` take `anonymous` to use a code or fetch a link drop on a throwaway identity; its requests, sessions (`anonymous: true`) and events are listed with the device's own until it is idle.
 - (cli) `--anonymous` on `send`, `recv`, `drop send` and `drop get` runs a one-shot code transfer or a link drop on a throwaway identity in a temporary folder: the device's own key and state are not used, and nothing about the transfer is kept once the command ends.

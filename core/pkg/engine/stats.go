@@ -1,0 +1,71 @@
+package engine
+
+import (
+	"errors"
+	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/stats"
+)
+
+// ErrNoStats: this engine keeps no statistics (an anonymous engine on its
+// own).
+var ErrNoStats = errors.New("this engine keeps no statistics")
+
+// record adds a finished run to the stats, if they are on.
+func (e *Engine) record(i SessionInfo, started time.Time) {
+	if e.cfg.Stats == nil {
+		return
+	}
+	switch i.State {
+	case StateCompleted, StateFailed, StateDeclined:
+	default:
+		return // paused: the run goes on later
+	}
+	end := time.Now()
+	r := stats.Row{Start: started, End: end, Direction: i.Direction, Recipients: 1, DurationMS: end.Sub(started).Milliseconds(),
+		Path: i.Path, Mode: i.Mode, Anonymous: i.Anonymous, Result: i.State}
+	if i.Direction == "send" {
+		r.Recipients = len(i.Peers)
+	}
+	for _, p := range i.Peers {
+		r.Bytes += p.Bytes
+		r.Chunks += p.Chunks
+		if r.Path == "" {
+			r.Path = p.Path
+		}
+	}
+	e.cfg.Stats.Record(r) // best effort: a full disk must not fail a transfer
+}
+
+// StatsSettings returns the device's statistics opt-ins.
+func (e *Engine) StatsSettings() (stats.Settings, error) {
+	if e.cfg.Stats == nil {
+		return stats.Settings{}, ErrNoStats
+	}
+	return stats.LoadSettings(e.cfg.Stats.StateDir)
+}
+
+// SetStatsSettings saves the opt-ins. Turning stats off keeps the rows
+// already recorded; ClearStats deletes them.
+func (e *Engine) SetStatsSettings(s stats.Settings) error {
+	if e.cfg.Stats == nil {
+		return ErrNoStats
+	}
+	return stats.SaveSettings(e.cfg.Stats.StateDir, s)
+}
+
+// Stats returns the recorded runs, oldest first.
+func (e *Engine) Stats() ([]stats.Row, error) {
+	if e.cfg.Stats == nil {
+		return nil, ErrNoStats
+	}
+	return e.cfg.Stats.Store.Rows()
+}
+
+// ClearStats deletes every recorded run.
+func (e *Engine) ClearStats() error {
+	if e.cfg.Stats == nil {
+		return ErrNoStats
+	}
+	return e.cfg.Stats.Store.Clear()
+}

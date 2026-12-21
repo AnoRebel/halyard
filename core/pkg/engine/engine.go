@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/AnoRebel/halyard/core/pkg/plugin"
+	"github.com/AnoRebel/halyard/core/pkg/stats"
 	"net"
 	"os"
 	"strings"
@@ -62,6 +63,10 @@ type Config struct {
 	// system temp folder when StateDir is empty) that Close removes. Nothing
 	// touches the keychain, and installed plugins are not loaded.
 	Anonymous bool
+	// Stats records finished transfers when the device's stats settings
+	// allow it. Nil: the JSON-lines store in StateDir, or, for an anonymous
+	// engine, nothing (NewAnonymous passes its device's).
+	Stats *stats.Recorder
 }
 
 // Engine is one running instance of the transfer engine.
@@ -145,6 +150,9 @@ func New(cfg Config) (*Engine, error) {
 	}
 	if err != nil {
 		return nil, err
+	}
+	if cfg.Stats == nil && !cfg.Anonymous {
+		cfg.Stats = &stats.Recorder{StateDir: cfg.StateDir, Store: stats.OpenJSONL(cfg.StateDir)}
 	}
 	if cfg.Chunking == (chunk.Params{}) {
 		cfg.Chunking = chunk.Default
