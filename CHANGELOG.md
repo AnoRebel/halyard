@@ -10,6 +10,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) Transfers show their speed and time left while they run, and their average speed once done.
+- (web) Transfers in the browser show their speed and time left while they run, and their average speed once done.
 - (cli) `send`, `recv` and `status` show the transfer speed and the time left while a transfer runs, and the average speed once it is done.
 - (cli) `halyard peers` lists each paired device's connections with their latency, measured while listing (`--no-latency` or `HALYARD_AUTO_LATENCY=0` to skip). `--test`, `--test=NAME` or `--test=NAME@CONNECTION` also runs a short speed test (`HALYARD_AUTO_SPEEDTEST=1` on every listing). `halyard send --via CONNECTION` sends over that connection only.
 - (core) Transfers report their speed: the rolling speed over the last 5 seconds, the average since the transfer (re)started, and the time left, on each recipient, the session, and progress events (daemon API: `bytes_per_second`, `average_bytes_per_second`, `eta_seconds`). They appear after 2 seconds of data and are cleared while paused or waiting; a completed recipient keeps its average.

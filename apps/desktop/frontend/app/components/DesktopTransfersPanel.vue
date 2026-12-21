@@ -6,6 +6,8 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
 import { useI18n } from "#imports";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
+import TransferRate from "@halyard/ui/app/components/TransferRate.vue";
+import type { Rate } from "@halyard/ui/app/utils/rate";
 import { Button, Dialog, Progress as ProgressBar } from "@crystal-neuo/vue";
 import { ArrowDownLeft, ArrowUpRight, Pause, Play, X } from "@lucide/vue";
 import { Service as Sessions } from "#bindings/core";
@@ -60,6 +62,11 @@ const what = (s: SessionInfo) =>
   );
 // The transport path(s) in use, e.g. "Local network" or "Relay".
 const via = (s: SessionInfo) => [...new Set(s.peers.map((p) => p.path || "").filter(Boolean))].map((p) => ($has(`desktop.path.${p}`) ? $t(`desktop.path.${p}`) : p)).join(", ");
+// The core's speed: the session's while it runs, the fastest recipient's average once done.
+const rate = (s: SessionInfo): Rate =>
+  s.state === "completed"
+    ? { averageBytesPerSecond: Math.max(0, ...s.peers.map((p) => p.average_bytes_per_second ?? 0)) }
+    : { bytesPerSecond: s.bytes_per_second, etaSeconds: s.eta_seconds };
 const who = (s: SessionInfo) => s.peers.map((p) => p.name || p.id.slice(0, 9)).join(", ");
 // Failed sends can be resumed too: resume tries the recipients again.
 const paused = (s: SessionInfo) => s.state === "paused" || (s.state === "failed" && s.direction === "send");
@@ -82,7 +89,10 @@ async function toggle(s: SessionInfo) {
         <component :is="s.direction === 'send' ? ArrowUpRight : ArrowDownLeft" :size="16" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
         <span class="min-w-0 truncate font-medium">{{ what(s) }}</span>
         <span class="flex min-w-0 items-center gap-1.5 text-muted"><DeviceMark v-for="p in s.peers.slice(0, 3)" :id="p.id" :key="p.id" /><span class="truncate">{{ who(s) }}</span><span v-if="via(s)" class="shrink-0 text-xs" data-testid="path">{{ $t("desktop.transfers.via", { path: via(s) }) }}</span></span>
-        <span class="ml-auto shrink-0 text-muted">{{ $t(`desktop.transfers.state.${s.state}`) }}</span>
+        <span class="ml-auto flex shrink-0 items-baseline gap-2 text-muted">
+          <TransferRate class="text-xs" :rate="rate(s)" :state="s.state" />
+          <span>{{ $t(`desktop.transfers.state.${s.state}`) }}</span>
+        </span>
         <Button v-if="canToggle(s)" variant="ghost" size="sm" @click="toggle(s)">
           <component :is="paused(s) ? Play : Pause" :size="14" :stroke-width="1.75" aria-hidden="true" />
           <span class="sr-only">{{ $t(paused(s) ? "desktop.transfers.resume" : "desktop.transfers.pause") }}</span>

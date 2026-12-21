@@ -5,6 +5,16 @@
       "entries": [
         {
           "type": "added",
+          "component": "desktop",
+          "text": "Transfers show their speed and time left while they run, and their average speed once done."
+        },
+        {
+          "type": "added",
+          "component": "web",
+          "text": "Transfers in the browser show their speed and time left while they run, and their average speed once done."
+        },
+        {
+          "type": "added",
           "component": "cli",
           "text": "`send`, `recv` and `status` show the transfer speed and the time left while a transfer runs, and the average speed once it is done."
         },

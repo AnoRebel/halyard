@@ -13,7 +13,8 @@ const paused = {
 const done = { ...paused, id: "s2", state: "completed", peers: [{ ...paused.peers[0]!, state: "completed" }] };
 
 function panel() {
-  return mount(DesktopTransfersPanel, { global: { stubs: { DeviceMark: true, Teleport: true } }, attachTo: document.body });
+  const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
+  return mount(DesktopTransfersPanel, { global: { stubs: { DeviceMark: true, Teleport: true }, config: { globalProperties: { $t } } }, attachTo: document.body });
 }
 const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(label));
 
@@ -26,6 +27,22 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("desktop Transfers panel", () => {
+  it("shows the speed and time left while running, the average once done, nothing while paused or early", async () => {
+    const running = { ...paused, id: "s3", state: "running", bytes_per_second: 2_500_000, eta_seconds: 42, peers: [{ ...paused.peers[0]!, state: "running" }] };
+    const early = { ...running, id: "s4", bytes_per_second: undefined, eta_seconds: undefined };
+    const finished = { ...done, peers: [{ ...done.peers[0]!, average_bytes_per_second: 1_000_000 }] };
+    core.Sessions.mockResolvedValue([running, early, { ...paused, bytes_per_second: 9 }, finished]);
+    const w = panel();
+    await flushPromises();
+    const rate = (i: number) => w.findAll('[data-testid="session"]')[i]!.find('[data-testid="rate"]');
+    expect(rate(0).text()).toContain("rate.running");
+    expect(rate(0).text()).toContain("0:42");
+    expect(rate(1).exists()).toBe(false);
+    expect(rate(2).exists()).toBe(false);
+    expect(rate(3).text()).toContain("rate.average");
+    w.unmount();
+  });
+
   it("shows each transfer with its path, and no cancel once done", async () => {
     const w = panel();
     await flushPromises();

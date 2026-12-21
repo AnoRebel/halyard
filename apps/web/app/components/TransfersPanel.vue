@@ -2,10 +2,13 @@
 // Transfers started in this tab, newest first, with their progress.
 import { Progress as ProgressBar } from "@crystal-neuo/vue";
 import { ArrowDownLeft, ArrowUpRight } from "@lucide/vue";
+import TransferRate from "@halyard/ui/app/components/TransferRate.vue";
 import { formatBytes, tabTransfers } from "~/composables/useCodeTransfer";
 
 const { $t } = useI18n();
 const pct = (p: { bytes: number; total: number } | null) => (p && p.total ? Math.floor((100 * p.bytes) / p.total) : 0);
+// The browser's stages as the rate's states: moving data is "running".
+const state = (stage: string) => (stage === "transferring" || stage === "uploading" ? "running" : stage === "done" ? "completed" : stage);
 </script>
 
 <template>
@@ -25,7 +28,10 @@ const pct = (p: { bytes: number; total: number } | null) => (p && p.total ? Math
         </span>
       </div>
       <ProgressBar v-if="t.progress && t.stage !== 'error'" :value="t.stage === 'done' ? 100 : pct(t.progress)" :max="100" :label="String($t(`stage.${t.stage}`))" />
-      <p v-if="t.progress" class="text-xs text-muted tabular-nums">{{ formatBytes(t.progress.bytes) }} / {{ formatBytes(t.progress.total) }}</p>
+      <p v-if="t.progress" class="flex gap-3 text-xs text-muted tabular-nums">
+        <span>{{ formatBytes(t.progress.bytes) }} / {{ formatBytes(t.progress.total) }}</span>
+        <TransferRate :rate="t.rate" :state="state(t.stage)" />
+      </p>
     </li>
   </ul>
 </template>

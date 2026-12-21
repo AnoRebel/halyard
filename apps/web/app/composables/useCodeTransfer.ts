@@ -1,5 +1,6 @@
 import { CodeTransfer, type Stage } from "~/lib/transfer";
 import type { Progress } from "~/lib/session";
+import { RateMeter, type Rate } from "@halyard/ui/app/utils/rate";
 
 /** A transfer started in this tab, for the Transfers panel. */
 export interface TabTransfer {
@@ -8,6 +9,7 @@ export interface TabTransfer {
   started: Date;
   stage: Stage | "idle" | "error";
   progress: Progress | null;
+  rate: Rate;
   error: string;
 }
 // This tab's transfers, newest first (module state: the web app is client-only).
@@ -19,12 +21,16 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
   const stage = ref<Stage | "idle" | "error">("idle");
   const code = ref("");
   const progress = ref<Progress | null>(null);
+  const rate = ref<Rate>({});
+  const meter = new RateMeter();
   const error = ref("");
   const link = computed(() => (code.value ? `${location.origin}/${counterpart}#c=${code.value}` : ""));
   let t: CodeTransfer | null = null;
 
   function fail(e: unknown) {
     stage.value = "error";
+    meter.reset();
+    rate.value = {};
     error.value = e instanceof Error ? e.message : String(e);
     t?.close();
   }
@@ -33,8 +39,10 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
   async function pair(mode: "show" | "join", joinCode = ""): Promise<CodeTransfer | null> {
     error.value = "";
     progress.value = null;
+    meter.reset();
+    rate.value = {};
     // reactive() unwraps the refs, so the entry follows this transfer live.
-    tabTransfers.value.unshift(reactive({ id: nextId++, direction: counterpart === "receive" ? "send" : "receive", started: new Date(), stage, progress, error }) as TabTransfer);
+    tabTransfers.value.unshift(reactive({ id: nextId++, direction: counterpart === "receive" ? "send" : "receive", started: new Date(), stage, progress, rate, error }) as TabTransfer);
     try {
       stage.value = "connecting";
       t = await CodeTransfer.open();
@@ -58,10 +66,17 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
   const onProgress = (s: Stage, p?: Progress) => {
     stage.value = s;
     if (p) progress.value = p;
+    const now = performance.now();
+    if (p && s === "transferring") {
+      meter.add(now, p.bytes);
+      rate.value = meter.read(now, p.total);
+    } else if (s === "done") {
+      rate.value = { averageBytesPerSecond: meter.average(now) };
+    }
   };
 
   onBeforeUnmount(() => t?.close());
-  return { stage, code, link, progress, error, pair, fail, onProgress, done: () => t?.close() };
+  return { stage, code, link, progress, rate, error, pair, fail, onProgress, done: () => t?.close() };
 }
 
 /** The code from a link (#c=CODE). */

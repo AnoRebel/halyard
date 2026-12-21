@@ -358,5 +358,10 @@
     "openToLabel": "Open to",
     "openWorkspace": "The workspace",
     "settingsHint": "Saved on this device. Opening to one panel shows it full size; Back to the workspace returns to all of them."
+  },
+  "rate": {
+    "running": "{speed}/s, {eta} left",
+    "speed": "{speed}/s",
+    "average": "Average {speed}/s"
   }
 }
