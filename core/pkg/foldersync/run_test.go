@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/remotefs"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
@@ -154,5 +155,129 @@ func TestSyncConverges(t *testing.T) {
 	same(t, a, b)
 	if len(res.Pulled) != 1 || res.Bytes == 0 || res.Bytes > 64<<10 {
 		t.Fatalf("edit moved %d bytes: %+v", res.Bytes, res)
+	}
+}
+
+func touch(t *testing.T, root, rel string, sec int64) {
+	t.Helper()
+	tm := time.Unix(sec, 0)
+	if err := os.Chtimes(filepath.Join(root, filepath.FromSlash(rel)), tm, tm); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestConflictPolicies(t *testing.T) {
+	for _, tc := range []struct {
+		policyA, policyB string
+		want             func(t *testing.T, tr map[string]string)
+	}{
+		{KeepBoth, KeepBoth, func(t *testing.T, tr map[string]string) {
+			// B's edit is newer: it keeps the name, A's becomes a copy.
+			if tr["f.txt"] != "B edit" {
+				t.Fatalf("f.txt = %q", tr["f.txt"])
+			}
+			copies := 0
+			for k, v := range tr {
+				if strings.HasPrefix(k, "f (conflict ") && strings.HasSuffix(k, " from A).txt") && v == "A edit" {
+					copies++
+				}
+			}
+			if copies != 1 {
+				t.Fatalf("conflict copy missing: %v", keys(tr))
+			}
+		}},
+		{PreferLocal, PreferRemote, func(t *testing.T, tr map[string]string) {
+			if tr["f.txt"] != "A edit" || len(tr) != 1 {
+				t.Fatalf("prefer-local: %v", tr)
+			}
+		}},
+		{PreferRemote, PreferLocal, func(t *testing.T, tr map[string]string) {
+			if tr["f.txt"] != "B edit" || len(tr) != 1 {
+				t.Fatalf("prefer-remote: %v", tr)
+			}
+		}},
+		{Newest, Newest, func(t *testing.T, tr map[string]string) {
+			if tr["f.txt"] != "B edit" || len(tr) != 1 {
+				t.Fatalf("newest: %v", tr)
+			}
+		}},
+	} {
+		t.Run(tc.policyA, func(t *testing.T) {
+			a, b := newSides(t, tc.policyA, tc.policyB)
+			write(t, a.root, "f.txt", "original")
+			syncOnce(t, a, b, Options{})
+			same(t, a, b)
+			// Both edit the same file while apart.
+			write(t, a.root, "f.txt", "A edit")
+			touch(t, a.root, "f.txt", 2000)
+			write(t, b.root, "f.txt", "B edit")
+			touch(t, b.root, "f.txt", 3000)
+			res := syncOnce(t, a, b, Options{})
+			if len(res.Conflicts) != 1 || res.Conflicts[0] != "f.txt" || len(res.Resolved) != 1 {
+				t.Fatalf("conflicts: %+v", res)
+			}
+			tc.want(t, same(t, a, b))
+			// Resolved once: the next syncs, either way, find nothing to do.
+			for _, r := range []Result{syncOnce(t, a, b, Options{}), syncOnce(t, b, a, Options{})} {
+				if len(r.Conflicts)+len(r.Pushed)+len(r.Pulled) != 0 {
+					t.Fatalf("conflict repeated: %+v", r)
+				}
+			}
+		})
+	}
+
+	// Policies that would pick different winners refuse to sync.
+	a, b := newSides(t, PreferLocal, PreferLocal)
+	ca, cb := net.Pipe()
+	go b.s.Server(b.p).Serve(cb, secure.ModeTransport, nil, []byte("x"))
+	c, _ := remotefs.NewClient(ca, secure.ModeTransport, nil, []byte("x"))
+	defer c.Close()
+	if _, err := a.s.Run(context.Background(), a.p, c, Options{}); err == nil || !strings.Contains(err.Error(), "policies disagree") {
+		t.Fatalf("mismatched policies: %v", err)
+	}
+}
+
+func TestKeepBothNeverLosesAnEdit(t *testing.T) {
+	a, b := newSides(t, KeepBoth, KeepBoth)
+	write(t, a.root, "keep.txt", "v1")
+	syncOnce(t, a, b, Options{})
+	// A deletes it, B edits it: the edit comes back on A.
+	os.Remove(filepath.Join(a.root, "keep.txt"))
+	write(t, b.root, "keep.txt", "v2 from B")
+	res := syncOnce(t, a, b, Options{})
+	if tr := same(t, a, b); tr["keep.txt"] != "v2 from B" || len(res.Conflicts) != 1 {
+		t.Fatalf("delete vs edit: %v %+v", tr, res)
+	}
+}
+
+func TestDeletionsAndRecreation(t *testing.T) {
+	a, b := newSides(t, KeepBoth, KeepBoth)
+	write(t, a.root, "dir/gone.txt", "bye")
+	write(t, a.root, "stay.txt", "hi")
+	syncOnce(t, a, b, Options{})
+	same(t, a, b)
+
+	// Deleted on A: removed on B, folder too once empty.
+	os.RemoveAll(filepath.Join(a.root, "dir"))
+	res := syncOnce(t, a, b, Options{})
+	tr := same(t, a, b)
+	if _, ok := tr["dir/gone.txt"]; ok || len(res.Removed) != 2 {
+		t.Fatalf("deletion: %v %+v", keys(tr), res)
+	}
+	// The tombstone keeps it gone: syncing from B (which never deleted it
+	// itself) doesn't bring it back.
+	for _, r := range []Result{syncOnce(t, b, a, Options{}), syncOnce(t, a, b, Options{})} {
+		if len(r.Pulled)+len(r.Pushed) != 0 {
+			t.Fatalf("resurrected: %+v", r)
+		}
+	}
+	if _, ok := tree(t, b.root)["dir/gone.txt"]; ok {
+		t.Fatal("resurrected on B")
+	}
+	// Made again on purpose later: it syncs as a new file.
+	write(t, b.root, "dir/gone.txt", "back again")
+	res = syncOnce(t, a, b, Options{})
+	if tr := same(t, a, b); tr["dir/gone.txt"] != "back again" || len(res.Pulled) != 1 {
+		t.Fatalf("recreated: %v %+v", tr, res)
 	}
 }
