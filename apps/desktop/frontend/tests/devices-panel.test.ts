@@ -4,7 +4,7 @@ import DesktopDevicesPanel from "../app/components/DesktopDevicesPanel.vue";
 import MeasureSettings from "../app/components/MeasureSettings.vue";
 import { useMeasureSettings } from "../app/composables/useMeasureSettings";
 
-const core = vi.hoisted(() => ({ Peers: vi.fn(), TestPeer: vi.fn(), RemovePeer: vi.fn() }));
+const core = vi.hoisted(() => ({ Peers: vi.fn(), TestPeer: vi.fn(), RemovePeer: vi.fn(), PeerHistory: vi.fn() }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 
 const lab = {
@@ -17,7 +17,7 @@ const lab = {
 };
 const stranger = { id: "x", paired: false, sources: ["lan"] };
 
-const panel = () => mount(DesktopDevicesPanel, { global: { stubs: { DeviceMark: true } } });
+const panel = () => mount(DesktopDevicesPanel, { global: { stubs: { DeviceMark: true, PeerHistory: true } } });
 const conn = (w: ReturnType<typeof panel>, name: string) => w.get(`[data-testid="connection"][data-name="${name}"]`);
 
 beforeEach(() => {
@@ -116,5 +116,22 @@ describe("desktop Devices panel", () => {
     w.getComponent({ name: "Dialog" }).vm.$emit("confirm");
     await flushPromises();
     expect(w.get('[role="alert"]').text()).toBe("disk full");
+  });
+
+  it("shows a device's history on demand and reloads it after a test", async () => {
+    core.TestPeer.mockResolvedValue([]);
+    const w = panel();
+    await flushPromises();
+    expect(w.find("peer-history-stub").exists()).toBe(false);
+    await w.get('[data-testid="history-toggle"]').trigger("click");
+    const h = w.get("peer-history-stub");
+    expect(h.attributes("peer")).toBe("lab1");
+    expect(w.get('[data-testid="history-toggle"]').attributes("aria-expanded")).toBe("true");
+    const before = h.attributes("refresh");
+    await w.get('[data-testid="test-all"]').trigger("click");
+    await flushPromises();
+    expect(w.get("peer-history-stub").attributes("refresh")).not.toBe(before);
+    await w.get('[data-testid="history-toggle"]').trigger("click");
+    expect(w.find("peer-history-stub").exists()).toBe(false);
   });
 });

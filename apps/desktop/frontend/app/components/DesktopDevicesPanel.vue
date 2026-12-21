@@ -6,8 +6,9 @@
 import { onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
+import PeerHistory from "./PeerHistory.vue";
 import { Button, Dialog } from "@crystal-neuo/vue";
-import { Gauge, Plus, RefreshCw, Unlink } from "@lucide/vue";
+import { ChartLine, Gauge, Plus, RefreshCw, Unlink } from "@lucide/vue";
 import { Service as Sessions } from "#bindings/core";
 import { formatSpeed } from "@halyard/ui/app/utils/rate";
 import { useMeasureSettings } from "../composables/useMeasureSettings";
@@ -21,6 +22,8 @@ const devices = shallowRef<PeerConnections[]>([]);
 const loading = ref(false);
 const testing = ref(""); // "peer" or "peer/connection" while a test runs
 const error = ref("");
+const history = ref(""); // the device whose history shows
+const tested = ref(0); // bumps after a test, so an open history reloads
 
 async function load() {
   loading.value = true;
@@ -56,6 +59,7 @@ async function test(p: PeerConnections, connection = "") {
     error.value = e instanceof Error ? e.message : String(e);
   } finally {
     testing.value = "";
+    tested.value++;
   }
 }
 
@@ -103,6 +107,17 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
           <Button class="ml-auto" variant="secondary" size="sm" :disabled="!!testing || !p.connections?.length" data-testid="test-all" @click="test(p)">
             <Gauge :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t(busy(p) ? "desktop.devices.testing" : "desktop.devices.testAll") }}
           </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            :aria-expanded="history === p.id"
+            :title="String($t('desktop.devices.history'))"
+            data-testid="history-toggle"
+            @click="history = history === p.id ? '' : p.id"
+          >
+            <ChartLine :size="14" :stroke-width="1.75" aria-hidden="true" />
+            <span class="sr-only">{{ $t("desktop.devices.historyOf", { name: p.name || p.id.slice(0, 9) }) }}</span>
+          </Button>
           <Button variant="ghost" size="sm" :disabled="!!testing" :title="String($t('desktop.devices.remove'))" data-testid="unpair" @click="removing = p">
             <Unlink :size="14" :stroke-width="1.75" aria-hidden="true" />
             <span class="sr-only">{{ $t("desktop.devices.removeLabel", { name: p.name || p.id.slice(0, 9) }) }}</span>
@@ -124,6 +139,7 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
             </Button>
           </li>
         </ul>
+        <PeerHistory v-if="history === p.id" class="border-l border-line pl-3" :peer="p.id" :name="p.name || p.id.slice(0, 9)" :refresh="tested" />
       </li>
     </ul>
 

@@ -222,13 +222,23 @@ export function Pause(id: string): $CancellablePromise<engine$0.SessionInfo> {
 }
 
 /**
+ * PeerHistory returns a paired device's kept latency and speed results,
+ * oldest first.
+ */
+export function PeerHistory(peer: string): $CancellablePromise<engine$0.HistoryEntry[]> {
+    return $Call.ByID(4224281887, peer).then(($result: any) => {
+        return $$createType12($result);
+    });
+}
+
+/**
  * Peers lists paired and discovered devices with where each was found, and
  * each paired device's connections, measured as the user's settings say:
  * latency while listing, and a speed test too.
  */
 export function Peers(latency: boolean, speed: boolean): $CancellablePromise<engine$0.PeerConnections[]> {
     return $Call.ByID(158321762, latency, speed).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType14($result);
     });
 }
 
@@ -246,7 +256,7 @@ export function PickFiles(): $CancellablePromise<string[]> {
  */
 export function Plugins(): $CancellablePromise<plugin$0.Info[]> {
     return $Call.ByID(1118695471).then(($result: any) => {
-        return $$createType13($result);
+        return $$createType15($result);
     });
 }
 
@@ -272,7 +282,7 @@ export function ReceiveDrop(link: string, anonymous: boolean): $CancellablePromi
  */
 export function ReceiveSettings(): $CancellablePromise<engine$0.ReceiveSettings> {
     return $Call.ByID(4011468083).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType16($result);
     });
 }
 
@@ -303,7 +313,7 @@ export function RemoveSync(id: string): $CancellablePromise<void> {
  */
 export function Requests(): $CancellablePromise<engine$0.Request[]> {
     return $Call.ByID(4009830783).then(($result: any) => {
-        return $$createType16($result);
+        return $$createType18($result);
     });
 }
 
@@ -330,7 +340,7 @@ export function RevokeGrant(id: string): $CancellablePromise<daemon$0.GrantInfo>
  */
 export function RunSync(id: string, dryRun: boolean): $CancellablePromise<foldersync$0.Result> {
     return $Call.ByID(312959885, id, dryRun).then(($result: any) => {
-        return $$createType17($result);
+        return $$createType19($result);
     });
 }
 
@@ -348,7 +358,7 @@ export function Send($in: $models.SendInput): $CancellablePromise<engine$0.Sessi
  */
 export function Server(): $CancellablePromise<$models.ServerView> {
     return $Call.ByID(2631649190).then(($result: any) => {
-        return $$createType18($result);
+        return $$createType20($result);
     });
 }
 
@@ -357,7 +367,7 @@ export function Server(): $CancellablePromise<$models.ServerView> {
  */
 export function Sessions(): $CancellablePromise<engine$0.SessionInfo[]> {
     return $Call.ByID(1440899248).then(($result: any) => {
-        return $$createType19($result);
+        return $$createType21($result);
     });
 }
 
@@ -382,7 +392,7 @@ export function SetPlugin(name: string, on: boolean): $CancellablePromise<plugin
  */
 export function SetReceiveSettings($in: engine$0.ReceiveSettings): $CancellablePromise<engine$0.ReceiveSettings> {
     return $Call.ByID(3296793601, $in).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType16($result);
     });
 }
 
@@ -392,7 +402,7 @@ export function SetReceiveSettings($in: engine$0.ReceiveSettings): $CancellableP
  */
 export function SetServer(server: string, token: string): $CancellablePromise<$models.ServerView> {
     return $Call.ByID(3784377948, server, token).then(($result: any) => {
-        return $$createType18($result);
+        return $$createType20($result);
     });
 }
 
@@ -401,7 +411,7 @@ export function SetServer(server: string, token: string): $CancellablePromise<$m
  */
 export function SetStatsSettings($set: stats$0.Settings): $CancellablePromise<stats$0.Settings> {
     return $Call.ByID(4064141007, $set).then(($result: any) => {
-        return $$createType20($result);
+        return $$createType22($result);
     });
 }
 
@@ -410,7 +420,7 @@ export function SetStatsSettings($set: stats$0.Settings): $CancellablePromise<st
  */
 export function SetThemeSettings(v: themes$0.Settings): $CancellablePromise<themes$0.Settings> {
     return $Call.ByID(2857060725, v).then(($result: any) => {
-        return $$createType21($result);
+        return $$createType23($result);
     });
 }
 
@@ -419,7 +429,7 @@ export function SetThemeSettings(v: themes$0.Settings): $CancellablePromise<them
  */
 export function ShowFor(minutes: number): $CancellablePromise<engine$0.Visibility> {
     return $Call.ByID(3751727415, minutes).then(($result: any) => {
-        return $$createType22($result);
+        return $$createType24($result);
     });
 }
 
@@ -435,7 +445,7 @@ export function Size(paths: string[]): $CancellablePromise<number> {
  */
 export function Stats(): $CancellablePromise<daemon$0.Stats> {
     return $Call.ByID(729707728).then(($result: any) => {
-        return $$createType23($result);
+        return $$createType25($result);
     });
 }
 
@@ -444,7 +454,7 @@ export function Stats(): $CancellablePromise<daemon$0.Stats> {
  */
 export function Status(): $CancellablePromise<$models.Status> {
     return $Call.ByID(455124771).then(($result: any) => {
-        return $$createType24($result);
+        return $$createType26($result);
     });
 }
 
@@ -453,7 +463,7 @@ export function Status(): $CancellablePromise<$models.Status> {
  */
 export function Syncs(): $CancellablePromise<daemon$0.SyncInfo[]> {
     return $Call.ByID(1534357815).then(($result: any) => {
-        return $$createType25($result);
+        return $$createType27($result);
     });
 }
 
@@ -463,7 +473,7 @@ export function Syncs(): $CancellablePromise<daemon$0.SyncInfo[]> {
  */
 export function TestPeer(peer: string, connection: string): $CancellablePromise<engine$0.ConnectionResult[]> {
     return $Call.ByID(2236260317, peer, connection).then(($result: any) => {
-        return $$createType27($result);
+        return $$createType29($result);
     });
 }
 
@@ -472,7 +482,7 @@ export function TestPeer(peer: string, connection: string): $CancellablePromise<
  */
 export function Themes(): $CancellablePromise<daemon$0.ThemesView> {
     return $Call.ByID(3678794655).then(($result: any) => {
-        return $$createType28($result);
+        return $$createType30($result);
     });
 }
 
@@ -499,7 +509,7 @@ export function UseLinkServer(server: string): $CancellablePromise<void> {
  */
 export function UseLinkServerFromNow(server: string): $CancellablePromise<$models.ServerView> {
     return $Call.ByID(2509649097, server).then(($result: any) => {
-        return $$createType18($result);
+        return $$createType20($result);
     });
 }
 
@@ -508,7 +518,7 @@ export function UseLinkServerFromNow(server: string): $CancellablePromise<$model
  */
 export function Visibility(): $CancellablePromise<engine$0.Visibility> {
     return $Call.ByID(26872937).then(($result: any) => {
-        return $$createType22($result);
+        return $$createType24($result);
     });
 }
 
@@ -532,21 +542,23 @@ const $$createType7 = $Create.Array($$createType0);
 const $$createType8 = engine$0.IssuedTicket.createFrom;
 const $$createType9 = peers$0.Peer.createFrom;
 const $$createType10 = engine$0.SessionInfo.createFrom;
-const $$createType11 = engine$0.PeerConnections.createFrom;
+const $$createType11 = engine$0.HistoryEntry.createFrom;
 const $$createType12 = $Create.Array($$createType11);
-const $$createType13 = $Create.Array($$createType2);
-const $$createType14 = engine$0.ReceiveSettings.createFrom;
-const $$createType15 = engine$0.Request.createFrom;
-const $$createType16 = $Create.Array($$createType15);
-const $$createType17 = foldersync$0.Result.createFrom;
-const $$createType18 = $models.ServerView.createFrom;
-const $$createType19 = $Create.Array($$createType10);
-const $$createType20 = stats$0.Settings.createFrom;
-const $$createType21 = themes$0.Settings.createFrom;
-const $$createType22 = engine$0.Visibility.createFrom;
-const $$createType23 = daemon$0.Stats.createFrom;
-const $$createType24 = $models.Status.createFrom;
-const $$createType25 = $Create.Array($$createType1);
-const $$createType26 = engine$0.ConnectionResult.createFrom;
-const $$createType27 = $Create.Array($$createType26);
-const $$createType28 = daemon$0.ThemesView.createFrom;
+const $$createType13 = engine$0.PeerConnections.createFrom;
+const $$createType14 = $Create.Array($$createType13);
+const $$createType15 = $Create.Array($$createType2);
+const $$createType16 = engine$0.ReceiveSettings.createFrom;
+const $$createType17 = engine$0.Request.createFrom;
+const $$createType18 = $Create.Array($$createType17);
+const $$createType19 = foldersync$0.Result.createFrom;
+const $$createType20 = $models.ServerView.createFrom;
+const $$createType21 = $Create.Array($$createType10);
+const $$createType22 = stats$0.Settings.createFrom;
+const $$createType23 = themes$0.Settings.createFrom;
+const $$createType24 = engine$0.Visibility.createFrom;
+const $$createType25 = daemon$0.Stats.createFrom;
+const $$createType26 = $models.Status.createFrom;
+const $$createType27 = $Create.Array($$createType1);
+const $$createType28 = engine$0.ConnectionResult.createFrom;
+const $$createType29 = $Create.Array($$createType28);
+const $$createType30 = daemon$0.ThemesView.createFrom;

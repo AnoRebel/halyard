@@ -86,6 +86,37 @@ export class ConnectionResult {
 }
 
 /**
+ * HistoryEntry is one kept test result: only when, over which connection,
+ * and how fast. A latency-only test has no speed.
+ */
+export class HistoryEntry {
+    "at": string;
+    "connection": string;
+    "latencyMs"?: number;
+    "bytesPerSecond"?: number;
+
+    /** Creates a new HistoryEntry instance. */
+    constructor($$source: Partial<HistoryEntry> = {}) {
+        if (!("at" in $$source)) {
+            this["at"] = "0001-01-01T00:00:00.000Z";
+        }
+        if (!("connection" in $$source)) {
+            this["connection"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new HistoryEntry instance from a string or object.
+     */
+    static createFrom($$source: any = {}): HistoryEntry {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new HistoryEntry($$parsedSource as Partial<HistoryEntry>);
+    }
+}
+
+/**
  * IssuedTicket is a pairing ticket this device handed out. Done delivers
  * the device that used it; it is closed unused when the ticket expires.
  */

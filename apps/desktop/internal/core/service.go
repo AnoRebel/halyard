@@ -133,6 +133,15 @@ func (s *Service) TestPeer(ctx context.Context, peer, connection string) ([]engi
 	return s.core.TestPeer(ctx, peer, connection, true)
 }
 
+// PeerHistory returns a paired device's kept latency and speed results,
+// oldest first.
+func (s *Service) PeerHistory(ctx context.Context, peer string) ([]engine.HistoryEntry, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	return s.core.PeerHistory(ctx, peer)
+}
+
 // RemovePeer unpairs a device: its grants are revoked, its sync pairs and
 // test history removed.
 func (s *Service) RemovePeer(ctx context.Context, peer string) error {

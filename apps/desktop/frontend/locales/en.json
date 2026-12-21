@@ -177,7 +177,17 @@
       "remove": "Unpair",
       "removeLabel": "Unpair {name}",
       "removeTitle": "Unpair {name}?",
-      "removeText": "{name} can no longer send to you or use your folders: its folder access is revoked, its synced folders stop syncing (their files stay) and its speed history is deleted. {name} isn't told. To use it again, pair again."
+      "removeText": "{name} can no longer send to you or use your folders: its folder access is revoked, its synced folders stop syncing (their files stay) and its speed history is deleted. {name} isn't told. To use it again, pair again.",
+      "history": "History",
+      "historyOf": "Speed history of {name}",
+      "historyNone": "No results yet. Results are kept from each listing and each Test, the last 50 per connection.",
+      "historyNoSpeed": "No speed tests yet: choose Test to run one.",
+      "historySince": "Since {when}, the last 50 results per connection.",
+      "latencyChart": "Latency to {name} by connection",
+      "speedChart": "Speed to {name} by connection",
+      "latencyAxis": "Latency",
+      "speedAxis": "Speed",
+      "when": "Time"
     },
     "receive": {
       "savingTo": "Saving to",
