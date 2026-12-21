@@ -48,12 +48,12 @@ function fromHeader(e: PointerEvent) {
 
 <template>
   <article
-    class="ws-panel flex flex-col overflow-hidden rounded-lg border border-line bg-surface"
+    class="ws-panel flex flex-col overflow-hidden rounded-lg border border-line-soft bg-surface"
     :class="{ 'is-lifted': picked || dragging }"
     :aria-labelledby="titleId"
     :data-panel="panel.id"
   >
-    <header class="flex h-11 shrink-0 items-center gap-2 border-b border-line pr-1 pl-1.5" :class="{ 'cursor-grab touch-none': !narrow, 'cursor-grabbing': dragging }" @pointerdown="fromHeader">
+    <header class="flex h-11 shrink-0 items-center gap-2 border-b border-line-soft pr-1 pl-1.5" :class="{ 'cursor-grab touch-none': !narrow, 'cursor-grabbing': dragging }" @pointerdown="fromHeader">
       <button
         v-if="!narrow"
         type="button"

@@ -83,7 +83,7 @@ export function saveLook(look: CustomLook) {
   if (active) setLook(look.id);
 }
 
-/** Remove a custom look; if it was active, Harbor takes over. */
+/** Remove a custom look; if it was active, the default look takes over. */
 export function deleteLook(id: string) {
   const active = readAppearance().look === id;
   saveCustomLooks(customLooks().filter((l) => l.id !== id));
@@ -116,7 +116,7 @@ export function setTextSize(size: number) {
 
 /**
  * Before first paint: Crystal Neuo's stored settings (accepting Halyard's
- * brands), then the defaults it leaves unset: System mode, the Harbor look,
+ * brands), then the defaults it leaves unset: System mode, the default look,
  * the detected platform; and the text size.
  */
 export const PREPAINT = `${createPrePaintScript({ brands: brandNames })}(()=>{try{var d=document.documentElement,m=localStorage.getItem(${JSON.stringify(STORAGE_KEYS.material)}),c=localStorage.getItem(${JSON.stringify(LOOK_CSS_KEY)});if(m&&c&&/^custom-[a-z0-9]+$/.test(m)){var s=document.createElement("style");s.id="halyard-look";s.textContent=c;document.head.appendChild(s);d.dataset.material=m}if(!d.dataset.theme)d.dataset.theme=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";if(!d.dataset.material)d.dataset.material=${JSON.stringify(DEFAULT_LOOK)};if(!d.dataset.platform)d.dataset.platform=(${detectPlatform.toString()})();var t=Number(localStorage.getItem(${JSON.stringify(TEXT_KEY)}));if(${JSON.stringify(TEXT_SIZES)}.indexOf(t)>=0)d.style.fontSize=t+"%"}catch(e){}})();`;

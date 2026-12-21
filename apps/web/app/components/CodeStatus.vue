@@ -17,7 +17,7 @@ async function copy() {
   <section class="flex flex-col gap-3" aria-live="polite">
     <Card v-if="code && stage === 'waiting'" variant="raised">
       <p class="text-sm text-muted">{{ $t("code.yours") }}</p>
-      <p class="font-mono text-3xl tracking-wider" data-testid="code">{{ code }}</p>
+      <CodeHoist :code="code" class="mt-3 mb-4" />
       <p class="mt-2 text-sm">{{ $t("code.hint", { cmd: other.replace("CODE", code) }) }}</p>
       <p class="mt-1 break-all text-sm"><a :href="link" class="underline">{{ link }}</a></p>
       <Button variant="secondary" size="sm" class="mt-2" @click="copy">{{ copied ? $t("code.copied") : $t("code.copy") }}</Button>

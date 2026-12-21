@@ -61,7 +61,7 @@ async function toggle(s: SessionInfo) {
       <div class="flex items-center gap-2 text-sm">
         <component :is="s.direction === 'send' ? ArrowUpRight : ArrowDownLeft" :size="16" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
         <span class="min-w-0 truncate font-medium">{{ what(s) }}</span>
-        <span class="min-w-0 truncate text-muted">{{ who(s) }}</span>
+        <span class="flex min-w-0 items-center gap-1.5 text-muted"><DeviceMark v-for="p in s.peers.slice(0, 3)" :id="p.id" :key="p.id" /><span class="truncate">{{ who(s) }}</span></span>
         <span class="ml-auto shrink-0 text-muted">{{ $t(`desktop.transfers.state.${s.state}`) }}</span>
         <Button v-if="canToggle(s)" variant="ghost" size="sm" @click="toggle(s)">
           <component :is="paused(s) ? Play : Pause" :size="14" :stroke-width="1.75" aria-hidden="true" />

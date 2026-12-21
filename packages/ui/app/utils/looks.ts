@@ -9,6 +9,20 @@ const HC = { canvas: "#000000", surface: "#0A0A0A", ink: "#FFFFFF" }; // Crystal
 
 export const BRANDS: (BrandSpec & { label: string })[] = [
   {
+    // The default: signal-flag blue on quiet neutrals, matte (Folio), no glass.
+    name: "halyard",
+    label: "Halyard",
+    extends: "folio",
+    light: {
+      canvas: "#F2F3F5", surface: "#FFFFFF", "surface-2": "#F7F8F9", "surface-3": "#EBEDF0", ink: "#14171C", "ink-2": "#4A515C",
+      accent: "#0B3D91", "accent-strong": "#082E6E", "accent-text": "#0B3D91", "on-accent": "#FFFFFF", focus: "#0B3D91",
+    },
+    dark: {
+      canvas: "#0E1014", surface: "#161A20", "surface-2": "#1C2128", "surface-3": "#252B33", ink: "#ECEEF1", "ink-2": "#A3ABB6",
+      accent: "#82A8FF", "accent-strong": "#A3BFFF", "accent-text": "#A3BFFF", "on-accent": "#0A1430", focus: "#82A8FF",
+    },
+  },
+  {
     name: "harbor",
     label: "Harbor",
     extends: "refraction",
@@ -66,4 +80,4 @@ export const BUILTIN_LOOKS: Look[] = [
   ...BRANDS.map((b) => ({ id: b.name, label: b.label, base: b.extends, builtin: true as const })),
   ...MATERIALS.map((m) => ({ id: m, label: title(m), builtin: true as const })),
 ];
-export const DEFAULT_LOOK = "harbor";
+export const DEFAULT_LOOK = "halyard";

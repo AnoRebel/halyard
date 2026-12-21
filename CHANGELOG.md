@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (web) (desktop) A new default look, Halyard: signal-flag blue on quiet neutrals, with the Geist typefaces bundled. One-shot codes show a signal-flag pennant above each digit; on the desktop, each device has a two-flag mark derived from its ID.
 - (desktop) The desktop app opens on the workspace: Transfers lists this device's transfers (also those started with the `halyard` command) with pause and resume; Send and Receive show the command to use until their screens arrive. Startup, Workspace and Appearance moved to **Settings**.
 - (web) The start page is a workspace: Send, Receive and this tab's Transfers as panels you can drag, resize, hide and add back, on a snapping grid or placed freely (Arrange → Tidy snaps them back), with Simple, Standard and Power presets and Reset; by keyboard, focus a panel's handle and press Space, then the arrow keys (Shift resizes). The layout is kept on this device; narrow screens show one column with Move up and Move down. Settings → Workspace sets the layout mode and what opens first (the workspace, or one panel full size). `/send` and `/receive` still open those pages.
 - (core) The daemon API streams session events at `GET /v1/events` (`Client.Events` in Go), so other programs can follow transfers as they happen.
@@ -89,6 +90,7 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (desktop) Guided tours on Linux showed wide gaps between words and no step numbers; tours now use the app's typeface and colours.
 - (core) A recipient that could not be reached at all ended its part of the session without a `failed` event, so event consumers never learned of it.
 - (core) Two Halyard processes could use the same state directory at once and share session journals; the second now stops and names the process that holds it (`engine.StateInUseError` for programs embedding the engine).
 - (web) Installed-app icons: Android launchers no longer crop the sails, and the iPhone home-screen icon no longer has black corners. Browsers that ask for `favicon.ico` now get one.

@@ -6,6 +6,11 @@
 @import "@crystal-neuo/css";
 /* Halyard's built-in brand looks (generated: scripts/looks.ts). */
 @import "./looks.css";
+/* Geist and Geist Mono, bundled (OFL-1.1): Crystal Neuo names Geist but ships
+   no font files, so without these every look fell back to system fonts. Only
+   the subsets a page uses download (unicode-range). */
+@import "@fontsource-variable/geist/wght.css";
+@import "@fontsource-variable/geist-mono/wght.css";
 /* Apps build from their own folder; Tailwind scans that, so also scan this layer's components. */
 @source "../..";
 
@@ -18,6 +23,7 @@
   --color-fg: var(--content-primary);
   --color-muted: var(--content-secondary);
   --color-line: var(--border-default);
+  --color-line-soft: var(--border-subtle); /* decorative edges (panels); controls keep --color-line */
   --color-sail: var(--accent-primary-base);
   --color-sail-text: var(--accent-primary-subtle);
   --color-sail-ink: var(--content-on-accent);
@@ -27,3 +33,34 @@
   --font-sans: var(--font-family-ui);
   --font-mono: var(--font-family-mono);
 }
+
+/* Point every look at the bundled faces. Same specificity as a look's own
+   rules and later, so it wins over the built-ins; a custom look's typeface
+   (injected after this sheet) still wins over it. */
+[data-material] {
+  --font-family-text: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-family-display: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-family-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+}
+
+/* Tours (driver.js) in the active look. Its default font stack lists
+   ui-sans-serif, which WebKitGTK (the Linux desktop app) lacks, then an emoji
+   font, which fontconfig matches: wide spaces and missing digits. :root
+   outranks driver.css, which loads after this sheet. */
+:root .driver-popover {
+  --driver-popover-font-family: var(--font-family-ui);
+  font-family: var(--font-family-ui);
+  background: var(--surface-overlay);
+  color: var(--content-primary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg, 12px);
+}
+:root .driver-popover-title { font: 600 1rem/1.3 var(--font-family-ui); }
+:root .driver-popover-description, :root .driver-popover-progress-text { font-family: var(--font-family-ui); color: var(--content-secondary); text-align: start; }
+:root .driver-popover-footer button { font-family: var(--font-family-ui); text-shadow: none; color: var(--content-primary); background: var(--surface-raised); border: 1px solid var(--border-default); border-radius: var(--radius-md, 8px); }
+:root .driver-popover-footer .driver-popover-next-btn { background: var(--accent-primary-base); color: var(--content-on-accent); border-color: transparent; }
+:root .driver-popover-close-btn { color: var(--content-secondary); }
+:root .driver-popover-arrow-side-left.driver-popover-arrow { border-left-color: var(--surface-overlay); }
+:root .driver-popover-arrow-side-right.driver-popover-arrow { border-right-color: var(--surface-overlay); }
+:root .driver-popover-arrow-side-top.driver-popover-arrow { border-top-color: var(--surface-overlay); }
+:root .driver-popover-arrow-side-bottom.driver-popover-arrow { border-bottom-color: var(--surface-overlay); }

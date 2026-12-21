@@ -261,7 +261,7 @@ watch(
         </Menu>
       </div>
 
-      <div v-if="!state.grid.length" class="grid place-items-center gap-3 rounded-lg border border-dashed border-line px-6 py-16 text-center" data-testid="workspace-empty">
+      <div v-if="!state.grid.length" class="grid place-items-center gap-3 rounded-lg border border-dashed border-line-soft px-6 py-16 text-center" data-testid="workspace-empty">
         <p class="font-semibold">{{ $t("workspace.empty") }}</p>
         <p class="max-w-[48ch] text-sm text-muted">{{ $t("workspace.emptyHint") }}</p>
         <div class="flex flex-wrap justify-center gap-2">

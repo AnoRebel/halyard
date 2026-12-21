@@ -16,7 +16,7 @@ beforeEach(() => {
 
 describe("appearance", () => {
   it("defaults: Harbor, System, comfortable, detected platform, 100%", () => {
-    expect(readAppearance()).toEqual({ look: "harbor", mode: "system", density: "comfortable", platform: "auto", textSize: 100 });
+    expect(readAppearance()).toEqual({ look: "halyard", mode: "system", density: "comfortable", platform: "auto", textSize: 100 });
   });
 
   it("each setting applies at once and is remembered", () => {
@@ -37,7 +37,7 @@ describe("appearance", () => {
   it("ignores unknown looks and sizes", () => {
     setLook("nope");
     setTextSize(300);
-    expect(readAppearance()).toMatchObject({ look: "harbor", textSize: 100 });
+    expect(readAppearance()).toMatchObject({ look: "halyard", textSize: 100 });
   });
 });
 
@@ -57,14 +57,14 @@ describe("pre-paint script", () => {
   it("fills in the defaults, following the OS scheme", () => {
     darkOS(true);
     run();
-    expect([html.dataset.material, html.dataset.theme, html.dataset.platform, html.style.fontSize]).toEqual(["harbor", "dark", "web", ""]);
+    expect([html.dataset.material, html.dataset.theme, html.dataset.platform, html.style.fontSize]).toEqual(["halyard", "dark", "web", ""]);
   });
 
   it("ignores hand-edited values", () => {
     localStorage.setItem("crystal-neuo:material", "nope");
     localStorage.setItem("halyard.text-size", "9000");
     run();
-    expect([html.dataset.material, html.style.fontSize]).toEqual(["harbor", ""]);
+    expect([html.dataset.material, html.style.fontSize]).toEqual(["halyard", ""]);
   });
 });
 
@@ -76,6 +76,6 @@ describe("built-in looks", () => {
   });
 
   it("list the brands first, then the six materials", () => {
-    expect(BUILTIN_LOOKS.map((l) => l.id)).toEqual(["harbor", "kelp", "ember", "dimmed", "high-contrast-light", "refraction", "tactile", "signal", "folio", "bloom", "hybrid"]);
+    expect(BUILTIN_LOOKS.map((l) => l.id)).toEqual(["halyard", "harbor", "kelp", "ember", "dimmed", "high-contrast-light", "refraction", "tactile", "signal", "folio", "bloom", "hybrid"]);
   });
 });

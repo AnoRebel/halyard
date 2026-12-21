@@ -30,7 +30,7 @@ describe("custom looks", () => {
     expect(BRANDS.find((b) => b.name === "kelp")).toEqual(kelp);
   });
 
-  it("is saved, applied with its stylesheet, restored before first paint, and deleting it while active switches to Harbor", async () => {
+  it("is saved, applied with its stylesheet, restored before first paint, and deleting it while active switches to the default look", async () => {
     const look = await make("harbor", "Mine");
     saveLook(look);
     setLook(look.id);
@@ -46,8 +46,8 @@ describe("custom looks", () => {
 
     deleteLook(look.id);
     expect(customLooks()).toEqual([]);
-    expect(readAppearance().look).toBe("harbor");
-    expect(html.dataset.material).toBe("harbor");
+    expect(readAppearance().look).toBe("halyard");
+    expect(html.dataset.material).toBe("halyard");
     expect(document.getElementById("halyard-look")).toBeNull();
   });
 

@@ -334,14 +334,14 @@ await check("Appearance: pick a look and mode, make, export, delete, and import 
   if ((await p.evaluate(() => (window as unknown as { seen: string[] }).seen.length)) !== 1 || (await attr("material")) !== id) throw new Error("not applied once before paint");
   if ((await accent()) !== "#14532d") throw new Error("accent after reload " + (await accent()));
 
-  // Export, delete (active: Harbor takes over), import: the same look again.
+  // Export, delete (active: the default look takes over), import: the same look again.
   const [dl] = await Promise.all([p.waitForEvent("download"), p.getByTestId(`look-export-${id}`).click()]);
   const file = join(tmp, "look.json");
   await dl.saveAs(file);
   await p.getByTestId(`look-delete-${id}`).click();
   await p.getByTestId(`look-delete-${id}`).click();
   await card.waitFor({ state: "detached" });
-  if ((await attr("material")) !== "harbor") throw new Error("after deleting the active look: " + (await attr("material")));
+  if ((await attr("material")) !== "halyard") throw new Error("after deleting the active look: " + (await attr("material")));
   await p.getByTestId("look-import").setInputFiles(file);
   await card.waitFor();
   await card.click();
