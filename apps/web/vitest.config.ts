@@ -7,6 +7,11 @@ import { defineConfig } from "vitest/config";
 // Nuxt's auto-imports, so components under test import explicitly.
 export default defineConfig({
   plugins: [vue()],
-  resolve: { alias: { "#imports": fileURLToPath(new URL("./tests/stubs/imports.ts", import.meta.url)) } },
+  resolve: {
+    alias: {
+      "#imports": fileURLToPath(new URL("./tests/stubs/imports.ts", import.meta.url)),
+      "~": fileURLToPath(new URL("./app", import.meta.url)),
+    },
+  },
   test: { include: ["tests/**/*.test.ts"], environment: "node" },
 });

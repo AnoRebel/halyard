@@ -88,4 +88,21 @@ describe("desktop Transfers panel", () => {
     expect(w.findAll('[data-testid="session"]')).toHaveLength(1);
     w.unmount();
   });
+
+  it("draws a running transfer's speed over the last seconds, and none once it stops", async () => {
+    vi.useFakeTimers();
+    const running = { ...paused, id: "s3", state: "running", bytes_per_second: 2_500_000, peers: [{ ...paused.peers[0]!, state: "running" }] };
+    core.Sessions.mockResolvedValue([running, done]);
+    const w = panel();
+    await flushPromises();
+    const line = (i: number) => w.findAll('[data-testid="session"]')[i]!.find('[data-testid="speed-line"]');
+    expect(line(0).exists()).toBe(false); // one sample isn't a line
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(line(0).exists()).toBe(true);
+    expect(line(0).attributes("aria-hidden")).toBe("true");
+    expect(line(1).exists()).toBe(false); // completed
+    core.Sessions.mockResolvedValue([{ ...running, state: "paused" }, done]);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(line(0).exists()).toBe(false);
+  });
 });

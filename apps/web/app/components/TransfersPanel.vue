@@ -1,8 +1,12 @@
 <script setup lang="ts">
 // Transfers started in this tab, newest first, with their progress.
+// Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
+import { useI18n } from "#imports";
 import { Progress as ProgressBar } from "@crystal-neuo/vue";
 import { ArrowDownLeft, ArrowUpRight } from "@lucide/vue";
 import TransferRate from "@halyard/ui/app/components/TransferRate.vue";
+import SpeedLine from "@halyard/ui/app/components/SpeedLine.vue";
+import { useSpeedTrails } from "@halyard/ui/app/composables/useSpeedTrails";
 import { formatBytes, tabTransfers } from "~/composables/useCodeTransfer";
 import { formatTime } from "@halyard/ui/app/utils/dates";
 
@@ -10,6 +14,8 @@ const { $t } = useI18n();
 const pct = (p: { bytes: number; total: number } | null) => (p && p.total ? Math.floor((100 * p.bytes) / p.total) : 0);
 // The browser's stages as the rate's states: moving data is "running".
 const state = (stage: string) => (stage === "transferring" || stage === "uploading" ? "running" : stage === "done" ? "completed" : stage);
+// The last minute of each moving transfer's speed, for its line.
+const trails = useSpeedTrails(() => tabTransfers.value.filter((t) => state(t.stage) === "running").map((t) => ({ id: t.id, bytesPerSecond: t.rate.bytesPerSecond })));
 </script>
 
 <template>
@@ -32,6 +38,7 @@ const state = (stage: string) => (stage === "transferring" || stage === "uploadi
       <p v-if="t.progress" class="flex gap-3 text-xs text-muted tabular-nums">
         <span>{{ formatBytes(t.progress.bytes) }} / {{ formatBytes(t.progress.total) }}</span>
         <TransferRate :rate="t.rate" :state="state(t.stage)" />
+        <SpeedLine v-if="state(t.stage) === 'running'" :samples="trails[t.id] ?? []" />
       </p>
     </li>
   </ul>
