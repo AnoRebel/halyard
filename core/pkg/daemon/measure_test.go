@@ -107,4 +107,13 @@ func TestPeerConnectionsThroughAPI(t *testing.T) {
 	if _, err := c.PeerHistory(ctx, "nobody"); !errors.As(err, &se) || se.Code != 404 {
 		t.Fatalf("history of an unknown device: %v", err)
 	}
+	if err := c.RemovePeer(ctx, "o"); err != nil {
+		t.Fatalf("unpair: %v", err)
+	}
+	if _, err := c.PeerHistory(ctx, "o"); !errors.As(err, &se) || se.Code != 404 {
+		t.Fatalf("still paired after unpairing: %v", err)
+	}
+	if err := c.RemovePeer(ctx, "o"); !errors.As(err, &se) || se.Code != 404 {
+		t.Fatalf("unpairing twice: %v", err)
+	}
 }

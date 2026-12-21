@@ -2,6 +2,7 @@ package engine
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -108,8 +109,10 @@ func (e *Engine) History(ref string) ([]HistoryEntry, error) {
 	return e.hist.get(p.ID), nil
 }
 
-// RemovePeer unpairs the peer ref and deletes what is kept about it here:
-// its test history.
+// RemovePeer unpairs the peer ref. Nothing keeps working for it: its folder
+// grants are revoked (kept, so the audit shows them), its sync pairs are
+// removed (the folders' files stay), and its test history is deleted. The
+// other device isn't told; it can no longer connect as a paired device.
 func (e *Engine) RemovePeer(ref string) error {
 	p, err := e.peers.Find(ref)
 	if err != nil {
@@ -118,5 +121,22 @@ func (e *Engine) RemovePeer(ref string) error {
 	if err := e.peers.Remove(p.ID); err != nil {
 		return err
 	}
-	return e.hist.remove(p.ID)
+	var errs []error
+	gs, err := e.grants.List()
+	errs = append(errs, err)
+	for _, g := range gs {
+		if g.Peer == p.ID && g.Revoked == nil {
+			_, err := e.grants.Revoke(g.ID)
+			errs = append(errs, err)
+		}
+	}
+	ps, err := e.syncs.List()
+	errs = append(errs, err)
+	for _, sp := range ps {
+		if sp.Peer == p.ID {
+			errs = append(errs, e.syncs.Remove(sp.ID))
+		}
+	}
+	errs = append(errs, e.hist.remove(p.ID))
+	return errors.Join(errs...)
 }

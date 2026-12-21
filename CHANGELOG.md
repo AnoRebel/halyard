@@ -10,6 +10,10 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) `halyard peers remove NAME` unpairs a device (it asks first; `--yes` skips the question). Its folder grants are revoked, its sync pairs removed (their files stay) and its speed-test history deleted.
+- (desktop) **Unpair** next to each device in the Devices panel, after confirming.
+- (core) Daemon API: `DELETE /v1/peers/{id}` unpairs a device; `GET /v1/peers/{id}/history` returns its last 50 latency and speed results per connection.
+- (cli) `halyard peers --history=NAME` lists a paired device's kept test results: every latency and speed result, the last 50 per connection, kept across restarts.
 - (desktop) The Statistics screen exports every recorded transfer as CSV or JSON, to a file you choose.
 - (desktop) Transfers done anonymously are marked *anonymous* in the Transfers panel.
 - (core) Drop uploads and downloads count in statistics, with the path `drop`.

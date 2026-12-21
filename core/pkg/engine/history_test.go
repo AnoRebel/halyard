@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AnoRebel/halyard/core/pkg/foldersync"
+	"github.com/AnoRebel/halyard/core/pkg/grants"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
 )
 
@@ -57,23 +59,54 @@ func TestHistoryDamagedFileStartsEmpty(t *testing.T) {
 	}
 }
 
-func TestRemovePeerDeletesHistory(t *testing.T) {
+func TestRemovePeer(t *testing.T) {
 	a, b := newEngine(t), newEngine(t)
 	pair(t, a, b)
-	if err := a.hist.add(b.Identity().ID(), HistoryEntry{At: time.Now(), Connection: "lan", LatencyMs: 2}); err != nil {
-		t.Fatal(err)
+	bid := b.Identity().ID()
+	a.hist.add(bid, HistoryEntry{At: time.Now(), Connection: "lan", LatencyMs: 2})
+	g, _ := a.Grants().Add(grants.Grant{Peer: bid, Root: t.TempDir()})
+	other, _ := a.Grants().Add(grants.Grant{Peer: "someone-else", Root: t.TempDir()})
+	sp, _ := a.Syncs().Add(foldersync.Pair{Peer: bid, Root: t.TempDir(), Enabled: true})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	ln, _ := a.Listen(ctx, "")
+	go a.Receive(ctx, ln, ReceiveOptions{Dest: t.TempDir()})
+	send := func() string {
+		info, err := b.Send(ctx, SendRequest{Text: "x", To: []Target{{Peer: "a", Addr: ln.Addr().String()}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		f, _ := b.Wait(ctx, info.ID)
+		return f.State
 	}
-	if h, err := a.History("b"); err != nil || len(h) != 1 {
-		t.Fatalf("history before: %v %v", h, err)
+	if s := send(); s != StateCompleted {
+		t.Fatalf("paired transfer before unpairing: %s", s)
 	}
+
 	if err := a.RemovePeer("b"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := a.History("b"); !errors.Is(err, peers.ErrNotFound) {
 		t.Fatalf("still paired: %v", err)
 	}
-	if len(openHistory(a.cfg.StateDir).get(b.Identity().ID())) != 0 {
+	if len(openHistory(a.cfg.StateDir).get(bid)) != 0 {
 		t.Fatal("history left on disk after unpairing")
+	}
+	if got, _ := a.Grants().Get(g.ID); got.Revoked == nil {
+		t.Fatal("its grant is still active")
+	}
+	if got, _ := a.Grants().Get(other.ID); got.Revoked != nil {
+		t.Fatal("another device's grant was revoked")
+	}
+	if _, err := a.Syncs().Get(sp.ID); !errors.Is(err, foldersync.ErrNotFound) {
+		t.Fatalf("its sync pair is still there: %v", err)
+	}
+	if s := send(); s != StateFailed {
+		t.Fatalf("transfer from an unpaired device: %s", s)
+	}
+	if err := a.RemovePeer("b"); !errors.Is(err, peers.ErrNotFound) {
+		t.Fatalf("removing twice: %v", err)
 	}
 }
 

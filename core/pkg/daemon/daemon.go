@@ -160,6 +160,7 @@ var Routes = []string{
 	"GET /v1/peers",
 	"POST /v1/peers/{id}/test",
 	"GET /v1/peers/{id}/history",
+	"DELETE /v1/peers/{id}",
 	"GET /v1/events",
 	"GET /v1/receive",
 	"PUT /v1/receive",
@@ -330,6 +331,17 @@ func handler(e *engine.Engine, token string, an *anons) http.Handler {
 					h = []engine.HistoryEntry{}
 				}
 				writeJSON(w, 200, map[string]any{"history": h})
+			}
+		},
+		// Unpairs: revokes the device's grants, removes its sync pairs and history.
+		"DELETE /v1/peers/{id}": func(w http.ResponseWriter, r *http.Request) {
+			switch err := e.RemovePeer(r.PathValue("id")); {
+			case errors.Is(err, peers.ErrNotFound):
+				writeJSON(w, 404, apiError{err.Error()})
+			case err != nil:
+				writeJSON(w, 400, apiError{err.Error()})
+			default:
+				w.WriteHeader(204)
 			}
 		},
 		"GET /v1/sessions": func(w http.ResponseWriter, r *http.Request) {

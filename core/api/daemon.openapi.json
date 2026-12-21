@@ -135,6 +135,20 @@
         }
       }
     },
+    "/v1/peers/{id}": {
+      "delete": {
+        "operationId": "removePeer",
+        "summary": "Unpair a device",
+        "description": "Stops trusting the device: it is no longer listed as paired, its folder grants are revoked, its sync pairs are removed (the folders' files stay) and its test history is deleted. The other device isn't told; it can no longer connect as a paired device.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Paired device: name or device ID (prefix)" }],
+        "responses": {
+          "204": { "description": "Unpaired" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/v1/peers/{id}/history": {
       "get": {
         "operationId": "peerHistory",

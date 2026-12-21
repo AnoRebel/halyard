@@ -277,6 +277,14 @@ export function ReceiveSettings(): $CancellablePromise<engine$0.ReceiveSettings>
 }
 
 /**
+ * RemovePeer unpairs a device: its grants are revoked, its sync pairs and
+ * test history removed.
+ */
+export function RemovePeer(peer: string): $CancellablePromise<void> {
+    return $Call.ByID(88444053, peer);
+}
+
+/**
  * RemovePlugin uninstalls name with its data.
  */
 export function RemovePlugin(name: string): $CancellablePromise<void> {

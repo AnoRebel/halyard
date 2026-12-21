@@ -133,6 +133,15 @@ func (s *Service) TestPeer(ctx context.Context, peer, connection string) ([]engi
 	return s.core.TestPeer(ctx, peer, connection, true)
 }
 
+// RemovePeer unpairs a device: its grants are revoked, its sync pairs and
+// test history removed.
+func (s *Service) RemovePeer(ctx context.Context, peer string) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	return s.core.RemovePeer(ctx, peer)
+}
+
 // SendInput is what the Send panel asks for: files or text, to one or more
 // devices (names or IDs), in an encryption mode.
 type SendInput struct {

@@ -173,7 +173,11 @@
       "settingsTitle": "Devices",
       "autoLatency": "Measure latency when listing devices",
       "autoSpeed": "Test speed when listing devices",
-      "settingsHint": "A speed test sends up to 32 MB per connection, one at a time. Over the relay it counts against the server's limits."
+      "settingsHint": "A speed test sends up to 32 MB per connection, one at a time. Over the relay it counts against the server's limits.",
+      "remove": "Unpair",
+      "removeLabel": "Unpair {name}",
+      "removeTitle": "Unpair {name}?",
+      "removeText": "{name} can no longer send to you or use your folders: its folder access is revoked, its synced folders stop syncing (their files stay) and its speed history is deleted. {name} isn't told. To use it again, pair again."
     },
     "receive": {
       "savingTo": "Saving to",

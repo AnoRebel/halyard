@@ -5,6 +5,26 @@
       "entries": [
         {
           "type": "added",
+          "component": "cli",
+          "text": "`halyard peers remove NAME` unpairs a device (it asks first; `--yes` skips the question). Its folder grants are revoked, its sync pairs removed (their files stay) and its speed-test history deleted."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "**Unpair** next to each device in the Devices panel, after confirming."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "Daemon API: `DELETE /v1/peers/{id}` unpairs a device; `GET /v1/peers/{id}/history` returns its last 50 latency and speed results per connection."
+        },
+        {
+          "type": "added",
+          "component": "cli",
+          "text": "`halyard peers --history=NAME` lists a paired device's kept test results: every latency and speed result, the last 50 per connection, kept across restarts."
+        },
+        {
+          "type": "added",
           "component": "desktop",
           "text": "The Statistics screen exports every recorded transfer as CSV or JSON, to a file you choose."
         },

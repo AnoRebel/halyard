@@ -6,8 +6,8 @@
 import { onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
-import { Button } from "@crystal-neuo/vue";
-import { Gauge, Plus, RefreshCw } from "@lucide/vue";
+import { Button, Dialog } from "@crystal-neuo/vue";
+import { Gauge, Plus, RefreshCw, Unlink } from "@lucide/vue";
 import { Service as Sessions } from "#bindings/core";
 import { formatSpeed } from "@halyard/ui/app/utils/rate";
 import { useMeasureSettings } from "../composables/useMeasureSettings";
@@ -59,6 +59,21 @@ async function test(p: PeerConnections, connection = "") {
   }
 }
 
+// Unpairing asks first; the list drops the device once it's done.
+const removing = shallowRef<PeerConnections | null>(null);
+const removingName = () => removing.value?.name || removing.value?.id.slice(0, 9) || "";
+async function remove() {
+  const p = removing.value;
+  removing.value = null;
+  if (!p) return;
+  try {
+    await Sessions.RemovePeer(p.id);
+    devices.value = devices.value.filter((d) => d.id !== p.id);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  }
+}
+
 const label = (name: string) => String($has(`desktop.path.${name}`) ? $t(`desktop.path.${name}`) : name);
 const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.id || (!!c && testing.value === `${p.id}/${c.name}`);
 </script>
@@ -88,6 +103,10 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
           <Button class="ml-auto" variant="secondary" size="sm" :disabled="!!testing || !p.connections?.length" data-testid="test-all" @click="test(p)">
             <Gauge :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t(busy(p) ? "desktop.devices.testing" : "desktop.devices.testAll") }}
           </Button>
+          <Button variant="ghost" size="sm" :disabled="!!testing" :title="String($t('desktop.devices.remove'))" data-testid="unpair" @click="removing = p">
+            <Unlink :size="14" :stroke-width="1.75" aria-hidden="true" />
+            <span class="sr-only">{{ $t("desktop.devices.removeLabel", { name: p.name || p.id.slice(0, 9) }) }}</span>
+          </Button>
         </div>
         <p v-if="!p.connections?.length" class="m-0 text-xs text-muted">{{ $t("desktop.devices.noConnections") }}</p>
         <ul v-else class="flex flex-col gap-1 border-l border-line pl-3">
@@ -107,5 +126,16 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
         </ul>
       </li>
     </ul>
+
+    <Dialog
+      :open="!!removing"
+      variant="destructive"
+      :title="String($t('desktop.devices.removeTitle', { name: removingName() }))"
+      :description="String($t('desktop.devices.removeText', { name: removingName() }))"
+      :confirm-label="String($t('desktop.devices.remove'))"
+      :cancel-label="String($t('desktop.send.cancel'))"
+      @update:open="(v: boolean) => !v && (removing = null)"
+      @confirm="remove"
+    />
   </div>
 </template>

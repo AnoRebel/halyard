@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"os"
@@ -111,6 +112,52 @@ source with "--peer @SOURCE".`,
 	c.Flags().Lookup("test").NoOptDefVal = "*"
 	c.Flags().StringVar(&history, "history", "", "show a paired device's kept test results instead of listing")
 	c.Flags().BoolVar(&noLatency, "no-latency", false, "don't measure latency while listing (env HALYARD_AUTO_LATENCY=0)")
+	var yes bool
+	remove := &cobra.Command{
+		Use:   "remove NAME",
+		Short: "Unpair a device",
+		Long: `Unpair a device: this device stops trusting it. Its folder grants are
+revoked, its sync pairs are removed (the folders' files stay) and its test
+history is deleted. The other device isn't told; it can no longer send to
+you or use your folders until you pair again.
+
+It asks first; when not run at a terminal (or with --json) it needs --yes.`,
+		Example: `  halyard peers remove laptop
+  halyard peers remove laptop --yes`,
+		Args: cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			e, err := a.engine()
+			if err != nil {
+				return err
+			}
+			defer e.Close()
+			p, err := e.Paired().Find(args[0])
+			if err != nil {
+				return usageError{err}
+			}
+			name := p.Name
+			if name == "" {
+				name = identity.Display(p.ID)[:9]
+			}
+			if !yes {
+				if !isTerminal(a.stdin) || a.jsonOut {
+					return usagef("unpairing needs confirmation: add --yes")
+				}
+				fmt.Fprintf(a.stderr, "Unpair %s? It can no longer send to you or use your folders. [y/N] ", name)
+				ans, _ := bufio.NewReader(a.stdin).ReadString('\n')
+				if s := strings.ToLower(strings.TrimSpace(ans)); s != "y" && s != "yes" {
+					return usagef("cancelled")
+				}
+			}
+			if err := e.RemovePeer(p.ID); err != nil {
+				return err
+			}
+			a.progress("Unpaired %s.\n", name)
+			return nil
+		},
+	}
+	remove.Flags().BoolVar(&yes, "yes", false, "don't ask for confirmation")
+	c.AddCommand(remove)
 	return c
 }
 

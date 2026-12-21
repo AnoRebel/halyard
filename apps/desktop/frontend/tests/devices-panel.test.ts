@@ -4,7 +4,7 @@ import DesktopDevicesPanel from "../app/components/DesktopDevicesPanel.vue";
 import MeasureSettings from "../app/components/MeasureSettings.vue";
 import { useMeasureSettings } from "../app/composables/useMeasureSettings";
 
-const core = vi.hoisted(() => ({ Peers: vi.fn(), TestPeer: vi.fn() }));
+const core = vi.hoisted(() => ({ Peers: vi.fn(), TestPeer: vi.fn(), RemovePeer: vi.fn() }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 
 const lab = {
@@ -84,5 +84,37 @@ describe("desktop Devices panel", () => {
     panel();
     await flushPromises();
     expect(core.Peers).toHaveBeenCalledWith(false, true);
+  });
+
+  it("unpairs a device only after confirming, then drops it from the list", async () => {
+    core.RemovePeer.mockResolvedValue(undefined);
+    const w = panel();
+    await flushPromises();
+    const dialog = w.getComponent({ name: "Dialog" });
+    expect(dialog.props("open")).toBe(false);
+    await w.get('[data-testid="unpair"]').trigger("click");
+    expect(dialog.props("open")).toBe(true);
+    expect(dialog.props("title")).toContain('"name":"lab"');
+
+    dialog.vm.$emit("update:open", false); // cancelled
+    await flushPromises();
+    expect(core.RemovePeer).not.toHaveBeenCalled();
+    expect(w.findAll('[data-testid="device"]')).toHaveLength(1);
+
+    await w.get('[data-testid="unpair"]').trigger("click");
+    dialog.vm.$emit("confirm");
+    await flushPromises();
+    expect(core.RemovePeer).toHaveBeenCalledWith("lab1");
+    expect(w.findAll('[data-testid="device"]')).toHaveLength(0);
+  });
+
+  it("says why when unpairing fails", async () => {
+    core.RemovePeer.mockRejectedValue(new Error("disk full"));
+    const w = panel();
+    await flushPromises();
+    await w.get('[data-testid="unpair"]').trigger("click");
+    w.getComponent({ name: "Dialog" }).vm.$emit("confirm");
+    await flushPromises();
+    expect(w.get('[role="alert"]').text()).toBe("disk full");
   });
 });

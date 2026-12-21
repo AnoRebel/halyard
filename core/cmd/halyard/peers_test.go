@@ -109,6 +109,20 @@ func TestPeersConnectionsAndVia(t *testing.T) {
 	if _, _, code := as("send", "--peer", "b", "--via", "relay", "--source", "tailscale", "--text", "hi"); code != 2 {
 		t.Fatalf("--via with --source: %d", code)
 	}
+
+	// Unpairing asks first; without a terminal it needs --yes.
+	if _, errOut, code := as("peers", "remove", "b"); code != 2 || !strings.Contains(errOut, "--yes") {
+		t.Fatalf("remove without --yes: %d %s", code, errOut)
+	}
+	if _, errOut, code := as("peers", "remove", "b", "--yes"); code != 0 || !strings.Contains(errOut, "Unpaired b") {
+		t.Fatalf("remove: %d %s", code, errOut)
+	}
+	if _, _, code := as("peers", "--history=b"); code != 2 {
+		t.Fatalf("still paired after remove: %d", code)
+	}
+	if _, _, code := as("peers", "remove", "b", "--yes"); code != 2 {
+		t.Fatalf("removing an unknown device: %d", code)
+	}
 }
 
 func TestSpeedText(t *testing.T) {

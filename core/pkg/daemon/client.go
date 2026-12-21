@@ -161,6 +161,11 @@ func (c *Client) PeerHistory(ctx context.Context, ref string) ([]engine.HistoryE
 	return r.History, c.do(ctx, "GET", "/v1/peers/"+url.PathEscape(ref)+"/history", nil, &r)
 }
 
+// RemovePeer unpairs a device (name or ID prefix).
+func (c *Client) RemovePeer(ctx context.Context, ref string) error {
+	return c.do(ctx, "DELETE", "/v1/peers/"+url.PathEscape(ref), nil, nil)
+}
+
 // ReceiveSettings returns where transfers are saved and when to ask.
 func (c *Client) ReceiveSettings(ctx context.Context) (engine.ReceiveSettings, error) {
 	var s engine.ReceiveSettings
