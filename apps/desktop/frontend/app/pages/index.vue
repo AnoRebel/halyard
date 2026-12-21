@@ -9,6 +9,7 @@ import { Service as Sessions } from "#bindings/core";
 import { ComingPanel, DesktopTransfersPanel, NuxtLink } from "#components";
 
 const { $t } = useI18n();
+const tour = useTour(); // the workspace tour, once its panels are placed
 const version = ref("");
 const engine = ref("");
 onMounted(async () => {
@@ -28,12 +29,12 @@ const panels = computed<PanelDef[]>(() => [
 <template>
   <main class="mx-auto flex min-h-dvh max-w-6xl flex-col gap-4 px-4 pt-4 pb-8 md:px-6">
     <LinkPanel />
-    <Workspace app="desktop" :panels="panels">
+    <Workspace app="desktop" :panels="panels" @ready="tour('workspace')">
       <template #title>
         <header class="flex min-w-0 items-center gap-3 text-sail-text">
           <HalyardMark :size="28" />
           <h1 class="m-0! text-xl! font-semibold!">{{ $t("app.name") }}</h1>
-          <p class="hidden truncate text-sm text-muted lg:block" data-testid="engine" :title="version ? String($t('desktop.version', { version })) : undefined">{{ engine }}</p>
+          <p class="m-0! hidden truncate text-sm text-muted lg:block" data-testid="engine" :title="version ? String($t('desktop.version', { version })) : undefined">{{ engine }}</p>
         </header>
       </template>
       <template #actions>
