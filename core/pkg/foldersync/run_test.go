@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"fmt"
 	"io/fs"
+	mrand "math/rand/v2"
 	"net"
 	"os"
 	"path/filepath"
@@ -351,4 +353,72 @@ func TestDryRun(t *testing.T) {
 	if len(after) != len(before) || len(afterB) != len(beforeB) || len(baseAfter) != len(baseBefore) || res.Bytes != 0 {
 		t.Fatal("dry run changed something")
 	}
+}
+
+// TestUnstableTransport: two folders with many changes on both sides sync
+// over a connection that drops after a random amount of data, again and
+// again; retrying until a run completes leaves them byte-identical.
+func TestUnstableTransport(t *testing.T) {
+	a, b := newSides(t, KeepBoth, KeepBoth)
+	rnd := mrand.New(mrand.NewPCG(7, 7))
+	for i := range 12 {
+		write(t, a.root, fmt.Sprintf("a/%02d.bin", i), random(rnd.IntN(200<<10)+1))
+		write(t, b.root, fmt.Sprintf("b/%02d.bin", i), random(rnd.IntN(200<<10)+1))
+	}
+	write(t, a.root, "both.txt", "base")
+	syncUntil(t, a, b, rnd)
+	same(t, a, b)
+
+	// Edits, deletions, a move and a conflict, then the same again.
+	write(t, a.root, "a/03.bin", random(150<<10))
+	os.Remove(filepath.Join(b.root, "a", "05.bin"))
+	os.Rename(filepath.Join(b.root, "b", "07.bin"), filepath.Join(b.root, "moved.bin"))
+	write(t, a.root, "both.txt", "edited on A")
+	touch(t, a.root, "both.txt", 2000)
+	write(t, b.root, "both.txt", "edited on B")
+	touch(t, b.root, "both.txt", 3000)
+	syncUntil(t, a, b, rnd)
+	tr := same(t, a, b)
+	if tr["both.txt"] != "edited on B" {
+		t.Fatalf("conflict: %q", tr["both.txt"])
+	}
+	if _, ok := tr["a/05.bin"]; ok {
+		t.Fatal("deletion lost")
+	}
+}
+
+// syncUntil runs syncs from a over a connection that breaks after a random
+// number of bytes, until one completes (at most 60 tries).
+func syncUntil(t *testing.T, a, b *side, rnd *mrand.Rand) {
+	t.Helper()
+	key := bytes.Repeat([]byte{7}, 32)
+	sid := []byte("sync/1:e2e:" + a.p.ID)
+	for try := range 60 {
+		ca, cb := net.Pipe()
+		done := make(chan struct{})
+		go func() {
+			b.s.Server(b.p).Serve(cb, secure.ModeE2E, key, sid)
+			cb.Close()
+			close(done)
+		}()
+		limit := rnd.IntN(400<<10) + 4<<10
+		if try >= 40 {
+			limit = 1 << 40 // the network got better
+		}
+		c, err := remotefs.NewClient(&cutConn{Conn: ca, n: limit}, secure.ModeE2E, key, sid)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Params = small
+		ap, _ := a.s.Get(a.p.ID)
+		res, err := a.s.Run(context.Background(), ap, c, Options{LocalName: "A", RemoteName: "B"})
+		c.Close()
+		ca.Close()
+		<-done
+		if err == nil && len(res.Errors) == 0 {
+			t.Logf("in sync after %d tries", try+1)
+			return
+		}
+	}
+	t.Fatal("never completed")
 }
