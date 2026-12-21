@@ -6,7 +6,8 @@ release. Keep your own Halyard data out of it:
 
 ```sh
 S=$(mktemp -d)
-export HALYARD_STATE=$S/state XDG_DOWNLOAD_DIR=$S/dl HALYARD_PEER_PORT=41399
+# XDG_DATA_HOME: the webview's own storage (settings, layout), else it is ~/.local/share/net.anorebel.halyard
+export HALYARD_STATE=$S/state XDG_DATA_HOME=$S/xdg XDG_DOWNLOAD_DIR=$S/dl HALYARD_PEER_PORT=41399
 bin/halyard-server -listen 127.0.0.1:18090 -data_dir $S/srv -profile self-host &
 bin/halyard-desktop &
 ```
