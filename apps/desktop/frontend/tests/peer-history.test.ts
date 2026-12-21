@@ -31,8 +31,10 @@ describe("peer history", () => {
     expect(lat[1]?.[1]).toBe("1.2 ms");
     expect(lat[3]?.[2]).toBe("40.0 ms");
     const spd = table(w, "history-speed");
-    expect(spd[0]).toEqual(["desktop.devices.when", "lan"]); // the relay had no speed test
+    // Every connection in both, in the same order, so colours match; the relay had no speed test.
+    expect(spd[0]).toEqual(["desktop.devices.when", "lan", "relay"]);
     expect(spd).toHaveLength(2);
+    expect(spd[1]?.[2]).toBe("");
     expect(w.find('[data-testid="history-no-speed"]').exists()).toBe(false);
   });
 

@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/events"
+	"github.com/AnoRebel/halyard/core/pkg/manifest"
+	"github.com/AnoRebel/halyard/core/pkg/peers"
 )
 
 func TestReceiveSettings(t *testing.T) {
@@ -181,4 +183,37 @@ func TestReceivedPathsAreFiles(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("not received")
 	}
+}
+
+// A receive shows its size while it runs, so apps can show progress and time left.
+func TestReceivingShowsItsSize(t *testing.T) {
+	a, b := newEngine(t), newEngine(t)
+	pair(t, a, b)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	ln, _ := b.Listen(ctx, "")
+	running := make(chan SessionInfo, 1)
+	go b.Receive(ctx, ln, ReceiveOptions{Dest: t.TempDir(), Accept: func(m *manifest.Manifest, _ peers.Peer) bool {
+		for _, i := range b.Sessions() {
+			if i.ID == m.SessionID {
+				running <- i
+			}
+		}
+		return true
+	}})
+	file := filepath.Join(t.TempDir(), "f.bin")
+	os.WriteFile(file, make([]byte, 5000), 0o600)
+	info, err := a.Send(ctx, SendRequest{Paths: []string{file}, To: []Target{{Peer: "b", Addr: ln.Addr().String()}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case i := <-running:
+		if i.State != StateRunning || i.TotalBytes != 5000 || i.Mode != "e2e" {
+			t.Fatalf("running receive: %+v", i)
+		}
+	case <-ctx.Done():
+		t.Fatal("never accepted")
+	}
+	a.Wait(ctx, info.ID)
 }

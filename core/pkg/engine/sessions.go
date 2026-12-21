@@ -880,6 +880,10 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 			if m.SessionID != string(sid) {
 				return false
 			}
+			// Known now: show the size (progress, time left) while it runs, not only once done.
+			e.mu.Lock()
+			sess.info.Mode, sess.info.TotalBytes = m.Mode, m.TotalSize
+			e.mu.Unlock()
 			if m.Mode == string(secure.ModeNone) && !o.AllowNone {
 				return false
 			}

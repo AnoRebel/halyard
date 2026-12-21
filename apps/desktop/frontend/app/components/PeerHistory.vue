@@ -6,7 +6,7 @@ import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
 import ChartFrame from "@halyard/ui/app/components/ChartFrame.vue";
 import { hasData, type ChartSeries, type ChartSpec } from "@halyard/ui/app/utils/charts";
-import { formatDateTime, formatTime } from "@halyard/ui/app/utils/dates";
+import { formatDateTime, formatTick } from "@halyard/ui/app/utils/dates";
 import { formatSpeed } from "@halyard/ui/app/utils/rate";
 import { Service as Sessions } from "#bindings/core";
 import type { HistoryEntry } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
@@ -31,29 +31,30 @@ onMounted(load);
 watch(() => props.refresh, load); // a test just ran
 
 const label = (name: string) => String($has(`desktop.path.${name}`) ? $t(`desktop.path.${name}`) : name);
+// Both charts list every connection in the same order, so each keeps its colour
+// in both (a connection with no speed test has an empty line in the speed chart).
+const connections = computed(() => [...new Set(entries.value.map((e) => e.connection))]);
 function series(pick: (e: HistoryEntry) => number | undefined): ChartSeries[] {
-  const by = new Map<string, { x: number; y: number }[]>();
-  for (const e of entries.value) {
-    const y = pick(e);
-    if (!y) continue; // a latency-only test has no speed
-    const list = by.get(e.connection) ?? [];
-    list.push({ x: new Date(e.at).getTime(), y });
-    by.set(e.connection, list);
-  }
-  return [...by].map(([name, points]) => ({ name: label(name), points }));
+  return connections.value.map((c) => ({
+    name: label(c),
+    points: entries.value
+      .filter((e) => e.connection === c && pick(e)) // a latency-only test has no speed
+      .map((e) => ({ x: new Date(e.at).getTime(), y: pick(e)! })),
+  }));
 }
-// Ticks show the time; the table (and screen readers) get the date too.
-const x = { label: String($t("desktop.devices.when")), format: (v: string | number) => formatTime(Number(v)) };
+// Ticks are as precise as the span needs; the table (and screen readers) get the same.
+const span = computed(() => (entries.value.length ? new Date(entries.value.at(-1)!.at).getTime() - new Date(entries.value[0]!.at).getTime() : 0));
+const x = computed(() => ({ label: String($t("desktop.devices.when")), format: (v: string | number) => formatTick(Number(v), span.value) }));
 const latency = computed<ChartSpec>(() => ({
   kind: "line",
   series: series((e) => e.latencyMs),
-  x,
+  x: x.value,
   y: { label: String($t("desktop.devices.latencyAxis")), format: (n) => `${n.toFixed(1)} ms` },
 }));
 const speed = computed<ChartSpec>(() => ({
   kind: "line",
   series: series((e) => e.bytesPerSecond),
-  x,
+  x: x.value,
   y: { label: String($t("desktop.devices.speedAxis")), format: (n) => `${formatSpeed(n)}/s` },
 }));
 const since = computed(() => (entries.value[0] ? formatDateTime(entries.value[0].at) : ""));

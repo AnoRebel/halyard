@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { after, dayKey, formatDateTime, formatDay, formatTime, isPast, msUntil, resolveClock, setDatePrefs, systemClock } from "../app/utils/dates";
+import { after, dayKey, formatDateTime, formatDay, formatTick, formatTime, isPast, msUntil, resolveClock, setDatePrefs, systemClock } from "../app/utils/dates";
 
 const at = "2026-12-21T15:07:00Z";
 afterEach(() => {
@@ -41,5 +41,13 @@ describe("dates", () => {
     expect(after(60_000).toISOString()).toBe("2026-12-21T15:08:00.000Z");
     expect(msUntil("2026-12-21T15:08:00Z")).toBe(60_000);
     expect(isPast("2026-12-21T15:06:00Z")).toBe(true);
+  });
+
+  it("formats an axis tick as precisely as its span needs", () => {
+    const o = { clock: "24h" as const, timeZone: "UTC" };
+    expect(formatTick(at, 3 * 60_000, o)).toBe("15:07:00");
+    expect(formatTick(at, 3 * 3_600_000, o)).toBe("15:07");
+    expect(formatTick(at, 9 * 86_400_000, o)).toMatch(/^[A-Z][a-z]{2} \d{1,2}$/);
+    expect(formatTick(at, 60_000, { ...o, clock: "12h" })).toBe("3:07:00 PM");
   });
 });

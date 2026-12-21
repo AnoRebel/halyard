@@ -42,6 +42,12 @@ const fmt = (d: When | null | undefined, pattern: string, o: Opts) => (d != null
 export const formatTime = (d: When | null | undefined, o: Opts = {}) => fmt(d, time(o), o);
 export const formatDateTime = (d: When | null | undefined, o: Opts = {}) => fmt(d, `PP, ${time(o)}`, o);
 export const formatDay = (d: When | null | undefined, o: Opts = {}) => fmt(d, "PP", o);
+/** A time axis tick, as precise as the axis needs: seconds across a few minutes, the time across a day, the date beyond. */
+export function formatTick(d: When, spanMs: number, o: Opts = {}): string {
+  const t = time(o);
+  if (spanMs < 10 * 60_000) return fmt(d, t.replace("mm", "mm:ss"), o);
+  return fmt(d, spanMs < 86_400_000 ? t : "MMM d", o);
+}
 /** The calendar day (yyyy-MM-dd) a moment falls on, for grouping by day. */
 export const dayKey = (d: When, o: Opts = {}) => fmt(d, "yyyy-MM-dd", o);
 /** A dayKey as a short label ("Dec 21"), read as that local day (not UTC midnight, which can be the day before). */
