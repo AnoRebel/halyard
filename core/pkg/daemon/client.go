@@ -20,6 +20,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/peers"
 	"github.com/AnoRebel/halyard/core/pkg/plugin"
 	"github.com/AnoRebel/halyard/core/pkg/remotefs"
+	"github.com/AnoRebel/halyard/core/pkg/stats"
 	"github.com/AnoRebel/halyard/core/pkg/themes"
 )
 
@@ -457,4 +458,21 @@ func (c *Client) SetPlugin(ctx context.Context, name string, on bool) (plugin.In
 // RemovePlugin uninstalls name, with its data.
 func (c *Client) RemovePlugin(ctx context.Context, name string) error {
 	return c.do(ctx, "DELETE", "/v1/plugins/"+url.PathEscape(name), nil, nil)
+}
+
+// Stats returns the device's statistics settings, totals and rows.
+func (c *Client) Stats(ctx context.Context) (Stats, error) {
+	var s Stats
+	return s, c.do(ctx, "GET", "/v1/stats", nil, &s)
+}
+
+// SetStatsSettings turns statistics on or off.
+func (c *Client) SetStatsSettings(ctx context.Context, s stats.Settings) (stats.Settings, error) {
+	var out stats.Settings
+	return out, c.do(ctx, "PUT", "/v1/stats/settings", s, &out)
+}
+
+// ClearStats deletes every recorded run.
+func (c *Client) ClearStats(ctx context.Context) error {
+	return c.do(ctx, "DELETE", "/v1/stats", nil, nil)
 }

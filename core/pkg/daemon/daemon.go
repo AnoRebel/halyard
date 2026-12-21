@@ -36,6 +36,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/remotefs"
 	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
+	"github.com/AnoRebel/halyard/core/pkg/stats"
 	"github.com/AnoRebel/halyard/core/pkg/themes"
 	"github.com/AnoRebel/halyard/core/pkg/transfer"
 	"github.com/AnoRebel/halyard/core/pkg/version"
@@ -194,6 +195,17 @@ var Routes = []string{
 	"POST /v1/plugins/{name}/approve",
 	"PATCH /v1/plugins/{name}",
 	"DELETE /v1/plugins/{name}",
+	"GET /v1/stats",
+	"PUT /v1/stats/settings",
+	"DELETE /v1/stats",
+}
+
+// Stats is the device's statistics: its opt-ins, the totals and every
+// recorded run, oldest first.
+type Stats struct {
+	Settings stats.Settings `json:"settings"`
+	Totals   stats.Totals   `json:"totals"`
+	Rows     []stats.Row    `json:"rows"`
 }
 
 // Handler returns the API handler; every request needs token.
@@ -764,6 +776,34 @@ func handler(e *engine.Engine, token string, an *anons) http.Handler {
 					flush()
 				}
 			}
+		},
+		"GET /v1/stats": func(w http.ResponseWriter, r *http.Request) {
+			s, err := e.StatsSettings()
+			rows, err2 := e.Stats()
+			if err = errors.Join(err, err2); err != nil {
+				writeJSON(w, 500, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 200, Stats{Settings: s, Totals: stats.Sum(rows), Rows: rows})
+		},
+		"PUT /v1/stats/settings": func(w http.ResponseWriter, r *http.Request) {
+			var s stats.Settings
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&s); err != nil {
+				writeJSON(w, 400, apiError{"invalid JSON body: " + err.Error()})
+				return
+			}
+			if err := e.SetStatsSettings(s); err != nil {
+				writeJSON(w, 500, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 200, s)
+		},
+		"DELETE /v1/stats": func(w http.ResponseWriter, r *http.Request) {
+			if err := e.ClearStats(); err != nil {
+				writeJSON(w, 500, apiError{err.Error()})
+				return
+			}
+			w.WriteHeader(204)
 		},
 		"POST /v1/sessions/{id}/resume": func(w http.ResponseWriter, r *http.Request) {
 			info, err := owner(r.PathValue("id")).Resume(context.WithoutCancel(r.Context()), r.PathValue("id"))

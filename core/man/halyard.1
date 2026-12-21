@@ -840,6 +840,63 @@ also allow writing, creating and deleting files
   halyard share --write --expires 1h \&./drop-box
 .RE
 .TP
+\fBstats\fP
+.RS 4
+Show, export or clear this device's transfer statistics (off by default)
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBclear\fP
+.RS 4
+Delete every recorded transfer
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--yes\fP
+don't ask for confirmation
+.RE
+.TP
+\fBexport\fP
+.RS 4
+Print every recorded transfer as JSON or CSV
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--format\fP
+json or csv
+.RE
+.TP
+\fBoff\fP
+.RS 4
+Stop recording (the rows kept so far stay until cleared)
+.RE
+.TP
+\fBon\fP
+.RS 4
+Start recording finished transfers on this device
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--include-anonymous\fP
+record anonymous transfers too (otherwise they leave no history)
+.RE
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard stats on
+.PP
+  halyard stats
+.PP
+  halyard stats export --format csv > transfers\&.csv
+.PP
+  halyard stats clear
+.RE
+.TP
 \fBstatus\fP [session-id]
 .RS 4
 List unfinished sessions

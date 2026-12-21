@@ -5,6 +5,16 @@
       "entries": [
         {
           "type": "added",
+          "component": "cli",
+          "text": "`halyard stats` shows this device's transfer statistics; `stats on [--include-anonymous]` and `stats off` turn recording on and off, `stats export --format json|csv` prints every run, and `stats clear` deletes them."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "Daemon API: `GET /v1/stats`, `PUT /v1/stats/settings` and `DELETE /v1/stats`."
+        },
+        {
+          "type": "added",
           "component": "core",
           "text": "Local statistics, off by default: when turned on (`stats.json` in the state folder), each finished transfer adds a row (times, direction, recipients, bytes, chunks, duration, path, mode, anonymous, result; never names, peers or content) to `stats.jsonl`. Anonymous transfers are recorded only with `include_anonymous`. Embedders can use `stats/sqlitestats` instead, and the CLI does when built with `-tags sqlitestats`."
         },

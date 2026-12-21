@@ -14,6 +14,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
 	"github.com/AnoRebel/halyard/core/pkg/plugin"
 	"github.com/AnoRebel/halyard/core/pkg/remotefs"
+	"github.com/AnoRebel/halyard/core/pkg/stats"
 	"github.com/AnoRebel/halyard/core/pkg/themes"
 	"github.com/AnoRebel/halyard/core/pkg/transport"
 )
@@ -84,6 +85,10 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 		"ReceiveSettings":  engine.ReceiveSettings{},
 		"PluginManifest":   plugin.Manifest{},
 		"PluginInfo":       plugin.Info{},
+		"Stats":            Stats{},
+		"StatsSettings":    stats.Settings{},
+		"StatsTotals":      stats.Totals{},
+		"StatsRow":         stats.Row{},
 	} {
 		var fields []string
 		rt := reflect.TypeOf(v)

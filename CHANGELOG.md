@@ -10,6 +10,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) `halyard stats` shows this device's transfer statistics; `stats on [--include-anonymous]` and `stats off` turn recording on and off, `stats export --format json|csv` prints every run, and `stats clear` deletes them.
+- (core) Daemon API: `GET /v1/stats`, `PUT /v1/stats/settings` and `DELETE /v1/stats`.
 - (core) Local statistics, off by default: when turned on (`stats.json` in the state folder), each finished transfer adds a row (times, direction, recipients, bytes, chunks, duration, path, mode, anonymous, result; never names, peers or content) to `stats.jsonl`. Anonymous transfers are recorded only with `include_anonymous`. Embedders can use `stats/sqlitestats` instead, and the CLI does when built with `-tags sqlitestats`.
 - (desktop) Receive and drop links can be received anonymously: a throwaway identity is used instead of this device's, and nothing but the files is kept.
 - (core) Daemon API: `POST /v1/codes/join` and `POST /v1/drops/receive` take `anonymous` to use a code or fetch a link drop on a throwaway identity; its requests, sessions (`anonymous: true`) and events are listed with the device's own until it is idle.

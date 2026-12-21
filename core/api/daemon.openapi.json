@@ -463,6 +463,38 @@
         }
       }
     },
+    "/v1/stats": {
+      "get": {
+        "operationId": "getStats",
+        "summary": "This device's transfer statistics",
+        "description": "Settings, totals and every recorded run, oldest first. Nothing is recorded until settings.enabled is on; anonymous runs only with include_anonymous. Rows never hold file names, devices or content.",
+        "responses": {
+          "200": { "description": "Statistics", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Stats" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "delete": {
+        "operationId": "clearStats",
+        "summary": "Delete every recorded run",
+        "responses": {
+          "204": { "description": "Cleared" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/stats/settings": {
+      "put": {
+        "operationId": "setStatsSettings",
+        "summary": "Turn statistics on or off",
+        "description": "Turning them off keeps the rows recorded so far; DELETE /v1/stats removes them.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StatsSettings" } } } },
+        "responses": {
+          "200": { "description": "The settings", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StatsSettings" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/plugins/{name}": {
       "parameters": [{ "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }],
       "patch": {
@@ -984,6 +1016,44 @@
           "eta_seconds": { "type": "integer", "description": "The longest of the running peers' times left" },
           "error": { "type": "string" },
           "anonymous": { "type": "boolean", "description": "The session runs on a throwaway identity" }
+        }
+      },
+      "Stats": {
+        "type": "object", "required": ["settings", "totals", "rows"],
+        "properties": {
+          "settings": { "$ref": "#/components/schemas/StatsSettings" },
+          "totals": { "$ref": "#/components/schemas/StatsTotals" },
+          "rows": { "type": "array", "items": { "$ref": "#/components/schemas/StatsRow" } }
+        }
+      },
+      "StatsSettings": {
+        "type": "object",
+        "properties": {
+          "enabled": { "type": "boolean", "description": "Record finished transfers (off by default)" },
+          "include_anonymous": { "type": "boolean", "description": "Record anonymous transfers too" }
+        }
+      },
+      "StatsTotals": {
+        "type": "object", "required": ["sessions", "completed", "failed", "bytes_sent", "bytes_received"],
+        "properties": {
+          "sessions": { "type": "integer" }, "completed": { "type": "integer" }, "failed": { "type": "integer" },
+          "bytes_sent": { "type": "integer" }, "bytes_received": { "type": "integer" }
+        }
+      },
+      "StatsRow": {
+        "type": "object", "required": ["start", "end", "direction", "recipients", "bytes", "chunks", "duration_ms", "result"],
+        "properties": {
+          "start": { "type": "string", "format": "date-time" },
+          "end": { "type": "string", "format": "date-time" },
+          "direction": { "type": "string", "enum": ["send", "receive"] },
+          "recipients": { "type": "integer" },
+          "bytes": { "type": "integer" },
+          "chunks": { "type": "integer" },
+          "duration_ms": { "type": "integer" },
+          "path": { "type": "string", "description": "Transport, e.g. lan, relay" },
+          "mode": { "type": "string", "enum": ["e2e", "transport", "none"] },
+          "anonymous": { "type": "boolean" },
+          "result": { "type": "string", "enum": ["completed", "failed", "declined"] }
         }
       }
     }
