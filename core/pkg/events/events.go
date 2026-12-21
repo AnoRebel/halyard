@@ -19,6 +19,10 @@ const (
 	Canceled  = "canceled"  // stopped and its saved state deleted (Engine.Cancel)
 	Requested = "requested" // a received transfer waits for the user (Engine.Requests)
 	Paired    = "paired"    // a device paired with a ticket this device issued; Peer is its ID, no Session
+	// Audit records one remote file operation on this device (Peer, Op,
+	// Grant, File, Error). It stays on this device: nothing sends events
+	// anywhere unless a consumer the user turned on does.
+	Audit = "audit"
 )
 
 // Event describes something that happened in a session.
@@ -40,6 +44,9 @@ type Event struct {
 	AverageBytesPerSecond float64 `json:"average_bytes_per_second,omitempty"`
 	ETASeconds            int64   `json:"eta_seconds,omitempty"`
 	Error                 string  `json:"error,omitempty"`
+	Op                    string  `json:"op,omitempty"`    // audit: list, stat, read, write, mkdir, remove, rename
+	Grant                 string  `json:"grant,omitempty"` // audit: the grant (or sync pair) used
+	File                  string  `json:"file,omitempty"`  // audit: the path asked for, as sent
 }
 
 // Bus fans events out to subscribers. The zero value is ready to use.

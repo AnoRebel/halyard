@@ -510,7 +510,7 @@
         "type": "object", "required": ["time", "kind", "session", "direction", "bytes", "total_bytes", "chunks"],
         "properties": {
           "time": { "type": "string", "format": "date-time" },
-          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled", "requested", "paired"] },
+          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled", "requested", "paired", "audit"], "description": "audit: a remote device used a grant on this device (op, grant, file, error); never sent anywhere" },
           "session": { "type": "string", "description": "Empty on a `paired` event, which is about a device, not a session" },
           "direction": { "type": "string", "enum": ["send", "receive", ""], "description": "Empty on a `paired` event" },
           "peer": { "type": "string", "description": "The other device's ID (on `paired`, the device that used this device's ticket). Absent on a session's last event, which gives its final state once it has ended." },
@@ -522,7 +522,10 @@
           "bytes_per_second": { "type": "number", "description": "Rolling speed over the last 5 s; absent before 2 s of data and when not running" },
           "average_bytes_per_second": { "type": "number", "description": "Average since this run started (a pause starts a new run); kept when the peer completes" },
           "eta_seconds": { "type": "integer", "description": "Seconds left at the rolling speed; absent when unknown, paused or waiting" },
-          "error": { "type": "string" }
+          "error": { "type": "string" },
+          "op": { "type": "string", "description": "audit: list, stat, read, write, mkdir, remove or rename" },
+          "grant": { "type": "string", "description": "audit: the grant (or sync pair) used" },
+          "file": { "type": "string", "description": "audit: the path asked for, as sent" }
         }
       },
       "Attempt": {

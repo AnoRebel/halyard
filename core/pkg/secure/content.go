@@ -130,3 +130,24 @@ func ContentKeyFromBytes(k, sid []byte) (*ContentKey, error) {
 	}
 	return contentKey(append([]byte(nil), k...), sid)
 }
+
+// StreamKeys derives two content keys from a session's pairwise key, one
+// per direction, for connections that carry chunks both ways (remote
+// directory access, folder sync). label names the protocol.
+func StreamKeys(pairKey, sid []byte, label string) (initiator, responder *ContentKey, err error) {
+	if len(pairKey) != 32 {
+		return nil, nil, errors.New("pair key must be 32 bytes")
+	}
+	k := func(dir string) (*ContentKey, error) {
+		b, err := hkdf.Key(sha256.New, pairKey, sid, "halyard/"+label+"/"+dir, 32)
+		if err != nil {
+			return nil, err
+		}
+		return contentKey(b, sid)
+	}
+	if initiator, err = k("initiator"); err != nil {
+		return nil, nil, err
+	}
+	responder, err = k("responder")
+	return initiator, responder, err
+}

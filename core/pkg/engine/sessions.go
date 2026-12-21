@@ -812,6 +812,10 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 		if isMeasure(sid) {
 			return true // answered below, refused there if not paired
 		}
+		if isFS(sid) {
+			_, ok := e.peers.ByKey(key) // a code peer too (halyard share)
+			return ok
+		}
 		p, ok := e.peers.ByKey(key)
 		from = p
 		return ok && (o.Only == "" || string(sid) == o.Only)
@@ -821,6 +825,10 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 	}
 	if isMeasure(sid) {
 		e.answerMeasure(conn, peer.ID, e.pairedKey(peer.Key), tr.Name())
+		return
+	}
+	if isFS(sid) {
+		e.answerFS(ctx, conn, tr, sid, peer)
 		return
 	}
 	conn.SetDeadline(time.Time{})
