@@ -275,6 +275,10 @@
       "title": "Install a plugin",
       "text": "Plugins come as a signed folder. Halyard checks the signature and remembers the publisher, so an update from anyone else is refused."
     },
+    "desktop-anonymous": {
+      "title": "Receive without saying who you are",
+      "text": "Anonymously, Halyard uses a throwaway identity for this one transfer, so the sender and the server don't learn which device you are. Only the files are kept."
+    },
     "desktop-stats-settings": {
       "title": "Off until you turn it on",
       "text": "Statistics stay on this device. Anonymous transfers are left out unless you include them."

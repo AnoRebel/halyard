@@ -177,3 +177,40 @@ describe("drop links", () => {
     vi.useRealTimers();
   });
 });
+
+describe("the anonymous tour", () => {
+  const clean = () => {
+    document.querySelector(".driver-popover")?.remove();
+    document.body.innerHTML = "";
+    localStorage.clear();
+  };
+  it("explains the option on the first code or drop link, once, and never on a pair link", async () => {
+    const { registerTour } = await import("@halyard/ui/app/utils/tour");
+    const { desktopTours } = await import("../app/utils/tours");
+    registerTour("desktop-anonymous", desktopTours["desktop-anonymous"]!);
+    clean();
+
+    links.Pending.mockResolvedValue({ link: { kind: "pair", ticket: "halyard1:x" } });
+    let w = mount(LinkPanel, { global, attachTo: document.body });
+    await flushPromises();
+    expect(document.querySelector(".driver-popover")).toBeNull();
+    w.unmount();
+
+    links.Pending.mockResolvedValue(receiveLink);
+    w = mount(LinkPanel, { global, attachTo: document.body });
+    await flushPromises();
+    expect(document.querySelector(".driver-popover")?.textContent).toContain("tours.desktop-anonymous.title");
+    document.querySelector<HTMLButtonElement>(".driver-popover-close-btn")?.click();
+    await flushPromises();
+    w.unmount();
+    expect(JSON.parse(localStorage.getItem("halyard.tours-seen") ?? "[]")).toContain("desktop-anonymous");
+    document.querySelector(".driver-popover")?.remove();
+    document.body.innerHTML = "";
+
+    w = mount(LinkPanel, { global, attachTo: document.body });
+    await flushPromises();
+    expect(document.querySelector(".driver-popover")).toBeNull(); // seen
+    w.unmount();
+    clean();
+  });
+});

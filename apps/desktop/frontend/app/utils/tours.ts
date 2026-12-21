@@ -26,5 +26,7 @@ export const desktopTours: Record<string, TourStep[]> = {
   "desktop-grants": [s('[data-tour="grant-add"]', "desktop-grant-add"), s('[data-tour="grant-list"]', "desktop-grant-list")],
   "desktop-sync": [s('[data-tour="sync-add"]', "desktop-sync-add"), s('[data-tour="sync-list"]', "desktop-sync-list")],
   "desktop-plugins": [s('[data-tour="plugin-install"]', "desktop-plugin-install"), s('[data-tour="plugin-list"]', "desktop-plugin-list")],
+  // The first receive or drop link (app/components/LinkPanel.vue).
+  "desktop-anonymous": [s('[data-tour="link-anonymous"]', "desktop-anonymous")],
   "desktop-stats": [s('[data-tour="stats-settings"]', "desktop-stats-settings"), s('[data-tour="stats-totals"]', "desktop-stats-totals")],
 };

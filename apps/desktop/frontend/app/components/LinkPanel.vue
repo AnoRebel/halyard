@@ -8,7 +8,9 @@
 // Receive and drop links can run anonymously: on a throwaway identity, not
 // this device's, with nothing kept about them afterwards.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
-import { onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useI18n } from "#imports";
+import { startTour } from "@halyard/ui/app/utils/tour";
 import { Alert, Button, Card, Checkbox, Progress as ProgressBar } from "@crystal-neuo/vue";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import type { DropReceive } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
@@ -32,11 +34,17 @@ const saved = ref(false); // the link's server is saved for next time
 const drop = ref<DropReceive | null>(null); // a drop link being received
 const anonymous = ref(false); // use a throwaway identity for this link
 let timer: ReturnType<typeof setTimeout> | undefined;
-watch(opened, () => {
+const { $t } = useI18n();
+watch(opened, async (o) => {
   failed.value = joined.value = "";
   otherServer.value = saved.value = anonymous.value = false;
   drop.value = null;
   clearTimeout(timer);
+  // The first code or drop link explains the anonymous option, once.
+  if (o?.link && o.link.kind !== "pair") {
+    await nextTick();
+    startTour("desktop-anonymous", (k, p) => String($t(k, p as Record<string, string>)));
+  }
 });
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 async function receive(code: string, server: string) {
@@ -122,7 +130,7 @@ onBeforeUnmount(() => {
         <template v-else>{{ $t("desktop.link.drop", { host: host(opened.link.drop) }) }}</template>
       </p>
       <p v-if="opened.link.kind === 'drop' && !drop" class="m-0 text-sm text-muted">{{ $t("desktop.link.dropHint") }}</p>
-      <template v-if="opened.link.kind !== 'pair' && !joined && !drop">
+      <div v-if="opened.link.kind !== 'pair' && !joined && !drop" class="flex flex-col gap-2" data-tour="link-anonymous">
         <Checkbox
           :checked="anonymous"
           :disabled="busy"
@@ -131,7 +139,7 @@ onBeforeUnmount(() => {
           @update:checked="(on: boolean) => (anonymous = on)"
         />
         <p v-if="anonymous" class="m-0 text-sm text-muted" data-testid="link-anonymous-hint">{{ $t("desktop.link.anonymousHint") }}</p>
-      </template>
+      </div>
       <template v-if="drop && !drop.done">
         <ProgressBar
           :value="drop.total > 0 ? Math.round((drop.got / drop.total) * 100) : 0"
