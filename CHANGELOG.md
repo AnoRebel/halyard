@@ -172,6 +172,7 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (core) A transfer being received reports its size and encryption mode while it runs, not only once done, so the desktop app shows its size, progress and time left (it showed 0 B).
 - (core) A received folder's session lists only its files: folders no longer count as files, so "6 files" for a folder of 5 now says 5, and `halyard recv` no longer prints a "saved" line for each folder.
 - (desktop) A finished transfer could stay listed as running in the tray, and its notification could be missed, when its last event arrived before the transfer was marked done.
 - (desktop) The tray's Send files…, Send text… and Receive… bring that panel into view, instead of saying the screen doesn't exist yet.
