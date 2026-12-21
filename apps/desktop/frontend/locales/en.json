@@ -357,14 +357,16 @@
         "fs:read": "Read files in {arg}",
         "fs:write": "Read, add and change files in {arg}",
         "net:dial": "Connect to {arg}",
-        "session:hook": "Be told when a transfer is {arg}",
-        "session:hook-any": "Be told when transfers start, finish or fail",
+        "session:hook": "Be told when a transfer ends as {arg}",
+        "session:hook-any": "Be told when transfers finish or fail",
         "storage:namespace": "Keep its own data ({arg})",
         "transport:scheme": "Carry transfers over {arg} connections",
         "manifest:transform": "Leave files out of transfers you send, and label them",
         "discovery:provide": "Suggest devices to connect to",
         "storage:backend": "Store files handed to it, such as received files",
-        "auth:check": "Refuse transfers, even from paired devices"
+        "auth:check": "Refuse transfers, even from paired devices",
+        "session:hook-done": "Be told when transfers finish",
+        "session:hook-failed": "Be told when transfers fail"
       }
     }
   }

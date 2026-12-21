@@ -89,7 +89,7 @@ source with "--peer @SOURCE".`,
 			return nil
 		},
 	}
-	c.Flags().StringArrayVar(&sources, "source", nil, "only this source: lan, tailscale, netbird, or manual (repeatable)")
+	c.Flags().StringArrayVar(&sources, "source", nil, "only this source: lan, tailscale, netbird, manual, or plugin:NAME for a discovery plugin (repeatable)")
 	c.Flags().DurationVar(&wait, "wait", engine.DefaultLANWait, "how long to look for devices on this network")
 	c.Flags().StringVar(&test, "test", "", "also test speed: every paired device, or =NAME, or =NAME@CONNECTION")
 	c.Flags().Lookup("test").NoOptDefVal = "*"

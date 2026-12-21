@@ -78,7 +78,7 @@ function describe(cap: string) {
   const kind = kinds.find((k) => cap === k || cap.startsWith(k + ":"));
   if (!kind) return cap;
   const arg = cap.slice(kind.length + 1);
-  if (kind === "session:hook" && arg === "*") return String($t("desktop.plugins.cap.session:hook-any"));
+  if (kind === "session:hook" && ["*", "done", "failed"].includes(arg)) return String($t(`desktop.plugins.cap.session:hook-${arg === "*" ? "any" : arg}`));
   return String($t(`desktop.plugins.cap.${kind}`, { arg }));
 }
 // The update waiting for approval asks for these.
