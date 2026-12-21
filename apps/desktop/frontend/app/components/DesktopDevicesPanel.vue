@@ -87,12 +87,13 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
         <ul v-else class="flex flex-col gap-1 border-l border-line pl-3">
           <li v-for="c in p.connections.filter(Boolean)" :key="c!.name" class="flex items-center gap-3 text-xs" data-testid="connection" :data-name="c!.name">
             <span class="w-28 shrink-0 text-muted">{{ label(c!.name) }}</span>
-            <span v-if="c!.error" class="min-w-0 truncate text-danger" :title="c!.error" data-testid="conn-error">{{ $t("desktop.devices.unreachable") }}</span>
-            <template v-else-if="c!.measurement">
+            <template v-if="c!.measurement">
               <span class="tabular-nums" data-testid="latency">{{ $t("desktop.devices.latency", { ms: (c!.measurement.latencyMs ?? 0).toFixed(1) }) }}</span>
               <span v-if="c!.measurement.bytesPerSecond" class="tabular-nums" data-testid="speed">{{ $t("desktop.devices.speed", { speed: formatSpeed(c!.measurement.bytesPerSecond) }) }}</span>
             </template>
-            <span v-else class="text-muted">{{ $t("desktop.devices.notMeasured") }}</span>
+            <!-- A refusal after an earlier result (one speed test per 30 s) keeps that result and says why. -->
+            <span v-if="c!.error" :class="['min-w-0 truncate', c!.measurement ? 'text-muted' : 'text-danger']" :title="c!.error" data-testid="conn-error">{{ c!.measurement ? c!.error : $t("desktop.devices.unreachable") }}</span>
+            <span v-else-if="!c!.measurement" class="text-muted">{{ $t("desktop.devices.notMeasured") }}</span>
             <Button class="ml-auto" variant="ghost" size="sm" :disabled="!!testing" data-testid="test-one" @click="test(p, c!.name)">
               {{ $t(busy(p, c) ? "desktop.devices.testing" : "desktop.devices.test") }}
             </Button>

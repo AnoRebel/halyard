@@ -500,6 +500,11 @@
         },
         {
           "type": "fixed",
+          "component": "desktop",
+          "text": "The app honours `HALYARD_PEER_PORT` like the CLI, so it finds Tailscale and NetBird devices that listen on another port."
+        },
+        {
+          "type": "fixed",
           "component": "web",
           "text": "Escape closes the changelog while its search field has focus (Safari kept it to clear the field)."
         },

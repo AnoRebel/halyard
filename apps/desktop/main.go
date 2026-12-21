@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -111,8 +112,17 @@ func main() {
 	}
 	// The engine, or the running `halyard daemon` (internal/core).
 	// As in the CLI: HALYARD_FILE_KEY_STORE=1 keeps the device key in a 0600
-	// file instead of the OS keychain. Auto-resume: a setting later (off).
-	sessions := core.NewService(state, engine.Config{FileKeyStore: os.Getenv("HALYARD_FILE_KEY_STORE") == "1"})
+	// file instead of the OS keychain, and HALYARD_PEER_PORT is the port other
+	// devices listen on. Auto-resume: a setting later (off).
+	cfg := engine.Config{FileKeyStore: os.Getenv("HALYARD_FILE_KEY_STORE") == "1"}
+	if p := os.Getenv("HALYARD_PEER_PORT"); p != "" {
+		if n, err := strconv.Atoi(p); err == nil && n > 0 && n < 65536 {
+			cfg.PeerPort = n
+		} else {
+			log.Printf("ignoring HALYARD_PEER_PORT=%q: not a port number", p)
+		}
+	}
+	sessions := core.NewService(state, cfg)
 	notifier := notifications.New()
 	quiet := &notify.Quiet{} // Do not disturb, set from the tray (internal/shell)
 	linkSvc := &links.Service{}

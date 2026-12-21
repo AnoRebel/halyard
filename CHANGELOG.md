@@ -116,6 +116,7 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (desktop) The app honours `HALYARD_PEER_PORT` like the CLI, so it finds Tailscale and NetBird devices that listen on another port.
 - (web) Escape closes the changelog while its search field has focus (Safari kept it to clear the field).
 - (desktop) The window no longer flashes a dark or blank frame as it opens: it appears once the page has painted, in the colours of your look.
 - (desktop) Guided tours on Linux showed wide gaps between words and no step numbers; tours now use the app's typeface and colours.

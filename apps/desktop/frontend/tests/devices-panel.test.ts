@@ -65,6 +65,16 @@ describe("desktop Devices panel", () => {
     expect(conn(w, "tailscale").get('[data-testid="conn-error"]').attributes("title")).toBe("try again in 20s");
   });
 
+  it("a refused test keeps the earlier result and says why", async () => {
+    core.TestPeer.mockResolvedValue([{ connection: "lan", error: "try again in 20s" }]);
+    const w = panel();
+    await flushPromises();
+    await conn(w, "lan").get('[data-testid="test-one"]').trigger("click");
+    await flushPromises();
+    expect(conn(w, "lan").get('[data-testid="latency"]').text()).toContain('"ms":"1.2"');
+    expect(conn(w, "lan").get('[data-testid="conn-error"]').text()).toBe("try again in 20s");
+  });
+
   it("lists with the user's settings, kept on this device", async () => {
     const s = mount(MeasureSettings, { global: { config: { globalProperties: { $t: (k: string) => k } } } });
     await s.get('[data-testid="auto-latency"]').setValue(false);
