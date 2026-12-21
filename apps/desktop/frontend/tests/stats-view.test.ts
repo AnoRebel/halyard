@@ -15,7 +15,7 @@ const row = (over = {}) => ({
 const stats = (over = {}) => ({
   settings: { enabled: true, include_anonymous: false },
   totals: { sessions: 2, completed: 1, failed: 1, bytes_sent: 3_000_000, bytes_received: 250 },
-  rows: [row(), row({ direction: "receive", bytes: 250, path: "relay", anonymous: true, result: "failed" })],
+  rows: [row(), row({ end: "2026-12-21T11:00:00Z", direction: "receive", bytes: 250, path: "relay", anonymous: true, result: "failed" })],
   ...over,
 });
 
@@ -55,6 +55,7 @@ describe("stats view", () => {
     await flushPromises();
     const body = () => w.findAll('[data-testid="stats-rows"] tbody tr');
     expect(body()).toHaveLength(10); // 10 to a page
+    expect(body()[0]!.find("td").text()).toContain("Dec 20"); // newest first, though the file isn't in time order
     expect(w.get('[data-testid="stats-showing"]').text()).toBe('desktop.stats.showing {"from":1,"to":10,"n":23}');
     w.getComponent({ name: "Pagination" }).vm.$emit("update:page", 3);
     await flushPromises();

@@ -71,7 +71,7 @@ const result = ref("all");
 const path = ref("all");
 const page = ref(1);
 const rows = computed(() =>
-  [...(data.value?.rows ?? [])].reverse().map((r) => {
+  [...(data.value?.rows ?? [])].sort((a, b) => Date.parse(b.end) - Date.parse(a.end)).map((r) => {
     const dir = String($t(`desktop.stats.dir.${r.direction}`));
     return {
       raw: r,
@@ -176,7 +176,7 @@ const seconds = (ms: number) => (ms < 1000 ? "<1 s" : `${Math.round(ms / 1000)} 
       </div>
       <p v-if="!data.rows.length" class="m-0 text-sm text-muted" data-testid="stats-empty">{{ $t(settings.enabled ? "desktop.stats.emptyOn" : "desktop.stats.emptyOff") }}</p>
       <section v-else class="flex flex-col gap-3" data-testid="stats-table">
-        <div class="flex flex-wrap items-end gap-3">
+        <div class="flex flex-wrap items-start gap-3">
           <Input v-model="query" type="search" size="sm" class="min-w-48 flex-1" :label="String($t('desktop.stats.search'))" :hint="String($t('desktop.stats.searchHint'))" data-testid="stats-search" />
           <Select v-model="direction" size="sm" :label="String($t('desktop.stats.filterDirection'))" :options="directionOptions" data-testid="stats-filter-direction" />
           <Select v-model="result" size="sm" :label="String($t('desktop.stats.filterResult'))" :options="resultOptions" data-testid="stats-filter-result" />
