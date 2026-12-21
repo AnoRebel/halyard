@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "desktop",
+          "text": "**Statistics** on the start page: keep a record of your transfers on this device (off by default), see the totals and latest transfers, include anonymous transfers or not, and clear them."
+        },
+        {
+          "type": "added",
           "component": "server",
           "text": "Optional statistics: with `[stats] enabled`, aggregate counters per day by path, mode and result (no devices, addresses or names) at `GET/PUT/DELETE /v1/admin/stats`. Anonymous sessions only add to the daily total unless `include_anonymous` is on."
         },

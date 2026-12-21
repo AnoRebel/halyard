@@ -32,6 +32,9 @@ import * as peers$0 from "../../../../core/pkg/peers/models.js";
 import * as plugin$0 from "../../../../core/pkg/plugin/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as stats$0 from "../../../../core/pkg/stats/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as themes$0 from "../../../../core/pkg/themes/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -94,6 +97,13 @@ export function Capabilities(): $CancellablePromise<string[]> {
  */
 export function ChooseFolder(dir: string): $CancellablePromise<string> {
     return $Call.ByID(993091040, dir);
+}
+
+/**
+ * ClearStats deletes every recorded run.
+ */
+export function ClearStats(): $CancellablePromise<void> {
+    return $Call.ByID(1379195757);
 }
 
 /**
@@ -371,11 +381,20 @@ export function SetServer(server: string, token: string): $CancellablePromise<$m
 }
 
 /**
+ * SetStatsSettings turns statistics (and counting anonymous runs) on or off.
+ */
+export function SetStatsSettings($set: stats$0.Settings): $CancellablePromise<stats$0.Settings> {
+    return $Call.ByID(4064141007, $set).then(($result: any) => {
+        return $$createType20($result);
+    });
+}
+
+/**
  * SetThemeSettings turns theme sync (and theme-choice sync) on or off.
  */
 export function SetThemeSettings(v: themes$0.Settings): $CancellablePromise<themes$0.Settings> {
     return $Call.ByID(2857060725, v).then(($result: any) => {
-        return $$createType20($result);
+        return $$createType21($result);
     });
 }
 
@@ -384,7 +403,7 @@ export function SetThemeSettings(v: themes$0.Settings): $CancellablePromise<them
  */
 export function ShowFor(minutes: number): $CancellablePromise<engine$0.Visibility> {
     return $Call.ByID(3751727415, minutes).then(($result: any) => {
-        return $$createType21($result);
+        return $$createType22($result);
     });
 }
 
@@ -396,11 +415,20 @@ export function Size(paths: string[]): $CancellablePromise<number> {
 }
 
 /**
+ * Stats returns this device's statistics: settings, totals and every run.
+ */
+export function Stats(): $CancellablePromise<daemon$0.Stats> {
+    return $Call.ByID(729707728).then(($result: any) => {
+        return $$createType23($result);
+    });
+}
+
+/**
  * Status reports the mode, or why the engine did not start.
  */
 export function Status(): $CancellablePromise<$models.Status> {
     return $Call.ByID(455124771).then(($result: any) => {
-        return $$createType22($result);
+        return $$createType24($result);
     });
 }
 
@@ -409,7 +437,7 @@ export function Status(): $CancellablePromise<$models.Status> {
  */
 export function Syncs(): $CancellablePromise<daemon$0.SyncInfo[]> {
     return $Call.ByID(1534357815).then(($result: any) => {
-        return $$createType23($result);
+        return $$createType25($result);
     });
 }
 
@@ -419,7 +447,7 @@ export function Syncs(): $CancellablePromise<daemon$0.SyncInfo[]> {
  */
 export function TestPeer(peer: string, connection: string): $CancellablePromise<engine$0.ConnectionResult[]> {
     return $Call.ByID(2236260317, peer, connection).then(($result: any) => {
-        return $$createType25($result);
+        return $$createType27($result);
     });
 }
 
@@ -428,7 +456,7 @@ export function TestPeer(peer: string, connection: string): $CancellablePromise<
  */
 export function Themes(): $CancellablePromise<daemon$0.ThemesView> {
     return $Call.ByID(3678794655).then(($result: any) => {
-        return $$createType26($result);
+        return $$createType28($result);
     });
 }
 
@@ -464,7 +492,7 @@ export function UseLinkServerFromNow(server: string): $CancellablePromise<$model
  */
 export function Visibility(): $CancellablePromise<engine$0.Visibility> {
     return $Call.ByID(26872937).then(($result: any) => {
-        return $$createType21($result);
+        return $$createType22($result);
     });
 }
 
@@ -497,10 +525,12 @@ const $$createType16 = $Create.Array($$createType15);
 const $$createType17 = foldersync$0.Result.createFrom;
 const $$createType18 = $models.ServerView.createFrom;
 const $$createType19 = $Create.Array($$createType10);
-const $$createType20 = themes$0.Settings.createFrom;
-const $$createType21 = engine$0.Visibility.createFrom;
-const $$createType22 = $models.Status.createFrom;
-const $$createType23 = $Create.Array($$createType1);
-const $$createType24 = engine$0.ConnectionResult.createFrom;
-const $$createType25 = $Create.Array($$createType24);
-const $$createType26 = daemon$0.ThemesView.createFrom;
+const $$createType20 = stats$0.Settings.createFrom;
+const $$createType21 = themes$0.Settings.createFrom;
+const $$createType22 = engine$0.Visibility.createFrom;
+const $$createType23 = daemon$0.Stats.createFrom;
+const $$createType24 = $models.Status.createFrom;
+const $$createType25 = $Create.Array($$createType1);
+const $$createType26 = engine$0.ConnectionResult.createFrom;
+const $$createType27 = $Create.Array($$createType26);
+const $$createType28 = daemon$0.ThemesView.createFrom;

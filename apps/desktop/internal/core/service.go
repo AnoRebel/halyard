@@ -16,6 +16,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/foldersync"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
 	"github.com/AnoRebel/halyard/core/pkg/plugin"
+	"github.com/AnoRebel/halyard/core/pkg/stats"
 	"github.com/AnoRebel/halyard/core/pkg/themes"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -469,4 +470,28 @@ func (s *Service) RunSync(ctx context.Context, id string, dryRun bool) (foldersy
 		return foldersync.Result{}, err
 	}
 	return s.core.Client.RunSync(ctx, id, engine.SyncOptions{DryRun: dryRun})
+}
+
+// Stats returns this device's statistics: settings, totals and every run.
+func (s *Service) Stats(ctx context.Context) (daemon.Stats, error) {
+	if err := s.ready(); err != nil {
+		return daemon.Stats{}, err
+	}
+	return s.core.Client.Stats(ctx)
+}
+
+// SetStatsSettings turns statistics (and counting anonymous runs) on or off.
+func (s *Service) SetStatsSettings(ctx context.Context, set stats.Settings) (stats.Settings, error) {
+	if err := s.ready(); err != nil {
+		return stats.Settings{}, err
+	}
+	return s.core.Client.SetStatsSettings(ctx, set)
+}
+
+// ClearStats deletes every recorded run.
+func (s *Service) ClearStats(ctx context.Context) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	return s.core.Client.ClearStats(ctx)
 }

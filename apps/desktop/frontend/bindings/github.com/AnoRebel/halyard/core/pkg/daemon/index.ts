@@ -5,6 +5,7 @@ export {
     DropReceive,
     GrantInfo,
     GrantRequest,
+    Stats,
     SyncEdit,
     SyncInfo,
     SyncRequest,

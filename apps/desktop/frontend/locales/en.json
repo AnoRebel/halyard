@@ -370,6 +370,34 @@
         "session:hook-done": "Be told when transfers finish",
         "session:hook-failed": "Be told when transfers fail"
       }
+    },
+    "stats": {
+      "title": "Statistics",
+      "unavailable": "The Halyard running on this device can't keep statistics. Update it to use them.",
+      "keepTitle": "Keeping statistics",
+      "what": "Statistics stay on this device and are never sent anywhere. Each finished transfer adds one row: when, direction, size, how long, the path and whether it worked. No file names, devices or contents.",
+      "keep": "Keep statistics of my transfers",
+      "anonymous": "Include anonymous transfers",
+      "totalsTitle": "So far",
+      "transfers": "Transfers",
+      "failed": "Failed",
+      "sent": "Sent",
+      "received": "Received",
+      "emptyOn": "Nothing yet. Finished transfers show up here.",
+      "emptyOff": "Statistics are off, so nothing is recorded.",
+      "dir": {
+        "send": "Sent",
+        "receive": "Received"
+      },
+      "result": {
+        "completed": "done",
+        "failed": "failed",
+        "declined": "declined"
+      },
+      "anon": "anonymous",
+      "clear": "Clear statistics",
+      "clearTitle": "Clear all statistics?",
+      "clearText": "This deletes {n} recorded transfers from this device. It can't be undone."
     }
   }
 }

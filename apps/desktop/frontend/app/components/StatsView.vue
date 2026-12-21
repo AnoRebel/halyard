@@ -1,0 +1,103 @@
+<script setup lang="ts">
+// This device's transfer statistics: whether they're kept, the totals, and
+// the latest runs; clear them all. Rows never hold names, devices or
+// content. Hidden (with a note) when the core doesn't offer statistics,
+// e.g. an older halyard daemon.
+// Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
+import { computed, onMounted, ref, shallowRef } from "vue";
+import { useI18n } from "#imports";
+import { Alert, Button, Checkbox, Dialog } from "@crystal-neuo/vue";
+import { formatBytes } from "@halyard/ui/app/utils/bytes";
+import { Service as Core } from "#bindings/core";
+import type { Stats } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
+
+const { $t } = useI18n();
+const emit = defineEmits<{ ready: [] }>(); // shown and loaded: the page may start its tour
+const offered = ref<boolean | null>(null);
+const data = shallowRef<Stats | null>(null);
+const error = ref("");
+const busy = ref(false);
+const clearing = ref(false);
+
+async function run(change?: () => Promise<unknown>) {
+  busy.value = true;
+  try {
+    if (change) await change();
+    data.value = await Core.Stats();
+    error.value = "";
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    busy.value = false;
+  }
+}
+onMounted(async () => {
+  offered.value = ((await Core.Capabilities().catch(() => null)) ?? []).includes("stats");
+  if (!offered.value) return;
+  await run();
+  emit("ready");
+});
+
+const settings = computed(() => data.value?.settings ?? { enabled: false, include_anonymous: false });
+const set = (over: Partial<typeof settings.value>) => run(() => Core.SetStatsSettings({ ...settings.value, ...over }));
+const clear = () => {
+  clearing.value = false;
+  return run(() => Core.ClearStats());
+};
+const recent = computed(() => [...(data.value?.rows ?? [])].reverse().slice(0, 10));
+const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const seconds = (ms: number) => (ms < 1000 ? "<1 s" : `${Math.round(ms / 1000)} s`);
+</script>
+
+<template>
+  <p v-if="offered === false" class="m-0 text-sm text-muted" data-testid="stats-unavailable">{{ $t("desktop.stats.unavailable") }}</p>
+  <div v-else-if="offered && data" class="flex flex-col gap-6" data-testid="stats-view">
+    <Alert v-if="error" variant="danger" role="alert">{{ error }}</Alert>
+
+    <section class="flex flex-col gap-3" data-tour="stats-settings" :aria-label="String($t('desktop.stats.keepTitle'))">
+      <p class="m-0 max-w-prose text-sm text-muted">{{ $t("desktop.stats.what") }}</p>
+      <Checkbox :checked="settings.enabled" :disabled="busy" :label="String($t('desktop.stats.keep'))" data-testid="stats-on" @update:checked="(v: boolean) => set({ enabled: v })" />
+      <Checkbox
+        :checked="settings.include_anonymous"
+        :disabled="busy || !settings.enabled"
+        :label="String($t('desktop.stats.anonymous'))"
+        data-testid="stats-anonymous"
+        @update:checked="(v: boolean) => set({ include_anonymous: v })"
+      />
+    </section>
+
+    <section class="flex flex-col gap-3" data-tour="stats-totals" :aria-label="String($t('desktop.stats.totalsTitle'))">
+      <h2 class="m-0 text-lg font-semibold">{{ $t("desktop.stats.totalsTitle") }}</h2>
+      <dl class="m-0 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4" data-testid="stats-totals">
+        <div><dt class="text-muted">{{ $t("desktop.stats.transfers") }}</dt><dd class="m-0 tabular-nums" data-testid="stats-sessions">{{ data.totals.sessions }}</dd></div>
+        <div><dt class="text-muted">{{ $t("desktop.stats.failed") }}</dt><dd class="m-0 tabular-nums" data-testid="stats-failed">{{ data.totals.failed }}</dd></div>
+        <div><dt class="text-muted">{{ $t("desktop.stats.sent") }}</dt><dd class="m-0 tabular-nums" data-testid="stats-sent">{{ formatBytes(data.totals.bytes_sent) }}</dd></div>
+        <div><dt class="text-muted">{{ $t("desktop.stats.received") }}</dt><dd class="m-0 tabular-nums" data-testid="stats-received">{{ formatBytes(data.totals.bytes_received) }}</dd></div>
+      </dl>
+      <p v-if="!data.rows.length" class="m-0 text-sm text-muted" data-testid="stats-empty">{{ $t(settings.enabled ? "desktop.stats.emptyOn" : "desktop.stats.emptyOff") }}</p>
+      <ul v-else class="m-0 flex list-none flex-col gap-1 p-0 text-sm" data-testid="stats-rows">
+        <li v-for="(r, i) in recent" :key="i" class="flex flex-wrap gap-x-3">
+          <span class="text-muted">{{ when(r.end) }}</span>
+          <span>{{ $t(`desktop.stats.dir.${r.direction}`) }}</span>
+          <span class="tabular-nums">{{ formatBytes(r.bytes) }}</span>
+          <span class="text-muted tabular-nums">{{ seconds(r.duration_ms) }}</span>
+          <span class="text-muted">{{ r.path }}</span>
+          <span v-if="r.anonymous" class="text-muted">{{ $t("desktop.stats.anon") }}</span>
+          <span :class="r.result === 'completed' ? 'text-muted' : 'text-danger'">{{ $t(`desktop.stats.result.${r.result}`) }}</span>
+        </li>
+      </ul>
+      <Button v-if="data.rows.length" variant="ghost" size="sm" class="self-start" :disabled="busy" data-testid="stats-clear" @click="clearing = true">{{ $t("desktop.stats.clear") }}</Button>
+    </section>
+
+    <Dialog
+      :open="clearing"
+      variant="destructive"
+      :title="String($t('desktop.stats.clearTitle'))"
+      :description="String($t('desktop.stats.clearText', { n: data.rows.length }))"
+      :confirm-label="String($t('desktop.stats.clear'))"
+      :cancel-label="String($t('desktop.send.cancel'))"
+      @update:open="(v: boolean) => !v && (clearing = false)"
+      @confirm="clear"
+    />
+  </div>
+</template>

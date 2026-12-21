@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) **Statistics** on the start page: keep a record of your transfers on this device (off by default), see the totals and latest transfers, include anonymous transfers or not, and clear them.
 - (server) Optional statistics: with `[stats] enabled`, aggregate counters per day by path, mode and result (no devices, addresses or names) at `GET/PUT/DELETE /v1/admin/stats`. Anonymous sessions only add to the daily total unless `include_anonymous` is on.
 - (server) Prometheus `/metrics`, off by default: on its own address (`metrics_listen`, optional `metrics_token`) or on the main listener behind the admin token (`metrics_on_main`).
 - (cli) `halyard stats` shows this device's transfer statistics; `stats on [--include-anonymous]` and `stats off` turn recording on and off, `stats export --format json|csv` prints every run, and `stats clear` deletes them.

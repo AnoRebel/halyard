@@ -16,6 +16,9 @@ import * as foldersync$0 from "../foldersync/models.js";
 import * as manifest$0 from "../manifest/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as stats$0 from "../stats/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as themes$0 from "../themes/models.js";
 
 /**
@@ -189,6 +192,51 @@ export class GrantRequest {
 }
 
 /**
+ * Stats is the device's statistics: its opt-ins, the totals and every
+ * recorded run, oldest first.
+ */
+export class Stats {
+    "settings": stats$0.Settings;
+    "totals": stats$0.Totals;
+    "rows": stats$0.Row[];
+
+    /** Creates a new Stats instance. */
+    constructor($$source: Partial<Stats> = {}) {
+        if (!("settings" in $$source)) {
+            this["settings"] = (new stats$0.Settings());
+        }
+        if (!("totals" in $$source)) {
+            this["totals"] = (new stats$0.Totals());
+        }
+        if (!("rows" in $$source)) {
+            this["rows"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Stats instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Stats {
+        const $$createField0_0 = $$createType3;
+        const $$createField1_0 = $$createType4;
+        const $$createField2_0 = $$createType6;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("settings" in $$parsedSource) {
+            $$parsedSource["settings"] = $$createField0_0($$parsedSource["settings"]);
+        }
+        if ("totals" in $$parsedSource) {
+            $$parsedSource["totals"] = $$createField1_0($$parsedSource["totals"]);
+        }
+        if ("rows" in $$parsedSource) {
+            $$parsedSource["rows"] = $$createField2_0($$parsedSource["rows"]);
+        }
+        return new Stats($$parsedSource as Partial<Stats>);
+    }
+}
+
+/**
  * SyncEdit turns a pair on or off, or changes its conflict policy.
  */
 export class SyncEdit {
@@ -271,8 +319,8 @@ export class SyncInfo {
     static createFrom($$source: any = {}): SyncInfo {
         const $$createField3_0 = $$createType0;
         const $$createField4_0 = $$createType0;
-        const $$createField7_0 = $$createType3;
-        const $$createField9_0 = $$createType5;
+        const $$createField7_0 = $$createType7;
+        const $$createField9_0 = $$createType9;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("include" in $$parsedSource) {
             $$parsedSource["include"] = $$createField3_0($$parsedSource["include"]);
@@ -355,9 +403,9 @@ export class ThemesView {
      * Creates a new ThemesView instance from a string or object.
      */
     static createFrom($$source: any = {}): ThemesView {
-        const $$createField0_0 = $$createType6;
-        const $$createField1_0 = $$createType8;
-        const $$createField2_0 = $$createType10;
+        const $$createField0_0 = $$createType10;
+        const $$createField1_0 = $$createType12;
+        const $$createField2_0 = $$createType14;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("settings" in $$parsedSource) {
             $$parsedSource["settings"] = $$createField0_0($$parsedSource["settings"]);
@@ -376,11 +424,15 @@ export class ThemesView {
 const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = manifest$0.InlineText.createFrom;
 const $$createType2 = $Create.Nullable($$createType1);
-const $$createType3 = chunk$0.Params.createFrom;
-const $$createType4 = foldersync$0.Result.createFrom;
-const $$createType5 = $Create.Nullable($$createType4);
-const $$createType6 = themes$0.Settings.createFrom;
-const $$createType7 = themes$0.Theme.createFrom;
-const $$createType8 = $Create.Map($Create.Any, $$createType7);
-const $$createType9 = themes$0.Active.createFrom;
-const $$createType10 = $Create.Nullable($$createType9);
+const $$createType3 = stats$0.Settings.createFrom;
+const $$createType4 = stats$0.Totals.createFrom;
+const $$createType5 = stats$0.Row.createFrom;
+const $$createType6 = $Create.Array($$createType5);
+const $$createType7 = chunk$0.Params.createFrom;
+const $$createType8 = foldersync$0.Result.createFrom;
+const $$createType9 = $Create.Nullable($$createType8);
+const $$createType10 = themes$0.Settings.createFrom;
+const $$createType11 = themes$0.Theme.createFrom;
+const $$createType12 = $Create.Map($Create.Any, $$createType11);
+const $$createType13 = themes$0.Active.createFrom;
+const $$createType14 = $Create.Nullable($$createType13);

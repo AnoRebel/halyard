@@ -16,6 +16,7 @@ import (
 
 	"github.com/AnoRebel/halyard/core/pkg/daemon"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/stats"
 )
 
 // Modes Start can end up in.
@@ -65,6 +66,9 @@ func Start(ctx context.Context, stateDir string, cfg engine.Config) (*Core, erro
 	}
 
 	cfg.StateDir = stateDir
+	if cfg.Stats == nil { // records only once the user turns statistics on
+		cfg.Stats = &stats.Recorder{StateDir: stateDir, Store: stats.OpenJSONL(stateDir)}
+	}
 	e, err := engine.New(cfg)
 	if err != nil {
 		return nil, err // StateInUseError if another process holds it but serves no API
