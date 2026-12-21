@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"embed"
+	"io/fs"
 	"log"
 	"os"
 	"path/filepath"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/AnoRebel/halyard/apps/desktop/internal/about"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/core"
+	"github.com/AnoRebel/halyard/apps/desktop/internal/help"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/links"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/notify"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/shell"
@@ -38,6 +40,11 @@ const eventFilesDropped = "halyard:files-dropped"
 // and translations in _locales, which a plain embed skips, and the window
 // would open onto a blank page. embed_test.go guards it.
 //
+// The docs site's build, copied in by bun run embed:docs: offline Help.
+//
+//go:embed all:docs
+var docsBuild embed.FS
+
 //go:embed all:frontend/dist
 var assets embed.FS
 
@@ -83,13 +90,17 @@ const revealFallback = 3 * time.Second
 // eventChangelog opens the full changelog (ShellDialogs).
 const eventChangelog = "halyard:changelog"
 
-func appMenu(openChangelog func()) *application.Menu {
+func appMenu(openChangelog func(), docs *help.Service) *application.Menu {
 	m := application.NewMenu()
 	m.AddRole(application.AppMenu)
 	m.AddRole(application.FileMenu)
 	m.AddRole(application.EditMenu) // copy and paste shortcuts in the page
 	m.AddRole(application.WindowMenu)
-	m.AddSubmenu("Help").Add("Changelog").OnClick(func(*application.Context) { openChangelog() })
+	h := m.AddSubmenu("Help")
+	if docs.Available() {
+		h.Add("Halyard Help").OnClick(func(*application.Context) { docs.Open() })
+	}
+	h.Add("Changelog").OnClick(func(*application.Context) { openChangelog() })
 	return m
 }
 
@@ -134,16 +145,19 @@ func main() {
 		show()
 		app.Event.Emit(eventLink, o)
 	}
+	docs, _ := fs.Sub(docsBuild, "docs")
+	helpSvc := help.NewService(docs)
 	app = application.New(application.Options{
 		Name:        "Halyard",
 		Description: "Encrypted, resumable transfers between your devices.",
-		Assets:      application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
+		Assets:      application.AssetOptions{Handler: help.Assets(application.AssetFileServerFS(assets), docs)},
 		Services: []application.Service{
 			application.NewService(&about.Service{}),
 			application.NewService(sessions),
 			application.NewService(linkSvc),
 			application.NewService(notifier),
 			application.NewService(updates),
+			application.NewService(helpSvc),
 		},
 		// Sessions stay resumable; an attached daemon keeps running.
 		OnShutdown: func() { stop(); sessions.Close() },
@@ -170,8 +184,10 @@ func main() {
 	// default (a link to wails.io). On Linux and Windows a menu would add a
 	// bar to the window; the in-app Help menu has the same items there.
 	if runtime.GOOS == "darwin" {
-		app.Menu.Set(appMenu(func() { show(); app.Event.Emit(eventChangelog) }))
+		app.Menu.Set(appMenu(func() { show(); app.Event.Emit(eventChangelog) }, helpSvc))
 	}
+
+	help.Attach(helpSvc, app)
 
 	// The last look's page background, so the window shows that colour, not
 	// a fixed one, until the page paints (no dark flash for a light look).

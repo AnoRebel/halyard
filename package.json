@@ -57,7 +57,7 @@
     "typecheck": "bun --filter @halyard/web --filter @halyard/desktop-frontend --filter @halyard/types typecheck",
     "lint": "bun --filter @halyard/web --filter @halyard/desktop-frontend lint",
     "test": "bun --filter @halyard/web --filter @halyard/desktop-frontend --filter @halyard/ui test",
-    "embed:docs": "find server/internal/web/docs -mindepth 1 ! -name .gitkeep -delete && cp -R apps/docs/.output/public/. server/internal/web/docs/",
+    "embed:docs": "for d in server/internal/web/docs apps/desktop/docs; do find $d -mindepth 1 ! -name .gitkeep -delete && cp -R apps/docs/.output/public/. $d/ || exit 1; done",
     "build:desktop": "bun --filter @halyard/desktop-frontend build && cd apps/desktop && go build -tags production -o ../../bin/halyard-desktop .",
     "test:desktop": "bun --filter @halyard/desktop-frontend build && cd apps/desktop && go test ./..."
   }

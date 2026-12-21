@@ -6,12 +6,13 @@ package web
 
 import (
 	"embed"
-	"io"
 	"io/fs"
 	"net/http"
 	"os"
 	"path"
 	"strings"
+
+	"github.com/AnoRebel/halyard/core/pkg/docsite"
 )
 
 //go:embed all:site
@@ -24,8 +25,7 @@ var docs embed.FS
 var placeholder []byte
 
 // DocsHandler serves the docs site under /docs/, from dir or the embedded
-// build. The docs build writes pages as name.html (built with base URL
-// /docs/), so /docs/a/b serves a/b.html.
+// build.
 func DocsHandler(dir string) http.Handler {
 	var root fs.FS
 	if dir != "" {
@@ -33,38 +33,7 @@ func DocsHandler(dir string) http.Handler {
 	} else {
 		root, _ = fs.Sub(docs, "docs")
 	}
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			w.Header().Set("Allow", "GET, HEAD")
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-			return
-		}
-		p := strings.TrimPrefix(path.Clean(strings.TrimPrefix(r.URL.Path, "/docs")), "/")
-		for _, c := range []string{p, p + ".html", path.Join(p, "index.html")} {
-			if st, err := fs.Stat(root, c); err == nil && !st.IsDir() {
-				if strings.HasPrefix(c, "_nuxt/") {
-					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-				}
-				f, err := root.Open(c)
-				if err != nil {
-					http.Error(w, "server error", http.StatusInternalServerError)
-					return
-				}
-				defer f.Close()
-				// ServeContent, not FileServer: that redirects .../index.html to .../.
-				http.ServeContent(w, r, c, st.ModTime(), f.(io.ReadSeeker))
-				return
-			}
-		}
-		if _, err := fs.Stat(root, "index.html"); err != nil {
-			http.Error(w, "this server was built without the documentation (bun run embed:docs before building it, or set docs_dir)", http.StatusNotFound)
-			return
-		}
-		w.WriteHeader(http.StatusNotFound)
-		if b, err := fs.ReadFile(root, "404.html"); err == nil {
-			w.Write(b)
-		}
-	})
+	return docsite.Handler(root, "this server was built without the documentation (bun run embed:docs before building it, or set docs_dir)")
 }
 
 // Handler serves the web app from dir, or from the embedded build when dir

@@ -12,6 +12,8 @@ vi.mock("@wailsio/runtime", () => ({
   Events: { On: (name: string, f: (ev: { data?: unknown }) => void) => (handlers.set(name, f), () => handlers.delete(name)) },
 }));
 vi.mock("#bindings/shell", () => ({ Shell: { AnswerClose: vi.fn(), Quit: vi.fn() } }));
+const help = vi.hoisted(() => ({ Available: vi.fn(async () => true), Open: vi.fn(async () => {}) }));
+vi.mock("#bindings/help", () => ({ Service: help }));
 
 const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
 const global = { config: { globalProperties: { $t } } };
@@ -67,5 +69,23 @@ describe("the full changelog in the desktop app", () => {
     button.unmount();
     dialogs.unmount();
     help.unmount();
+  });
+
+  it("opens the built-in documentation, offered only when this build has it", async () => {
+    const pick = async (w: ReturnType<typeof mount>, label: string) => {
+      await w.get('[data-testid="help-menu"] button').trigger("click");
+      await flushPromises();
+      return [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((e) => e.textContent?.includes(label));
+    };
+    const { dialogs, help: menu } = await setup();
+    (await pick(menu, "menu.docs"))!.click();
+    expect(help.Open).toHaveBeenCalledOnce();
+    menu.unmount();
+    help.Available.mockResolvedValueOnce(false);
+    const without = mount(HelpMenu, { attachTo: document.body, global });
+    await flushPromises();
+    expect(await pick(without, "menu.docs")).toBeUndefined();
+    without.unmount();
+    dialogs.unmount();
   });
 });

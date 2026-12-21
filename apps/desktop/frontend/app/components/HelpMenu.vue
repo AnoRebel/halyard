@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// The in-app Help menu: the changelog (bundled, so it works offline) and the
-// start page's tour.
-import { computed, useTemplateRef } from "vue";
+// The in-app Help menu: the documentation and the changelog (both built in,
+// so they work offline) and the start page's tour.
+import { computed, onMounted, ref, useTemplateRef } from "vue";
 import { useI18n } from "#imports";
 import { Menu } from "@crystal-neuo/vue";
+import { Service as Help } from "#bindings/help";
 import { useChangelogOpen } from "../composables/useChangelogOpen";
 
 const emit = defineEmits<{ tour: [] }>();
@@ -18,7 +19,10 @@ const openChangelog = () =>
     root.value?.$el.querySelector?.<HTMLElement>("button")?.focus();
     changelog.value = true;
   });
+const docs = ref(false); // this build has the docs
+onMounted(async () => (docs.value = await Help.Available().catch(() => false)));
 const items = computed(() => [
+  ...(docs.value ? [{ label: String($t("menu.docs")), onSelect: () => void Help.Open() }] : []),
   { label: String($t("menu.changelog")), onSelect: openChangelog },
   { label: String($t("tour.replay")), onSelect: () => emit("tour") },
 ]);

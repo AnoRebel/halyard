@@ -44,6 +44,9 @@ halyard-data/
 # Docs build embedded into halyard-server (bun run embed:docs).
 /server/internal/web/docs/*
 !/server/internal/web/docs/.gitkeep
+# Docs build embedded into the desktop app as offline Help (bun run embed:docs).
+/apps/desktop/docs/*
+!/apps/desktop/docs/.gitkeep
 
 # Desktop app build output (frontend/dist is covered by `dist`)
 /apps/desktop/bin/

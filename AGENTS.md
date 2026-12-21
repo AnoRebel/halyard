@@ -20,7 +20,7 @@ UI work follows `.impeccable.md` (users, personality: calm, precise, trustworthy
 - `mise install` — toolchain (Go, Bun) at the pinned versions.
 - `bun install` — JS workspace + git hooks (lefthook).
 - `bun run test:go` / `bun run vet:go` (core and server) / `bun run build:cli` / `bun run build:server`.
-- `bun run build:desktop` / `bun run test:desktop` (build the desktop frontend, then the binary or its Go tests); `cd apps/desktop && wails3 task dev` for live development.
+- `bun run build:desktop` / `bun run test:desktop` (build the desktop frontend, then the binary or its Go tests); `cd apps/desktop && wails3 task dev` for live development. `bun run embed:docs` (after `build:docs`) copies the docs into the server and the desktop app; builds without it serve a "no documentation" page.
 
 ## Rules
 

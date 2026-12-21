@@ -6,6 +6,11 @@
         {
           "type": "added",
           "component": "desktop",
+          "text": "Help → Documentation opens this documentation in its own window; it's built into the app, so it works offline."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
           "text": "The full changelog, with search and filters, from Help → Changelog and from Settings (on macOS also the menu bar's Help menu); it's built in, so it works offline. The Help menu can also replay the tour."
         },
         {
