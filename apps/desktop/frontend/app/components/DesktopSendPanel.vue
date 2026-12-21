@@ -10,9 +10,11 @@ import { Alert, Button, Dialog, SegmentedControl, Textarea } from "@crystal-neuo
 import { File, FolderOpen, RefreshCw, X } from "@lucide/vue";
 import { Events } from "@wailsio/runtime";
 import { Service as Sessions } from "#bindings/core";
+import { useMeasureSettings } from "../composables/useMeasureSettings";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 const { $t } = useI18n();
+const { latency } = useMeasureSettings(); // recipients: latency per the setting, never a speed test
 const peers = shallowRef<PeerConnections[]>([]);
 const looking = ref(true);
 const files = ref<string[]>([]);
@@ -27,7 +29,7 @@ const sent = ref("");
 async function look() {
   looking.value = true;
   try {
-    peers.value = ((await Sessions.Peers()) ?? []).filter((p): p is PeerConnections => !!p && p.paired);
+    peers.value = ((await Sessions.Peers(latency.value, false)) ?? []).filter((p): p is PeerConnections => !!p && p.paired);
     error.value = "";
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);

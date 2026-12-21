@@ -1,0 +1,104 @@
+<script setup lang="ts">
+// Paired devices and each way to reach them, with latency and speed. Latency
+// (and a speed test, if the user turned it on) is measured as the list
+// loads; "Test speed" runs a speed test on one connection or all of them.
+// Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
+import { onMounted, ref, shallowRef } from "vue";
+import { useI18n } from "#imports";
+import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
+import { Button } from "@crystal-neuo/vue";
+import { Gauge, RefreshCw } from "@lucide/vue";
+import { Service as Sessions } from "#bindings/core";
+import { formatSpeed } from "@halyard/ui/app/utils/rate";
+import { useMeasureSettings } from "../composables/useMeasureSettings";
+import type { Connection, PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
+
+const { $t, $has } = useI18n();
+const { latency, speed } = useMeasureSettings();
+const devices = shallowRef<PeerConnections[]>([]);
+const loading = ref(false);
+const testing = ref(""); // "peer" or "peer/connection" while a test runs
+const error = ref("");
+
+async function load() {
+  loading.value = true;
+  try {
+    devices.value = ((await Sessions.Peers(latency.value, speed.value)) ?? []).filter((p): p is PeerConnections => !!p && p.paired);
+    error.value = "";
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    loading.value = false;
+  }
+}
+onMounted(load);
+
+async function test(p: PeerConnections, connection = "") {
+  testing.value = connection ? `${p.id}/${connection}` : p.id;
+  try {
+    const results = (await Sessions.TestPeer(p.id, connection)) ?? [];
+    // Fold the results into the list (a new array, so the view updates).
+    devices.value = devices.value.map((d) =>
+      d.id !== p.id
+        ? d
+        : {
+            ...d,
+            connections: (d.connections ?? []).map((c) => {
+              const r = results.find((r) => r?.connection === c?.name);
+              return r && c ? { ...c, measurement: r.measurement ?? c.measurement, error: r.error ?? "" } : c;
+            }),
+          },
+    );
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    testing.value = "";
+  }
+}
+
+const label = (name: string) => String($has(`desktop.path.${name}`) ? $t(`desktop.path.${name}`) : name);
+const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.id || (!!c && testing.value === `${p.id}/${c.name}`);
+</script>
+
+<template>
+  <div class="flex h-full flex-col gap-3">
+    <div class="flex items-center gap-2">
+      <p class="m-0! text-sm text-muted">{{ $t("desktop.devices.hint") }}</p>
+      <Button class="ml-auto" variant="ghost" size="sm" :disabled="loading" data-testid="devices-refresh" @click="load">
+        <RefreshCw :size="14" :stroke-width="1.75" aria-hidden="true" />
+        <span class="sr-only">{{ $t("desktop.devices.refresh") }}</span>
+      </Button>
+    </div>
+    <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
+    <div v-else-if="!devices.length && !loading" class="grid flex-1 place-content-center gap-1 text-center" data-testid="devices-empty">
+      <p class="font-semibold">{{ $t("desktop.devices.none") }}</p>
+      <p class="max-w-[44ch] text-sm text-muted">{{ $t("desktop.devices.noneHint") }}</p>
+    </div>
+    <ul v-else class="flex flex-col gap-4" aria-live="polite" :aria-busy="loading">
+      <li v-for="p in devices" :key="p.id" class="flex flex-col gap-1.5" data-testid="device">
+        <div class="flex items-center gap-2 text-sm">
+          <DeviceMark :id="p.id" />
+          <span class="min-w-0 truncate font-medium">{{ p.name || p.id.slice(0, 9) }}</span>
+          <Button class="ml-auto" variant="secondary" size="sm" :disabled="!!testing || !p.connections?.length" data-testid="test-all" @click="test(p)">
+            <Gauge :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t(busy(p) ? "desktop.devices.testing" : "desktop.devices.testAll") }}
+          </Button>
+        </div>
+        <p v-if="!p.connections?.length" class="m-0! text-xs text-muted">{{ $t("desktop.devices.noConnections") }}</p>
+        <ul v-else class="flex flex-col gap-1 border-l border-line pl-3">
+          <li v-for="c in p.connections.filter(Boolean)" :key="c!.name" class="flex items-center gap-3 text-xs" data-testid="connection" :data-name="c!.name">
+            <span class="w-28 shrink-0 text-muted">{{ label(c!.name) }}</span>
+            <span v-if="c!.error" class="min-w-0 truncate text-danger" :title="c!.error" data-testid="conn-error">{{ $t("desktop.devices.unreachable") }}</span>
+            <template v-else-if="c!.measurement">
+              <span class="tabular-nums" data-testid="latency">{{ $t("desktop.devices.latency", { ms: (c!.measurement.latencyMs ?? 0).toFixed(1) }) }}</span>
+              <span v-if="c!.measurement.bytesPerSecond" class="tabular-nums" data-testid="speed">{{ $t("desktop.devices.speed", { speed: formatSpeed(c!.measurement.bytesPerSecond) }) }}</span>
+            </template>
+            <span v-else class="text-muted">{{ $t("desktop.devices.notMeasured") }}</span>
+            <Button class="ml-auto" variant="ghost" size="sm" :disabled="!!testing" data-testid="test-one" @click="test(p, c!.name)">
+              {{ $t(busy(p, c) ? "desktop.devices.testing" : "desktop.devices.test") }}
+            </Button>
+          </li>
+        </ul>
+      </li>
+    </ul>
+  </div>
+</template>

@@ -64,10 +64,11 @@ export function Pause(id: string): $CancellablePromise<engine$0.SessionInfo> {
 
 /**
  * Peers lists paired and discovered devices with where each was found, and
- * each paired device's connections with their latency.
+ * each paired device's connections, measured as the user's settings say:
+ * latency while listing, and a speed test too.
  */
-export function Peers(): $CancellablePromise<engine$0.PeerConnections[]> {
-    return $Call.ByID(158321762).then(($result: any) => {
+export function Peers(latency: boolean, speed: boolean): $CancellablePromise<engine$0.PeerConnections[]> {
+    return $Call.ByID(158321762, latency, speed).then(($result: any) => {
         return $$createType5($result);
     });
 }
@@ -117,6 +118,16 @@ export function Status(): $CancellablePromise<$models.Status> {
     });
 }
 
+/**
+ * TestPeer measures a paired device's connection (or all of them when
+ * connection is ""): latency and a speed test.
+ */
+export function TestPeer(peer: string, connection: string): $CancellablePromise<engine$0.ConnectionResult[]> {
+    return $Call.ByID(2236260317, peer, connection).then(($result: any) => {
+        return $$createType9($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = $models.Core.createFrom;
@@ -126,3 +137,5 @@ const $$createType4 = engine$0.PeerConnections.createFrom;
 const $$createType5 = $Create.Array($$createType4);
 const $$createType6 = $Create.Array($$createType3);
 const $$createType7 = $models.Status.createFrom;
+const $$createType8 = engine$0.ConnectionResult.createFrom;
+const $$createType9 = $Create.Array($$createType8);

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/AnoRebel/halyard/core/pkg/daemon"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -92,12 +93,22 @@ func (s *Service) Cancel(ctx context.Context, id string) error {
 }
 
 // Peers lists paired and discovered devices with where each was found, and
-// each paired device's connections with their latency.
-func (s *Service) Peers(ctx context.Context) ([]engine.PeerConnections, error) {
+// each paired device's connections, measured as the user's settings say:
+// latency while listing, and a speed test too.
+func (s *Service) Peers(ctx context.Context, latency, speed bool) ([]engine.PeerConnections, error) {
 	if err := s.ready(); err != nil {
 		return nil, err
 	}
-	return s.core.Peers(ctx)
+	return s.core.Peers(ctx, daemon.PeersQuery{NoLatency: !latency, Speed: speed})
+}
+
+// TestPeer measures a paired device's connection (or all of them when
+// connection is ""): latency and a speed test.
+func (s *Service) TestPeer(ctx context.Context, peer, connection string) ([]engine.ConnectionResult, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	return s.core.TestPeer(ctx, peer, connection, true)
 }
 
 // SendInput is what the Send panel asks for: files or text, to one or more

@@ -107,15 +107,32 @@ func (c *Client) Sessions(ctx context.Context) ([]engine.SessionInfo, error) {
 	return r.Sessions, c.do(ctx, "GET", "/v1/sessions", nil, &r)
 }
 
-// Peers lists paired and discovered peers, optionally only on sources,
-// with each paired peer's connections and their latency.
-func (c *Client) Peers(ctx context.Context, sources ...string) ([]engine.PeerConnections, error) {
+// PeersQuery selects what Peers looks at and measures.
+type PeersQuery struct {
+	Sources   []string // default all
+	NoLatency bool     // don't measure latency while listing
+	Speed     bool     // also run a speed test on each connection
+}
+
+// Peers lists paired and discovered peers, with each paired peer's
+// connections, measured as q asks.
+func (c *Client) Peers(ctx context.Context, q PeersQuery) ([]engine.PeerConnections, error) {
 	var r struct {
 		Peers []engine.PeerConnections `json:"peers"`
 	}
+	v := url.Values{}
+	if len(q.Sources) > 0 {
+		v.Set("source", strings.Join(q.Sources, ","))
+	}
+	if q.NoLatency {
+		v.Set("latency", "0")
+	}
+	if q.Speed {
+		v.Set("speed", "1")
+	}
 	path := "/v1/peers"
-	if len(sources) > 0 {
-		path += "?source=" + url.QueryEscape(strings.Join(sources, ","))
+	if len(v) > 0 {
+		path += "?" + v.Encode()
 	}
 	return r.Peers, c.do(ctx, "GET", path, nil, &r)
 }

@@ -224,7 +224,7 @@ func TestSendNeedsUnencryptedConfirmation(t *testing.T) {
 	if _, err := s.Send(ctx, in); err == nil || errors.Is(err, errUnconfirmed) {
 		t.Fatalf("confirmed: %v", err)
 	}
-	if peers, err := s.Peers(ctx); err != nil || len(peers) != 0 {
+	if peers, err := s.Peers(ctx, true, false); err != nil || len(peers) != 0 {
 		t.Fatalf("peers %v %v", peers, err)
 	}
 }

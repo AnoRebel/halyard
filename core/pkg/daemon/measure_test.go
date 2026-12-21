@@ -72,14 +72,11 @@ func TestPeerConnectionsThroughAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	var r struct{ Peers []engine.PeerConnections }
-	if err := c.do(ctx, "GET", "/v1/peers?source=tailscale&latency=0", nil, &r); err != nil {
-		t.Fatal(err)
+	ps, err := c.Peers(ctx, PeersQuery{Sources: []string{"tailscale"}, NoLatency: true})
+	if err != nil || len(ps) != 1 || len(ps[0].Connections) != 1 || ps[0].Connections[0].Measurement != nil {
+		t.Fatalf("latency=0: %+v %v", ps, err)
 	}
-	if len(r.Peers) != 1 || len(r.Peers[0].Connections) != 1 || r.Peers[0].Connections[0].Measurement != nil {
-		t.Fatalf("latency=0: %+v", r.Peers)
-	}
-	ps, err := c.Peers(ctx, "tailscale")
+	ps, err = c.Peers(ctx, PeersQuery{Sources: []string{"tailscale"}})
 	if err != nil || len(ps) != 1 || len(ps[0].Connections) != 1 {
 		t.Fatalf("peers: %+v %v", ps, err)
 	}

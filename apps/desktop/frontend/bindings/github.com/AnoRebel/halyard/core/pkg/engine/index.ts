@@ -3,6 +3,7 @@
 
 export {
     Connection,
+    ConnectionResult,
     Measurement,
     PeerConnections,
     PeerState,

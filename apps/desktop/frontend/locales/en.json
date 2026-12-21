@@ -141,6 +141,25 @@
       "lastLooked": "You have Halyard {version}. It last looked for updates {when}.",
       "unverified": "The list of changes in this update couldn't be verified ({reason}), so it isn't shown. The update itself is verified before it installs.",
       "installAnyway": "Restart and install without the list"
+    },
+    "devices": {
+      "title": "Devices",
+      "hint": "Paired devices and each way to reach them.",
+      "refresh": "Refresh",
+      "none": "No paired devices yet.",
+      "noneHint": "Pair one with halyard pair, then it is listed here with each way to reach it.",
+      "noConnections": "Not reachable right now.",
+      "unreachable": "Unreachable",
+      "latency": "{ms} ms",
+      "speed": "{speed}/s",
+      "notMeasured": "Not measured",
+      "test": "Test speed",
+      "testAll": "Test all",
+      "testing": "Testing…",
+      "settingsTitle": "Devices",
+      "autoLatency": "Measure latency when listing devices",
+      "autoSpeed": "Test speed when listing devices",
+      "settingsHint": "A speed test sends up to 32 MB per connection, one at a time. Over the relay it counts against the server's limits."
     }
   }
 }

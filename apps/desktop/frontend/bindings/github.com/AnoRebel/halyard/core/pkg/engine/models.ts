@@ -56,6 +56,36 @@ export class Connection {
 }
 
 /**
+ * ConnectionResult is one connection's outcome in Measure.
+ */
+export class ConnectionResult {
+    "connection": string;
+    "measurement"?: Measurement | null;
+    "error"?: string;
+
+    /** Creates a new ConnectionResult instance. */
+    constructor($$source: Partial<ConnectionResult> = {}) {
+        if (!("connection" in $$source)) {
+            this["connection"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ConnectionResult instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ConnectionResult {
+        const $$createField1_0 = $$createType3;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("measurement" in $$parsedSource) {
+            $$parsedSource["measurement"] = $$createField1_0($$parsedSource["measurement"]);
+        }
+        return new ConnectionResult($$parsedSource as Partial<ConnectionResult>);
+    }
+}
+
+/**
  * Measurement is one connection's latency and, when asked for, speed.
  */
 export class Measurement {

@@ -1,0 +1,78 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import DesktopDevicesPanel from "../app/components/DesktopDevicesPanel.vue";
+import MeasureSettings from "../app/components/MeasureSettings.vue";
+import { useMeasureSettings } from "../app/composables/useMeasureSettings";
+
+const core = vi.hoisted(() => ({ Peers: vi.fn(), TestPeer: vi.fn() }));
+vi.mock("#bindings/core", () => ({ Service: core }));
+
+const lab = {
+  id: "lab1", name: "lab", paired: true, sources: ["lan", "tailscale"],
+  connections: [
+    { name: "lan", endpoints: [], measurement: { path: "lan", latencyMs: 1.23, at: "" } },
+    { name: "tailscale", endpoints: [], error: "timeout" },
+    { name: "relay", endpoints: [] },
+  ],
+};
+const stranger = { id: "x", paired: false, sources: ["lan"] };
+
+const panel = () => mount(DesktopDevicesPanel, { global: { stubs: { DeviceMark: true } } });
+const conn = (w: ReturnType<typeof panel>, name: string) => w.get(`[data-testid="connection"][data-name="${name}"]`);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  localStorage.clear();
+  const s = useMeasureSettings();
+  s.latency.value = true;
+  s.speed.value = false;
+  core.Peers.mockResolvedValue([lab, stranger]);
+});
+
+describe("desktop Devices panel", () => {
+  it("lists paired devices' connections: latency, unreachable, not measured", async () => {
+    const w = panel();
+    await flushPromises();
+    expect(core.Peers).toHaveBeenCalledWith(true, false);
+    expect(w.findAll('[data-testid="device"]')).toHaveLength(1);
+    expect(conn(w, "lan").get('[data-testid="latency"]').text()).toContain('"ms":"1.2"');
+    expect(conn(w, "tailscale").get('[data-testid="conn-error"]').attributes("title")).toBe("timeout");
+    expect(conn(w, "relay").text()).toContain("desktop.devices.notMeasured");
+  });
+
+  it("tests one connection's speed and shows it", async () => {
+    core.TestPeer.mockResolvedValue([{ connection: "relay", measurement: { path: "relay", latencyMs: 40, bytesPerSecond: 2_500_000, at: "" } }]);
+    const w = panel();
+    await flushPromises();
+    await conn(w, "relay").get('[data-testid="test-one"]').trigger("click");
+    await flushPromises();
+    expect(core.TestPeer).toHaveBeenCalledWith("lab1", "relay");
+    expect(conn(w, "relay").get('[data-testid="speed"]').text()).toContain("2.5 MB");
+    expect(conn(w, "lan").find('[data-testid="speed"]').exists()).toBe(false);
+  });
+
+  it("tests all of a device's connections; a refusal shows on its connection", async () => {
+    core.TestPeer.mockResolvedValue([
+      { connection: "lan", measurement: { path: "lan", latencyMs: 1, bytesPerSecond: 90_000_000, at: "" } },
+      { connection: "tailscale", error: "try again in 20s" },
+    ]);
+    const w = panel();
+    await flushPromises();
+    await w.get('[data-testid="test-all"]').trigger("click");
+    await flushPromises();
+    expect(core.TestPeer).toHaveBeenCalledWith("lab1", "");
+    expect(conn(w, "lan").get('[data-testid="speed"]').text()).toContain("90.0 MB");
+    expect(conn(w, "tailscale").get('[data-testid="conn-error"]').attributes("title")).toBe("try again in 20s");
+  });
+
+  it("lists with the user's settings, kept on this device", async () => {
+    const s = mount(MeasureSettings, { global: { config: { globalProperties: { $t: (k: string) => k } } } });
+    await s.get('[data-testid="auto-latency"]').setValue(false);
+    await s.get('[data-testid="auto-speed"]').setValue(true);
+    await flushPromises();
+    expect(JSON.parse(localStorage.getItem("halyard.measure")!)).toEqual({ latency: false, speed: true });
+    panel();
+    await flushPromises();
+    expect(core.Peers).toHaveBeenCalledWith(false, true);
+  });
+});

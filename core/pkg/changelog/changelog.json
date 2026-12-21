@@ -6,6 +6,11 @@
         {
           "type": "added",
           "component": "desktop",
+          "text": "A Devices panel lists paired devices and each way to reach them, with latency, and tests the speed of one connection or all of them. Settings → Devices chooses whether listing measures latency (on) and tests speed (off)."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
           "text": "Transfers show their speed and time left while they run, and their average speed once done."
         },
         {
