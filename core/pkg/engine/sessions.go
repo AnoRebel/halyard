@@ -702,11 +702,18 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 	var from peers.Peer
 	conn.SetDeadline(time.Now().Add(handshakeTimeout))
 	sid, peer, err := secure.Respond(conn, e.id, func(sid []byte, key ed25519.PublicKey) bool {
+		if isMeasure(sid) {
+			return true // answered below, refused there if not paired
+		}
 		p, ok := e.peers.ByKey(key)
 		from = p
 		return ok && (o.Only == "" || string(sid) == o.Only)
 	})
 	if err != nil {
+		return
+	}
+	if isMeasure(sid) {
+		e.answerMeasure(conn, peer.ID, e.pairedKey(peer.Key), tr.Name())
 		return
 	}
 	conn.SetDeadline(time.Time{})

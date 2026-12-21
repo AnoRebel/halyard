@@ -57,6 +57,7 @@ type Engine struct {
 	reg       *transport.Registry
 	overlays  []OverlaySource
 	probes    probeCache
+	bursts    burstLimit // measure/1 speed bursts answered
 	events    events.Bus
 	stopSub   func()
 	mu        sync.Mutex
