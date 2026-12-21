@@ -30,12 +30,12 @@ func buildExample(t *testing.T, name string) []byte {
 func startExample(t *testing.T, name string, wasm []byte, caps ...string) (*Manager, *Plugin) {
 	t.Helper()
 	ctx := context.Background()
-	m := NewManager(OpenStore(t.TempDir()))
+	m := testManager(OpenStore(t.TempDir()))
 	cs, err := ParseCaps(caps)
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := Load(ctx, name, wasm, cs, Limits{}, m.methods())
+	p, err := Load(ctx, name, wasm, cs, Limits{CacheDir: testCache}, m.methods())
 	if err != nil {
 		t.Fatal(err)
 	}

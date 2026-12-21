@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -24,16 +25,30 @@ import (
 
 // withPlugin installs testdata/plugin (signed by a fresh key) in the
 // hub's data dir, approves it and starts it.
-func withPlugin(t *testing.T, e *env) *plugin.Manager {
-	t.Helper()
-	dir := t.TempDir()
+// testPlugin builds testdata/plugin once for the package, with one
+// compilation cache: under -race each takes tens of seconds.
+var testPlugin = sync.OnceValues(func() (code []byte, cacheDir string) {
+	dir, err := os.MkdirTemp("", "hub-plugin-test")
+	if err != nil {
+		panic(err)
+	}
 	wasm := filepath.Join(dir, "plugin.wasm")
 	cmd := exec.Command("go", "build", "-buildmode=c-shared", "-o", wasm, "./testdata/plugin")
 	cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm")
 	if b, err := cmd.CombinedOutput(); err != nil {
-		t.Fatal(string(b))
+		panic(string(b))
 	}
-	code, _ := os.ReadFile(wasm)
+	code, _ = os.ReadFile(wasm)
+	return code, filepath.Join(dir, "cache") // ponytail: left in the temp dir (shared by tests)
+})
+
+func withPlugin(t *testing.T, e *env) *plugin.Manager {
+	t.Helper()
+	dir := t.TempDir()
+	code, cache := testPlugin()
+	if err := os.WriteFile(filepath.Join(dir, "plugin.wasm"), code, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	pub, key, _ := ed25519.GenerateKey(rand.Reader)
 	sum := sha256.Sum256(code)
 	raw, _ := json.Marshal(plugin.Manifest{Name: "t", Version: "1.0.0", ABI: plugin.ABI,
@@ -54,6 +69,7 @@ func withPlugin(t *testing.T, e *env) *plugin.Manager {
 		t.Fatal(err)
 	}
 	m := plugin.NewManager(st)
+	m.Limits.CacheDir = cache
 	m.Logf = t.Logf
 	m.Start(context.Background())
 	if m.Registry.Get("t") == nil {
@@ -65,10 +81,10 @@ func withPlugin(t *testing.T, e *env) *plugin.Manager {
 }
 
 func TestPluginRefusesSignIn(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
 	e := start(t, config.Defaults(config.SelfHost))
 	m := withPlugin(t, e)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second) // after the plugin compiled
+	defer cancel()
 	alice, bob := newID(), newID()
 	if err := m.Registry.Get("t").Call(ctx, "deny", []string{alice.ID()}, nil); err != nil {
 		t.Fatal(err)
@@ -80,12 +96,12 @@ func TestPluginRefusesSignIn(t *testing.T) {
 }
 
 func TestPluginDropStorage(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	defer cancel()
 	cfg := config.Defaults(config.SelfHost)
 	cfg.Plugins = config.Plugins{Enabled: true, DropStorage: "t"}
 	e := start(t, cfg)
 	m := withPlugin(t, e)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second) // after the plugin compiled
+	defer cancel()
 	alice, bob := newID(), newID()
 	a, b := dial(t, ctx, e.url, alice, ""), dial(t, ctx, e.url, bob, "")
 	data := bytes.Repeat([]byte("sealed "), 30_000) // 210 KB

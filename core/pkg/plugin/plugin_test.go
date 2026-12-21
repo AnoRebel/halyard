@@ -29,13 +29,29 @@ func TestMain(m *testing.M) {
 	if probe, err = os.ReadFile(out); err != nil {
 		panic(err)
 	}
+	// One compile cache for the whole package: compiling a Go plugin takes
+	// tens of seconds under -race, and every test loads the same few.
+	testCache = filepath.Join(dir, "cache")
 	code := m.Run()
 	os.RemoveAll(dir)
 	os.Exit(code)
 }
 
+// testCache is the package's shared compilation cache (see TestMain).
+var testCache string
+
+// testManager is NewManager with the shared compilation cache.
+func testManager(st *Store) *Manager {
+	m := NewManager(st)
+	m.Limits.CacheDir = testCache
+	return m
+}
+
 func load(t *testing.T, caps []string, l Limits) *Plugin {
 	t.Helper()
+	if l.CacheDir == "" {
+		l.CacheDir = testCache
+	}
 	cs, err := ParseCaps(caps)
 	if err != nil {
 		t.Fatal(err)
@@ -129,22 +145,22 @@ func module(abi byte, noCall bool, noMem ...bool) []byte {
 
 func TestABICheck(t *testing.T) {
 	ctx := context.Background()
-	if p, err := Load(ctx, "tiny", module(1, false), nil, Limits{}, nil); err != nil {
+	if p, err := Load(ctx, "tiny", module(1, false), nil, Limits{CacheDir: testCache}, nil); err != nil {
 		t.Fatalf("v1 module refused: %v", err)
 	} else {
 		p.Close(ctx)
 	}
-	_, err := Load(ctx, "future", module(2, false), nil, Limits{}, nil)
+	_, err := Load(ctx, "future", module(2, false), nil, Limits{CacheDir: testCache}, nil)
 	if err == nil || !strings.Contains(err.Error(), "halyard.plugin/v2") || !strings.Contains(err.Error(), ABI) {
 		t.Fatalf("ABI mismatch: %v", err)
 	}
-	if _, err := Load(ctx, "half", module(1, true), nil, Limits{}, nil); err == nil || !strings.Contains(err.Error(), "halyard_call") {
+	if _, err := Load(ctx, "half", module(1, true), nil, Limits{CacheDir: testCache}, nil); err == nil || !strings.Contains(err.Error(), "halyard_call") {
 		t.Fatalf("missing export: %v", err)
 	}
-	if _, err := Load(ctx, "nomem", module(1, false, true), nil, Limits{}, nil); err == nil || !strings.Contains(err.Error(), "memory") {
+	if _, err := Load(ctx, "nomem", module(1, false, true), nil, Limits{CacheDir: testCache}, nil); err == nil || !strings.Contains(err.Error(), "memory") {
 		t.Fatalf("module without memory: %v", err)
 	}
-	if _, err := Load(ctx, "junk", []byte("not wasm"), nil, Limits{}, nil); err == nil {
+	if _, err := Load(ctx, "junk", []byte("not wasm"), nil, Limits{CacheDir: testCache}, nil); err == nil {
 		t.Fatal("junk loaded")
 	}
 }

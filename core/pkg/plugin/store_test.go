@@ -109,7 +109,7 @@ func TestLifecycle(t *testing.T) {
 		t.Fatalf("approve: %+v %v", in, err)
 	}
 
-	m := NewManager(st)
+	m := testManager(st)
 	m.Start(ctx)
 	if m.Registry.Get("probe") == nil || len(m.Registry.With("discovery:provide", "")) != 1 {
 		t.Fatal("not loaded")
@@ -153,7 +153,7 @@ func TestAutoDisable(t *testing.T) {
 	st := OpenStore(t.TempDir())
 	st.Install(mustPkg(t, a.pack(t, "1.0.0", nil)))
 	st.Approve("probe")
-	m := NewManager(st)
+	m := testManager(st)
 	var logged []string
 	m.Logf = func(f string, args ...any) { logged = append(logged, f) }
 	m.Start(ctx)
@@ -179,7 +179,7 @@ func TestStorageNamespaces(t *testing.T) {
 	st := OpenStore(t.TempDir())
 	st.Install(mustPkg(t, a.pack(t, "1.0.0", []string{"storage:namespace:notes"})))
 	st.Approve("probe")
-	m := NewManager(st)
+	m := testManager(st)
 	m.Start(ctx)
 	p := m.Registry.Get("probe")
 	host := func(method string, params map[string]any, out any) error {

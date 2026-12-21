@@ -341,6 +341,7 @@ func (e *Engine) finish(s *session, f func(*SessionInfo)) {
 	e.mu.Lock()
 	f(&s.info)
 	i := s.info
+	i.Peers = slices.Clone(i.Peers) // track keeps writing the session's own slice
 	e.mu.Unlock()
 	e.record(i, s.started) // before Wait returns, so callers see the row
 	close(s.done)

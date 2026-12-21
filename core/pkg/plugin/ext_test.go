@@ -65,7 +65,7 @@ func TestAuthTransformHook(t *testing.T) {
 	if ok, why := Allow(ctx, []*Plugin{p}, AuthRequest{Where: "transfer", Device: "abcd"}); ok || !strings.Contains(why, "not on the list") {
 		t.Fatalf("deny: %v %q", ok, why)
 	}
-	broken, err := Load(ctx, "tiny", module(1, false), nil, Limits{}, nil) // answers nothing: fails closed
+	broken, err := Load(ctx, "tiny", module(1, false), nil, Limits{CacheDir: testCache}, nil) // answers nothing: fails closed
 	if err != nil {
 		t.Fatal(err)
 	}
