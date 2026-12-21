@@ -238,3 +238,20 @@ func (d *Dir) Rename(from, to string) error {
 	}
 	return fail(d.r.Rename(f, t))
 }
+
+// WriteFile writes data to name (replacing it), creating missing folders.
+func (d *Dir) WriteFile(name string, data []byte) error {
+	c, err := Clean(name)
+	if err != nil {
+		return err
+	}
+	if c == "." {
+		return ErrDenied
+	}
+	if dir := path.Dir(c); dir != "." {
+		if err := d.r.MkdirAll(dir, 0o755); err != nil {
+			return fail(err)
+		}
+	}
+	return fail(d.r.WriteFile(c, data, 0o644))
+}
