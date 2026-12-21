@@ -719,6 +719,36 @@
         }
       }
     },
+    "/v1/admin/advisory": {
+      "get": {
+        "operationId": "getAdvisory",
+        "summary": "Newer Halyard releases",
+        "description": "The result of the last release check (daily, when advisory_check is on). Information only: the server never updates itself.",
+        "security": [
+          {
+            "admin": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Advisory",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdvisoryStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/AdminUnauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/AdminOff"
+          }
+        }
+      }
+    },
     "/v1/admin/settings": {
       "get": {
         "operationId": "getSettings",
@@ -967,6 +997,43 @@
             "type": "integer",
             "minimum": 0,
             "description": "Space all drops may take."
+          }
+        }
+      },
+      "AdvisoryStatus": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "current",
+          "critical"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "advisory_check is on and this build knows where releases are announced."
+          },
+          "current": {
+            "type": "string",
+            "description": "This server's version."
+          },
+          "available": {
+            "type": "string",
+            "description": "A newer release, if the last check found one."
+          },
+          "critical": {
+            "type": "boolean",
+            "description": "The newer release marks itself critical (also logged as a warning)."
+          },
+          "notes": {
+            "type": "string"
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "problem": {
+            "type": "string",
+            "description": "Why the last check failed."
           }
         }
       },

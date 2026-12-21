@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "server",
+          "text": "`advisory_check`: the server looks for newer Halyard releases daily, logs them (as a warning when critical) and reports them at `GET /v1/admin/advisory`. Off by default; it never updates the server."
+        },
+        {
+          "type": "added",
           "component": "cli",
           "text": "`halyard update` installs the newest release in place, verified with Halyard's release key first; `--check` only reports, `--channel beta` follows pre-releases. Package-managed copies are left to their package manager."
         },

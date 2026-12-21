@@ -117,6 +117,7 @@ func manifest(args []string) error {
 	name := fs.String("name", "", "release name (optional)")
 	notes := fs.String("notes", "", "file with release notes (optional)")
 	out := fs.String("out", "", "manifest file to write, e.g. stable/latest.json")
+	critical := fs.Bool("critical", false, "mark the release critical (servers warn their admins)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -132,6 +133,9 @@ func manifest(args []string) error {
 	}
 	m := update.Manifest{SchemaVersion: update.SchemaVersion, Version: *version, Channel: *channel,
 		Name: *name, PublishedAt: time.Now().UTC().Format(time.RFC3339)}
+	if *critical {
+		m.Metadata = map[string]any{"critical": true}
+	}
 	if *notes != "" {
 		b, err := os.ReadFile(*notes)
 		if err != nil {

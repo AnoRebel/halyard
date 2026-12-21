@@ -29,6 +29,12 @@ trust_forwarded_for = false
 # Days of per-day usage counters kept; 0 keeps them all.
 usage_retention_days = 30
 
+# Look for newer Halyard releases once a day and tell the admin (log, and
+# GET /v1/admin/advisory). The server never updates itself. Off by default:
+# the check is a request to the release host.
+advisory_check = false
+advisory_channel = "stable"
+
 # Limits; 0 or "" means none. The demo profile's values are shown.
 [quota]
 # session_bytes = "500MB"     # per relay

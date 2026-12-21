@@ -39,8 +39,13 @@ type Config struct {
 	TrustForwardedFor bool `toml:"trust_forwarded_for"`
 	// UsageRetentionDays is how long per-day usage counters are kept; 0
 	// keeps them.
-	UsageRetentionDays int   `toml:"usage_retention_days"`
-	Quota              Quota `toml:"quota"`
+	UsageRetentionDays int `toml:"usage_retention_days"`
+	// AdvisoryCheck looks for newer Halyard releases daily and tells the
+	// admin (log and admin API); it never updates the server. Off by
+	// default: the check is a request to the release host.
+	AdvisoryCheck   bool   `toml:"advisory_check"`
+	AdvisoryChannel string `toml:"advisory_channel"` // stable | beta
+	Quota           Quota  `toml:"quota"`
 }
 
 // Quota limits relay and upload use.
@@ -103,7 +108,7 @@ func (d Duration) MarshalText() ([]byte, error) {
 
 // Defaults returns the settings of a profile.
 func Defaults(profile string) Config {
-	c := Config{Profile: profile, Listen: ":8080", STUNListen: ":3478", DataDir: "halyard-data", UsageRetentionDays: 30}
+	c := Config{Profile: profile, Listen: ":8080", STUNListen: ":3478", DataDir: "halyard-data", UsageRetentionDays: 30, AdvisoryChannel: "stable"}
 	if profile == Demo {
 		c.Quota = Quota{
 			SessionBytes:      500 * 1000 * 1000,
@@ -223,6 +228,9 @@ func (c Config) Validate() error {
 	}
 	if c.UsageRetentionDays < 0 {
 		return errors.New("usage_retention_days: must be 0 (keep all) or more")
+	}
+	if c.AdvisoryChannel != "stable" && c.AdvisoryChannel != "beta" {
+		return fmt.Errorf("advisory_channel: %q is not stable or beta", c.AdvisoryChannel)
 	}
 	return nil
 }

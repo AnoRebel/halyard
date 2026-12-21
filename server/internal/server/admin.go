@@ -6,8 +6,17 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/AnoRebel/halyard/core/pkg/version"
+	"github.com/AnoRebel/halyard/server/internal/advisory"
 	"github.com/AnoRebel/halyard/server/internal/store"
 )
+
+// AdvisoryStatus is the release advisory as admins see it. Enabled is
+// false unless advisory_check is on and this build knows its release host.
+type AdvisoryStatus struct {
+	Enabled bool `json:"enabled"`
+	advisory.Advisory
+}
 
 // Settings are what admins can change at run time (until restart; the
 // config file is what persists).
@@ -63,6 +72,13 @@ func (s *Server) admin(st *store.Store) http.Handler {
 		default:
 			w.WriteHeader(http.StatusNoContent)
 		}
+	})
+	mux.HandleFunc("GET /v1/admin/advisory", func(w http.ResponseWriter, r *http.Request) {
+		if s.Advisory == nil {
+			writeJSON(w, http.StatusOK, AdvisoryStatus{Advisory: advisory.Advisory{Current: version.Version}})
+			return
+		}
+		writeJSON(w, http.StatusOK, AdvisoryStatus{Enabled: true, Advisory: s.Advisory.Last()})
 	})
 	mux.HandleFunc("GET /v1/admin/settings", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, Settings{Limits: limitsOf(s.Hub.Quota()), UsageRetentionDays: s.Hub.Retention()})

@@ -66,11 +66,11 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 		t.Errorf("server.openapi.json differs from the registered routes:\n spec:   %v\n routes: %v", documented, routes)
 	}
 
-	for name, v := range map[string]any{"PublicConfig": PublicConfig{}, "Limits": Limits{}, "Settings": Settings{}, "Ban": store.Ban{}} {
+	for name, v := range map[string]any{"PublicConfig": PublicConfig{}, "Limits": Limits{}, "Settings": Settings{}, "Ban": store.Ban{}, "AdvisoryStatus": AdvisoryStatus{}} {
 		var fields, props []string
 		rt := reflect.TypeOf(v)
-		for i := range rt.NumField() {
-			if tag, _, _ := strings.Cut(rt.Field(i).Tag.Get("json"), ","); tag != "" && tag != "-" {
+		for _, f := range reflect.VisibleFields(rt) { // embedded structs' fields too
+			if tag, _, _ := strings.Cut(f.Tag.Get("json"), ","); tag != "" && tag != "-" && !f.Anonymous {
 				fields = append(fields, tag)
 			}
 		}

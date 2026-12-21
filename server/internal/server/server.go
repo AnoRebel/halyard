@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/version"
+	"github.com/AnoRebel/halyard/server/internal/advisory"
 	"github.com/AnoRebel/halyard/server/internal/config"
 	"github.com/AnoRebel/halyard/server/internal/hub"
 	"github.com/AnoRebel/halyard/server/internal/store"
@@ -19,6 +20,8 @@ type Server struct {
 	cfg config.Config
 	mux *http.ServeMux
 	Hub *hub.Hub
+	// Advisory, when set, reports newer releases at /v1/admin/advisory.
+	Advisory *advisory.Checker
 }
 
 // New builds the server for cfg; st holds its state.

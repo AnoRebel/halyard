@@ -13,10 +13,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/version"
+	"github.com/AnoRebel/halyard/server/internal/advisory"
 	"github.com/AnoRebel/halyard/server/internal/config"
 	"github.com/AnoRebel/halyard/server/internal/server"
 	"github.com/AnoRebel/halyard/server/internal/store"
@@ -81,6 +83,11 @@ func upper(k string) string {
 	return string(b)
 }
 
+// updateManifest is where releases are announced, set by release builds
+// with -ldflags "-X main.updateManifest=..." (may contain {{channel}});
+// HALYARD_UPDATE_MANIFEST overrides it. Used only by advisory_check.
+var updateManifest string
+
 // serve runs the HTTP server until ctx ends.
 func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	st, err := store.Open(cfg.DataDir)
@@ -89,6 +96,18 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	}
 	defer st.Close()
 	s := server.New(cfg, st, log)
+	if cfg.AdvisoryCheck {
+		m := updateManifest
+		if e := os.Getenv("HALYARD_UPDATE_MANIFEST"); e != "" {
+			m = e
+		}
+		if m == "" {
+			log.Warn("advisory_check is on, but this build doesn't know where releases are announced")
+		} else {
+			s.Advisory = advisory.New(strings.ReplaceAll(m, "{{channel}}", cfg.AdvisoryChannel), version.Version, log)
+			go s.Advisory.Run(ctx, 10*time.Second, 24*time.Hour)
+		}
+	}
 	defer s.Hub.Close()
 	go s.Hub.Run(ctx)
 	errc := make(chan error, 2)

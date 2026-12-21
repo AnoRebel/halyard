@@ -60,8 +60,13 @@ func TestKeygenAndManifest(t *testing.T) {
 	// The key also comes from the environment (CI), and a channel is checked.
 	pemText, _ := os.ReadFile(key)
 	t.Setenv("HALYARD_RELEASE_KEY", string(pemText))
-	if err := run([]string{"manifest", "-version", "1.2.1", "-out", manifest, lin}, nil); err != nil {
+	if err := run([]string{"manifest", "-version", "1.2.1", "-critical", "-out", manifest, lin}, nil); err != nil {
 		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(manifest)
+	var crit update.Manifest
+	if json.Unmarshal(b, &crit); crit.Metadata["critical"] != true {
+		t.Fatalf("-critical: %s", b)
 	}
 	if err := run([]string{"manifest", "-version", "1", "-channel", "nightly", "-out", manifest, lin}, nil); err == nil {
 		t.Fatal("unknown channel accepted")

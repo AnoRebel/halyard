@@ -17,6 +17,9 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/identity"
 	"github.com/AnoRebel/halyard/core/pkg/proto"
 	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
+	"github.com/AnoRebel/halyard/core/pkg/update"
+	"github.com/AnoRebel/halyard/core/pkg/version"
+	"github.com/AnoRebel/halyard/server/internal/advisory"
 	"github.com/AnoRebel/halyard/server/internal/config"
 	"github.com/AnoRebel/halyard/server/internal/store"
 )
@@ -181,5 +184,32 @@ func TestAdminSettings(t *testing.T) {
 		if code, _ := l.do(t, "PUT", "/v1/admin/settings", adminToken, bad); code != http.StatusBadRequest {
 			t.Fatalf("%v accepted: %d", bad, code)
 		}
+	}
+}
+
+func TestAdminAdvisory(t *testing.T) {
+	cfg := config.Defaults(config.SelfHost)
+	cfg.AdminToken = adminToken
+	l := startLive(t, cfg)
+
+	// advisory_check off: reported as such.
+	if code, body := l.do(t, "GET", "/v1/admin/advisory", adminToken, nil); code != 200 || !strings.Contains(body, `"enabled":false`) {
+		t.Fatalf("off: %d %s", code, body)
+	}
+
+	feed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(update.Manifest{SchemaVersion: 1, Version: "99.0.0", Metadata: map[string]any{"critical": true}})
+	}))
+	defer feed.Close()
+	l.srv.Advisory = advisory.New(feed.URL+"/stable/latest.json", version.Version, slog.New(slog.DiscardHandler))
+	l.srv.Advisory.Check(context.Background())
+	code, body := l.do(t, "GET", "/v1/admin/advisory", adminToken, nil)
+	var got AdvisoryStatus
+	json.Unmarshal([]byte(body), &got)
+	if code != 200 || !got.Enabled || got.Available != "99.0.0" || !got.Critical || got.Current != version.Version {
+		t.Fatalf("advisory: %d %s", code, body)
+	}
+	if code, _ := l.do(t, "GET", "/v1/admin/advisory", "", nil); code != 401 {
+		t.Fatalf("without the admin token: %d", code)
 	}
 }
