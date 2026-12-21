@@ -265,11 +265,14 @@ func (e *Engine) finish(s *session, f func(*SessionInfo)) {
 // to reach it.
 //
 // Peer "@SOURCE" is a group: every paired peer found on that source. With
-// Source and no Addr, the peer's address on that source is discovered.
+// Source and no Addr, the peer's address on that source is discovered. Via
+// names one of the peer's connections (see Connections) and sends over it
+// only, with no fallback.
 type Target struct {
 	Peer   string `json:"peer"`
 	Addr   string `json:"addr,omitempty"`
 	Source string `json:"source,omitempty"`
+	Via    string `json:"via,omitempty"`
 }
 
 // SendRequest describes a new outgoing session.
@@ -320,7 +323,12 @@ func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error)
 			continue
 		}
 		addrs := []string{t.Addr} // an explicit address (or --source) pins the path
-		if t.Addr == "" {
+		switch {
+		case t.Via != "":
+			if addrs, err = e.viaAddrs(ctx, p.ID, t, mode); err != nil {
+				return SessionInfo{}, err
+			}
+		case t.Addr == "":
 			addrs = e.candidates(p)
 		}
 		targets[p.ID] = targetState{Addrs: addrs}

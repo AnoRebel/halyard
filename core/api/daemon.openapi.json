@@ -141,7 +141,8 @@
         "properties": {
           "peer": { "type": "string", "description": "Paired device: name or device ID (prefix), or @SOURCE for every paired device found on that source" },
           "addr": { "type": "string", "description": "Where to reach it: host:port (loopback) or TRANSPORT:host:port (lan, tailscale, netbird)" },
-          "source": { "type": "string", "enum": ["lan", "tailscale", "netbird"], "description": "Without addr: find the peer on this source and send over it" }
+          "source": { "type": "string", "enum": ["lan", "tailscale", "netbird"], "description": "Without addr: find the peer on this source and send over it" },
+          "via": { "type": "string", "description": "Send over this one of the peer's connections only, with no fallback: lan, tailscale, netbird, manual, punched or relay (relay needs e2e). Not with addr, source or a group" }
         }
       },
       "Endpoint": {

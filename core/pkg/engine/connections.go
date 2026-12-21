@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
+	"github.com/AnoRebel/halyard/core/pkg/secure"
 	"github.com/AnoRebel/halyard/core/pkg/transport"
 )
 
@@ -163,6 +164,31 @@ func (e *Engine) measureConnection(ctx context.Context, peerID string, c Connect
 		}
 	}
 	return Measurement{}, err
+}
+
+// viaAddrs resolves a target's Via: the endpoints of that one connection.
+func (e *Engine) viaAddrs(ctx context.Context, peerID string, t Target, mode secure.Mode) ([]string, error) {
+	if t.Addr != "" || t.Source != "" || strings.HasPrefix(t.Peer, "@") {
+		return nil, errors.New("via can't be combined with an address, a source or a group")
+	}
+	if t.Via == ConnRelay {
+		if err := mode.CheckPath(true); err != nil {
+			return nil, err
+		}
+	}
+	cs, err := e.Connections(ctx, peerID)
+	if err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(cs, func(c Connection) bool { return c.Name == t.Via })
+	if i < 0 {
+		return nil, fmt.Errorf("%s has no %s connection (it has: %s)", t.Peer, t.Via, connectionNames(cs))
+	}
+	var addrs []string
+	for _, ep := range cs[i].Endpoints {
+		addrs = append(addrs, ep.String())
+	}
+	return addrs, nil
 }
 
 func connectionNames(cs []Connection) string {

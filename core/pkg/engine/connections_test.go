@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,16 +14,14 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/transport"
 )
 
-// One paired peer reachable three ways: found on an overlay (tailscale), at
-// its saved address (manual), and through the relay. mDNS (lan) can't run
-// in CI, so the overlay stands in for a discovery source.
-func TestConnectionsMeasure(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
+// threeWays pairs a with b, reachable three ways: found on an overlay
+// (tailscale), at its saved address (manual), and through the relay. mDNS
+// (lan) can't run in CI, so the overlay stands in for a discovery source.
+func threeWays(t *testing.T, ctx context.Context) (a, b *Engine) {
+	t.Helper()
 	srv := rvstub.New(rvstub.Options{})
-	defer srv.Close()
-
-	b := newEngine(t)
+	t.Cleanup(srv.Close)
+	b = newEngine(t)
 	ln, err := b.Listen(ctx, "lan:127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -31,18 +30,18 @@ func TestConnectionsMeasure(t *testing.T) {
 		return []discovery.Peer{{Name: "b-host", Source: discovery.SourceTailscale,
 			Endpoints: []transport.Endpoint{{Transport: "tailscale", Addr: ln.Addr().String()}}}}, nil
 	})
-	a, err := New(Config{StateDir: t.TempDir(), FileKeyStore: true, Chunking: small, Overlays: []OverlaySource{ts}})
+	a, err = New(Config{StateDir: t.TempDir(), FileKeyStore: true, Chunking: small, Overlays: []OverlaySource{ts}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer a.Close()
+	t.Cleanup(func() { a.Close() })
 	pair(t, a, b)
 	for _, e := range []*Engine{a, b} {
 		c, err := rendezvous.Dial(ctx, srv.URL(), e.Identity(), "")
 		if err != nil {
 			t.Fatal(err)
 		}
-		defer c.Close()
+		t.Cleanup(func() { c.Close() })
 		e.Transports().Add(rendezvous.RelayTransport{Client: c}, DialTimeout)
 	}
 	rln, err := b.Listen(ctx, "relay:")
@@ -55,6 +54,13 @@ func TestConnectionsMeasure(t *testing.T) {
 	if err := a.peers.Put(p); err != nil {
 		t.Fatal(err)
 	}
+	return a, b
+}
+
+func TestConnectionsMeasure(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	a, _ := threeWays(t, ctx)
 
 	cs, err := a.Connections(ctx, "b")
 	if err != nil {
@@ -113,5 +119,43 @@ func TestConnectionsMeasure(t *testing.T) {
 		if _, ok := paths[c.Name]; ok && (c.Measurement == nil || !c.Measurement.At.Equal(all[i].Measurement.At)) {
 			t.Fatalf("%s not cached: %+v", c.Name, c.Measurement)
 		}
+	}
+}
+
+func TestSendVia(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	a, _ := threeWays(t, ctx)
+	for via, path := range map[string]string{"relay": "relay", "manual": "lan", "tailscale": "tailscale"} {
+		info, err := a.Send(ctx, SendRequest{Text: "hi", To: []Target{{Peer: "b", Via: via}}})
+		if err != nil {
+			t.Fatal(via, err)
+		}
+		if f, _ := a.Wait(ctx, info.ID); f.State != StateCompleted || f.Path != path {
+			t.Fatalf("via %s: %+v", via, f)
+		}
+	}
+	_, err := a.Send(ctx, SendRequest{Text: "hi", To: []Target{{Peer: "b", Via: "netbird"}}})
+	if err == nil || !strings.Contains(err.Error(), "manual") || !strings.Contains(err.Error(), "relay") {
+		t.Fatalf("unknown connection: %v", err)
+	}
+	if _, err := a.Send(ctx, SendRequest{Text: "hi", Mode: "transport", To: []Target{{Peer: "b", Via: "relay"}}}); err == nil {
+		t.Fatal("a transport-mode session was let onto the relay")
+	}
+	if _, err := a.Send(ctx, SendRequest{Text: "hi", To: []Target{{Peer: "b", Via: "relay", Source: "tailscale"}}}); err == nil {
+		t.Fatal("via combined with a source")
+	}
+
+	// The saved address goes dead: a send via manual fails rather than
+	// falling back to the relay or the overlay.
+	p, _ := a.peers.Find("b")
+	p.Addrs = []string{"lan:127.0.0.1:9"}
+	a.peers.Put(p)
+	info, err := a.Send(ctx, SendRequest{Text: "hi", To: []Target{{Peer: "b", Via: "manual"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := a.Wait(ctx, info.ID); f.State != StateFailed || f.Path == "relay" || f.Path == "tailscale" {
+		t.Fatalf("dead manual: %+v", f)
 	}
 }

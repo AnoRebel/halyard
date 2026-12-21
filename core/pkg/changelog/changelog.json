@@ -6,6 +6,11 @@
         {
           "type": "added",
           "component": "core",
+          "text": "A send target can name one of the device's connections (`via`: lan, tailscale, netbird, manual, punched or relay); the transfer then uses only that connection, with no fallback, and the relay still needs `e2e`. The daemon API accepts `via` on send targets."
+        },
+        {
+          "type": "added",
+          "component": "core",
           "text": "An engine lists a paired device's connections (each discovery source it was found on, its saved addresses, punched and relay) and measures one or all of them: latency for all at once, then speed bursts one at a time. Results are kept for 5 minutes."
         },
         {
