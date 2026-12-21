@@ -35,4 +35,4 @@ UI work follows `.impeccable.md` (users, personality: calm, precise, trustworthy
   `(server)`, `(core)`), then regenerates `core/pkg/changelog/changelog.json`:
   `cd core && go test ./pkg/changelog -run TestRepositoryChangelog -update`.
 - Private key material is never logged.
-- License: Apache-2.0 (`LICENSE`). Add only dependencies whose license is compatible (MIT, BSD, ISC, Apache-2.0, or similar permissive).
+- License: Apache-2.0 (`LICENSE`). Add only dependencies whose license is compatible (MIT, BSD, ISC, Apache-2.0, or similar permissive). Exception: axe-core / @axe-core/playwright (MPL-2.0) as test-only devDependencies, never shipped.

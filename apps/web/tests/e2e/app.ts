@@ -11,6 +11,7 @@ import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
 import { chromium, type Page } from "playwright";
 
 // The app menu (Crystal Neuo's Menu): its trigger button and its version line.
@@ -238,6 +239,29 @@ await check("workspace: drag, keyboard move, hide and add, saved per device, one
   let o2 = await order();
   for (let i = 0; i < 20 && o2.join() === o1.join(); i++) o2 = await Bun.sleep(100).then(order); // the menu acts after it closes
   if (o2[0] !== o1[1] || o2[1] !== o1[0]) throw new Error(`Move up: ${o1.join()} -> ${o2.join()}`);
+  await c.close();
+});
+
+// axe-core (MPL-2.0) is a test-only dependency, never shipped (workspace design).
+await check("workspace: no WCAG 2.2 A/AA violations, in the grid, with a panel picked up, and one column", async () => {
+  const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
+  await c.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
+  const p = await c.newPage();
+  await p.goto(origin + "/");
+  await p.locator(".ws-canvas.is-placed").waitFor();
+  const audit = async (when: string) => {
+    const r = await new AxeBuilder({ page: p }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+    if (r.violations.length)
+      throw new Error(`${when}: ` + r.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes[0]?.target.join(" ")})`).join("; "));
+  };
+  await audit("grid");
+  await p.locator('[data-panel="send"] [data-testid="panel-handle"]').focus();
+  await p.keyboard.press("Space"); // picked up: the live region announces it
+  await audit("picked up");
+  await p.keyboard.press("Escape");
+  await p.setViewportSize({ width: 600, height: 900 });
+  await p.waitForFunction(() => !document.querySelector('[data-testid="panel-handle"]'));
+  await audit("one column");
   await c.close();
 });
 
