@@ -9,7 +9,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"sync"
+	"time"
 )
 
 // MaxFaults is how many failures in a row turn a plugin off.
@@ -78,7 +80,12 @@ func (m *Manager) Enable(ctx context.Context, name string) error {
 		return err
 	}
 	m.Registry.Remove(ctx, name)
-	p, err := m.Store.Load(ctx, name, m.Limits, m.methods())
+	l := m.Limits
+	if l.CacheDir == "" {
+		// ponytail: never pruned (~18 MB per Go plugin version); clear it on remove/update if it grows.
+		l.CacheDir = filepath.Join(m.Store.dir, ".cache")
+	}
+	p, err := m.Store.Load(ctx, name, l, m.methods())
 	if err == nil {
 		p.onCall = m.observe
 		err = m.Registry.Add(ctx, p)
@@ -203,4 +210,94 @@ func StorageMethods() map[string]HostFunc {
 			return keys, err
 		},
 	}
+}
+
+// Stop stops every running plugin.
+func (m *Manager) Stop(ctx context.Context) {
+	for _, p := range m.Registry.With("", "") {
+		m.Registry.Remove(ctx, p.Name)
+	}
+}
+
+// AuditLog returns a Logf that appends timestamped lines to
+// <state>/plugins/audit.log: what plugins logged, faults, and plugins
+// turned off.
+func AuditLog(stateDir string) func(string, ...any) {
+	path := filepath.Join(stateDir, "plugins", "audit.log")
+	var mu sync.Mutex
+	return func(format string, a ...any) {
+		mu.Lock()
+		defer mu.Unlock()
+		os.MkdirAll(filepath.Dir(path), 0o700)
+		f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+		if err != nil {
+			return
+		}
+		fmt.Fprintf(f, "%s %s\n", time.Now().UTC().Format(time.RFC3339), strings.ReplaceAll(fmt.Sprintf(format, a...), "\n", " "))
+		f.Close()
+	}
+}
+
+// Install adds a plugin from a package folder (off until approved).
+func (m *Manager) Install(dir string) (Info, error) {
+	p, err := ReadPackage(dir)
+	if err != nil {
+		return Info{}, err
+	}
+	return m.Store.Install(p)
+}
+
+// Update installs a newer version from dir; a running plugin is reloaded,
+// or turned off if the update waits for approval.
+func (m *Manager) Update(ctx context.Context, dir string) (Info, error) {
+	p, err := ReadPackage(dir)
+	if err != nil {
+		return Info{}, err
+	}
+	in, err := m.Store.Update(p)
+	if err != nil {
+		return Info{}, err
+	}
+	if in.Enabled {
+		err = m.Enable(ctx, in.Name)
+	} else {
+		m.Registry.Remove(ctx, in.Name)
+	}
+	if err != nil {
+		return Info{}, err
+	}
+	return m.Store.Get(in.Name)
+}
+
+// Approve grants what a plugin asks for and starts it.
+func (m *Manager) Approve(ctx context.Context, name string) (Info, error) {
+	if _, err := m.Store.Approve(name); err != nil {
+		return Info{}, err
+	}
+	err := m.Enable(ctx, name)
+	in, gerr := m.Store.Get(name)
+	if err == nil {
+		err = gerr
+	}
+	return in, err
+}
+
+// Set turns a plugin on (starting it) or off.
+func (m *Manager) Set(ctx context.Context, name string, on bool) (Info, error) {
+	var err error
+	if on {
+		err = m.Enable(ctx, name)
+	} else {
+		err = m.Disable(ctx, name, "")
+	}
+	if err != nil {
+		return Info{}, err
+	}
+	return m.Store.Get(name)
+}
+
+// Remove stops and uninstalls a plugin.
+func (m *Manager) Remove(ctx context.Context, name string) error {
+	m.Registry.Remove(ctx, name)
+	return m.Store.Remove(name)
 }

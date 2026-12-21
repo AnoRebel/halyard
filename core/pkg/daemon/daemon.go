@@ -32,6 +32,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/journal"
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
+	"github.com/AnoRebel/halyard/core/pkg/plugin"
 	"github.com/AnoRebel/halyard/core/pkg/remotefs"
 	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
@@ -185,6 +186,12 @@ var Routes = []string{
 	"PUT /v1/themes/active",
 	"PUT /v1/themes/{id}",
 	"DELETE /v1/themes/{id}",
+	"GET /v1/plugins",
+	"POST /v1/plugins",
+	"POST /v1/plugins/{name}/update",
+	"POST /v1/plugins/{name}/approve",
+	"PATCH /v1/plugins/{name}",
+	"DELETE /v1/plugins/{name}",
 }
 
 // Handler returns the API handler; every request needs token.
@@ -314,7 +321,7 @@ func Handler(e *engine.Engine, token string) http.Handler {
 			writeJSON(w, 200, e.ReceiveSettings())
 		},
 		"PUT /v1/receive": func(w http.ResponseWriter, r *http.Request) {
-			var s engine.ReceiveSettings
+			s := e.ReceiveSettings() // fields the body leaves out keep their value
 			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&s); err != nil {
 				writeJSON(w, 400, apiError{"invalid JSON body: " + err.Error()})
 				return
@@ -529,6 +536,46 @@ func Handler(e *engine.Engine, token string) http.Handler {
 			}
 			e.ThemesChanged()
 			writeJSON(w, 200, t)
+		},
+		"GET /v1/plugins": func(w http.ResponseWriter, r *http.Request) {
+			ins, err := e.Plugins().Store.List()
+			if err != nil {
+				writeJSON(w, 500, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 200, PluginList{Plugins: ins})
+		},
+		"POST /v1/plugins": pluginDir(func(r *http.Request, dir string) (plugin.Info, error) {
+			return e.Plugins().Install(dir)
+		}),
+		"POST /v1/plugins/{name}/update": pluginDir(func(r *http.Request, dir string) (plugin.Info, error) {
+			in, err := e.Plugins().Update(r.Context(), dir)
+			if err == nil && in.Name != r.PathValue("name") {
+				err = fmt.Errorf("the package in %s is %s, not %s", dir, in.Name, r.PathValue("name"))
+			}
+			return in, err
+		}),
+		"POST /v1/plugins/{name}/approve": func(w http.ResponseWriter, r *http.Request) {
+			in, err := e.Plugins().Approve(context.WithoutCancel(r.Context()), r.PathValue("name"))
+			pluginResult(w, in, err)
+		},
+		"PATCH /v1/plugins/{name}": func(w http.ResponseWriter, r *http.Request) {
+			var req struct {
+				Enabled *bool `json:"enabled"`
+			}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&req); err != nil || req.Enabled == nil {
+				writeJSON(w, 400, apiError{"a JSON body with enabled is required"})
+				return
+			}
+			in, err := e.Plugins().Set(context.WithoutCancel(r.Context()), r.PathValue("name"), *req.Enabled)
+			pluginResult(w, in, err)
+		},
+		"DELETE /v1/plugins/{name}": func(w http.ResponseWriter, r *http.Request) {
+			if err := e.Plugins().Remove(r.Context(), r.PathValue("name")); err != nil {
+				writeJSON(w, pluginStatus(err), apiError{err.Error()})
+				return
+			}
+			w.WriteHeader(204)
 		},
 		// Deleted themes stay as tombstones, so the deletion reaches other devices.
 		"DELETE /v1/themes/{id}": func(w http.ResponseWriter, r *http.Request) {
@@ -933,4 +980,42 @@ type RemoteRequest struct {
 	Addr string `json:"addr,omitempty"` // pin the connection
 	Mode string `json:"mode,omitempty"` // e2e (default) or transport
 	remotefs.Request
+}
+
+// PluginList is GET /v1/plugins.
+type PluginList struct {
+	Plugins []plugin.Info `json:"plugins"`
+}
+
+// pluginDir handles a request whose body names a plugin package folder.
+func pluginDir(do func(*http.Request, string) (plugin.Info, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Dir string `json:"dir"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil || !filepath.IsAbs(req.Dir) {
+			writeJSON(w, 400, apiError{"a JSON body with dir, an absolute path to the plugin package folder, is required"})
+			return
+		}
+		in, err := do(r.WithContext(context.WithoutCancel(r.Context())), req.Dir)
+		pluginResult(w, in, err)
+	}
+}
+
+func pluginResult(w http.ResponseWriter, in plugin.Info, err error) {
+	if err != nil {
+		writeJSON(w, pluginStatus(err), apiError{err.Error()})
+		return
+	}
+	writeJSON(w, 200, in)
+}
+
+func pluginStatus(err error) int {
+	switch {
+	case errors.Is(err, plugin.ErrNotInstalled):
+		return 404
+	case errors.Is(err, plugin.ErrBadSig), errors.Is(err, plugin.ErrTampered), errors.Is(err, plugin.ErrPinned):
+		return 422
+	}
+	return 400
 }

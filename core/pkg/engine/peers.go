@@ -40,16 +40,21 @@ func (o PeersOptions) want(source string) bool {
 	return len(o.Sources) == 0 || slices.Contains(o.Sources, source)
 }
 
-// KnownSources are the values PeersOptions.Sources and Target.Source accept.
+// KnownSources are the values PeersOptions.Sources and Target.Source
+// accept, besides "plugin:<name>" for a discovery plugin.
 var KnownSources = []string{discovery.SourceLAN, discovery.SourceTailscale, discovery.SourceNetBird, discovery.SourceManual}
+
+func knownSource(s string) bool {
+	return slices.Contains(KnownSources, s) || strings.HasPrefix(s, "plugin:") && len(s) > len("plugin:")
+}
 
 // Peers lists paired peers and discovered devices, merged by device ID, with
 // every source each was found on. Overlay devices are listed only if they
 // answer a probe (see OverlayPeers).
 func (e *Engine) Peers(ctx context.Context, o PeersOptions) ([]PeerView, error) {
 	for _, s := range o.Sources {
-		if !slices.Contains(KnownSources, s) {
-			return nil, fmt.Errorf("unknown source %q (use %s)", s, strings.Join(KnownSources, ", "))
+		if !knownSource(s) {
+			return nil, fmt.Errorf("unknown source %q (use %s, or plugin:NAME)", s, strings.Join(KnownSources, ", "))
 		}
 	}
 	byID := map[string]*PeerView{}

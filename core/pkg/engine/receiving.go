@@ -34,7 +34,7 @@ type ReceiveSettings struct {
 	Hidden bool `json:"hidden"`
 	// Store names a storage-backend plugin that received files are handed
 	// to once verified (and then removed here); empty keeps them here.
-	Store string `json:"store,omitempty"`
+	Store string `json:"store"`
 }
 
 const receiveSettingsFile = "receive.json"

@@ -5,6 +5,31 @@
       "entries": [
         {
           "type": "added",
+          "component": "cli",
+          "text": "`halyard plugin install|update|approve|enable|disable|remove|list` manages plugins: each runs sandboxed, stays off until you approve what it asks for, and keeps its publisher pinned so an update signed by another key is refused."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "Plugins: discovery sources (`--source plugin:NAME`), transports, receive storage, accept checks, manifest transforms (manifest `meta`) and post-transfer hooks, as signed WebAssembly modules with explicit capabilities (ABI `halyard.plugin/v1`). Every Halyard process loads the enabled ones; their log lines and faults go to `\u003cstate\u003e/plugins/audit.log`."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "Daemon API: `/v1/plugins` routes list, install, update, approve, turn on or off, and remove plugins; the receive setting `store` hands received files to a storage plugin."
+        },
+        {
+          "type": "added",
+          "component": "server",
+          "text": "Server plugins: `[plugins]` in the config, `halyard-server plugin ...` to manage them, auth plugins that can refuse a device's sign-in, and `drop_storage` to keep drops in a storage plugin."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "Plugin SDKs: Go (`core/pkg/plugin/guest`) and AssemblyScript (`packages/plugin-sdk`), with example plugins in `core/examples/plugins`."
+        },
+        {
+          "type": "added",
           "component": "desktop",
           "text": "Shared folders and Synced folders screens: share a folder with a paired device and stop sharing it, and add, preview, run, pause and remove folder sync pairs, each with a short first-visit tour."
         },
@@ -607,6 +632,11 @@
           "type": "added",
           "component": "cli",
           "text": "`halyard help pairing|encryption|paths`, a man page, and bash/zsh/fish/PowerShell completions (`halyard completion \u003cshell\u003e`)."
+        },
+        {
+          "type": "changed",
+          "component": "core",
+          "text": "`PUT /v1/receive` keeps the settings the body leaves out, instead of resetting them."
         },
         {
           "type": "changed",

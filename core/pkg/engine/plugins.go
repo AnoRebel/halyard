@@ -16,6 +16,9 @@ var transferList = transfer.List
 // session (transforms, auth checks).
 const pluginCallTimeout = 10 * time.Second
 
+// Plugins is the engine's plugin manager, or nil.
+func (e *Engine) Plugins() *plugin.Manager { return e.cfg.Plugins }
+
 func (e *Engine) pluginReg() *plugin.Registry {
 	if e.cfg.Plugins == nil {
 		return nil

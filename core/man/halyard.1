@@ -446,6 +446,95 @@ how long to look for devices on this network
   halyard peers --json
 .RE
 .TP
+\fBplugin\fP
+.RS 4
+Install and manage plugins
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBapprove\fP NAME
+.RS 4
+Allow what a plugin asks for and turn it on
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard plugin approve peerlist
+.RE
+.TP
+\fBdisable\fP NAME
+.RS 4
+Turn a plugin off
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard plugin disable peerlist
+.RE
+.TP
+\fBenable\fP NAME
+.RS 4
+Turn a plugin on
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard plugin enable peerlist
+.RE
+.TP
+\fBinstall\fP DIR
+.RS 4
+Install the plugin in a package folder (off until approved)
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard plugin install \&./peerlist
+.RE
+.TP
+\fBlist\fP
+.RS 4
+List installed plugins, their state and capabilities
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard plugin list
+.RE
+.TP
+\fBremove\fP NAME
+.RS 4
+Uninstall a plugin and delete its data
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard plugin remove peerlist
+.RE
+.TP
+\fBupdate\fP NAME DIR
+.RS 4
+Install a newer version signed by the same publisher
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard plugin update peerlist \&./peerlist-1\&.1\&.0
+.RE
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard plugin install \&./peerlist
+.PP
+  halyard plugin approve peerlist
+.PP
+  halyard plugin list
+.PP
+  halyard plugin disable peerlist
+.RE
+.TP
 \fBrecv\fP
 .RS 4
 Receive files or text from paired devices

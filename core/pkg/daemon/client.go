@@ -18,6 +18,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/foldersync"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
+	"github.com/AnoRebel/halyard/core/pkg/plugin"
 	"github.com/AnoRebel/halyard/core/pkg/remotefs"
 	"github.com/AnoRebel/halyard/core/pkg/themes"
 )
@@ -419,4 +420,39 @@ func (c *Client) DeleteTheme(ctx context.Context, id string) error {
 // SetActiveTheme records the theme choice.
 func (c *Client) SetActiveTheme(ctx context.Context, id string) error {
 	return c.do(ctx, "PUT", "/v1/themes/active", map[string]string{"id": id}, nil)
+}
+
+// Plugins lists installed plugins.
+func (c *Client) Plugins(ctx context.Context) ([]plugin.Info, error) {
+	var r PluginList
+	return r.Plugins, c.do(ctx, "GET", "/v1/plugins", nil, &r)
+}
+
+// InstallPlugin installs the package in dir (an absolute path); it stays off until approved.
+func (c *Client) InstallPlugin(ctx context.Context, dir string) (plugin.Info, error) {
+	var v plugin.Info
+	return v, c.do(ctx, "POST", "/v1/plugins", map[string]string{"dir": dir}, &v)
+}
+
+// UpdatePlugin installs a newer version of name from dir.
+func (c *Client) UpdatePlugin(ctx context.Context, name, dir string) (plugin.Info, error) {
+	var v plugin.Info
+	return v, c.do(ctx, "POST", "/v1/plugins/"+url.PathEscape(name)+"/update", map[string]string{"dir": dir}, &v)
+}
+
+// ApprovePlugin grants what name asks for and turns it on.
+func (c *Client) ApprovePlugin(ctx context.Context, name string) (plugin.Info, error) {
+	var v plugin.Info
+	return v, c.do(ctx, "POST", "/v1/plugins/"+url.PathEscape(name)+"/approve", nil, &v)
+}
+
+// SetPlugin turns name on or off.
+func (c *Client) SetPlugin(ctx context.Context, name string, on bool) (plugin.Info, error) {
+	var v plugin.Info
+	return v, c.do(ctx, "PATCH", "/v1/plugins/"+url.PathEscape(name), map[string]bool{"enabled": on}, &v)
+}
+
+// RemovePlugin uninstalls name, with its data.
+func (c *Client) RemovePlugin(ctx context.Context, name string) error {
+	return c.do(ctx, "DELETE", "/v1/plugins/"+url.PathEscape(name), nil, nil)
 }

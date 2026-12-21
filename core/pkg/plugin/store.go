@@ -45,9 +45,10 @@ var nameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,40}$`)
 
 // Errors a package can fail with.
 var (
-	ErrTampered = errors.New("plugin.wasm does not match the signed plugin.json")
-	ErrBadSig   = errors.New("plugin.json's signature is not valid for its publisher key")
-	ErrPinned   = errors.New("signed by a different publisher than the installed plugin")
+	ErrTampered     = errors.New("plugin.wasm does not match the signed plugin.json")
+	ErrBadSig       = errors.New("plugin.json's signature is not valid for its publisher key")
+	ErrPinned       = errors.New("signed by a different publisher than the installed plugin")
+	ErrNotInstalled = errors.New("no plugin named")
 )
 
 // Fingerprint is a short form of a publisher key for people to compare.
@@ -238,7 +239,7 @@ func (s *Store) Get(name string) (Info, error) {
 	}
 	r, ok := st[name]
 	if !ok {
-		return Info{}, fmt.Errorf("no plugin named %s", name)
+		return Info{}, fmt.Errorf("%w: %s", ErrNotInstalled, name)
 	}
 	return s.info(name, r)
 }
@@ -279,7 +280,7 @@ func (s *Store) Update(p *Package) (Info, error) {
 	n := p.Manifest.Name
 	r, ok := st[n]
 	if !ok {
-		return Info{}, fmt.Errorf("no plugin named %s", n)
+		return Info{}, fmt.Errorf("%w: %s", ErrNotInstalled, n)
 	}
 	if p.Manifest.Publisher != r.Publisher {
 		return Info{}, fmt.Errorf("plugin %s: %w (installed %s, update %s)", n, ErrPinned, Fingerprint(r.Publisher), Fingerprint(p.Manifest.Publisher))
@@ -315,7 +316,7 @@ func (s *Store) Approve(name string) (Info, error) {
 	}
 	r, ok := st[name]
 	if !ok {
-		return Info{}, fmt.Errorf("no plugin named %s", name)
+		return Info{}, fmt.Errorf("%w: %s", ErrNotInstalled, name)
 	}
 	if _, err := os.Stat(s.stagedDir(name)); err == nil {
 		os.RemoveAll(s.pkgDir(name))
@@ -346,7 +347,7 @@ func (s *Store) SetEnabled(name string, on bool, reason string) (Info, error) {
 	}
 	r, ok := st[name]
 	if !ok {
-		return Info{}, fmt.Errorf("no plugin named %s", name)
+		return Info{}, fmt.Errorf("%w: %s", ErrNotInstalled, name)
 	}
 	in, err := s.info(name, r)
 	if err != nil {
@@ -372,7 +373,7 @@ func (s *Store) Remove(name string) error {
 		return err
 	}
 	if _, ok := st[name]; !ok {
-		return fmt.Errorf("no plugin named %s", name)
+		return fmt.Errorf("%w: %s", ErrNotInstalled, name)
 	}
 	delete(st, name)
 	if err := s.save(st); err != nil {

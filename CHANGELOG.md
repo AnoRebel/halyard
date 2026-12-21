@@ -10,6 +10,12 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) `halyard plugin install|update|approve|enable|disable|remove|list` manages plugins: each runs sandboxed, stays off until you approve what it asks for, and keeps its publisher pinned so an update signed by another key is refused.
+- (core) Plugins: discovery sources (`--source plugin:NAME`), transports, receive storage, accept checks, manifest transforms (manifest `meta`) and post-transfer hooks, as signed WebAssembly modules with explicit capabilities (ABI `halyard.plugin/v1`). Every Halyard process loads the enabled ones; their log lines and faults go to `<state>/plugins/audit.log`.
+- (core) Daemon API: `/v1/plugins` routes list, install, update, approve, turn on or off, and remove plugins; the receive setting `store` hands received files to a storage plugin.
+- (server) Server plugins: `[plugins]` in the config, `halyard-server plugin ...` to manage them, auth plugins that can refuse a device's sign-in, and `drop_storage` to keep drops in a storage plugin.
+- (core) Plugin SDKs: Go (`core/pkg/plugin/guest`) and AssemblyScript (`packages/plugin-sdk`), with example plugins in `core/examples/plugins`.
+
 - (desktop) Shared folders and Synced folders screens: share a folder with a paired device and stop sharing it, and add, preview, run, pause and remove folder sync pairs, each with a short first-visit tour.
 - (desktop) Settings, Appearance: sync your custom looks with your paired devices, and optionally the look in use; deletions reach every device.
 - (core) Theme sync between paired devices (`themes/1`), the `/v1/themes` daemon routes and a `themes` event; the newest edit of a theme wins.
@@ -135,6 +141,7 @@ go under "Action required", which comes first in a version.
 
 ### Changed
 
+- (core) `PUT /v1/receive` keeps the settings the body leaves out, instead of resetting them.
 - (core) The identity probe is mutual: the prober sends its own hello first (signed under `halyard/probe-hello/v1`), so a hidden device can answer paired devices only. Devices must run the same version to find each other on Tailscale and NetBird.
 - (web) The Arrange menu groups **Add panel** and **Presets** in submenus.
 - (desktop) The Arrange menu groups **Add panel** and **Presets** in submenus.

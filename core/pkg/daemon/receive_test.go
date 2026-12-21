@@ -85,3 +85,26 @@ func TestReceiveAndAnswer(t *testing.T) {
 		t.Fatal("answered twice")
 	}
 }
+
+// A client that doesn't know a receive setting (here store) leaves it alone.
+func TestReceiveSettingsKeepOmitted(t *testing.T) {
+	e, _ := start(t)
+	ctx := context.Background()
+	c, err := Connect(ctx, e.StateDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, _ := c.ReceiveSettings(ctx)
+	s.Store = "s3"
+	if s, err = c.SetReceiveSettings(ctx, s); err != nil || s.Store != "s3" {
+		t.Fatal(s, err)
+	}
+	var got engine.ReceiveSettings
+	if err := c.do(ctx, "PUT", "/v1/receive", map[string]any{"ask_paired": true}, &got); err != nil || got.Store != "s3" || !got.AskPaired {
+		t.Fatalf("%+v %v", got, err)
+	}
+	s.Store = ""
+	if s, err = c.SetReceiveSettings(ctx, s); err != nil || s.Store != "" {
+		t.Fatal(s, err)
+	}
+}

@@ -52,9 +52,10 @@ type Config struct {
 	// AutoResume keeps retrying a recipient with no path until one returns
 	// (or the session is paused), instead of failing the session.
 	AutoResume bool
-	// Plugins, when set, are the plugins the engine uses: discovery
-	// sources, a "plugin" transport, accept checks, manifest transforms,
-	// a receive storage target and session hooks (plugins.go).
+	// Plugins are the plugins the engine uses: discovery sources, a
+	// "plugin" transport, accept checks, manifest transforms, a receive
+	// storage target and session hooks (plugins.go). Nil: the ones
+	// installed in StateDir, started by New, audit log in StateDir.
 	Plugins *plugin.Manager
 }
 
@@ -132,7 +133,12 @@ func New(cfg Config) (*Engine, error) {
 	if reg == nil {
 		reg = DefaultTransports()
 	}
-	if cfg.Plugins != nil && !reg.Has("plugin") {
+	if cfg.Plugins == nil {
+		cfg.Plugins = plugin.NewManager(plugin.OpenStore(cfg.StateDir))
+		cfg.Plugins.Logf = plugin.AuditLog(cfg.StateDir)
+		cfg.Plugins.Start(context.Background())
+	}
+	if !reg.Has("plugin") {
 		reg.Add(plugin.Transport{Registry: cfg.Plugins.Registry}, DialTimeout)
 	}
 	overlays := cfg.Overlays
@@ -142,6 +148,7 @@ func New(cfg Config) (*Engine, error) {
 	e := &Engine{cfg: cfg, id: l.Identity, warning: l.Warning, peers: peers.Open(cfg.StateDir), grants: grants.Open(cfg.StateDir), syncs: foldersync.Open(cfg.StateDir), themes: themes.Open(cfg.StateDir), themeKick: make(chan struct{}, 1), syncing: map[string]bool{},
 		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}, requests: map[string]*pending{}, tickets: map[string]*issued{}, rdvUp: make(chan struct{}), visCh: make(chan struct{}), lock: lock}
 	ok = true
+	e.closers = append(e.closers, func() error { cfg.Plugins.Stop(context.Background()); return nil })
 	ch, stop := e.raw.Subscribe(4096)
 	e.stopSub = stop
 	go e.track(ch)

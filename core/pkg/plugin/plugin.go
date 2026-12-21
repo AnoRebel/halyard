@@ -47,6 +47,9 @@ type Limits struct {
 	// blob.write (storage); default 1h.
 	StreamTimeout time.Duration
 	MaxMessage    int // largest request or response; default 1 MiB
+	// CacheDir keeps compiled code between processes (keyed by the wasm
+	// and wazero version); empty compiles on every Load.
+	CacheDir string
 }
 
 func (l Limits) withDefaults() Limits {
@@ -106,8 +109,13 @@ type Plugin struct {
 // host methods it may call (each checks p.Caps itself).
 func Load(ctx context.Context, name string, wasm []byte, caps Caps, limits Limits, host map[string]HostFunc) (*Plugin, error) {
 	limits = limits.withDefaults()
-	rt := wazero.NewRuntimeWithConfig(ctx, wazero.NewRuntimeConfig().
-		WithMemoryLimitPages(limits.MemoryPages).WithCloseOnContextDone(true))
+	cfg := wazero.NewRuntimeConfig().WithMemoryLimitPages(limits.MemoryPages).WithCloseOnContextDone(true)
+	if limits.CacheDir != "" {
+		if c, err := wazero.NewCompilationCacheWithDir(limits.CacheDir); err == nil {
+			cfg = cfg.WithCompilationCache(c)
+		}
+	}
+	rt := wazero.NewRuntimeWithConfig(ctx, cfg)
 	p := &Plugin{Name: name, Caps: caps, limits: limits, host: host, rt: rt}
 	fail := func(err error) (*Plugin, error) { rt.Close(ctx); return nil, err }
 	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {

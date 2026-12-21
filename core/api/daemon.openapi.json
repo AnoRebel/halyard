@@ -159,7 +159,7 @@
       "put": {
         "operationId": "setReceiveSettings",
         "summary": "Change where received transfers are saved and when to ask",
-        "description": "Applies to the next transfer that arrives.",
+        "description": "Applies to the next transfer that arrives. Fields the body leaves out keep their value.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReceiveSettings" } } } },
         "responses": {
           "200": { "description": "Saved settings", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReceiveSettings" } } } },
@@ -441,6 +441,81 @@
         }
       }
     },
+    "/v1/plugins": {
+      "get": {
+        "operationId": "listPlugins",
+        "summary": "List installed plugins",
+        "responses": {
+          "200": { "description": "Plugins", "content": { "application/json": { "schema": { "type": "object", "required": ["plugins"], "properties": { "plugins": { "type": "array", "items": { "$ref": "#/components/schemas/PluginInfo" } } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "operationId": "installPlugin",
+        "summary": "Install a plugin package (off until approved)",
+        "description": "Checks the signature and the wasm hash, and pins the publisher key.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["dir"], "properties": { "dir": { "type": "string", "description": "Absolute path of the package folder (plugin.json, plugin.json.sig, plugin.wasm)" } } } } } },
+        "responses": {
+          "200": { "description": "The installed plugin", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PluginInfo" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "422": { "description": "Bad signature, wasm not matching plugin.json, or signed by another publisher", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
+    "/v1/plugins/{name}": {
+      "parameters": [{ "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "patch": {
+        "operationId": "setPlugin",
+        "summary": "Turn a plugin on or off",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["enabled"], "properties": { "enabled": { "type": "boolean" } } } } } },
+        "responses": {
+          "200": { "description": "The plugin", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PluginInfo" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "removePlugin",
+        "summary": "Uninstall a plugin and delete its data",
+        "responses": {
+          "204": { "description": "Removed" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/plugins/{name}/approve": {
+      "parameters": [{ "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "post": {
+        "operationId": "approvePlugin",
+        "summary": "Approve what a plugin asks for and turn it on",
+        "description": "For a staged update, switches to the new version.",
+        "responses": {
+          "200": { "description": "The plugin", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PluginInfo" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/plugins/{name}/update": {
+      "parameters": [{ "name": "name", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "post": {
+        "operationId": "updatePlugin",
+        "summary": "Install a newer version signed by the same publisher",
+        "description": "Replaces the running version if it asks for nothing new; otherwise it is staged until approved.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["dir"], "properties": { "dir": { "type": "string" } } } } } },
+        "responses": {
+          "200": { "description": "The plugin", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PluginInfo" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "422": { "description": "Bad signature, wasm not matching plugin.json, or signed by another publisher", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
     "/v1/themes/{id}": {
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^custom-[a-z0-9]{1,40}$" } }],
       "put": {
@@ -549,11 +624,39 @@
     "schemas": {
       "Error": { "type": "object", "required": ["error"], "properties": { "error": { "type": "string" } } },
       "ReceiveSettings": {
-        "type": "object", "required": ["dest", "ask_paired"],
+        "type": "object",
         "properties": {
           "dest": { "type": "string", "description": "Absolute folder received transfers are saved in; an empty string sets the default, Halyard in the Downloads folder." },
           "ask_paired": { "type": "boolean", "description": "Ask before receiving from paired devices too. Devices trusted only through a one-shot code are always asked." },
-          "hidden": { "type": "boolean", "description": "Don't announce this device on the local network, and answer identity probes only from paired devices (see /v1/visibility)." }
+          "hidden": { "type": "boolean", "description": "Don't announce this device on the local network, and answer identity probes only from paired devices (see /v1/visibility)." },
+          "store": { "type": "string", "description": "A storage-backend plugin that received files are handed to once each is complete and verified; empty keeps them in dest only." }
+        }
+      },
+      "PluginManifest": {
+        "type": "object", "required": ["name", "version", "abi", "publisher", "capabilities", "sha256"],
+        "description": "plugin.json, signed by the publisher.",
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,40}$" },
+          "version": { "type": "string" },
+          "abi": { "type": "string", "description": "halyard.plugin/v1" },
+          "publisher": { "type": "string", "description": "The publisher's Ed25519 public key, base64" },
+          "description": { "type": "string" },
+          "capabilities": { "type": "array", "items": { "type": "string" }, "description": "What the plugin asks for, e.g. fs:read:/path, net:dial:host:port, discovery:provide" },
+          "sha256": { "type": "string", "description": "Hex SHA-256 of plugin.wasm" },
+          "update_url": { "type": "string" }
+        }
+      },
+      "PluginInfo": {
+        "allOf": [{ "$ref": "#/components/schemas/PluginManifest" }],
+        "required": ["fingerprint", "enabled", "approved"],
+        "description": "An installed plugin: its manifest fields plus its state.",
+        "properties": {
+          "fingerprint": { "type": "string", "description": "Short fingerprint of the pinned publisher key, to compare with what the publisher shows" },
+          "enabled": { "type": "boolean" },
+          "approved": { "type": "array", "items": { "type": "string" }, "description": "Capabilities you approved" },
+          "pending": { "type": "array", "items": { "type": "string" }, "description": "Capabilities it asks for and you haven't approved; it stays off until you do" },
+          "error": { "type": "string", "description": "Why it was turned off (e.g. three faults in a row)" },
+          "staged": { "$ref": "#/components/schemas/PluginManifest", "description": "An update waiting for approval; the installed version keeps running" }
         }
       },
       "Ticket": {

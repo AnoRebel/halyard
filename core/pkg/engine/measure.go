@@ -136,7 +136,7 @@ func (e *Engine) answerMeasure(conn net.Conn, peerID string, paired bool, path s
 				return
 			}
 			conn := path // the listener's transport when the tester doesn't say
-			if slices.Contains(KnownSources, b.Connection) || b.Connection == ConnPunched || b.Connection == ConnRelay {
+			if knownSource(b.Connection) || b.Connection == ConnPunched || b.Connection == ConnRelay {
 				conn = b.Connection
 			}
 			if wait := e.bursts.take(peerID+"/"+conn, time.Now()); wait > 0 {

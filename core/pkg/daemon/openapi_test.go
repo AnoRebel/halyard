@@ -12,6 +12,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/foldersync"
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
+	"github.com/AnoRebel/halyard/core/pkg/plugin"
 	"github.com/AnoRebel/halyard/core/pkg/remotefs"
 	"github.com/AnoRebel/halyard/core/pkg/themes"
 	"github.com/AnoRebel/halyard/core/pkg/transport"
@@ -80,6 +81,9 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 		"SyncResult":       foldersync.Result{},
 		"ThemeSettings":    themes.Settings{},
 		"Theme":            themes.Theme{},
+		"ReceiveSettings":  engine.ReceiveSettings{},
+		"PluginManifest":   plugin.Manifest{},
+		"PluginInfo":       plugin.Info{},
 	} {
 		var fields []string
 		rt := reflect.TypeOf(v)
