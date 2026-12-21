@@ -16,6 +16,16 @@ type Identity struct {
 // FromSeed builds an Identity from a 32-byte ed25519 seed.
 func FromSeed(seed []byte) Identity { return Identity{priv: ed25519.NewKeyFromSeed(seed)} }
 
+// Ephemeral returns a new random identity that lives only in memory
+// (anonymous sessions).
+func Ephemeral() Identity {
+	_, priv, err := ed25519.GenerateKey(nil)
+	if err != nil {
+		panic(err) // crypto/rand never fails on supported platforms
+	}
+	return Identity{priv: priv}
+}
+
 // Public returns the public key.
 func (i Identity) Public() ed25519.PublicKey { return i.priv.Public().(ed25519.PublicKey) }
 

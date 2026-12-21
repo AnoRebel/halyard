@@ -57,6 +57,11 @@ type Config struct {
 	// storage target and session hooks (plugins.go). Nil: the ones
 	// installed in StateDir, started by New, audit log in StateDir.
 	Plugins *plugin.Manager
+	// Anonymous runs the engine on a throwaway identity kept only in memory
+	// and in a temporary state folder (created inside StateDir, or the
+	// system temp folder when StateDir is empty) that Close removes. Nothing
+	// touches the keychain, and installed plugins are not loaded.
+	Anonymous bool
 }
 
 // Engine is one running instance of the transfer engine.
@@ -98,27 +103,45 @@ type Engine struct {
 // New creates an Engine: it creates StateDir (0700) and loads or creates the
 // device identity.
 func New(cfg Config) (*Engine, error) {
-	if cfg.StateDir == "" {
+	if cfg.StateDir == "" && !cfg.Anonymous {
 		return nil, errors.New("engine: StateDir is required")
 	}
-	if err := os.MkdirAll(cfg.StateDir, 0o700); err != nil {
-		return nil, err
+	if cfg.StateDir != "" {
+		if err := os.MkdirAll(cfg.StateDir, 0o700); err != nil {
+			return nil, err
+		}
+	}
+	ok := false
+	if cfg.Anonymous {
+		dir, err := os.MkdirTemp(cfg.StateDir, "halyard-anon-")
+		if err != nil {
+			return nil, err
+		}
+		cfg.StateDir = dir
+		defer func() {
+			if !ok {
+				os.RemoveAll(dir)
+			}
+		}()
 	}
 	lock, err := lockState(cfg.StateDir)
 	if err != nil {
 		return nil, err
 	}
-	ok := false
 	defer func() {
 		if !ok {
 			lock.Close()
 		}
 	}()
-	load := identity.LoadOrCreate
-	if cfg.FileKeyStore {
-		load = identity.LoadOrCreateFile
+	var l identity.Loaded
+	switch {
+	case cfg.Anonymous:
+		l.Identity = identity.Ephemeral()
+	case cfg.FileKeyStore:
+		l, err = identity.LoadOrCreateFile(cfg.StateDir)
+	default:
+		l, err = identity.LoadOrCreate(cfg.StateDir)
 	}
-	l, err := load(cfg.StateDir)
 	if err != nil {
 		return nil, err
 	}
@@ -170,9 +193,17 @@ func (e *Engine) Close() error {
 	for _, c := range closers {
 		c()
 	}
-	e.closeOnce.Do(func() { e.lock.Close() })
+	e.closeOnce.Do(func() {
+		e.lock.Close()
+		if e.cfg.Anonymous {
+			os.RemoveAll(e.cfg.StateDir)
+		}
+	})
 	return nil
 }
+
+// Anonymous reports whether the engine runs on a throwaway identity.
+func (e *Engine) Anonymous() bool { return e.cfg.Anonymous }
 
 // StateDir returns the directory the Engine keeps its state in.
 func (e *Engine) StateDir() string { return e.cfg.StateDir }
