@@ -27,6 +27,9 @@ const (
 	Synced = "synced"
 	// Themes: this device's synced themes changed (another device's edit).
 	Themes = "themes"
+	// Visibility: this device was hidden, shown or shown for a while (read
+	// Engine.Visibility); no Session.
+	Visibility = "visibility"
 )
 
 // Event describes something that happened in a session.

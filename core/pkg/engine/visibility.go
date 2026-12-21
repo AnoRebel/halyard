@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/discovery"
+	"github.com/AnoRebel/halyard/core/pkg/events"
 )
 
 // Visibility says whether other devices on the user's networks see this one:
@@ -48,6 +49,7 @@ func (e *Engine) visibilityChanged() {
 	close(e.visCh)
 	e.visCh = make(chan struct{})
 	e.mu.Unlock()
+	e.events.Emit(events.Event{Kind: events.Visibility}) // the tray and Settings follow it
 }
 
 func (e *Engine) visibilityWatch() <-chan struct{} {

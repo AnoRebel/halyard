@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/discovery"
+	"github.com/AnoRebel/halyard/core/pkg/events"
 
 	"github.com/AnoRebel/halyard/core/pkg/transport"
 )
@@ -113,4 +114,29 @@ func TestAnnounceFollowsVisibility(t *testing.T) {
 	if on.Load() != 0 {
 		t.Fatal("still announced after stop")
 	}
+}
+
+// Every change to visibility is published, so the tray and other clients
+// follow changes made anywhere.
+func TestVisibilityEvents(t *testing.T) {
+	e := newEngine(t)
+	evs, stop := e.Events(8)
+	defer stop()
+	next := func(what string) {
+		t.Helper()
+		select {
+		case ev := <-evs:
+			if ev.Kind != events.Visibility {
+				t.Fatalf("%s: got %q", what, ev.Kind)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatalf("%s: no visibility event", what)
+		}
+	}
+	s := e.ReceiveSettings()
+	s.Hidden = true
+	e.SetReceiveSettings(s)
+	next("hidden")
+	e.ShowFor(time.Minute)
+	next("shown for a while")
 }

@@ -1,12 +1,16 @@
 package shell
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/engine"
+	corevents "github.com/AnoRebel/halyard/core/pkg/events"
 )
 
 func TestDecide(t *testing.T) {
@@ -252,5 +256,26 @@ func TestTrayClock(t *testing.T) {
 	}
 	if s, err := LoadSettings(dir); err != nil || s.Clock != Clock12 {
 		t.Fatalf("kept: %+v %v", s, err)
+	}
+}
+
+// visCore answers only Visibility; the tray must ask nothing else for a
+// visibility event.
+type core = Sessions // embedded under another name: a field called Sessions would hide the method
+
+type visCore struct {
+	core
+	v engine.Visibility
+}
+
+func (c visCore) Visibility(context.Context) (engine.Visibility, error) { return c.v, nil }
+
+// TestTrayFollowsVisibilityEvents: hiding the device anywhere else (the
+// CLI, the daemon API) reaches the tray through the engine's event.
+func TestTrayFollowsVisibilityEvents(t *testing.T) {
+	s := &Shell{core: visCore{v: engine.Visibility{Hidden: true}}, queued: true} // queued: no repaint in a test
+	s.onEvent(context.Background(), corevents.Event{Kind: corevents.Visibility})
+	if want := (Visibility{Known: true, Hidden: true}); s.vis != want {
+		t.Fatalf("tray shows %+v, want %+v", s.vis, want)
 	}
 }

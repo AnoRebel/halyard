@@ -1023,7 +1023,7 @@
         "type": "object", "required": ["time", "kind", "session", "direction", "bytes", "total_bytes", "chunks"],
         "properties": {
           "time": { "type": "string", "format": "date-time" },
-          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled", "requested", "paired", "audit", "synced", "themes"], "description": "audit: a remote device used a grant or sync pair on this device (op, grant, file, error); never sent anywhere. synced: a folder sync run ended (grant is the pair ID, bytes, error). themes: synced themes changed here (reload them)" },
+          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled", "requested", "paired", "audit", "synced", "themes", "visibility"], "description": "visibility: this device was hidden or shown (read GET /v1/visibility). audit: a remote device used a grant or sync pair on this device (op, grant, file, error); never sent anywhere. synced: a folder sync run ended (grant is the pair ID, bytes, error). themes: synced themes changed here (reload them)" },
           "session": { "type": "string", "description": "Empty on a `paired` event, which is about a device, not a session" },
           "direction": { "type": "string", "enum": ["send", "receive", ""], "description": "Empty on a `paired` event" },
           "peer": { "type": "string", "description": "The other device's ID (on `paired`, the device that used this device's ticket). Absent on a session's last event, which gives its final state once it has ended." },

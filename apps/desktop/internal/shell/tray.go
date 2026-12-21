@@ -139,8 +139,7 @@ func (s *Shell) visibility(act string) {
 	if err != nil {
 		log.Printf("tray: %v", err)
 	}
-	s.app.Event.Emit(EventVisibility, nil) // Settings shows the change
-	s.VisibilityChanged()
+	// The engine's visibility event updates the tray and Settings.
 }
 
 // StartHidden reports whether this start should open without a window.
@@ -179,6 +178,13 @@ func (s *Shell) follow(ctx context.Context) {
 }
 
 func (s *Shell) onEvent(ctx context.Context, ev corevents.Event) {
+	if ev.Kind == corevents.Visibility { // changed anywhere: Settings, the CLI, the daemon API
+		if s.app != nil {
+			s.app.Event.Emit(EventVisibility, nil)
+		}
+		s.VisibilityChanged()
+		return
+	}
 	s.mu.Lock()
 	t := s.live[ev.Session]
 	if t != nil && ev.Kind == corevents.Progress && ev.TotalBytes > 0 {
