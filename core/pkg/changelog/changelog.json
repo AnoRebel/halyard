@@ -6,6 +6,11 @@
         {
           "type": "added",
           "component": "core",
+          "text": "Transfers report their speed: the rolling speed over the last 5 seconds, the average since the transfer (re)started, and the time left, on each recipient, the session, and progress events (daemon API: `bytes_per_second`, `average_bytes_per_second`, `eta_seconds`). They appear after 2 seconds of data and are cleared while paused or waiting."
+        },
+        {
+          "type": "added",
+          "component": "core",
           "text": "A send target can name one of the device's connections (`via`: lan, tailscale, netbird, manual, punched or relay); the transfer then uses only that connection, with no fallback, and the relay still needs `e2e`. The daemon API accepts `via` on send targets."
         },
         {

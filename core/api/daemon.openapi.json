@@ -188,7 +188,10 @@
           "chunks": { "type": "integer", "description": "Verified chunks" },
           "error": { "type": "string" },
           "path": { "type": "string", "description": "Transport carrying this peer: loopback, lan, tailscale, netbird, quic (hole-punched), or relay" },
-          "fallback": { "type": "array", "items": { "$ref": "#/components/schemas/Attempt" }, "description": "Attempts that failed before path, in order" }
+          "fallback": { "type": "array", "items": { "$ref": "#/components/schemas/Attempt" }, "description": "Attempts that failed before path, in order" },
+          "bytes_per_second": { "type": "number", "description": "Rolling speed over the last 5 s; absent before 2 s of data and when not running" },
+          "average_bytes_per_second": { "type": "number", "description": "Average since this run started (a pause starts a new run)" },
+          "eta_seconds": { "type": "integer", "description": "Seconds left at the rolling speed; absent when unknown, paused or waiting" }
         }
       },
       "Event": {
@@ -204,6 +207,9 @@
           "total_bytes": { "type": "integer", "format": "int64" },
           "chunks": { "type": "integer" },
           "recipients": { "type": "integer" },
+          "bytes_per_second": { "type": "number", "description": "Rolling speed over the last 5 s; absent before 2 s of data and when not running" },
+          "average_bytes_per_second": { "type": "number", "description": "Average since this run started (a pause starts a new run)" },
+          "eta_seconds": { "type": "integer", "description": "Seconds left at the rolling speed; absent when unknown, paused or waiting" },
           "error": { "type": "string" }
         }
       },
@@ -228,6 +234,8 @@
           "peers": { "type": "array", "items": { "$ref": "#/components/schemas/PeerState" } },
           "paths": { "type": "array", "items": { "type": "string" }, "description": "Received files" },
           "text": { "$ref": "#/components/schemas/InlineText" },
+          "bytes_per_second": { "type": "number", "description": "Sum of the running peers' rolling speeds" },
+          "eta_seconds": { "type": "integer", "description": "The longest of the running peers' times left" },
           "error": { "type": "string" }
         }
       }

@@ -30,6 +30,15 @@ export class PeerState {
     "path"?: string;
     "fallback"?: transport$0.Attempt[];
 
+    /**
+     * BytesPerSecond is the rolling speed (last 5 s), AverageBytesPerSecond
+     * the average since this run started; both are absent before 2 s of data
+     * and when not running. ETASeconds is the time left at the rolling speed.
+     */
+    "bytes_per_second"?: number;
+    "average_bytes_per_second"?: number;
+    "eta_seconds"?: number;
+
     /** Creates a new PeerState instance. */
     constructor($$source: Partial<PeerState> = {}) {
         if (!("id" in $$source)) {
@@ -129,6 +138,13 @@ export class SessionInfo {
      */
     "paths"?: string[];
     "text"?: manifest$0.InlineText | null;
+
+    /**
+     * BytesPerSecond sums the running peers' rolling speeds; ETASeconds is
+     * the longest of their times left.
+     */
+    "bytes_per_second"?: number;
+    "eta_seconds"?: number;
     "error"?: string;
 
     /** Creates a new SessionInfo instance. */

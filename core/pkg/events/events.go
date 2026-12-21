@@ -31,7 +31,13 @@ type Event struct {
 	TotalBytes int64     `json:"total_bytes"`
 	Chunks     int       `json:"chunks"`
 	Recipients int       `json:"recipients,omitempty"`
-	Error      string    `json:"error,omitempty"`
+	// BytesPerSecond is the rolling speed (last 5 s), AverageBytesPerSecond
+	// the average since this run started; both are absent before 2 s of data
+	// and when not running. ETASeconds is the time left at the rolling speed.
+	BytesPerSecond        float64 `json:"bytes_per_second,omitempty"`
+	AverageBytesPerSecond float64 `json:"average_bytes_per_second,omitempty"`
+	ETASeconds            int64   `json:"eta_seconds,omitempty"`
+	Error                 string  `json:"error,omitempty"`
 }
 
 // Bus fans events out to subscribers. The zero value is ready to use.

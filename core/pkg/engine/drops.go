@@ -207,7 +207,7 @@ func (e *Engine) ReceiveDrop(ctx context.Context, f DropFetch) (*transfer.Result
 		return nil, err
 	}
 	defer file.Close()
-	r := &transfer.Receiver{State: e.cfg.StateDir, Dest: f.Dest, Codec: e.codec, Events: &e.events,
+	r := &transfer.Receiver{State: e.cfg.StateDir, Dest: f.Dest, Codec: e.codec, Events: &e.raw,
 		Collision: f.Collision, Accept: f.Accept, Part: -1}
 	res, err := r.ReceiveDrop(ctx, file, key, self)
 	if err != nil {

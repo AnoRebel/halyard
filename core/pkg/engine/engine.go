@@ -59,7 +59,8 @@ type Engine struct {
 	probes    probeCache
 	bursts    burstLimit // measure/1 speed bursts answered
 	measured  measureCache
-	events    events.Bus
+	raw       events.Bus // what sessions emit; track folds it into state
+	events    events.Bus // raw events with speed and ETA added, for Events
 	stopSub   func()
 	mu        sync.Mutex
 	sessions  map[string]*session
@@ -115,7 +116,7 @@ func New(cfg Config) (*Engine, error) {
 	e := &Engine{cfg: cfg, id: l.Identity, warning: l.Warning, peers: peers.Open(cfg.StateDir),
 		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}, lock: lock}
 	ok = true
-	ch, stop := e.events.Subscribe(4096)
+	ch, stop := e.raw.Subscribe(4096)
 	e.stopSub = stop
 	go e.track(ch)
 	return e, nil

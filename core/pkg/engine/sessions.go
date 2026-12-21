@@ -68,6 +68,12 @@ type PeerState struct {
 	// the attempts that failed before it, in order.
 	Path     string              `json:"path,omitempty"`
 	Fallback []transport.Attempt `json:"fallback,omitempty"`
+	// BytesPerSecond is the rolling speed (last 5 s), AverageBytesPerSecond
+	// the average since this run started; both are absent before 2 s of data
+	// and when not running. ETASeconds is the time left at the rolling speed.
+	BytesPerSecond        float64 `json:"bytes_per_second,omitempty"`
+	AverageBytesPerSecond float64 `json:"average_bytes_per_second,omitempty"`
+	ETASeconds            int64   `json:"eta_seconds,omitempty"`
 }
 
 // setPath records which transport reached peer and what failed first.
@@ -106,6 +112,9 @@ func (e *Engine) setPeerState(s *session, peer, state string, err error) {
 			if err != nil {
 				p.Error = err.Error()
 			}
+			if state != StateRunning {
+				s.stopRate(p)
+			}
 		}
 	}
 }
@@ -123,7 +132,7 @@ func (e *Engine) deliver(ctx context.Context, sess *session, s *transfer.Sender,
 	// reached would otherwise end without any event for consumers to see.
 	defer func() {
 		if err != nil && deadline.IsZero() && ctx.Err() == nil {
-			e.events.Emit(events.Event{Kind: events.Failed, Session: s.Manifest.SessionID, Direction: "send",
+			e.raw.Emit(events.Event{Kind: events.Failed, Session: s.Manifest.SessionID, Direction: "send",
 				Peer: id, TotalBytes: s.Manifest.TotalSize, Error: err.Error()})
 		}
 	}()
@@ -195,11 +204,16 @@ type SessionInfo struct {
 	Peers      []PeerState          `json:"peers"`
 	Paths      []string             `json:"paths,omitempty"` // received files
 	Text       *manifest.InlineText `json:"text,omitempty"`
-	Error      string               `json:"error,omitempty"`
+	// BytesPerSecond sums the running peers' rolling speeds; ETASeconds is
+	// the longest of their times left.
+	BytesPerSecond float64 `json:"bytes_per_second,omitempty"`
+	ETASeconds     int64   `json:"eta_seconds,omitempty"`
+	Error          string  `json:"error,omitempty"`
 }
 
 type session struct {
 	info   SessionInfo
+	rates  map[string]*rate // by peer ID
 	cancel context.CancelFunc
 	done   chan struct{}
 }
@@ -221,7 +235,8 @@ func (s *session) peer(id string) *PeerState {
 	return &s.info.Peers[len(s.info.Peers)-1]
 }
 
-// track folds the event stream into session state.
+// track folds the raw event stream into session state, adds speed and ETA,
+// and passes each event on to Events subscribers.
 func (e *Engine) track(ch <-chan events.Event) {
 	for ev := range ch {
 		e.mu.Lock()
@@ -238,8 +253,52 @@ func (e *Engine) track(ch <-chan events.Event) {
 			case events.Paused:
 				p.State = StatePaused
 			}
+			if p.State == StateRunning {
+				s.measureRate(p, ev.Time)
+			} else {
+				s.stopRate(p)
+			}
+			ev.BytesPerSecond, ev.AverageBytesPerSecond, ev.ETASeconds = p.BytesPerSecond, p.AverageBytesPerSecond, p.ETASeconds
 		}
 		e.mu.Unlock()
+		e.events.Emit(ev)
+	}
+}
+
+// measureRate records p's progress at now and updates its speed and ETA,
+// and the session's. Callers hold e.mu.
+func (s *session) measureRate(p *PeerState, now time.Time) {
+	if s.rates == nil {
+		s.rates = map[string]*rate{}
+	}
+	r := s.rates[p.ID]
+	if r == nil {
+		r = &rate{}
+		s.rates[p.ID] = r
+	}
+	r.add(now, p.Bytes)
+	p.BytesPerSecond, p.AverageBytesPerSecond, p.ETASeconds = 0, 0, 0
+	if roll, avg, ok := r.speeds(now); ok {
+		p.BytesPerSecond, p.AverageBytesPerSecond = roll, avg
+		p.ETASeconds = eta(s.info.TotalBytes-p.Bytes, roll)
+	}
+	s.sumRates()
+}
+
+// stopRate clears p's speed: it isn't running. Callers hold e.mu.
+func (s *session) stopRate(p *PeerState) {
+	if r := s.rates[p.ID]; r != nil {
+		r.reset()
+	}
+	p.BytesPerSecond, p.AverageBytesPerSecond, p.ETASeconds = 0, 0, 0
+	s.sumRates()
+}
+
+func (s *session) sumRates() {
+	s.info.BytesPerSecond, s.info.ETASeconds = 0, 0
+	for _, p := range s.info.Peers {
+		s.info.BytesPerSecond += p.BytesPerSecond
+		s.info.ETASeconds = max(s.info.ETASeconds, p.ETASeconds)
 	}
 }
 
@@ -370,7 +429,7 @@ func (e *Engine) saveTargets(sid string, t map[string]targetState) error {
 
 func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[string]targetState) (SessionInfo, error) {
 	m := s.Manifest
-	s.Codec, s.Events = e.codec, &e.events
+	s.Codec, s.Events = e.codec, &e.raw
 	info := SessionInfo{ID: m.SessionID, Direction: "send", State: StateRunning, Mode: m.Mode, TotalBytes: m.TotalSize, Text: m.Text}
 	for _, r := range m.Recipients {
 		st := StateRunning
@@ -525,7 +584,7 @@ func (e *Engine) Cancel(sid string) error {
 	e.mu.Lock()
 	delete(e.sessions, sid)
 	e.mu.Unlock()
-	e.events.Emit(events.Event{Kind: events.Canceled, Session: sid, Direction: dir})
+	e.raw.Emit(events.Event{Kind: events.Canceled, Session: sid, Direction: dir})
 	return nil
 }
 
@@ -736,7 +795,7 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 	if err != nil {
 		return
 	}
-	r := &transfer.Receiver{State: e.cfg.StateDir, Dest: o.Dest, Codec: e.codec, Events: &e.events,
+	r := &transfer.Receiver{State: e.cfg.StateDir, Dest: o.Dest, Codec: e.codec, Events: &e.raw,
 		Collision: o.Collision, Zstd: true, Part: -1, Path: tr.Name(), Relay: tr.Relay(),
 		Accept: func(m *manifest.Manifest) bool {
 			if m.SessionID != string(sid) {
