@@ -24,14 +24,18 @@ import (
 // reaching a third party (analytics, telemetry, a public STUN server)
 // would show up as a public address or a DNS query.
 func TestNoTelemetry(t *testing.T) {
+	skip := t.Skip
+	if os.Getenv("HALYARD_REQUIRE_STRACE") != "" { // CI: never pass by skipping
+		skip = t.Fatal
+	}
 	if runtime.GOOS != "linux" {
 		t.Skip("strace is Linux only")
 	}
 	if _, err := exec.LookPath("strace"); err != nil {
-		t.Skip("strace is not installed")
+		skip("strace is not installed")
 	}
 	if err := exec.Command("strace", "-qq", "-o", os.DevNull, "true").Run(); err != nil {
-		t.Skip("strace can't trace here:", err)
+		skip("strace can't trace here:", err)
 	}
 	traces := t.TempDir()
 	n := 0
