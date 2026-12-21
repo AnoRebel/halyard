@@ -57,7 +57,13 @@
         "declined": "Declined"
       },
       "failedHint": "Not delivered. Resume tries again.",
-      "via": "via {path}"
+      "via": "via {path}",
+      "cancel": "Cancel",
+      "cancelTitle": "Cancel {what}?",
+      "cancelSend": "The rest won't be sent, and it can't be resumed. What the other device already received in full stays there.",
+      "cancelReceive": "The partial data is deleted and it can't be resumed. Files already received in full stay where they are.",
+      "cancelConfirm": "Cancel transfer",
+      "keep": "Keep it"
     },
     "coming": {
       "send": "Sending from the app comes in a later build.",

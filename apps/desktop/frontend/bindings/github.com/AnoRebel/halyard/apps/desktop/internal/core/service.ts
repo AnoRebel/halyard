@@ -21,6 +21,13 @@ import * as engine$0 from "../../../../core/pkg/engine/models.js";
 import * as $models from "./models.js";
 
 /**
+ * Cancel stops a session and deletes what it saved; it cannot be resumed.
+ */
+export function Cancel(id: string): $CancellablePromise<void> {
+    return $Call.ByID(3135905919, id);
+}
+
+/**
  * Close stops an in-process engine; called when the app quits.
  */
 export function Close(): $CancellablePromise<void> {

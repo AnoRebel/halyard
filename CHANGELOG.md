@@ -10,6 +10,9 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) `halyard cancel ID` stops a transfer and deletes what it saved (a send's outbox, a receive's partial data); it can't be resumed afterwards.
+- (core) The daemon API cancels sessions at `POST /v1/sessions/{id}/cancel` (`Client.Cancel` in Go) and reports a `canceled` event.
+- (desktop) Cancel a transfer from its row in Transfers, after a confirmation.
 - (desktop) Send from the app: drop files or folders on the window, choose them, or type text; pick one or more paired devices (each with where it was found) and the encryption, with a confirmation before sending unencrypted. Each transfer shows the path it took.
 - (core) A send's session info carries its text, as a receive's already did, so the daemon API (`GET /v1/sessions`) and clients can tell text sends apart.
 - (web) (desktop) A new default look, Halyard: signal-flag blue on quiet neutrals, with the Geist typefaces bundled. One-shot codes show a signal-flag pennant above each digit; on the desktop, each device has a two-flag mark derived from its ID.

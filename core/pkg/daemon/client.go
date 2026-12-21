@@ -137,6 +137,11 @@ func (c *Client) Pause(ctx context.Context, id string) (engine.SessionInfo, erro
 	return i, c.do(ctx, "POST", "/v1/sessions/"+id+"/pause", nil, &i)
 }
 
+// Cancel stops a session and deletes its saved state; it cannot be resumed.
+func (c *Client) Cancel(ctx context.Context, id string) error {
+	return c.do(ctx, "POST", "/v1/sessions/"+id+"/cancel", nil, nil)
+}
+
 // Resume resumes a paused session in the daemon.
 func (c *Client) Resume(ctx context.Context, id string) (engine.SessionInfo, error) {
 	var i engine.SessionInfo

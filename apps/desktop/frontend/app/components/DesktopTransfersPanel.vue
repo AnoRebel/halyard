@@ -2,8 +2,12 @@
 // Transfers in the core (this app's engine or halyard daemon), newest first,
 // refreshed every second while shown; pause and resume each one.
 // ponytail: polls Sessions(); switch to the shell's event stream if it ever matters.
-import { Button, Progress as ProgressBar } from "@crystal-neuo/vue";
-import { ArrowDownLeft, ArrowUpRight, Pause, Play } from "@lucide/vue";
+// Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
+import { onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
+import { useI18n } from "#imports";
+import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
+import { Button, Dialog, Progress as ProgressBar } from "@crystal-neuo/vue";
+import { ArrowDownLeft, ArrowUpRight, Pause, Play, X } from "@lucide/vue";
 import { Service as Sessions } from "#bindings/core";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import type { SessionInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
@@ -25,6 +29,20 @@ onMounted(() => {
   timer = setInterval(refresh, 1000);
 });
 onBeforeUnmount(() => clearInterval(timer));
+
+// Cancelling deletes what the session saved, so it asks first.
+const canceling = shallowRef<SessionInfo>();
+async function cancel() {
+  const s = canceling.value;
+  canceling.value = undefined;
+  if (!s) return;
+  try {
+    await Sessions.Cancel(s.id);
+    await refresh();
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  }
+}
 
 const total = (s: SessionInfo) => (s as unknown as { total_bytes?: number }).total_bytes ?? 0;
 const done = (s: SessionInfo) => s.peers.reduce((n, p) => n + p.bytes, 0);
@@ -69,10 +87,24 @@ async function toggle(s: SessionInfo) {
           <component :is="paused(s) ? Play : Pause" :size="14" :stroke-width="1.75" aria-hidden="true" />
           <span class="sr-only">{{ $t(paused(s) ? "desktop.transfers.resume" : "desktop.transfers.pause") }}</span>
         </Button>
+        <Button v-if="s.state !== 'completed' && s.state !== 'declined'" variant="ghost" size="sm" data-testid="cancel" @click="canceling = s">
+          <X :size="14" :stroke-width="1.75" aria-hidden="true" />
+          <span class="sr-only">{{ $t("desktop.transfers.cancel") }}</span>
+        </Button>
       </div>
       <ProgressBar v-if="total(s) && s.state !== 'failed' && s.state !== 'declined'" :value="s.state === 'completed' ? 100 : pct(s)" :max="100" :label="what(s)" />
       <!-- The core's error is worded for the CLI ("run halyard resume …"): shown as a tooltip only. -->
       <p v-if="s.state === 'failed'" class="text-xs text-muted" :title="s.error">{{ $t("desktop.transfers.failedHint") }}</p>
     </li>
   </ul>
+  <Dialog
+    :open="!!canceling"
+    :title="String($t('desktop.transfers.cancelTitle', { what: canceling ? what(canceling) : '' }))"
+    :description="String($t(canceling?.direction === 'receive' ? 'desktop.transfers.cancelReceive' : 'desktop.transfers.cancelSend'))"
+    variant="destructive"
+    :confirm-label="String($t('desktop.transfers.cancelConfirm'))"
+    :cancel-label="String($t('desktop.transfers.keep'))"
+    @update:open="(o: boolean) => !o && (canceling = undefined)"
+    @confirm="cancel"
+  />
 </template>

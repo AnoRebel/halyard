@@ -5,6 +5,21 @@
       "entries": [
         {
           "type": "added",
+          "component": "cli",
+          "text": "`halyard cancel ID` stops a transfer and deletes what it saved (a send's outbox, a receive's partial data); it can't be resumed afterwards."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "The daemon API cancels sessions at `POST /v1/sessions/{id}/cancel` (`Client.Cancel` in Go) and reports a `canceled` event."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "Cancel a transfer from its row in Transfers, after a confirmation."
+        },
+        {
+          "type": "added",
           "component": "desktop",
           "text": "Send from the app: drop files or folders on the window, choose them, or type text; pick one or more paired devices (each with where it was found) and the encryption, with a confirmation before sending unencrypted. Each transfer shows the path it took."
         },

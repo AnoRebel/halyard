@@ -73,6 +73,14 @@ func (s *Service) Resume(ctx context.Context, id string) (engine.SessionInfo, er
 	return s.core.Resume(ctx, id)
 }
 
+// Cancel stops a session and deletes what it saved; it cannot be resumed.
+func (s *Service) Cancel(ctx context.Context, id string) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	return s.core.Cancel(ctx, id)
+}
+
 // Peers lists paired and discovered devices with where each was found.
 func (s *Service) Peers(ctx context.Context) ([]engine.PeerView, error) {
 	if err := s.ready(); err != nil {

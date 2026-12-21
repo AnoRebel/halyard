@@ -475,6 +475,45 @@ func (e *Engine) Pause(sid string) error {
 	return nil
 }
 
+// Cancel stops a session if it runs in this process and deletes its saved
+// state: an outgoing session's outbox, or an incoming one's journal and
+// partial data. It cannot be resumed afterwards; the other side sees the
+// connection end, and its own resume is refused as an unknown session.
+func (e *Engine) Cancel(sid string) error {
+	e.mu.Lock()
+	s := e.sessions[sid]
+	e.mu.Unlock()
+	found := s != nil
+	if found && s.info.State == StateRunning {
+		s.cancel()
+		<-s.done
+	}
+	dir := "send"
+	if found {
+		dir = s.info.Direction
+	}
+	if _, err := os.Stat(transfer.OutboxFile(e.cfg.StateDir, sid, "")); err == nil {
+		if err := transfer.RemoveOutbox(e.cfg.StateDir, sid); err != nil {
+			return err
+		}
+		found = true
+	}
+	if j, err := journal.Open(e.cfg.StateDir, sid); err == nil {
+		if err := j.Discard(); err != nil {
+			return err
+		}
+		found, dir = true, "receive"
+	}
+	if !found {
+		return fmt.Errorf("no session %s", sid)
+	}
+	e.mu.Lock()
+	delete(e.sessions, sid)
+	e.mu.Unlock()
+	e.events.Emit(events.Event{Kind: events.Canceled, Session: sid, Direction: dir})
+	return nil
+}
+
 // ErrReceiveSide is returned by Resume for a session this device receives:
 // it resumes when the sender reconnects (keep `halyard recv` running).
 var ErrReceiveSide = errors.New("this device receives that session; it resumes when the sender reconnects")

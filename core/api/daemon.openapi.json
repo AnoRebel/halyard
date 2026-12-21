@@ -81,6 +81,19 @@
         }
       }
     },
+    "/v1/sessions/{id}/cancel": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "post": {
+        "operationId": "cancelSession",
+        "summary": "Cancel a session",
+        "description": "Stops the session if it is running and deletes its saved state (a send's outbox, or a receive's journal and partial data), so it cannot be resumed. A `canceled` event follows.",
+        "responses": {
+          "204": { "description": "Cancelled" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/v1/peers": {
       "get": {
         "operationId": "listPeers",
@@ -180,7 +193,7 @@
         "type": "object", "required": ["time", "kind", "session", "direction", "bytes", "total_bytes", "chunks"],
         "properties": {
           "time": { "type": "string", "format": "date-time" },
-          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused"] },
+          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled"] },
           "session": { "type": "string" },
           "direction": { "type": "string", "enum": ["send", "receive"] },
           "peer": { "type": "string", "description": "The other device's ID" },

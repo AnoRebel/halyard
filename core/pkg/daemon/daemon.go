@@ -139,6 +139,7 @@ var Routes = []string{
 	"GET /v1/sessions/{id}",
 	"POST /v1/sessions/{id}/pause",
 	"POST /v1/sessions/{id}/resume",
+	"POST /v1/sessions/{id}/cancel",
 	"GET /v1/peers",
 	"GET /v1/events",
 }
@@ -209,6 +210,13 @@ func Handler(e *engine.Engine, token string) http.Handler {
 			}
 			s, _ := find(id)
 			writeJSON(w, 200, s)
+		},
+		"POST /v1/sessions/{id}/cancel": func(w http.ResponseWriter, r *http.Request) {
+			if err := e.Cancel(r.PathValue("id")); err != nil {
+				writeJSON(w, 404, apiError{err.Error()})
+				return
+			}
+			w.WriteHeader(204)
 		},
 		// A stream of session events, one JSON object per line, until the
 		// client hangs up or the daemon stops.

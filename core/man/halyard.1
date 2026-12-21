@@ -30,6 +30,16 @@ instance token, if the server requires one; env HALYARD_SERVER_TOKEN
 state directory (identity, peers, unfinished sessions); env HALYARD_STATE; default <user config dir>/halyard
 .SH COMMANDS
 .TP
+\fBcancel\fP <session-id>
+.RS 4
+Cancel a session and delete what it saved
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard cancel 3dielmmeykqis3srxpre56cy
+.RE
+.TP
 \fBchangelog\fP
 .RS 4
 Show what changed between versions

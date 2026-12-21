@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"path/filepath"
 
@@ -90,6 +91,44 @@ paused with Ctrl-C instead.`,
 				return err
 			}
 			a.emit(info, func(w io.Writer) { printSession(w, info) })
+			return nil
+		},
+	}
+}
+
+func newCancel(a *app) *cobra.Command {
+	return &cobra.Command{
+		Use:   "cancel <session-id>",
+		Short: "Cancel a session and delete what it saved",
+		Long: `Stop a session and delete its saved state: for a send, the list of what
+is left to send; for a receive, the partial data. It cannot be resumed
+afterwards. Files already received in full stay where they are. Use
+"halyard pause" instead to continue later.
+
+With a daemon or the desktop app running, the session is cancelled there.`,
+		Example: "  halyard cancel 3dielmmeykqis3srxpre56cy",
+		Args:    cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			c, err := a.client(cmd.Context())
+			if err != nil {
+				return err
+			}
+			if c != nil {
+				err = c.Cancel(cmd.Context(), args[0])
+			} else {
+				e, eerr := a.engine()
+				if eerr != nil {
+					return eerr
+				}
+				err = e.Cancel(args[0])
+				e.Close()
+			}
+			if err != nil {
+				return err
+			}
+			a.emit(map[string]string{"id": args[0], "state": "canceled"}, func(w io.Writer) {
+				fmt.Fprintf(w, "Cancelled session %s\n", args[0])
+			})
 			return nil
 		},
 	}

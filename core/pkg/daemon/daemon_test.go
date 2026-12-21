@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -155,5 +156,33 @@ func pairWith(t *testing.T, e *engine.Engine, name string) {
 	}
 	if err := <-errc; err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCancelThroughAPI(t *testing.T) {
+	e, _ := start(t)
+	c, err := Connect(context.Background(), e.StateDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, done := context.WithTimeout(context.Background(), 20*time.Second)
+	defer done()
+	pairWith(t, e, "p")
+	info, err := c.Send(ctx, engine.SendRequest{Text: "x", To: []engine.Target{{Peer: "p", Addr: "127.0.0.1:1"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Wait(ctx, info.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Cancel(ctx, info.ID); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := c.Sessions(ctx); len(s) != 0 {
+		t.Fatalf("still listed: %+v", s)
+	}
+	var se *StatusError
+	if err := c.Cancel(ctx, info.ID); !errors.As(err, &se) || se.Code != 404 {
+		t.Fatalf("second cancel: %v", err)
 	}
 }

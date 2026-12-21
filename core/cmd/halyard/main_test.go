@@ -418,3 +418,29 @@ func (s *syncBuffer) Write(p []byte) (int, error) {
 	return s.b.Write(p)
 }
 func (s *syncBuffer) String() string { s.mu.Lock(); defer s.mu.Unlock(); return s.b.String() }
+
+func TestCancel(t *testing.T) {
+	a, b := t.TempDir(), t.TempDir()
+	pairCLI(t, a, b)
+	// Nothing listens on port 1: the send fails and stays resumable.
+	out, _, code := runCLI(t, a, "send", "--peer", "b@127.0.0.1:1", "--json", "--text", "never mind")
+	if code == 0 {
+		t.Fatalf("send to a dead address succeeded: %s", out)
+	}
+	id, _ := jsonObj(t, out)["id"].(string)
+	if id == "" {
+		t.Fatalf("no session id: %s", out)
+	}
+	if out, _, _ := runCLI(t, a, "status", "--json"); !strings.Contains(out, id) {
+		t.Fatalf("not listed before cancel: %s", out)
+	}
+	if out, errOut, code := runCLI(t, a, "cancel", id, "--json"); code != 0 || jsonObj(t, out)["state"] != "canceled" {
+		t.Fatalf("cancel: %d %s %s", code, out, errOut)
+	}
+	if out, _, _ := runCLI(t, a, "status", "--json"); strings.Contains(out, id) {
+		t.Fatalf("still listed: %s", out)
+	}
+	if _, errOut, code := runCLI(t, a, "cancel", id); code == 0 || !strings.Contains(strings.ToLower(errOut), "no session") {
+		t.Fatalf("second cancel: %d %s", code, errOut)
+	}
+}

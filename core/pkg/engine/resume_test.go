@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"github.com/AnoRebel/halyard/core/pkg/events"
 	"math/rand/v2"
 	"net"
 	"os"
@@ -171,5 +172,70 @@ func TestAutoResumeWhenPathReturns(t *testing.T) {
 	}
 	if ri := <-got; ri.Text == nil || ri.Text.Data != "hello" {
 		t.Fatalf("receiver: %+v", ri)
+	}
+}
+
+// Cancel stops a session for good: a paused send loses its outbox and a
+// partial receive its journal and part files, on both sides.
+func TestCancelDeletesSavedState(t *testing.T) {
+	f := &flaky{}
+	a, b := flakyEngine(t, f, false), newEngine(t)
+	pair(t, a, b)
+	src, data := randomFile(t, 4<<20)
+	var once sync.Once
+	f.onWrite = func(total int64) {
+		if total > int64(len(data))/2 {
+			once.Do(func() { f.set(true) }) // the network is gone for good
+		}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	ln, _ := b.Listen(ctx, "")
+	dest := t.TempDir()
+	go b.Receive(ctx, ln, ReceiveOptions{Dest: dest})
+	info, err := a.Send(ctx, SendRequest{Paths: []string{src}, To: []Target{{Peer: "b", Addr: ln.Addr().String()}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The receiver notices the dead link and keeps its partial data; the
+	// sender is still retrying, so cancelling it stops a running session.
+	deadline := time.Now().Add(30 * time.Second)
+	for {
+		if s := b.Sessions(); len(s) == 1 && s[0].State != StateRunning {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("receiver never paused: %+v", b.Sessions())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	if entries, _ := os.ReadDir(dest); len(entries) == 0 {
+		t.Fatal("no partial data to delete")
+	}
+
+	evs, stop := b.events.Subscribe(4)
+	defer stop()
+	for _, e := range []*Engine{a, b} {
+		if err := e.Cancel(info.ID); err != nil {
+			t.Fatal(err)
+		}
+		if s := e.Sessions(); len(s) != 0 {
+			t.Fatalf("still listed after cancel: %+v", s)
+		}
+		if err := e.Cancel(info.ID); err == nil {
+			t.Fatal("cancelled twice")
+		}
+	}
+	if _, err := a.Resume(ctx, info.ID); err == nil {
+		t.Fatal("a cancelled send resumed")
+	}
+	if entries, _ := os.ReadDir(dest); len(entries) != 0 {
+		t.Fatalf("partial data left behind: %v", entries)
+	}
+	if ev := <-evs; ev.Kind != events.Canceled || ev.Session != info.ID || ev.Direction != "receive" {
+		t.Fatalf("event: %+v", ev)
+	}
+	if err := a.Cancel("../../etc"); err == nil {
+		t.Fatal("unsafe id accepted")
 	}
 }
