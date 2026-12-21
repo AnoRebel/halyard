@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -50,7 +51,7 @@ func pageName(c *cobra.Command) string {
 // markdownPage renders one command for the docs site.
 func markdownPage(c *cobra.Command) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "---\ntitle: halyard %s\ndescription: %s\n---\n\n", pageName(c), c.Short)
+	fmt.Fprintf(&b, "---\ntitle: halyard %s\ndescription: %s\n---\n\n", pageName(c), strconv.Quote(c.Short)) // a JSON string is valid YAML; a bare "a: b" would be a mapping
 	fmt.Fprintf(&b, "%s\n\n## Usage\n\n```sh\n%s\n```\n\n", strings.TrimSpace(c.Long), c.UseLine())
 	if c.Example != "" {
 		fmt.Fprintf(&b, "## Examples\n\n```sh\n%s\n```\n\n", strings.TrimRight(c.Example, "\n"))

@@ -32,5 +32,8 @@ export default defineNuxtConfig({
     title: 'Halyard',
     description: 'Encrypted, resumable file and text transfer between your devices.',
   },
+  // A page that fails to render fails the build, instead of shipping a
+  // site with missing pages.
+  nitro: { prerender: { failOnError: true } },
   compatibilityDate: '2026-12-19',
 })
