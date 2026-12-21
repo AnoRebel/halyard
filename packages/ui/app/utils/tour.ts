@@ -6,6 +6,7 @@
 import { driver, type Driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import * as v from "valibot";
+import { usePreferredReducedMotion } from "@vueuse/core";
 import { readStored, writeStored } from "./stored";
 
 export interface TourStep {
@@ -15,6 +16,7 @@ export interface TourStep {
 }
 
 const tours = new Map<string, TourStep[]>();
+let motion: ReturnType<typeof usePreferredReducedMotion> | undefined; // one query, made on first use
 const SEEN = "halyard.tours-seen";
 
 export const registerTour = (capability: string, steps: TourStep[]) => void tours.set(capability, steps);
@@ -36,7 +38,7 @@ export function startTour(capability: string, t: (key: string, params?: Record<s
   if (!steps.length || (!opts.replay && tourSeen(capability))) return null;
   const d = driver({
     steps: steps.map((s) => ({ element: s.element, popover: { title: t(s.title), description: t(s.text) } })),
-    animate: !matchMedia("(prefers-reduced-motion: reduce)").matches,
+    animate: (motion ??= usePreferredReducedMotion()).value !== "reduce",
     smoothScroll: false,
     allowKeyboardControl: true, // arrows move, Escape closes
     showProgress: true,

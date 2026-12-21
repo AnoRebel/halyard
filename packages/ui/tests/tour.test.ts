@@ -5,7 +5,7 @@ const t = (k: string) => k;
 
 beforeAll(() => {
   // Reduced motion on, to check tours honor it.
-  globalThis.matchMedia = ((q: string) => ({ matches: q.includes("reduce"), media: q })) as unknown as typeof matchMedia;
+  globalThis.matchMedia = ((q: string) => ({ matches: q.includes("reduce"), media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof matchMedia;
   document.body.innerHTML = '<button id="send">Send</button><button id="receive">Receive</button>';
   registerTour("welcome", [
     { title: "t.hello", text: "t.hello.text" },

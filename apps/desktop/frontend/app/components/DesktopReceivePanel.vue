@@ -4,7 +4,8 @@
 // receiving from paired devices" is on). Nothing is saved before Accept.
 // ponytail: polls Requests() every second, like Transfers; use the event
 // stream if it ever matters. Imports are explicit so Vitest can mount it.
-import { onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
+import { onMounted, ref, shallowRef } from "vue";
+import { useIntervalFn } from "@vueuse/core";
 import { useI18n } from "#imports";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
 import { Button } from "@crystal-neuo/vue";
@@ -28,13 +29,11 @@ async function refresh() {
     error.value = e instanceof Error ? e.message : String(e);
   }
 }
-let timer: ReturnType<typeof setInterval> | undefined;
+useIntervalFn(refresh, 1000);
 onMounted(async () => {
   refresh();
-  timer = setInterval(refresh, 1000);
   notReceiving.value = (await Sessions.Status().catch(() => null))?.receiveError ?? "";
 });
-onBeforeUnmount(() => clearInterval(timer));
 
 async function answer(r: Request, accept: boolean) {
   answering.value = r.session;

@@ -4,6 +4,7 @@
 // when the core doesn't offer sync.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { computed, onMounted, ref, shallowRef } from "vue";
+import { useClipboard } from "@vueuse/core";
 import { useI18n } from "#imports";
 import { Alert, Badge, Button, Checkbox, Dialog, Input, Select } from "@crystal-neuo/vue";
 import { FolderOpen } from "@lucide/vue";
@@ -124,9 +125,7 @@ const lists = (r: Result) =>
       ["fileErrors", r.file_errors],
     ] as const
   ).filter(([, l]) => (l?.length ?? 0) > 0) as [string, string[]][];
-async function copy(text: string) {
-  await navigator.clipboard?.writeText(text).catch(() => {});
-}
+const { copy } = useClipboard({ legacy: true });
 </script>
 
 <template>

@@ -9,6 +9,7 @@
 // this device's, with nothing kept about them afterwards.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { useClipboard, useTimeoutFn } from "@vueuse/core";
 import { useI18n } from "#imports";
 import { startTour } from "@halyard/ui/app/utils/tour";
 import { Alert, Button, Card, Checkbox, Progress as ProgressBar } from "@crystal-neuo/vue";
@@ -33,13 +34,24 @@ const joined = ref(""); // the device whose code was used
 const saved = ref(false); // the link's server is saved for next time
 const drop = ref<DropReceive | null>(null); // a drop link being received
 const anonymous = ref(false); // use a throwaway identity for this link
-let timer: ReturnType<typeof setTimeout> | undefined;
 const { $t } = useI18n();
+// Follows a drop being received until it is done.
+const follow = useTimeoutFn(
+  async () => {
+    const d = drop.value;
+    if (!d || d.done) return;
+    drop.value = await Core.DropReceive(d.id);
+    if (drop.value.error) failed.value = drop.value.error;
+    if (!drop.value.done) follow.start();
+  },
+  300,
+  { immediate: false },
+);
 watch(opened, async (o) => {
   failed.value = joined.value = "";
   otherServer.value = saved.value = anonymous.value = false;
   drop.value = null;
-  clearTimeout(timer);
+  follow.stop();
   // The first code or drop link explains the anonymous option, once.
   if (o?.link && o.link.kind !== "pair") {
     await nextTick();
@@ -69,23 +81,12 @@ async function receiveDrop(link: string) {
   failed.value = "";
   try {
     drop.value = await Core.ReceiveDrop(link, anonymous.value);
-    const follow = async () => {
-      const d = drop.value;
-      if (!d || d.done) return;
-      drop.value = await Core.DropReceive(d.id);
-      if (drop.value.error) failed.value = drop.value.error;
-      if (!drop.value.done) timer = setTimeout(follow, 300);
-    };
-    timer = setTimeout(follow, 300);
+    follow.start();
   } catch (e) {
     failed.value = message(e);
   }
 }
-const copied = ref(false);
-async function copy(text: string) {
-  await navigator.clipboard.writeText(text);
-  copied.value = true;
-}
+const { copy, copied } = useClipboard({ legacy: true });
 async function useFromNow(server: string) {
   busy.value = true;
   try {
@@ -110,10 +111,7 @@ onMounted(async () => {
   off = Events.On("halyard:link", (ev) => (opened.value = ev.data as Opened));
   opened.value ??= await Links.Pending();
 });
-onBeforeUnmount(() => {
-  off?.();
-  clearTimeout(timer);
-});
+onBeforeUnmount(() => off?.());
 </script>
 
 <template>

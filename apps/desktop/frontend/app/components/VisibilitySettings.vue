@@ -5,6 +5,7 @@
 // the other (Shell.VisibilityChanged, the halyard:visibility event).
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import { useTimeoutFn } from "@vueuse/core";
 import { useI18n } from "#imports";
 import { Button, Checkbox } from "@crystal-neuo/vue";
 import { Events } from "@wailsio/runtime";
@@ -20,7 +21,8 @@ const refresh = async () => {
   vis.value = await Core.Visibility().catch(() => null);
 };
 let off: (() => void) | undefined;
-let timer: ReturnType<typeof setTimeout> | undefined;
+const wait = ref(0);
+const hideAgain = useTimeoutFn(refresh, wait, { immediate: false }); // hidden again then
 onMounted(async () => {
   off = Events.On("halyard:visibility", async () => {
     await load();
@@ -29,18 +31,18 @@ onMounted(async () => {
   await load();
   await refresh();
 });
-onBeforeUnmount(() => {
-  off?.();
-  clearTimeout(timer);
-});
+onBeforeUnmount(() => off?.());
 const until = computed(() =>
   vis.value?.until ? new Date(vis.value.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "",
 );
 async function changed() {
   await refresh();
-  clearTimeout(timer);
+  hideAgain.stop();
   const ms = vis.value?.until ? new Date(vis.value.until).getTime() - Date.now() : 0;
-  if (ms > 0) timer = setTimeout(refresh, ms + 1000); // hidden again then
+  if (ms > 0) {
+    wait.value = ms + 1000;
+    hideAgain.start();
+  }
   Shell.VisibilityChanged().catch(() => {});
 }
 async function setVisible(on: boolean) {

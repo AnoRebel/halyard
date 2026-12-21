@@ -3,6 +3,7 @@
 // moved and resized by pointer or keyboard (utils/layout does the maths),
 // saved per device (useWorkspace). Narrow screens get one column.
 import { Button, Menu } from "@crystal-neuo/vue";
+import { useEventListener, useResizeObserver } from "@vueuse/core";
 import { ArrowLeft, LayoutGrid, Plus } from "@lucide/vue";
 import { clampFree, clampGrid, COLS, freeToGrid, gridToFree, moveTo, nudge, order, resizeTo, step, toFront, type Item } from "../utils/layout";
 import { useWorkspace, type PanelDef } from "../composables/useWorkspace";
@@ -27,23 +28,14 @@ const width = ref(0);
 // Panels animate their moves only after they have been placed once, so the
 // first paint doesn't fly them in from the corner.
 const placed = ref(false);
-let ro: ResizeObserver | undefined;
-onMounted(() => {
-  ro = new ResizeObserver(([e]) => {
-    width.value = e!.contentRect.width;
-    if (!placed.value) requestAnimationFrame(() =>
-        requestAnimationFrame(() => {
-          placed.value = true;
-          emit("ready");
-        }),
-      );
-  });
-  if (canvas.value) ro.observe(canvas.value);
-});
-onBeforeUnmount(() => ro?.disconnect());
-watch(canvas, (el, old) => {
-  if (old) ro?.unobserve(old);
-  if (el) ro?.observe(el);
+useResizeObserver(canvas, ([e]) => {
+  width.value = e!.contentRect.width;
+  if (!placed.value) requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        placed.value = true;
+        emit("ready");
+      }),
+    );
 });
 const colW = computed(() => Math.max(1, (width.value - GAP * (COLS - 1)) / COLS));
 const narrow = computed(() => width.value > 0 && width.value < NARROW);
@@ -84,11 +76,12 @@ function begin(id: string, kind: Drag["kind"], e: PointerEvent) {
   const from = rectOf(id);
   if (state.value.mode === "free") ws.setFree(toFront(freeLayout.value, id));
   drag.value = { id, kind, pointer: e.pointerId, x0: e.clientX, y0: e.clientY, from, base: state.value.grid, rect: from, preview: state.value.grid };
-  addEventListener("pointermove", onMove);
-  addEventListener("pointerup", onUp);
-  addEventListener("pointercancel", cancel);
-  addEventListener("keydown", onDragKey);
 }
+// While mounted; each handler does nothing unless a drag is under way.
+useEventListener("pointermove", onMove);
+useEventListener("pointerup", onUp);
+useEventListener("pointercancel", () => drag.value && cancel());
+useEventListener("keydown", onDragKey);
 
 function onMove(e: PointerEvent) {
   const d = drag.value;
@@ -122,16 +115,11 @@ function cancel() {
   end();
 }
 function onDragKey(e: KeyboardEvent) {
-  if (e.key === "Escape") cancel();
+  if (e.key === "Escape" && drag.value) cancel();
 }
 function end() {
   drag.value = null;
-  removeEventListener("pointermove", onMove);
-  removeEventListener("pointerup", onUp);
-  removeEventListener("pointercancel", cancel);
-  removeEventListener("keydown", onDragKey);
 }
-onBeforeUnmount(end);
 
 // --- keyboard ---
 const picked = ref<{ id: string; grid: Item[]; free: Item[] } | null>(null);

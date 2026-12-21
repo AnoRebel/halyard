@@ -5,6 +5,7 @@
 import { Alert, Button, Collapsible, Input, Modal, Select, Slider } from "@crystal-neuo/vue";
 import { MATERIALS } from "@crystal-neuo/tokens/runtime";
 import { computed, getCurrentInstance, onBeforeUnmount, ref, toRaw, watch } from "vue";
+import { useDebounceFn } from "@vueuse/core";
 import { FONTS, ROLES, compile, type CustomLook, type Role } from "../utils/custom-looks";
 
 const props = defineProps<{ draft: Omit<CustomLook, "css">; readonly?: boolean }>();
@@ -32,21 +33,20 @@ const css = ref("");
 const errors = ref<string[]>([]);
 const warnings = ref<string[]>([]);
 const checking = ref(false);
-let timer: ReturnType<typeof setTimeout> | undefined;
+const check = useDebounceFn(async () => {
+  try {
+    const c = await compile(look.value);
+    [css.value, errors.value, warnings.value] = [c.css, [], c.warnings];
+  } catch (e) {
+    errors.value = (e as { errors?: string[] }).errors ?? [String(e)];
+  }
+  checking.value = false;
+}, 150);
 watch(
   look,
   () => {
     checking.value = true;
-    clearTimeout(timer);
-    timer = setTimeout(async () => {
-      try {
-        const c = await compile(look.value);
-        [css.value, errors.value, warnings.value] = [c.css, [], c.warnings];
-      } catch (e) {
-        errors.value = (e as { errors?: string[] }).errors ?? [String(e)];
-      }
-      checking.value = false;
-    }, 150);
+    check();
   },
   { deep: true, immediate: true },
 );

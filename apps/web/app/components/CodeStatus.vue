@@ -6,11 +6,8 @@ import { formatBytes } from "~/composables/useCodeTransfer";
 const props = defineProps<{ stage: string; code: string; link: string; progress: Progress | null; error: string; other: string }>();
 const { $t } = useI18n();
 const pct = computed(() => (props.progress && props.progress.total ? Math.floor((100 * props.progress.bytes) / props.progress.total) : 0));
-const copied = ref(false);
-async function copy() {
-  await navigator.clipboard?.writeText(props.code);
-  copied.value = true;
-}
+const { copy: copyText, copied } = useClipboard({ legacy: true });
+const copy = () => copyText(props.code);
 </script>
 
 <template>

@@ -3,7 +3,8 @@
 // refreshed every second while shown; pause and resume each one.
 // ponytail: polls Sessions(); switch to the shell's event stream if it ever matters.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
-import { onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
+import { onMounted, ref, shallowRef } from "vue";
+import { useIntervalFn } from "@vueuse/core";
 import { useI18n } from "#imports";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
 import TransferRate from "@halyard/ui/app/components/TransferRate.vue";
@@ -17,7 +18,6 @@ import type { SessionInfo } from "../../bindings/github.com/AnoRebel/halyard/cor
 const { $t, $has } = useI18n();
 const list = shallowRef<SessionInfo[]>([]);
 const error = ref("");
-let timer: ReturnType<typeof setInterval> | undefined;
 async function refresh() {
   try {
     list.value = ((await Sessions.Sessions()) ?? []).filter(Boolean) as SessionInfo[];
@@ -26,11 +26,8 @@ async function refresh() {
     error.value = e instanceof Error ? e.message : String(e);
   }
 }
-onMounted(() => {
-  refresh();
-  timer = setInterval(refresh, 1000);
-});
-onBeforeUnmount(() => clearInterval(timer));
+onMounted(refresh);
+useIntervalFn(refresh, 1000);
 
 // Cancelling deletes what the session saved, so it asks first.
 const canceling = shallowRef<SessionInfo>();
