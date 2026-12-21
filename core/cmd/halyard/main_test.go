@@ -143,8 +143,16 @@ func TestTwoProcessTransfer(t *testing.T) {
 			if c != 0 || jsonObj(t, out)["state"] != "completed" || jsonObj(t, out)["path"] != tc.name {
 				t.Fatalf("send: %d %s %s", c, out, errOut)
 			}
+			// A finished transfer keeps its average speed; nothing is left.
+			p := jsonObj(t, out)["peers"].([]any)[0].(map[string]any)
+			if avg, _ := p["average_bytes_per_second"].(float64); avg <= 0 || p["eta_seconds"] != nil || p["bytes_per_second"] != nil {
+				t.Fatalf("send speed: %v", p)
+			}
 			if err := recv.Wait(); err != nil {
 				t.Fatalf("recv: %v %s", err, rout.String())
+			}
+			if !strings.Contains(rout.String(), "/s") || !strings.Contains(rout.String(), "average ") {
+				t.Fatalf("recv summary lacks the average speed:\n%s", rout.String())
 			}
 			got, _ := os.ReadFile(filepath.Join(dest, "hello.txt"))
 			if !bytes.Equal(got, data) {

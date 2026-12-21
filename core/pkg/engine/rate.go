@@ -53,6 +53,15 @@ func (r *rate) speeds(now time.Time) (rolling, average float64, ok bool) {
 	return rolling, average, true
 }
 
+// average is the bytes per second over the whole run so far, warm-up or
+// not (for a finished transfer).
+func (r *rate) average(now time.Time) (float64, bool) {
+	if r.start.IsZero() || len(r.samples) == 0 || !now.After(r.start) {
+		return 0, false
+	}
+	return float64(r.samples[len(r.samples)-1].n-r.base) / now.Sub(r.start).Seconds(), true
+}
+
 // eta is the seconds left for remaining bytes at speed, rounded up; 0 when
 // unknown.
 func eta(remaining int64, speed float64) int64 {

@@ -253,9 +253,12 @@ func (e *Engine) track(ch <-chan events.Event) {
 			case events.Paused:
 				p.State = StatePaused
 			}
-			if p.State == StateRunning {
+			switch p.State {
+			case StateRunning:
 				s.measureRate(p, ev.Time)
-			} else {
+			case StateCompleted:
+				s.finishRate(p, ev.Time)
+			default:
 				s.stopRate(p)
 			}
 			ev.BytesPerSecond, ev.AverageBytesPerSecond, ev.ETASeconds = p.BytesPerSecond, p.AverageBytesPerSecond, p.ETASeconds
@@ -283,6 +286,22 @@ func (s *session) measureRate(p *PeerState, now time.Time) {
 		p.ETASeconds = eta(s.info.TotalBytes-p.Bytes, roll)
 	}
 	s.sumRates()
+}
+
+// finishRate clears p's speed and keeps its average over the run (a
+// completed transfer). Callers hold e.mu.
+func (s *session) finishRate(p *PeerState, now time.Time) {
+	r := s.rates[p.ID]
+	var avg float64
+	var ok bool
+	if r != nil {
+		r.add(now, p.Bytes)
+		avg, ok = r.average(now)
+	}
+	s.stopRate(p)
+	if ok {
+		p.AverageBytesPerSecond = avg
+	}
 }
 
 // stopRate clears p's speed: it isn't running. Callers hold e.mu.

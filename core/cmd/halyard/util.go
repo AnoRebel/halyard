@@ -56,7 +56,8 @@ func watch(e *engine.Engine, sid string, total int64, w io.Writer, tty bool) (st
 			if total > 0 {
 				pct = float64(ev.Bytes) * 100 / float64(total)
 			}
-			fmt.Fprintf(w, "\r  %s  %5.1f%%  %s / %s   ", identity.Display(ev.Peer)[:9], pct, units.Format(ev.Bytes), units.Format(total))
+			fmt.Fprintf(w, "\r  %s  %5.1f%%  %s / %s%s   ", identity.Display(ev.Peer)[:9], pct, units.Format(ev.Bytes), units.Format(total),
+				speedText(ev.BytesPerSecond, ev.ETASeconds, 0))
 		}
 		if tty && !last.IsZero() {
 			fmt.Fprint(w, "\r\033[K")
@@ -65,11 +66,34 @@ func watch(e *engine.Engine, sid string, total int64, w io.Writer, tty bool) (st
 	return func() { unsub(); <-done }
 }
 
+// speedText is "  12.3 MiB/s, 0:42 left" while running, "  average
+// 9.8 MiB/s" once done, or "" when unknown.
+func speedText(speed float64, eta int64, average float64) string {
+	switch {
+	case speed > 0 && eta > 0:
+		return fmt.Sprintf("  %s/s, %s left", units.Format(int64(speed)), clock(eta))
+	case speed > 0:
+		return fmt.Sprintf("  %s/s", units.Format(int64(speed)))
+	case average > 0:
+		return fmt.Sprintf("  average %s/s", units.Format(int64(average)))
+	}
+	return ""
+}
+
+// clock formats seconds as M:SS or H:MM:SS.
+func clock(s int64) string {
+	if s >= 3600 {
+		return fmt.Sprintf("%d:%02d:%02d", s/3600, s/60%60, s%60)
+	}
+	return fmt.Sprintf("%d:%02d", s/60, s%60)
+}
+
 // printSession prints a final session summary.
 func printSession(w io.Writer, i engine.SessionInfo) {
 	fmt.Fprintf(w, "Session %s (%s, %s, %s): %s\n", i.ID, i.Direction, i.Mode, units.Format(i.TotalBytes), i.State)
 	for _, p := range i.Peers {
-		line := fmt.Sprintf("  %-24s %-10s %s", peerLabel(p), p.State, units.Format(p.Bytes))
+		line := fmt.Sprintf("  %-24s %-10s %s%s", peerLabel(p), p.State, units.Format(p.Bytes),
+			speedText(p.BytesPerSecond, p.ETASeconds, p.AverageBytesPerSecond))
 		if p.Path != "" {
 			line += "  via " + p.Path
 		}

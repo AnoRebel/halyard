@@ -190,7 +190,7 @@
           "path": { "type": "string", "description": "Transport carrying this peer: loopback, lan, tailscale, netbird, quic (hole-punched), or relay" },
           "fallback": { "type": "array", "items": { "$ref": "#/components/schemas/Attempt" }, "description": "Attempts that failed before path, in order" },
           "bytes_per_second": { "type": "number", "description": "Rolling speed over the last 5 s; absent before 2 s of data and when not running" },
-          "average_bytes_per_second": { "type": "number", "description": "Average since this run started (a pause starts a new run)" },
+          "average_bytes_per_second": { "type": "number", "description": "Average since this run started (a pause starts a new run); kept when the peer completes" },
           "eta_seconds": { "type": "integer", "description": "Seconds left at the rolling speed; absent when unknown, paused or waiting" }
         }
       },
@@ -208,7 +208,7 @@
           "chunks": { "type": "integer" },
           "recipients": { "type": "integer" },
           "bytes_per_second": { "type": "number", "description": "Rolling speed over the last 5 s; absent before 2 s of data and when not running" },
-          "average_bytes_per_second": { "type": "number", "description": "Average since this run started (a pause starts a new run)" },
+          "average_bytes_per_second": { "type": "number", "description": "Average since this run started (a pause starts a new run); kept when the peer completes" },
           "eta_seconds": { "type": "integer", "description": "Seconds left at the rolling speed; absent when unknown, paused or waiting" },
           "error": { "type": "string" }
         }

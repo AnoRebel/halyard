@@ -93,3 +93,22 @@ func TestPeersConnectionsAndVia(t *testing.T) {
 		t.Fatalf("--via with --source: %d", code)
 	}
 }
+
+func TestSpeedText(t *testing.T) {
+	for _, c := range []struct {
+		speed   float64
+		eta     int64
+		average float64
+		want    string
+	}{
+		{0, 0, 0, ""},
+		{2048, 42, 0, "  2.0 KiB/s, 0:42 left"},
+		{2048, 3725, 0, "  2.0 KiB/s, 1:02:05 left"},
+		{2048, 0, 0, "  2.0 KiB/s"},
+		{0, 0, 1024, "  average 1.0 KiB/s"},
+	} {
+		if got := speedText(c.speed, c.eta, c.average); got != c.want {
+			t.Errorf("speedText(%v, %v, %v) = %q, want %q", c.speed, c.eta, c.average, got, c.want)
+		}
+	}
+}

@@ -93,4 +93,10 @@ func TestTrackSpeed(t *testing.T) {
 	if i := info(); i.BytesPerSecond != 0 || i.ETASeconds != 0 {
 		t.Fatalf("paused session: %+v", i)
 	}
+	// Resumed, then done: the speed goes, the average over the run stays.
+	e.setPeerState(s, "p", StateRunning, nil)
+	emit(10, events.Progress, 45_000)
+	if ev := emit(12, events.Completed, 100_000); ev.BytesPerSecond != 0 || ev.ETASeconds != 0 || ev.AverageBytesPerSecond != 27_500 {
+		t.Fatalf("completed: %+v", ev)
+	}
 }
