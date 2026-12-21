@@ -5,7 +5,7 @@
 import { b64, b64url, buf, concat, randomBytes, unb64, utf8 } from "./crypto/bytes";
 import type { Identity } from "./crypto/webcrypto";
 import * as v from "valibot";
-import { Challenge, PeerReply, SdpData, ServerError as ServerErrorMsg, ServerMsg, Signal as SignalMsg, Welcome, checkServer } from "./schemas";
+import { Challenge, type PeerReply, SdpData, ServerError as ServerErrorMsg, ServerMsg, Signal as SignalMsg, Welcome, checkServer } from "./schemas";
 
 const AUTH_LABEL = "halyard/rendezvous/v1";
 

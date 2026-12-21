@@ -101,6 +101,24 @@ describe("import and export", () => {
     expect(await bad((f) => (f.font = "x;} *{color:red"))).toMatch(/^font: /);
     expect(await bad((f) => (f.radius = "1px;}"))).toMatch(/^radius: /);
   });
+  it("refuses another version, a missing or long name, and what isn't a look", async () => {
+    expect(await bad((f) => (f.version = 2))).toBe("version: 2 is not supported");
+    expect(await bad((f) => (f.label = "   "))).toBe("label: missing or too long");
+    expect(await bad((f) => (f.label = "x".repeat(61)))).toBe("label: missing or too long");
+    expect(await bad((f) => (f.radius = 41))).toBe("radius: must be 0 to 40");
+    expect(await bad((f) => (f.light = "#000000"))).toMatch(/^light: (?!missing)/);
+    expect(await bad((f) => delete f.base)).toBe("base: missing");
+    for (const text of ["[]", "null", "7", '"look"']) await expect(importLook(text, [])).rejects.toThrow("format: not a Halyard look");
+    await expect(importLook("{", [])).rejects.toThrow("not JSON");
+  });
+  it("trims the name and fills missing schemes", async () => {
+    const file = JSON.parse(exportLook(await make("harbor", "X")));
+    file.label = "  Sea  ";
+    delete file.dark;
+    const got = await importLook(JSON.stringify(file), []);
+    expect(got.label).toBe("Sea");
+    expect(got.dark).toEqual({});
+  });
   it("refuses an unknown material, another format, and a look below AA", async () => {
     expect(await bad((f) => (f.base = "glass"))).toMatch(/^base: /);
     expect(await bad((f) => (f.format = "other"))).toMatch(/^format: /);

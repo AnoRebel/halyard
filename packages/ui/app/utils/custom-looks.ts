@@ -94,7 +94,7 @@ export class ImportError extends Error {}
 
 /** A look from an exported file: validated, renamed on a clash, compiled (so it passes the gates). */
 export async function importLook(text: string, list = customLooks()): Promise<CustomLook> {
-  let raw: Record<string, unknown>;
+  let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
@@ -109,7 +109,7 @@ export async function importLook(text: string, list = customLooks()): Promise<Cu
 /** A look another device synced (its exported form): validated and compiled like an import, keeping its ID. */
 export async function adoptLook(id: string, raw: unknown): Promise<CustomLook> {
   if (!isCustom(id)) throw new ImportError(`id: "${id}" is not a custom look`);
-  return build({ ...checkLook(raw as Record<string, unknown>), id });
+  return build({ ...checkLook(raw), id });
 }
 
 async function build(look: Omit<CustomLook, "css">): Promise<CustomLook> {
@@ -120,25 +120,32 @@ async function build(look: Omit<CustomLook, "css">): Promise<CustomLook> {
   }
 }
 
-/** Every field of an exported look, checked: values reach CSS. */
-function checkLook(raw: Record<string, unknown>): Omit<CustomLook, "css" | "id"> {
-  if (raw?.format !== FORMAT) throw new ImportError("format: not a Halyard look");
-  if (raw.version !== VERSION) throw new ImportError(`version: ${String(raw.version)} is not supported`);
-  if (typeof raw.label !== "string" || !raw.label.trim() || raw.label.length > 60) throw new ImportError("label: missing or too long");
-  if (!MATERIALS.includes(raw.base as Material)) throw new ImportError(`base: unknown material "${String(raw.base)}"`);
-  const roles = (scheme: "light" | "dark"): Roles => {
-    const r = raw[scheme] ?? {};
-    if (typeof r !== "object") throw new ImportError(`${scheme}: not an object`);
-    const out: Roles = {};
-    for (const [k, v] of Object.entries(r as Record<string, unknown>)) {
-      if (!(ROLES as readonly string[]).includes(k)) continue; // unknown keys are dropped
-      if (typeof v !== "string" || !HEX.test(v)) throw new ImportError(`${scheme}.${k}: "${String(v)}" is not a #rrggbb colour`);
-      out[k as Role] = v;
-    }
-    return out;
-  };
-  const radius = raw.radius === undefined ? undefined : Number(raw.radius);
-  if (radius !== undefined && !(radius >= 0 && radius <= 40)) throw new ImportError("radius: must be 0 to 40");
-  if (raw.font !== undefined && !(raw.font as string in FONTS)) throw new ImportError(`font: unknown "${String(raw.font)}"`);
-  return { label: raw.label.trim(), base: raw.base as Material, light: roles("light"), dark: roles("dark"), radius, font: raw.font as FontKey | undefined };
+// An exported look, checked field by field: values reach CSS. Unknown keys
+// (and unknown colour roles) are dropped; an error names its field.
+const said = (i: { input: unknown }) => `"${String(i.input)}"`;
+const Hex = v.pipe(v.string((i) => `${said(i)} is not a #rrggbb colour`), v.regex(HEX, (i) => `${said(i)} is not a #rrggbb colour`));
+const Scheme = v.optional(v.object(Object.fromEntries(ROLES.map((r) => [r, v.optional(Hex)])) as Record<Role, v.OptionalSchema<typeof Hex, undefined>>), {});
+const LookFile = v.object({
+  format: v.literal(FORMAT, "not a Halyard look"),
+  version: v.literal(VERSION, (i) => `${String(i.input)} is not supported`),
+  label: v.pipe(v.string("missing or too long"), v.trim(), v.minLength(1, "missing or too long"), v.maxLength(60, "missing or too long")),
+  base: v.picklist(MATERIALS, (i) => `unknown material ${said(i)}`),
+  light: Scheme,
+  dark: Scheme,
+  radius: v.optional(v.pipe(v.number("must be 0 to 40"), v.minValue(0, "must be 0 to 40"), v.maxValue(40, "must be 0 to 40"))),
+  font: v.optional(v.picklist(Object.keys(FONTS) as FontKey[], (i) => `unknown ${said(i)}`)),
+});
+
+function checkLook(raw: unknown): Omit<CustomLook, "css" | "id"> {
+  const r = v.safeParse(LookFile, raw);
+  if (r.success) {
+    const { format: _f, version: _v, ...look } = r.output;
+    return look as Omit<CustomLook, "css" | "id">;
+  }
+  const first = r.issues[0];
+  const field = v.getDotPath(first) ?? "format"; // not an object at all
+  // A missing field gets Valibot's own wording ("Invalid key…"): say it plainly.
+  const missing = first.input === undefined ? "missing" : null;
+  const message = field === "format" ? "not a Halyard look" : field === "label" ? "missing or too long" : (missing ?? first.message);
+  throw new ImportError(`${field}: ${message}`);
 }

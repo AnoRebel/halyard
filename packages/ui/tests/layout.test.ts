@@ -107,6 +107,11 @@ describe("layout engine", () => {
     expect(load(JSON.stringify({ v: 1, grid: [], openTo: "send" }), sizes)).toMatchObject({ grid: [], openTo: "send", mode: "grid" });
   });
 
+  it("drops saved items that aren't rectangles", () => {
+    const grid = [null, 7, { id: 3, x: 0, y: 0, w: 1, h: 1 }, { id: "send", x: 0, y: 0, w: 4 }, { id: "receive", x: 0, y: 0, w: 4, h: "3" }, { id: "transfers", x: 0, y: 0, w: 12, h: 5, extra: 1 }];
+    expect(load(JSON.stringify({ v: 1, grid }), sizes).grid.map((i) => i.id)).toEqual(["transfers"]);
+  });
+
   it("keeps the mode and first page saved before any layout, with the default grid", () => {
     expect(load(JSON.stringify({ v: 1, mode: "free", openTo: "receive" }), sizes)).toEqual({ ...defaultState(sizes), mode: "free", openTo: "receive" });
   });

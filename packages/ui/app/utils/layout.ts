@@ -1,6 +1,7 @@
 // The workspace's layout engine: pure functions over panel rectangles, used
 // alike by pointer dragging and the keyboard. Grid items are in cells (12
 // columns, rows of a fixed height); free items are in pixels.
+import * as v from "valibot";
 
 export const COLS = 12;
 
@@ -183,10 +184,9 @@ export interface WorkspaceState {
 
 export const defaultState = (sizes: PanelSize[]): WorkspaceState => ({ v: 1, mode: "grid", grid: preset("standard", sizes), free: [], openTo: "workspace" });
 
-const isItem = (v: unknown): v is Item => {
-  const o = v as Item;
-  return !!o && typeof o.id === "string" && [o.x, o.y, o.w, o.h].every((n) => typeof n === "number" && Number.isFinite(n));
-};
+const Num = v.pipe(v.number(), v.finite());
+const ItemSchema = v.looseObject({ id: v.string(), x: Num, y: Num, w: Num, h: Num });
+const isItem = (i: unknown): i is Item => v.is(ItemSchema, i);
 
 /**
  * load reads saved state for the panels this app has. Anything it can't
