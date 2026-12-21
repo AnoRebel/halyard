@@ -1,18 +1,23 @@
 <script setup lang="ts">
 // Updates: how often to look and on which channel, and the one next step
 // (check, download, install, or the release page for copies that can't
-// replace themselves). Nothing installs without the user.
+// replace themselves). Nothing installs without the user, and installing
+// first shows the update's verified changes, required actions first.
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "#imports";
 import { Alert, Button, Checkbox, Select } from "@crystal-neuo/vue";
 import { Browser } from "@wailsio/runtime";
 import { Service as Updates } from "#bindings/updater";
-import type { Settings, State } from "#bindings/updater/models";
+import type { Changes, Settings, State } from "#bindings/updater/models";
+import ChangelogModal from "@halyard/ui/app/components/ChangelogModal.vue";
+import type { Changelog } from "@halyard/ui/app/utils/changelog";
 
 const { $t } = useI18n();
 const state = ref<State | null>(null);
 const settings = ref<Settings | null>(null);
-const busy = ref<"" | "check" | "download" | "install">("");
+const busy = ref<"" | "check" | "download" | "review" | "install">("");
+const changes = ref<Changes | null>(null); // the update's changelog, once fetched
+const previewOpen = ref(false);
 const error = ref("");
 
 onMounted(async () => {
@@ -25,6 +30,21 @@ async function act(kind: "check" | "download", f: () => Promise<State>) {
   try {
     state.value = await f();
     settings.value = await Updates.UpdateSettings(); // when it last looked
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : String(e);
+  } finally {
+    busy.value = "";
+  }
+}
+// Before installing: the verified changes, in the shared modal (its
+// "Update now" waits for required actions to be acknowledged). An
+// unverified changelog is never shown; the update itself still verifies.
+async function review() {
+  busy.value = "review";
+  error.value = "";
+  try {
+    changes.value = await Updates.UpdateChanges();
+    previewOpen.value = changes.value.verified;
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
   } finally {
@@ -99,7 +119,7 @@ const channels = computed(() => ["stable", "beta"].map((v) => ({ value: v, label
 
     <div v-if="step !== 'unavailable'" class="flex flex-wrap gap-2">
       <template v-if="step === 'ready'">
-        <Button :loading="busy === 'install'" data-testid="install" @click="install">{{ $t("desktop.updates.install") }}</Button>
+        <Button :loading="busy === 'install' || busy === 'review'" data-testid="install" @click="review">{{ $t("desktop.updates.install") }}</Button>
         <Button variant="secondary" :disabled="!!busy" data-testid="discard" @click="discard">{{ $t("desktop.updates.discard") }}</Button>
       </template>
       <Button
@@ -130,6 +150,20 @@ const channels = computed(() => ["stable", "beta"].map((v) => ({ value: v, label
     </div>
 
     <Alert v-if="problem" variant="danger" live data-testid="update-problem">{{ problem }}</Alert>
+
+    <div v-if="step === 'ready' && changes && !changes.verified" class="flex flex-col items-start gap-2" data-testid="unverified">
+      <Alert variant="warning" live>{{ $t("desktop.updates.unverified", { reason: changes.problem ?? "" }) }}</Alert>
+      <Button variant="secondary" :disabled="!!busy" data-testid="install-anyway" @click="install">{{ $t("desktop.updates.installAnyway") }}</Button>
+    </div>
+    <ChangelogModal
+      v-if="changes?.verified && changes.changelog"
+      v-model:open="previewOpen"
+      :changelog="changes.changelog as unknown as Changelog"
+      mode="update"
+      :current="state.current"
+      :next="state.available"
+      @apply="install"
+    />
 
     <template v-if="state.enabled">
       <Select

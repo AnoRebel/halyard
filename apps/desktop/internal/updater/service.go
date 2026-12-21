@@ -15,6 +15,9 @@ import (
 
 	wails "github.com/wailsapp/wails/v3/pkg/updater"
 	"github.com/wailsapp/wails/v3/pkg/updater/providers/endpoint"
+
+	"github.com/AnoRebel/halyard/core/pkg/changelog"
+	"github.com/AnoRebel/halyard/core/pkg/update"
 )
 
 // State is what the window shows about updates.
@@ -83,7 +86,41 @@ func (c *channelSource) Name() string { return "endpoint" }
 
 func (c *channelSource) provider() (*endpoint.Provider, error) {
 	ch := c.s.store.Settings().Channel
-	return endpoint.New(endpoint.Config{URL: strings.ReplaceAll(c.s.manifestURL, "{{channel}}", ch), Channel: ch, HTTPClient: c.s.client})
+	return endpoint.New(endpoint.Config{URL: c.s.channelURL(), Channel: ch, HTTPClient: c.s.client})
+}
+
+func (s *Service) channelURL() string {
+	return strings.ReplaceAll(s.manifestURL, "{{channel}}", s.store.Settings().Channel)
+}
+
+// Changes is the newest release's changelog, shown before installing.
+// Changelog is set only when it verified with the built-in key: its
+// required actions tell people what to do, so an unverified one is never
+// shown; Problem says why.
+type Changes struct {
+	Verified  bool                 `json:"verified"`
+	Changelog *changelog.Changelog `json:"changelog,omitempty"`
+	Problem   string               `json:"problem,omitempty"`
+}
+
+// UpdateChanges fetches and verifies the channel's release changelog.
+func (s *Service) UpdateChanges(ctx context.Context) Changes {
+	s.mu.Lock()
+	enabled := s.w != nil
+	s.mu.Unlock()
+	if !enabled {
+		return Changes{Problem: "this build has no update source"}
+	}
+	u := s.channelURL()
+	m, err := update.Fetch(ctx, s.client, u)
+	if err != nil {
+		return Changes{Problem: err.Error()}
+	}
+	c, err := update.FetchChangelog(ctx, s.client, u, m, s.publicKey)
+	if err != nil {
+		return Changes{Problem: err.Error()}
+	}
+	return Changes{Verified: true, Changelog: c}
 }
 
 func (c *channelSource) Check(ctx context.Context, req wails.CheckRequest) (*wails.Release, error) {

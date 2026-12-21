@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) Before installing an update, the app shows what it changes from your version, required actions first; the list comes from a changelog signed with the release key and is never shown unverified.
 - (desktop) Settings → Updates: check, download, restart to install, or discard a downloaded update; choose how often to look and the channel. Copies that can't replace themselves link to the release page.
 - (server) `advisory_check`: the server looks for newer Halyard releases daily, logs them (as a warning when critical) and reports them at `GET /v1/admin/advisory`. Off by default; it never updates the server.
 - (cli) `halyard update` installs the newest release in place, verified with Halyard's release key first; `--check` only reports, `--channel beta` follows pre-releases. Package-managed copies are left to their package manager.

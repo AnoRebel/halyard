@@ -7,6 +7,7 @@ export {
 };
 
 export {
+    Changes,
     Interval,
     Settings,
     State

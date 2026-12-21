@@ -6,6 +6,11 @@
         {
           "type": "added",
           "component": "desktop",
+          "text": "Before installing an update, the app shows what it changes from your version, required actions first; the list comes from a changelog signed with the release key and is never shown unverified."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
           "text": "Settings → Updates: check, download, restart to install, or discard a downloaded update; choose how often to look and the channel. Copies that can't replace themselves link to the release page."
         },
         {

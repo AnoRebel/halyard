@@ -5,7 +5,8 @@
 #       linux/amd64=dist/halyard_linux_amd64 darwin/arm64=dist/halyard_darwin_arm64 ...
 #
 # writes OUTDIR/CHANNEL/latest.json (the update manifest) with every artifact
-# copied beside it, ready to upload as-is to the URL the apps check. The
+# and the signed changelog.json (core/pkg/changelog, as built for this
+# release) copied beside it, ready to upload as-is to the URL the apps check. The
 # signing key comes from HALYARD_RELEASE_KEY_FILE (a file) or
 # HALYARD_RELEASE_KEY (its PEM text).
 set -eu
@@ -30,7 +31,8 @@ for a in "$@"; do
 done
 
 cd "$(dirname "$0")/../../core"
+cp pkg/changelog/changelog.json "$dir/changelog.json"
 # shellcheck disable=SC2086 # artifact paths are word-split on purpose (no spaces in release names)
 go run ./cmd/halyard-release manifest ${key:+-key "$key"} -version "$version" -channel "$channel" \
-	-out "$dir/latest.json" $artifacts
+	-changelog "$dir/changelog.json" -out "$dir/latest.json" $artifacts
 echo "wrote $dir/latest.json"

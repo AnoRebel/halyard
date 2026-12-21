@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -34,6 +35,8 @@ type feed struct {
 	hits map[string]int
 	srv  *httptest.Server
 	pub  ed25519.PublicKey
+
+	tamperLog atomic.Bool
 }
 
 func newFeed(t *testing.T, versions map[string]string) *feed {
@@ -41,6 +44,9 @@ func newFeed(t *testing.T, versions map[string]string) *feed {
 	build := []byte("new build")
 	a, _ := update.Sign(priv, bytes.NewReader(build))
 	a.URL, a.Filename, a.Platform, a.Arch = "halyard-desktop", "halyard-desktop", runtime.GOOS, runtime.GOARCH
+	log := []byte(`{"versions":[{"version":"1.1.0","actions":[{"type":"action","text":"Update your server first."}],"entries":[]}]}`)
+	ca, _ := update.Sign(priv, bytes.NewReader(log))
+	ca.URL = "changelog.json"
 	f := &feed{hits: map[string]int{}, pub: pub}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		f.mu.Lock()
@@ -50,7 +56,14 @@ func newFeed(t *testing.T, versions map[string]string) *feed {
 		ch = strings.TrimSuffix(ch, "/")
 		switch {
 		case file == "latest.json" && versions[ch] != "":
-			json.NewEncoder(w).Encode(update.Manifest{SchemaVersion: 1, Version: versions[ch], Channel: ch, Notes: "notes " + ch, Artifacts: []update.Artifact{a}})
+			json.NewEncoder(w).Encode(update.Manifest{SchemaVersion: 1, Version: versions[ch], Channel: ch, Notes: "notes " + ch,
+				Artifacts: []update.Artifact{a}, Metadata: map[string]any{"changelog": ca}})
+		case file == "changelog.json":
+			if f.tamperLog.Load() {
+				w.Write(bytes.Replace(log, []byte("server"), []byte("router"), 1))
+				return
+			}
+			w.Write(log)
 		case file == "halyard-desktop":
 			w.Write(build)
 		default:
@@ -213,5 +226,18 @@ func TestSettings(t *testing.T) {
 	os.WriteFile(path, []byte("{nonsense"), 0o600)
 	if OpenStore(path).Settings() != Defaults() {
 		t.Fatal("a broken file should mean the defaults")
+	}
+}
+
+func TestUpdateChanges(t *testing.T) {
+	f := newFeed(t, map[string]string{"stable": "1.1.0"})
+	svc := service(t, f, Settings{Every: Manual, Channel: Stable})
+	c := svc.UpdateChanges(context.Background())
+	if !c.Verified || c.Changelog == nil || c.Changelog.Versions[0].Actions[0].Text != "Update your server first." {
+		t.Fatalf("verified: %+v", c)
+	}
+	f.tamperLog.Store(true)
+	if c := svc.UpdateChanges(context.Background()); c.Verified || c.Changelog != nil || c.Problem == "" {
+		t.Fatalf("a tampered changelog was shown: %+v", c)
 	}
 }

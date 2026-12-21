@@ -138,7 +138,9 @@
       },
       "autoDownload": "Download updates when they're found (installing still waits for you)",
       "notChecked": "You have Halyard {version}. It hasn't looked for updates yet.",
-      "lastLooked": "You have Halyard {version}. It last looked for updates {when}."
+      "lastLooked": "You have Halyard {version}. It last looked for updates {when}.",
+      "unverified": "The list of changes in this update couldn't be verified ({reason}), so it isn't shown. The update itself is verified before it installs.",
+      "installAnyway": "Restart and install without the list"
     }
   }
 }

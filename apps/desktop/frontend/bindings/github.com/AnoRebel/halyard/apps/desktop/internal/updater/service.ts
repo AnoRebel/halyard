@@ -60,11 +60,20 @@ export function SetUpdateSettings(n: $models.Settings): $CancellablePromise<void
 }
 
 /**
+ * UpdateChanges fetches and verifies the channel's release changelog.
+ */
+export function UpdateChanges(): $CancellablePromise<$models.Changes> {
+    return $Call.ByID(259215169).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
+/**
  * UpdateSettings returns when and where this looks for updates.
  */
 export function UpdateSettings(): $CancellablePromise<$models.Settings> {
     return $Call.ByID(1515526205).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -79,4 +88,5 @@ export function UpdateState(): $CancellablePromise<$models.State> {
 
 // Private type creation functions
 const $$createType0 = $models.State.createFrom;
-const $$createType1 = $models.Settings.createFrom;
+const $$createType1 = $models.Changes.createFrom;
+const $$createType2 = $models.Settings.createFrom;

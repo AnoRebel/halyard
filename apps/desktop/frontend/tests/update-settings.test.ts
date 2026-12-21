@@ -10,6 +10,7 @@ const up = vi.hoisted(() => ({
   DownloadUpdate: vi.fn(),
   InstallUpdate: vi.fn(),
   DiscardUpdate: vi.fn(),
+  UpdateChanges: vi.fn(),
 }));
 const browser = vi.hoisted(() => ({ OpenURL: vi.fn() }));
 vi.mock("#bindings/updater", () => ({ Service: up }));
@@ -21,7 +22,8 @@ const settings = { every: "daily", channel: "stable", download: false };
 async function panel(state: object, s: object = settings) {
   up.UpdateState.mockResolvedValue({ ...base, ...state });
   up.UpdateSettings.mockResolvedValue(s);
-  const w = mount(UpdateSettings, { attachTo: document.body });
+  const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
+  const w = mount(UpdateSettings, { attachTo: document.body, global: { config: { globalProperties: { $t } } } });
   await flushPromises();
   return w;
 }
@@ -71,13 +73,43 @@ describe("desktop update settings", () => {
     expect(step(w)).toBe("ready");
   });
 
-  it("ready: Restart and install, and nothing else can be pressed while it restarts", async () => {
+  const changelog = {
+    versions: [
+      { version: "1.1.0", actions: [{ type: "action", text: "Update your server first." }], entries: [{ type: "added", text: "Drops." }] },
+      { version: "1.0.0", entries: [{ type: "added", text: "First." }] },
+    ],
+  };
+  const q = (id: string) => document.body.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+  it("ready: shows the update's verified changes, and installs only after required actions are acknowledged", async () => {
     const w = await panel({ available: "1.1.0", ready: true });
     expect(has(w, "check")).toBe(false);
+    up.UpdateChanges.mockResolvedValue({ verified: true, changelog });
     up.InstallUpdate.mockResolvedValue(undefined);
     await w.get('[data-testid="install"]').trigger("click");
+    await flushPromises();
+    expect(up.InstallUpdate).not.toHaveBeenCalled();
+    expect(q("changelog-actions")?.textContent).toContain("Update your server first.");
+    expect(document.body.textContent).not.toContain("First."); // only versions after 1.0.0
+    expect(q("changelog-apply")?.hasAttribute("disabled")).toBe(true);
+    q("changelog-ack")!.click();
+    await flushPromises();
+    q("changelog-apply")!.click();
+    await flushPromises();
     expect(up.InstallUpdate).toHaveBeenCalledOnce();
-    expect(w.get('[data-testid="discard"]').attributes("disabled")).toBeDefined();
+    expect(w.get('[data-testid="discard"]').attributes("disabled")).toBeDefined(); // it's restarting
+  });
+
+  it("never shows a changelog that couldn't be verified, and says so", async () => {
+    const w = await panel({ available: "1.1.0", ready: true });
+    up.UpdateChanges.mockResolvedValue({ verified: false, problem: "update: the download does not match the signed release" });
+    await w.get('[data-testid="install"]').trigger("click");
+    await flushPromises();
+    expect(q("changelog-modal")).toBeNull();
+    expect(w.get('[data-testid="unverified"]').text()).toContain("desktop.updates.unverified");
+    expect(up.InstallUpdate).not.toHaveBeenCalled();
+    await w.get('[data-testid="install-anyway"]').trigger("click");
+    expect(up.InstallUpdate).toHaveBeenCalledOnce();
   });
 
   it("ready: Not now deletes the download", async () => {

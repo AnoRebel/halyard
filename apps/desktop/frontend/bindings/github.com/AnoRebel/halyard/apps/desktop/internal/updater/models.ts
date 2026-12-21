@@ -5,6 +5,43 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as changelog$0 from "../../../../core/pkg/changelog/models.js";
+
+/**
+ * Changes is the newest release's changelog, shown before installing.
+ * Changelog is set only when it verified with the built-in key: its
+ * required actions tell people what to do, so an unverified one is never
+ * shown; Problem says why.
+ */
+export class Changes {
+    "verified": boolean;
+    "changelog"?: changelog$0.Changelog | null;
+    "problem"?: string;
+
+    /** Creates a new Changes instance. */
+    constructor($$source: Partial<Changes> = {}) {
+        if (!("verified" in $$source)) {
+            this["verified"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Changes instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Changes {
+        const $$createField1_0 = $$createType1;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("changelog" in $$parsedSource) {
+            $$parsedSource["changelog"] = $$createField1_0($$parsedSource["changelog"]);
+        }
+        return new Changes($$parsedSource as Partial<Changes>);
+    }
+}
+
 /**
  * Interval is how often to look for updates. A check is a request to the
  * update server that says this device runs Halyard and which version, so
@@ -130,3 +167,7 @@ export class State {
         return new State($$parsedSource as Partial<State>);
     }
 }
+
+// Private type creation functions
+const $$createType0 = changelog$0.Changelog.createFrom;
+const $$createType1 = $Create.Nullable($$createType0);
