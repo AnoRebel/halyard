@@ -1,7 +1,13 @@
 <script setup lang="ts">
 // What the tray and the window's close button ask the window to show:
-// the first-close question, the quit confirmation, and screens.
+// the first-close question, the quit confirmation, screens, and the full
+// changelog (bundled with the app, so it opens offline).
+import { onBeforeUnmount, onMounted, ref } from "vue";
+import { useRouter } from "#imports";
 import { Button, Modal } from "@crystal-neuo/vue";
+import ChangelogModal from "@halyard/ui/app/components/ChangelogModal.vue";
+import { useChangelog } from "@halyard/ui/app/composables/useChangelog";
+import { useChangelogOpen } from "../composables/useChangelogOpen";
 import { Events } from "@wailsio/runtime";
 import { Shell } from "#bindings/shell";
 
@@ -9,12 +15,15 @@ const router = useRouter();
 const askClose = ref(false);
 const confirmQuit = ref(0); // running transfers; 0 = closed
 const missing = ref(""); // a screen this build doesn't have yet
+const changelogOpen = useChangelogOpen();
+const changelog = useChangelog();
 
 const offs: (() => void)[] = [];
 onMounted(() => {
   offs.push(
     Events.On("halyard:ask-close", () => (askClose.value = true)),
     Events.On("halyard:confirm-quit", (ev) => (confirmQuit.value = Number(ev.data) || 1)),
+    Events.On("halyard:changelog", () => (changelogOpen.value = true)),
     Events.On("halyard:navigate", (ev) => {
       const to = String(ev.data);
       if (router.resolve(to).matched.length) void router.push(to);
@@ -54,4 +63,5 @@ async function quit() {
     <p>{{ $t("desktop.shell.missingBody") }}</p>
     <Button variant="secondary" class="mt-4" @click="missing = ''">{{ $t("desktop.shell.ok") }}</Button>
   </Modal>
+  <ChangelogModal v-model:open="changelogOpen" :changelog="changelog" mode="full" />
 </template>

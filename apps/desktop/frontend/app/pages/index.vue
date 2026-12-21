@@ -39,6 +39,7 @@ const panels = computed<PanelDef[]>(() => [
       </template>
       <template #actions>
         <SurfaceLinks />
+        <HelpMenu @tour="tour('workspace', { replay: true })" />
         <Button href="/settings" :link-as="NuxtLink" variant="ghost" data-testid="open-settings">
           <Settings :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("settings.title") }}
         </Button>

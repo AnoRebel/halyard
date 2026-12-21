@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) The full changelog, with search and filters, from Help → Changelog and from Settings (on macOS also the menu bar's Help menu); it's built in, so it works offline. The Help menu can also replay the tour.
 - (cli) `halyard update` and `--check` list the changes since your version, required actions first (also in `--json`); with required actions, or a list that couldn't be verified, it asks first or needs `--yes`.
 - (desktop) Before installing an update, the app shows what it changes from your version, required actions first; the list comes from a changelog signed with the release key and is never shown unverified.
 - (desktop) Settings → Updates: check, download, restart to install, or discard a downloaded update; choose how often to look and the channel. Copies that can't replace themselves link to the release page.
@@ -103,6 +104,7 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (web) Escape closes the changelog while its search field has focus (Safari kept it to clear the field).
 - (desktop) The window no longer flashes a dark or blank frame as it opens: it appears once the page has painted, in the colours of your look.
 - (desktop) Guided tours on Linux showed wide gaps between words and no step numbers; tours now use the app's typeface and colours.
 - (core) A recipient that could not be reached at all ended its part of the session without a `failed` event, so event consumers never learned of it.

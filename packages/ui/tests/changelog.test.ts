@@ -103,6 +103,15 @@ describe("changelog modal", () => {
     w.unmount();
   });
 
+  it("Escape in the search field closes it (WebKit keeps it from the dialog)", async () => {
+    const w = open({ mode: "full" });
+    await flushPromises();
+    q("changelog-search")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await nextTick();
+    expect(w.emitted("update:open")?.at(-1)).toEqual([false]);
+    w.unmount();
+  });
+
   it("full mode: version range and required-actions-only filters", async () => {
     const w = open({ mode: "full" });
     await flushPromises();

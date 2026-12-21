@@ -80,6 +80,19 @@ const updateFirstCheck = time.Minute
 // (it failed to load): a window that never appears is worse than a flash.
 const revealFallback = 3 * time.Second
 
+// eventChangelog opens the full changelog (ShellDialogs).
+const eventChangelog = "halyard:changelog"
+
+func appMenu(openChangelog func()) *application.Menu {
+	m := application.NewMenu()
+	m.AddRole(application.AppMenu)
+	m.AddRole(application.FileMenu)
+	m.AddRole(application.EditMenu) // copy and paste shortcuts in the page
+	m.AddRole(application.WindowMenu)
+	m.AddSubmenu("Help").Add("Changelog").OnClick(func(*application.Context) { openChangelog() })
+	return m
+}
+
 func main() {
 	state, err := core.DefaultStateDir()
 	if err != nil {
@@ -152,6 +165,13 @@ func main() {
 		// The tray keeps it running when the window closes.
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 	})
+
+	// macOS always has a menu bar: ours, so its Help menu isn't Wails'
+	// default (a link to wails.io). On Linux and Windows a menu would add a
+	// bar to the window; the in-app Help menu has the same items there.
+	if runtime.GOOS == "darwin" {
+		app.Menu.Set(appMenu(func() { show(); app.Event.Emit(eventChangelog) }))
+	}
 
 	// The last look's page background, so the window shows that colour, not
 	// a fixed one, until the page paints (no dark flash for a light look).

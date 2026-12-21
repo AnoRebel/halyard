@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "desktop",
+          "text": "The full changelog, with search and filters, from Help → Changelog and from Settings (on macOS also the menu bar's Help menu); it's built in, so it works offline. The Help menu can also replay the tour."
+        },
+        {
+          "type": "added",
           "component": "cli",
           "text": "`halyard update` and `--check` list the changes since your version, required actions first (also in `--json`); with required actions, or a list that couldn't be verified, it asks first or needs `--yes`."
         },
@@ -432,6 +437,11 @@
           "type": "changed",
           "component": "web",
           "text": "The interface is built on the Crystal Neuo design system: its buttons, fields, menus, dialogs, and notices, in light or dark mode following the system setting. Its looks, modes, density, and platform styles become choices in Appearance."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "Escape closes the changelog while its search field has focus (Safari kept it to clear the field)."
         },
         {
           "type": "fixed",

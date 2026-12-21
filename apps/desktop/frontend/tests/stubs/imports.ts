@@ -4,3 +4,4 @@ export const useI18n = () => ({
   $t: (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k),
   $has: () => false,
 });
+export const useRouter = () => ({ resolve: () => ({ matched: [] }), push: async () => {} });

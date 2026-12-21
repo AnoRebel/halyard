@@ -65,7 +65,9 @@ function apply() {
         {{ mode === "update" ? $t("changelog.updateDescription") : $t("changelog.description") }}
       </p>
 
-      <form v-if="mode === 'full'" class="flex flex-col gap-2" role="search" @submit.prevent>
+      <!-- WebKit's search field takes Escape (to clear it), so the dialog never
+           sees it; Escape closes from here too, as everywhere else in it. -->
+      <form v-if="mode === 'full'" class="flex flex-col gap-2" role="search" @submit.prevent @keydown.esc="open = false">
         <Input v-model="search" type="search" size="sm" :label="String($t('changelog.search'))" data-testid="changelog-search" />
         <fieldset class="flex flex-wrap gap-x-3 gap-y-1">
           <legend class="sr-only">{{ $t("changelog.types") }}</legend>
