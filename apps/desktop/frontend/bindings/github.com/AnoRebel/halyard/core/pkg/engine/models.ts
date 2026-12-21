@@ -305,6 +305,12 @@ export class ReceiveSettings {
      */
     "hidden": boolean;
 
+    /**
+     * Store names a storage-backend plugin that received files are handed
+     * to once verified (and then removed here); empty keeps them here.
+     */
+    "store": string;
+
     /** Creates a new ReceiveSettings instance. */
     constructor($$source: Partial<ReceiveSettings> = {}) {
         if (!("dest" in $$source)) {
@@ -315,6 +321,9 @@ export class ReceiveSettings {
         }
         if (!("hidden" in $$source)) {
             this["hidden"] = false;
+        }
+        if (!("store" in $$source)) {
+            this["store"] = "";
         }
 
         Object.assign(this, $$source);

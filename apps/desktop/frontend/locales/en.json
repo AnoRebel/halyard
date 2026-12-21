@@ -326,6 +326,46 @@
         }
       },
       "looking": "Finding your paired devices…"
+    },
+    "plugins": {
+      "title": "Plugins",
+      "unavailable": "The Halyard running on this device can't use plugins. Update it to use them.",
+      "installTitle": "Install a plugin",
+      "installText": "Choose a plugin's folder (plugin.json, plugin.json.sig and plugin.wasm). Halyard checks its signature and keeps it off until you allow what it asks for.",
+      "install": "Choose plugin folder",
+      "listTitle": "Installed",
+      "empty": "No plugins installed. Plugins can find devices, carry or store transfers, and act when one finishes, each only as far as you allow.",
+      "state": {
+        "on": "On",
+        "off": "Off",
+        "waiting": "Needs your approval",
+        "stopped": "Stopped"
+      },
+      "publisher": "Publisher {fingerprint}",
+      "stopped": "Turned off: {error}",
+      "allowed": "Allowed to",
+      "staged": "Version {version} waits for your approval; this version keeps running.",
+      "review": "Review and allow",
+      "on": "On",
+      "remove": "Remove",
+      "removeTitle": "Remove {name}?",
+      "removeText": "The plugin stops and is deleted with the data it kept. Files it already stored elsewhere stay there.",
+      "approveTitle": "Allow {name} to:",
+      "approveText": "It can do only what is listed, and nothing else on this device. Check that the publisher matches the one the plugin's author shows.",
+      "approve": "Allow and turn on",
+      "cap": {
+        "fs:read": "Read files in {arg}",
+        "fs:write": "Read, add and change files in {arg}",
+        "net:dial": "Connect to {arg}",
+        "session:hook": "Be told when a transfer is {arg}",
+        "session:hook-any": "Be told when transfers start, finish or fail",
+        "storage:namespace": "Keep its own data ({arg})",
+        "transport:scheme": "Carry transfers over {arg} connections",
+        "manifest:transform": "Leave files out of transfers you send, and label them",
+        "discovery:provide": "Suggest devices to connect to",
+        "storage:backend": "Store files handed to it, such as received files",
+        "auth:check": "Refuse transfers, even from paired devices"
+      }
     }
   }
 }

@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "desktop",
+          "text": "A Plugins screen: install a plugin from its folder, see in plain words what each may do and its publisher, allow what a new one asks for, turn plugins on or off, see why one stopped, and remove it, with a short first-visit tour."
+        },
+        {
+          "type": "added",
           "component": "cli",
           "text": "`halyard plugin install|update|approve|enable|disable|remove|list` manages plugins: each runs sandboxed, stays off until you approve what it asks for, and keeps its publisher pinned so an update signed by another key is refused."
         },

@@ -25,4 +25,5 @@ export const desktopTours: Record<string, TourStep[]> = {
   // where the core offers them: the steps' elements exist only then).
   "desktop-grants": [s('[data-tour="grant-add"]', "desktop-grant-add"), s('[data-tour="grant-list"]', "desktop-grant-list")],
   "desktop-sync": [s('[data-tour="sync-add"]', "desktop-sync-add"), s('[data-tour="sync-list"]', "desktop-sync-list")],
+  "desktop-plugins": [s('[data-tour="plugin-install"]', "desktop-plugin-install"), s('[data-tour="plugin-list"]', "desktop-plugin-list")],
 };

@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) A Plugins screen: install a plugin from its folder, see in plain words what each may do and its publisher, allow what a new one asks for, turn plugins on or off, see why one stopped, and remove it, with a short first-visit tour.
 - (cli) `halyard plugin install|update|approve|enable|disable|remove|list` manages plugins: each runs sandboxed, stays off until you approve what it asks for, and keeps its publisher pinned so an update signed by another key is refused.
 - (core) Plugins: discovery sources (`--source plugin:NAME`), transports, receive storage, accept checks, manifest transforms (manifest `meta`) and post-transfer hooks, as signed WebAssembly modules with explicit capabilities (ABI `halyard.plugin/v1`). Every Halyard process loads the enabled ones; their log lines and faults go to `<state>/plugins/audit.log`.
 - (core) Daemon API: `/v1/plugins` routes list, install, update, approve, turn on or off, and remove plugins; the receive setting `store` hands received files to a storage plugin.

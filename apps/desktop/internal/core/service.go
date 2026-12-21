@@ -15,6 +15,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/foldersync"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
+	"github.com/AnoRebel/halyard/core/pkg/plugin"
 	"github.com/AnoRebel/halyard/core/pkg/themes"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -380,6 +381,54 @@ func (s *Service) RevokeGrant(ctx context.Context, id string) (daemon.GrantInfo,
 		return daemon.GrantInfo{}, err
 	}
 	return s.core.Client.RevokeGrant(ctx, id)
+}
+
+// Plugins lists installed plugins: state, capabilities, publisher.
+func (s *Service) Plugins(ctx context.Context) ([]plugin.Info, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	return s.core.Client.Plugins(ctx)
+}
+
+// InstallPlugin installs the plugin package in dir; it stays off until approved.
+func (s *Service) InstallPlugin(ctx context.Context, dir string) (plugin.Info, error) {
+	if err := s.ready(); err != nil {
+		return plugin.Info{}, err
+	}
+	return s.core.Client.InstallPlugin(ctx, dir)
+}
+
+// UpdatePlugin installs a newer version of name from dir.
+func (s *Service) UpdatePlugin(ctx context.Context, name, dir string) (plugin.Info, error) {
+	if err := s.ready(); err != nil {
+		return plugin.Info{}, err
+	}
+	return s.core.Client.UpdatePlugin(ctx, name, dir)
+}
+
+// ApprovePlugin allows what name asks for and turns it on.
+func (s *Service) ApprovePlugin(ctx context.Context, name string) (plugin.Info, error) {
+	if err := s.ready(); err != nil {
+		return plugin.Info{}, err
+	}
+	return s.core.Client.ApprovePlugin(ctx, name)
+}
+
+// SetPlugin turns name on or off.
+func (s *Service) SetPlugin(ctx context.Context, name string, on bool) (plugin.Info, error) {
+	if err := s.ready(); err != nil {
+		return plugin.Info{}, err
+	}
+	return s.core.Client.SetPlugin(ctx, name, on)
+}
+
+// RemovePlugin uninstalls name with its data.
+func (s *Service) RemovePlugin(ctx context.Context, name string) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	return s.core.Client.RemovePlugin(ctx, name)
 }
 
 // Syncs lists the folder sync pairs with their last runs.

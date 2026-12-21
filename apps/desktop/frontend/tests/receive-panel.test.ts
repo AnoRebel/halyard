@@ -99,4 +99,13 @@ describe("Receiving settings", () => {
     expect(core.SetReceiveSettings).toHaveBeenLastCalledWith({ dest: "", ask_paired: true });
     expect(w.get('[data-testid="receive-dest"]').text()).toBe("/home/u/Downloads/Halyard");
   });
+
+  it("keeps a storage plugin set elsewhere when saving", async () => {
+    core.ReceiveSettings.mockResolvedValue({ dest: "/in", ask_paired: false, hidden: false, store: "s3" });
+    const w = mount(ReceiveSettings, { global: { config: { globalProperties: { $t: (k: string) => k } } } });
+    await flushPromises();
+    await w.get('[data-testid="ask-paired"]').setValue(true);
+    await flushPromises();
+    expect(core.SetReceiveSettings).toHaveBeenLastCalledWith({ dest: "/in", ask_paired: true, hidden: false, store: "s3" });
+  });
 });
