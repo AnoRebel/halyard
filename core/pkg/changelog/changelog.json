@@ -31,7 +31,7 @@
         {
           "type": "added",
           "component": "core",
-          "text": "Daemon API: `GET /v1/peers` lists each paired device's connections, measured as the client asks (`latency`, default on; `speed`, default off), and `POST /v1/peers/{id}/test` measures one connection or all of them."
+          "text": "Daemon API: `GET /v1/peers` lists each paired device's connections, measured as the client asks (`latency`, default on; `speed`, default off), and `POST /v1/peers/{id}/test` measures one connection or all of them. The daemon lists `measure` in its capabilities."
         },
         {
           "type": "added",
