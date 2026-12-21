@@ -162,4 +162,15 @@ describe("desktop update settings", () => {
     expect(up.SetUpdateSettings).toHaveBeenCalledWith({ ...settings, channel: "beta" });
     expect(step(w)).toBe("current");
   });
+
+  it("a channel that fails to save goes back to the saved one, with the reason", async () => {
+    const w = await panel({});
+    up.SetUpdateSettings.mockRejectedValueOnce(new Error("settings are read-only"));
+    const channel = w.get<HTMLSelectElement>('[data-testid="update-channel"]');
+    await channel.setValue("beta");
+    await flushPromises();
+    expect(up.SetUpdateSettings).toHaveBeenCalledWith({ ...settings, channel: "beta" });
+    expect(channel.element.value).toBe(settings.channel);
+    expect(w.get('[data-testid="update-problem"]').text()).toContain("read-only");
+  });
 });

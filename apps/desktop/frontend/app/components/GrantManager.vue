@@ -8,6 +8,9 @@ import { useI18n } from "#imports";
 import { after, formatDateTime } from "@halyard/ui/app/utils/dates";
 import { Alert, Badge, Button, Checkbox, Dialog, Select } from "@crystal-neuo/vue";
 import { FolderOpen } from "@lucide/vue";
+import { useForm } from "@tanstack/vue-form";
+import * as v from "valibot";
+import { submitWith } from "@halyard/ui/app/utils/forms";
 import { Service as Core } from "#bindings/core";
 import type { GrantInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
@@ -19,16 +22,27 @@ const grants = shallowRef<GrantInfo[]>([]);
 const peers = shallowRef<PeerConnections[]>([]);
 const error = ref("");
 const looking = ref(true); // finding paired devices takes a few seconds (discovery)
-const busy = ref(false);
-// The add form.
-const peer = ref("");
-const folder = ref("");
-const write = ref(false);
-const lasts = ref("never");
 const revoking = ref<GrantInfo | null>(null);
 
 const DURATIONS: Record<string, number> = { hour: 3600e3, day: 86400e3, week: 7 * 86400e3 };
-const expiryOptions = computed(() => ["never", "hour", "day", "week"].map((value) => ({ value, label: String($t(`desktop.grants.for.${value}`)) })));
+const LASTS = ["never", "hour", "day", "week"] as const;
+const AddGrant = v.object({ peer: v.pipe(v.string(), v.minLength(1)), folder: v.pipe(v.string(), v.minLength(1)), write: v.boolean(), lasts: v.picklist(LASTS) });
+const blank = { peer: "", folder: "", write: false, lasts: "never" as (typeof LASTS)[number] };
+const form = useForm({
+  defaultValues: blank,
+  validators: { onChange: AddGrant },
+  onSubmit: async ({ value }) => {
+    try {
+      await Core.AddGrant({ peer: value.peer, root: value.folder, write: value.write, expires: until(value.lasts) });
+      form.reset({ ...blank, peer: value.peer });
+      await load();
+    } catch (e) {
+      fail(e);
+    }
+  },
+});
+const add = submitWith(form);
+const expiryOptions = computed(() => LASTS.map((value) => ({ value, label: String($t(`desktop.grants.for.${value}`)) })));
 const peerOptions = computed(() => peers.value.map((p) => ({ value: p.id, label: p.name || p.id.slice(0, 9) })));
 const until = (d: string) => (DURATIONS[d] ? after(DURATIONS[d]!).toISOString() : null);
 
@@ -46,28 +60,14 @@ onMounted(async () => {
   if (!offered.value) return;
   await load();
   peers.value = ((await Core.Peers(false, false).catch(() => null)) ?? []).filter((p): p is PeerConnections => !!p && p.paired);
-  peer.value = peers.value[0]?.id ?? "";
+  form.reset({ ...blank, peer: peers.value[0]?.id ?? "" });
   looking.value = false;
   emit("ready");
 });
 
 async function choose() {
-  folder.value = (await Core.ChooseFolder(folder.value).catch(() => "")) || folder.value;
-}
-async function add() {
-  if (!peer.value || !folder.value) return;
-  busy.value = true;
-  try {
-    await Core.AddGrant({ peer: peer.value, root: folder.value, write: write.value, expires: until(lasts.value) });
-    folder.value = "";
-    write.value = false;
-    lasts.value = "never";
-    await load();
-  } catch (e) {
-    fail(e);
-  } finally {
-    busy.value = false;
-  }
+  const cur = form.getFieldValue("folder");
+  form.setFieldValue("folder", (await Core.ChooseFolder(cur).catch(() => "")) || cur);
 }
 async function setWrite(g: GrantInfo, w: boolean) {
   try {
@@ -101,18 +101,28 @@ const when = (iso?: string | null) => formatDateTime(iso);
       <h2 class="m-0 text-lg font-semibold">{{ $t("desktop.grants.addTitle") }}</h2>
       <p v-if="looking" class="m-0 text-sm text-muted" aria-busy="true" data-testid="grants-looking">{{ $t("desktop.grants.looking") }}</p>
       <p v-else-if="!peers.length" class="m-0 text-sm text-muted" data-testid="grants-no-peers">{{ $t("desktop.grants.noPeers") }}</p>
-      <template v-else>
-        <Select v-model="peer" :label="String($t('desktop.grants.device'))" :options="peerOptions" size="sm" data-testid="grant-peer" />
-        <div class="flex items-center gap-2">
-          <Button variant="secondary" size="sm" data-testid="grant-folder" @click="choose">
-            <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.grants.chooseFolder") }}
-          </Button>
-          <span class="min-w-0 truncate text-sm" :title="folder">{{ folder || $t("desktop.grants.noFolder") }}</span>
-        </div>
-        <Checkbox v-model:checked="write" :label="String($t('desktop.grants.write'))" data-testid="grant-write" />
-        <Select v-model="lasts" :label="String($t('desktop.grants.lasts'))" :options="expiryOptions" size="sm" data-testid="grant-lasts" />
-        <Button class="self-start" :disabled="!folder || !peer || busy" data-testid="grant-add" @click="add">{{ $t("desktop.grants.add") }}</Button>
-      </template>
+      <form v-else class="flex flex-col gap-3" novalidate data-testid="grant-form" @submit="add">
+        <form.Field v-slot="{ field }" name="peer">
+          <Select :model-value="field.state.value" :label="String($t('desktop.grants.device'))" :options="peerOptions" size="sm" data-testid="grant-peer" @update:model-value="field.handleChange" />
+        </form.Field>
+        <form.Field v-slot="{ field }" name="folder">
+          <div class="flex items-center gap-2">
+            <Button type="button" variant="secondary" size="sm" data-testid="grant-folder" @click="choose">
+              <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.grants.chooseFolder") }}
+            </Button>
+            <span class="min-w-0 truncate text-sm" :title="field.state.value">{{ field.state.value || $t("desktop.grants.noFolder") }}</span>
+          </div>
+        </form.Field>
+        <form.Field v-slot="{ field }" name="write">
+          <Checkbox :checked="field.state.value" :label="String($t('desktop.grants.write'))" data-testid="grant-write" @update:checked="field.handleChange" />
+        </form.Field>
+        <form.Field v-slot="{ field }" name="lasts">
+          <Select :model-value="field.state.value" :label="String($t('desktop.grants.lasts'))" :options="expiryOptions" size="sm" data-testid="grant-lasts" @update:model-value="(x: string) => v.is(v.picklist(LASTS), x) && field.handleChange(x)" />
+        </form.Field>
+        <form.Subscribe v-slot="{ canSubmit, isSubmitting, values }">
+          <Button class="self-start" type="submit" :disabled="!canSubmit || isSubmitting || !values.folder || !values.peer" data-testid="grant-add">{{ $t("desktop.grants.add") }}</Button>
+        </form.Subscribe>
+      </form>
     </section>
 
     <section class="flex flex-col gap-3" data-tour="grant-list" :aria-label="String($t('desktop.grants.listTitle'))">

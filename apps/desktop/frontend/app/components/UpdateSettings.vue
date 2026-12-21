@@ -3,11 +3,13 @@
 // (check, download, install, or the release page for copies that can't
 // replace themselves). Nothing installs without the user, and installing
 // first shows the update's verified changes, required actions first.
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "#imports";
 import { formatDateTime } from "@halyard/ui/app/utils/dates";
 import { Alert, Button, Checkbox, Select } from "@crystal-neuo/vue";
 import { Browser } from "@wailsio/runtime";
+import { useForm } from "@tanstack/vue-form";
+import * as v from "valibot";
 import { Service as Updates } from "#bindings/updater";
 import type { Changes, Settings, State } from "#bindings/updater/models";
 import ChangelogModal from "@halyard/ui/app/components/ChangelogModal.vue";
@@ -84,6 +86,21 @@ async function save(patch: Partial<Settings>) {
   }
 }
 
+// The preferences save as they change (no Save button): the form holds them,
+// a value is saved only if it's one the updater knows, and a failed save puts
+// the saved value back.
+const EVERY = ["daily", "weekly", "manual", "off"] as const;
+const CHANNELS = ["stable", "beta"] as const;
+const PREF_SCHEMAS = { every: v.picklist(EVERY), channel: v.picklist(CHANNELS), download: v.boolean() };
+type Pref = keyof typeof PREF_SCHEMAS;
+const prefs = useForm({ defaultValues: { every: "daily" as string, channel: "stable" as string, download: false } });
+watch(settings, (s) => s && prefs.reset({ every: s.every, channel: s.channel, download: s.download }), { immediate: true });
+async function change(name: Pref, value: unknown) {
+  if (!v.is(PREF_SCHEMAS[name], value)) return;
+  await save({ [name]: value } as Partial<Settings>);
+  if (settings.value) prefs.reset({ every: settings.value.every, channel: settings.value.channel, download: settings.value.download });
+}
+
 const off = computed(() => settings.value?.every === "off");
 // "Up to date" only after a check in this session found nothing; a check
 // before a restart may have found something, so then just say when.
@@ -101,9 +118,9 @@ const step = computed(() => {
   return "current";
 });
 const intervals = computed(() =>
-  ["daily", "weekly", "manual", "off"].map((v) => ({ value: v, label: String($t(`desktop.updates.every.${v}`)) })),
+  EVERY.map((v) => ({ value: v, label: String($t(`desktop.updates.every.${v}`)) })),
 );
-const channels = computed(() => ["stable", "beta"].map((v) => ({ value: v, label: String($t(`desktop.updates.channel.${v}`)) })));
+const channels = computed(() => CHANNELS.map((v) => ({ value: v, label: String($t(`desktop.updates.channel.${v}`)) })));
 </script>
 
 <template>
@@ -172,28 +189,16 @@ const channels = computed(() => ["stable", "beta"].map((v) => ({ value: v, label
     />
 
     <template v-if="state.enabled">
-      <Select
-        :model-value="settings.every"
-        :label="String($t('desktop.updates.everyLabel'))"
-        :options="intervals"
-        data-testid="update-every"
-        @update:model-value="(v: string) => save({ every: v as Settings['every'] })"
-      />
+      <prefs.Field v-slot="{ field }" name="every" :listeners="{ onChange: ({ value }: { value: unknown }) => change('every', value) }">
+        <Select :model-value="field.state.value" :label="String($t('desktop.updates.everyLabel'))" :options="intervals" data-testid="update-every" @update:model-value="field.handleChange" />
+      </prefs.Field>
       <p v-if="off" class="m-0 text-sm text-muted" data-testid="off-note">{{ $t("desktop.updates.offNote") }}</p>
-      <Select
-        :model-value="settings.channel"
-        :label="String($t('desktop.updates.channelLabel'))"
-        :options="channels"
-        data-testid="update-channel"
-        @update:model-value="(v: string) => save({ channel: v })"
-      />
-      <Checkbox
-        :checked="settings.download"
-        :disabled="off"
-        :label="String($t('desktop.updates.autoDownload'))"
-        data-testid="auto-download"
-        @update:checked="(on: boolean) => save({ download: on })"
-      />
+      <prefs.Field v-slot="{ field }" name="channel" :listeners="{ onChange: ({ value }: { value: unknown }) => change('channel', value) }">
+        <Select :model-value="field.state.value" :label="String($t('desktop.updates.channelLabel'))" :options="channels" data-testid="update-channel" @update:model-value="field.handleChange" />
+      </prefs.Field>
+      <prefs.Field v-slot="{ field }" name="download" :listeners="{ onChange: ({ value }: { value: unknown }) => change('download', value) }">
+        <Checkbox :checked="field.state.value" :disabled="off" :label="String($t('desktop.updates.autoDownload'))" data-testid="auto-download" @update:checked="field.handleChange" />
+      </prefs.Field>
     </template>
   </div>
 </template>

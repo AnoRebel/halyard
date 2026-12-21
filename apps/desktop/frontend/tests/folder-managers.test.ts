@@ -47,17 +47,18 @@ describe("grant manager", () => {
 
   it("shares a folder with a paired device for a day, read-write", async () => {
     core.AddGrant.mockResolvedValue(grant());
-    const w = mount(GrantManager, { global });
+    const w = mount(GrantManager, { global, attachTo: document.body }); // a form submits only in the document
     await flushPromises();
     await w.get('[data-testid="grant-folder"]').trigger("click");
     await w.get('[data-testid="grant-write"]').setValue(true);
     const lasts = w.findAllComponents(Select).find((c) => c.props("label") === "desktop.grants.lasts")!;
     lasts.vm.$emit("update:modelValue", "day");
-    await w.get('[data-testid="grant-add"]').trigger("click");
+    (w.get('[data-testid="grant-add"]').element as HTMLButtonElement).click(); // a real press: submits the form
     await flushPromises();
     const req = core.AddGrant.mock.calls[0]![0];
     expect(req).toMatchObject({ peer: "LAPTOPID00", root: "/home/u/Pictures", write: true });
     expect(new Date(req.expires).getTime() - Date.now()).toBeGreaterThan(86_000e3);
+    w.unmount();
   });
 
   it("changes write and stops sharing after confirming", async () => {
@@ -105,14 +106,41 @@ describe("sync manager", () => {
 
   it("adds a pair and says how to join it on the other device", async () => {
     core.AddSync.mockResolvedValue(pair({ id: "newpair" }));
-    const w = mount(SyncManager, { global });
+    const w = mount(SyncManager, { global, attachTo: document.body }); // a form submits only in the document
     await flushPromises();
     await w.get('[data-testid="sync-folder"]').trigger("click");
     w.findAllComponents(Select).find((c) => c.props("label") === "desktop.sync.policyLabel")!.vm.$emit("update:modelValue", "newest");
-    await w.get('[data-testid="sync-add"]').trigger("click");
+    await flushPromises();
+    (w.get('[data-testid="sync-add"]').element as HTMLButtonElement).click();
     await flushPromises();
     expect(core.AddSync).toHaveBeenCalledWith({ id: "", peer: "LAPTOPID00", root: "/home/u/Pictures", policy: "newest" });
     expect(w.get('[data-testid="sync-added"]').text()).toContain("newpair");
+    w.unmount();
+  });
+
+  it("explains a pair ID the engine wouldn't take, and joins with a good one", async () => {
+    core.AddSync.mockResolvedValue(pair({ id: "ab12-cd" }));
+    const w = mount(SyncManager, { global, attachTo: document.body });
+    await flushPromises();
+    await w.get('[data-testid="sync-folder"]').trigger("click");
+    const join = w.get<HTMLInputElement>('input[data-testid="sync-join"], [data-testid="sync-join"] input');
+    const add = () => w.get('[data-testid="sync-add"]');
+    for (const bad of ["AB12", "ab 12", "x".repeat(65)]) {
+      await join.setValue(bad);
+      await join.trigger("blur");
+      await flushPromises();
+      expect(join.attributes("aria-invalid"), bad).toBe("true");
+      expect(document.getElementById(join.attributes("aria-describedby")!)!.textContent).toBe("desktop.sync.badJoin");
+      expect(add().attributes("disabled"), bad).toBeDefined();
+    }
+    await join.setValue(" ab12-cd ");
+    await flushPromises();
+    expect(join.attributes("aria-invalid")).toBeUndefined();
+    (add().element as HTMLButtonElement).click();
+    await flushPromises();
+    expect(core.AddSync).toHaveBeenCalledWith({ id: "ab12-cd", peer: "LAPTOPID00", root: "/home/u/Pictures", policy: "keep-both" });
+    expect(w.find('[data-testid="sync-added"]').exists()).toBe(false); // joined, nothing to pass on
+    w.unmount();
   });
 
   it("previews, then syncs, showing what changed", async () => {

@@ -7,6 +7,9 @@ import { useI18n } from "#imports";
 import { formatTime } from "@halyard/ui/app/utils/dates";
 import { Alert, Button, Input, Modal, SegmentedControl, Textarea } from "@crystal-neuo/vue";
 import { Clipboard } from "@wailsio/runtime";
+import { useForm } from "@tanstack/vue-form";
+import * as v from "valibot";
+import { fieldError, submitWith } from "@halyard/ui/app/utils/forms";
 import { Service as Core } from "#bindings/core";
 import { usePairing } from "../composables/usePairing";
 
@@ -27,11 +30,40 @@ const modes = computed(() => [
 const short = (id: string) => id.slice(0, 9);
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+// What the engine takes (pairing.ParseTicket): a halyard1: ticket, or a halyard://pair link carrying one.
+function isTicket(raw: string): boolean {
+  let s = raw.trim();
+  try {
+    const u = new URL(s);
+    if (u.protocol === "halyard:" && u.host === "pair") s = u.searchParams.get("t") ?? "";
+  } catch {
+    /* not a link */
+  }
+  return /^halyard1:[A-Za-z0-9_-]+$/.test(s);
+}
+const Ticket = v.pipe(v.string(), v.check(isTicket, () => String($t("desktop.pair.badTicket"))));
+const join = useForm({
+  defaultValues: { ticket: ticket.value, name: "" },
+  onSubmit: async ({ value }) => {
+    error.value = "";
+    try {
+      const p = await Core.PairTicket(value.ticket.trim(), value.name.trim());
+      done.value = p.name || short(p.id);
+      paired.value++;
+    } catch (e) {
+      error.value = message(e);
+    }
+  },
+});
+const submitJoin = submitWith(join);
+watch(ticket, (t) => join.setFieldValue("ticket", t)); // a halyard://pair link opened the dialog
+
 function reset() {
   waiting?.cancel();
   waiting = null;
   link.value = error.value = done.value = name.value = "";
   copied.value = busy.value = false;
+  join.reset({ ticket: ticket.value, name: "" });
 }
 watch(open, (o) => !o && reset());
 watch(mode, reset);
@@ -65,19 +97,6 @@ async function copy() {
   copied.value = true;
 }
 
-async function pair() {
-  busy.value = true;
-  error.value = "";
-  try {
-    const p = await Core.PairTicket(ticket.value, name.value);
-    done.value = p.name || short(p.id);
-    paired.value++;
-  } catch (e) {
-    error.value = message(e);
-  } finally {
-    busy.value = false;
-  }
-}
 </script>
 
 <template>
@@ -104,11 +123,33 @@ async function pair() {
       </template>
       <template v-else>
         <p class="m-0 text-sm text-muted">{{ $t("desktop.pair.useHint") }}</p>
-        <Textarea v-model="ticket" :label="String($t('desktop.pair.ticket'))" :rows="3" data-testid="pair-ticket" />
-        <Input v-model="name" :label="String($t('desktop.pair.name'))" data-testid="pair-name" />
-        <Button class="self-start" :disabled="busy || !ticket.trim()" data-testid="pair-join" @click="pair">
-          {{ $t(busy ? "desktop.pair.joining" : "desktop.pair.join") }}
-        </Button>
+        <form class="flex flex-col gap-4" novalidate data-testid="pair-join-form" @submit="submitJoin">
+          <join.Field v-slot="{ field }" name="ticket" :validators="{ onChange: Ticket }">
+            <Textarea
+              :model-value="field.state.value"
+              :label="String($t('desktop.pair.ticket'))"
+              :error="fieldError(field.state.meta)"
+              :rows="3"
+              data-testid="pair-ticket"
+              @update:model-value="field.handleChange"
+              @blur="field.handleBlur"
+            />
+          </join.Field>
+          <join.Field v-slot="{ field }" name="name">
+            <Input
+              :model-value="field.state.value"
+              :label="String($t('desktop.pair.name'))"
+              data-testid="pair-name"
+              @update:model-value="field.handleChange"
+              @blur="field.handleBlur"
+            />
+          </join.Field>
+          <join.Subscribe v-slot="{ canSubmit, isSubmitting, values }">
+            <Button class="self-start" type="submit" :disabled="!canSubmit || isSubmitting || !values.ticket.trim()" data-testid="pair-join">
+              {{ $t(isSubmitting ? "desktop.pair.joining" : "desktop.pair.join") }}
+            </Button>
+          </join.Subscribe>
+        </form>
       </template>
       <Alert v-if="error" variant="danger" live data-testid="pair-error">{{ error }}</Alert>
     </div>

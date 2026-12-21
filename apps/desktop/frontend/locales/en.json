@@ -211,7 +211,8 @@
       "joining": "Pairing…",
       "done": "Paired with {name}.",
       "close": "Done",
-      "open": "Pair a device"
+      "open": "Pair a device",
+      "badTicket": "Paste the link or ticket from the other device: it starts with halyard://pair or halyard1:"
     },
     "server": {
       "title": "Server",
@@ -222,7 +223,8 @@
       "connected": "Connected to {host}.",
       "restart": "Halyard uses {active} until it restarts; the saved server applies then.",
       "failed": "Can't connect: {error}",
-      "linkOnly": "Halyard uses {active} for a link until it restarts. No server is saved."
+      "linkOnly": "Halyard uses {active} for a link until it restarts. No server is saved.",
+      "badUrl": "Enter the server's address, like wss://halyard.example.com/v1/ws (ws:// and http:// only for this computer)."
     },
     "visibility": {
       "title": "Visibility",
@@ -329,7 +331,8 @@
           "fileErrors": "Not synced {n}"
         }
       },
-      "looking": "Finding your paired devices…"
+      "looking": "Finding your paired devices…",
+      "badJoin": "A pair ID is up to 64 lowercase letters, digits and dashes, as the other device shows it."
     },
     "plugins": {
       "title": "Plugins",

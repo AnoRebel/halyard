@@ -72,6 +72,8 @@
         "@axe-core/playwright": "^4.14.1",
         "@nuxt/eslint": "catalog:tooling",
         "@vite-pwa/nuxt": "^2.0.5",
+        "@vitejs/plugin-vue": "^6.1.2",
+        "@vue/test-utils": "catalog:testing",
         "eslint": "catalog:tooling",
         "happy-dom": "catalog:testing",
         "playwright": "^1.66.1",

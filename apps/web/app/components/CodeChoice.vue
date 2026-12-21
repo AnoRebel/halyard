@@ -1,20 +1,56 @@
 <script setup lang="ts">
+// Create a code, or connect with the other side's. Imports are explicit (not
+// Nuxt auto-imports) so Vitest can mount it.
+import { useId, watch } from "vue";
+import { useI18n } from "#imports";
 import { Button, Input } from "@crystal-neuo/vue";
+import { useForm } from "@tanstack/vue-form";
+import * as v from "valibot";
+import { fieldError, submitWith } from "@halyard/ui/app/utils/forms";
 
 const props = defineProps<{ disabled?: boolean; initial?: string }>();
 const emit = defineEmits<{ show: []; join: [code: string] }>();
 const { $t } = useI18n();
-const joinCode = ref(props.initial ?? "");
 const inputId = useId(); // two of these can share a page (the workspace)
-watch(() => props.initial, (v) => v && (joinCode.value = v));
+
+// One or more codes (several make several recipients), split as pair() does:
+// on spaces or commas. Each is what parseCode reads: SLOT-NNNN-NNNN, 9 to 12 digits.
+const isCode = (c: string) => /^[\d-]+$/.test(c) && c.replace(/\D/g, "").length >= 9 && c.replace(/\D/g, "").length <= 12;
+const Code = v.pipe(
+  v.string(),
+  v.trim(),
+  v.check((c) => c !== "" && c.split(/[\s,]+/).every(isCode), () => String($t("code.bad"))),
+);
+const form = useForm({
+  defaultValues: { code: props.initial ?? "" },
+  onSubmit: ({ value }) => emit("join", value.code.trim()),
+});
+const submit = submitWith(form);
+watch(() => props.initial, (c) => c && form.setFieldValue("code", c));
 </script>
 
 <template>
   <div class="flex flex-col gap-3">
     <Button variant="primary" :disabled="disabled" data-testid="show-code" @click="emit('show')">{{ $t("code.show") }}</Button>
-    <form class="flex items-end gap-2" @submit.prevent="emit('join', joinCode)">
-      <Input :id="inputId" v-model="joinCode" class="flex-1 font-mono" :label="String($t('code.input'))" inputmode="numeric" autocomplete="off" :placeholder="String($t('code.placeholder'))" data-testid="code-input" />
-      <Button variant="secondary" type="submit" :disabled="disabled || !joinCode" data-testid="join">{{ $t("code.join") }}</Button>
+    <form class="flex items-end gap-2" novalidate @submit="submit">
+      <form.Field v-slot="{ field }" name="code" :validators="{ onChange: Code }">
+        <Input
+          :id="inputId"
+          :model-value="field.state.value"
+          class="flex-1 font-mono"
+          :label="String($t('code.input'))"
+          :error="fieldError(field.state.meta)"
+          inputmode="numeric"
+          autocomplete="off"
+          :placeholder="String($t('code.placeholder'))"
+          data-testid="code-input"
+          @update:model-value="field.handleChange"
+          @blur="field.handleBlur"
+        />
+      </form.Field>
+      <form.Subscribe v-slot="{ canSubmit, isSubmitting, values }">
+        <Button variant="secondary" type="submit" :disabled="disabled || !canSubmit || isSubmitting || !values.code.trim()" data-testid="join">{{ $t("code.join") }}</Button>
+      </form.Subscribe>
     </form>
   </div>
 </template>

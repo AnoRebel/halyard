@@ -9,6 +9,9 @@ import { useI18n } from "#imports";
 import { formatDateTime } from "@halyard/ui/app/utils/dates";
 import { Alert, Badge, Button, Checkbox, Dialog, Input, Select } from "@crystal-neuo/vue";
 import { FolderOpen } from "@lucide/vue";
+import { useForm } from "@tanstack/vue-form";
+import * as v from "valibot";
+import { fieldError, submitWith } from "@halyard/ui/app/utils/forms";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import { Service as Core } from "#bindings/core";
 import type { SyncInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
@@ -17,23 +20,37 @@ import type { Result } from "../../bindings/github.com/AnoRebel/halyard/core/pkg
 
 const { $t } = useI18n();
 const emit = defineEmits<{ ready: [] }>(); // shown and loaded: the page may start its tour
-const POLICIES = ["keep-both", "newest", "prefer-local", "prefer-remote"];
+const POLICIES = ["keep-both", "newest", "prefer-local", "prefer-remote"] as const;
 const offered = ref<boolean | null>(null);
 const pairs = shallowRef<SyncInfo[]>([]);
 const peers = shallowRef<PeerConnections[]>([]);
 const error = ref("");
 const looking = ref(true); // finding paired devices takes a few seconds (discovery)
-const busy = ref<string>(""); // the pair running, or "add"
+const busy = ref<string>(""); // the pair running
 const results = ref<Record<string, Result>>({}); // this session's runs and previews, by pair
 const added = ref<SyncInfo | null>(null); // just added: tell the user to join it on the other device
 const removing = ref<SyncInfo | null>(null);
 // The add form.
-const peer = ref("");
-const folder = ref("");
-const policy = ref("keep-both");
-const join = ref("");
 
 const peerOptions = computed(() => peers.value.map((p) => ({ value: p.id, label: p.name || p.id.slice(0, 9) })));
+// The engine's rule for a pair ID (foldersync.validID); empty adds a new pair.
+const JoinId = v.pipe(v.string(), v.trim(), v.check((id) => id === "" || /^[0-9a-z-]{1,64}$/.test(id), () => String($t("desktop.sync.badJoin"))));
+const blank = { peer: "", folder: "", policy: "keep-both" as (typeof POLICIES)[number], join: "" };
+const form = useForm({
+  defaultValues: blank,
+  onSubmit: async ({ value }) => {
+    try {
+      const id = value.join.trim();
+      const p = await Core.AddSync({ id, peer: value.peer, root: value.folder, policy: value.policy });
+      added.value = id ? null : p;
+      form.reset({ ...blank, peer: value.peer, policy: value.policy });
+      await load();
+    } catch (e) {
+      fail(e);
+    }
+  },
+});
+const add = submitWith(form);
 const policyOptions = computed(() => POLICIES.map((value) => ({ value, label: String($t(`desktop.sync.policy.${value}`)) })));
 const fail = (e: unknown) => (error.value = e instanceof Error ? e.message : String(e));
 const nameOf = (p: SyncInfo) => p.peer_name || p.peer.slice(0, 9);
@@ -51,27 +68,14 @@ onMounted(async () => {
   if (!offered.value) return;
   await load();
   peers.value = ((await Core.Peers(false, false).catch(() => null)) ?? []).filter((p): p is PeerConnections => !!p && p.paired);
-  peer.value = peers.value[0]?.id ?? "";
+  form.reset({ ...blank, peer: peers.value[0]?.id ?? "" });
   looking.value = false;
   emit("ready");
 });
 
 async function choose() {
-  folder.value = (await Core.ChooseFolder(folder.value).catch(() => "")) || folder.value;
-}
-async function add() {
-  if (!peer.value || !folder.value) return;
-  busy.value = "add";
-  try {
-    const p = await Core.AddSync({ id: join.value.trim(), peer: peer.value, root: folder.value, policy: policy.value });
-    added.value = join.value.trim() ? null : p;
-    folder.value = join.value = "";
-    await load();
-  } catch (e) {
-    fail(e);
-  } finally {
-    busy.value = "";
-  }
+  const cur = form.getFieldValue("folder");
+  form.setFieldValue("folder", (await Core.ChooseFolder(cur).catch(() => "")) || cur);
 }
 async function run(p: SyncInfo, dryRun: boolean) {
   busy.value = p.id;
@@ -138,19 +142,37 @@ const { copy } = useClipboard({ legacy: true });
       <h2 class="m-0 text-lg font-semibold">{{ $t("desktop.sync.addTitle") }}</h2>
       <p v-if="looking" class="m-0 text-sm text-muted" aria-busy="true" data-testid="sync-looking">{{ $t("desktop.sync.looking") }}</p>
       <p v-else-if="!peers.length" class="m-0 text-sm text-muted" data-testid="sync-no-peers">{{ $t("desktop.sync.noPeers") }}</p>
-      <template v-else>
-        <Select v-model="peer" :label="String($t('desktop.sync.device'))" :options="peerOptions" size="sm" data-testid="sync-peer" />
-        <div class="flex items-center gap-2">
-          <Button variant="secondary" size="sm" data-testid="sync-folder" @click="choose">
-            <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.sync.chooseFolder") }}
-          </Button>
-          <span class="min-w-0 truncate text-sm" :title="folder">{{ folder || $t("desktop.sync.noFolder") }}</span>
-        </div>
-        <Select v-model="policy" :label="String($t('desktop.sync.policyLabel'))" :options="policyOptions" size="sm" data-testid="sync-policy" />
-        <p class="m-0 text-xs text-muted">{{ $t(`desktop.sync.policyHint.${policy}`) }}</p>
-        <Input v-model="join" size="sm" :label="String($t('desktop.sync.join'))" data-testid="sync-join" />
-        <Button class="self-start" :disabled="!folder || !peer || busy === 'add'" data-testid="sync-add" @click="add">{{ $t("desktop.sync.add") }}</Button>
-      </template>
+      <form v-else class="flex flex-col gap-3" novalidate data-testid="sync-form" @submit="add">
+        <form.Field v-slot="{ field }" name="peer">
+          <Select :model-value="field.state.value" :label="String($t('desktop.sync.device'))" :options="peerOptions" size="sm" data-testid="sync-peer" @update:model-value="field.handleChange" />
+        </form.Field>
+        <form.Field v-slot="{ field }" name="folder">
+          <div class="flex items-center gap-2">
+            <Button type="button" variant="secondary" size="sm" data-testid="sync-folder" @click="choose">
+              <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.sync.chooseFolder") }}
+            </Button>
+            <span class="min-w-0 truncate text-sm" :title="field.state.value">{{ field.state.value || $t("desktop.sync.noFolder") }}</span>
+          </div>
+        </form.Field>
+        <form.Field v-slot="{ field }" name="policy">
+          <Select :model-value="field.state.value" :label="String($t('desktop.sync.policyLabel'))" :options="policyOptions" size="sm" data-testid="sync-policy" @update:model-value="(x: string) => v.is(v.picklist(POLICIES), x) && field.handleChange(x)" />
+          <p class="m-0 text-xs text-muted">{{ $t(`desktop.sync.policyHint.${field.state.value}`) }}</p>
+        </form.Field>
+        <form.Field v-slot="{ field }" name="join" :validators="{ onChange: JoinId }">
+          <Input
+            :model-value="field.state.value"
+            size="sm"
+            :label="String($t('desktop.sync.join'))"
+            :error="fieldError(field.state.meta)"
+            data-testid="sync-join"
+            @update:model-value="field.handleChange"
+            @blur="field.handleBlur"
+          />
+        </form.Field>
+        <form.Subscribe v-slot="{ canSubmit, isSubmitting, values }">
+          <Button class="self-start" type="submit" :disabled="!canSubmit || isSubmitting || !values.folder || !values.peer" data-testid="sync-add">{{ $t("desktop.sync.add") }}</Button>
+        </form.Subscribe>
+      </form>
       <Alert v-if="added" variant="info" data-testid="sync-added">
         {{ $t("desktop.sync.joinThere", { name: nameOf(added), id: added.id }) }}
         <Button variant="ghost" size="sm" data-testid="sync-copy-id" @click="copy(added.id)">{{ $t("desktop.sync.copyId") }}</Button>

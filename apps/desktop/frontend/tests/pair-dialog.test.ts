@@ -92,4 +92,28 @@ describe("Pair a device", () => {
     expect(q("pair-done")!.textContent).toContain('"name":"laptop"');
     w.unmount();
   });
+
+  it("explains a ticket that isn't one, under the field, and joins only with one", async () => {
+    core.PairTicket.mockResolvedValue({ id: "zyxwvutsrqpo", name: "" });
+    const pairing = usePairing();
+    const w = mountDialog();
+    pairing.show("use");
+    await flushPromises();
+    expect(q("pair-join")!.hasAttribute("disabled")).toBe(true); // empty
+    const field = () => (q("pair-ticket")!.matches("textarea") ? q("pair-ticket")! : q("pair-ticket")!.querySelector("textarea")!);
+    for (const bad of ["hello", "halyard1:", "https://example.com/pair?t=halyard1:abc", "halyard://other?t=halyard1:abc"]) {
+      await input("pair-ticket", bad);
+      field().dispatchEvent(new Event("blur"));
+      await flushPromises();
+      expect(field().getAttribute("aria-invalid"), bad).toBe("true");
+      expect(document.getElementById(field().getAttribute("aria-describedby")!)!.textContent).toBe("desktop.pair.badTicket");
+      expect(q("pair-join")!.hasAttribute("disabled"), bad).toBe(true);
+    }
+    await input("pair-ticket", " halyard://pair?t=halyard1:ab-c_9 ");
+    expect(field().getAttribute("aria-invalid")).toBeNull();
+    q("pair-join")!.click();
+    await flushPromises();
+    expect(core.PairTicket).toHaveBeenCalledWith("halyard://pair?t=halyard1:ab-c_9", "");
+    w.unmount();
+  });
 });

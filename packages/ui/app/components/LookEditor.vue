@@ -3,10 +3,13 @@
 // and dark, corner radius, type face; previewed live in both modes and held
 // to Crystal Neuo's gates (below AA blocks saving; AAA misses are notes).
 import { Alert, Button, Collapsible, Input, Modal, Select, Slider } from "@crystal-neuo/vue";
-import { MATERIALS } from "@crystal-neuo/tokens/runtime";
+import { MATERIALS, type Material } from "@crystal-neuo/tokens/runtime";
 import { computed, getCurrentInstance, onBeforeUnmount, ref, toRaw, watch } from "vue";
 import { useDebounceFn } from "@vueuse/core";
+import { useForm } from "@tanstack/vue-form";
+import * as v from "valibot";
 import { FONTS, ROLES, compile, type CustomLook, type Role } from "../utils/custom-looks";
+import { fieldError, submitWith } from "../utils/forms";
 
 const props = defineProps<{ draft: Omit<CustomLook, "css">; readonly?: boolean }>();
 const open = defineModel<boolean>("open", { default: false });
@@ -14,8 +17,18 @@ const emit = defineEmits<{ save: [look: CustomLook]; duplicate: [] }>();
 const proxy = getCurrentInstance()!.proxy!;
 const t = (key: string, params?: Record<string, string>) => String(proxy.$t(key, params));
 
-const look = ref(structuredClone(toRaw(props.draft)));
-watch(() => props.draft, (d) => (look.value = structuredClone(toRaw(d))));
+// The form holds the whole look; the name has a rule (as an imported look's
+// does), and the contrast check below gates saving like a validator.
+const Name = v.pipe(v.string(), v.trim(), v.minLength(1, () => t("appearance.editor.badName")), v.maxLength(60, () => t("appearance.editor.badName")));
+const form = useForm({
+  defaultValues: structuredClone(toRaw(props.draft)),
+  onSubmit: ({ value }) => {
+    if (passes.value) emit("save", { ...value, label: value.label.trim(), css: css.value });
+  },
+});
+const submit = submitWith(form);
+const look = form.useStore((s) => s.values);
+watch(() => props.draft, (d) => form.reset(structuredClone(toRaw(d))));
 
 // The base material's own values, shown where the look doesn't override them.
 type Tokens = { roles: Record<string, { extends?: string; light: Record<string, string>; dark: Record<string, string> }>; semantic: { radius: Record<string, { value: Record<string, string> }> } };
@@ -27,7 +40,7 @@ const baseRole = (scheme: "light" | "dark", role: Role) => {
 };
 const baseRadius = computed(() => Number(/(\d+(?:\.\d+)?)px/.exec(tokens.value?.semantic.radius["radius-md"]?.value[look.value.base] ?? "")?.[1] ?? 12));
 const color = (scheme: "light" | "dark", role: Role) => look.value[scheme][role] ?? baseRole(scheme, role);
-const setColor = (scheme: "light" | "dark", role: Role, v: string) => (look.value[scheme][role] = v);
+const setColor = (scheme: "light" | "dark", role: Role, c: string) => form.setFieldValue(scheme, { ...look.value[scheme], [role]: c });
 
 const css = ref("");
 const errors = ref<string[]>([]);
@@ -58,20 +71,40 @@ watch(css, (c) => (style.textContent = c), { immediate: true });
 onBeforeUnmount(() => style.remove());
 
 const fontOptions = computed(() => [{ value: "", label: t("appearance.editor.fontBase") }, ...Object.keys(FONTS).map((f) => ({ value: f, label: t(`appearance.font.${f}`) }))]);
-const font = computed({ get: () => look.value.font ?? "", set: (v: string) => (look.value.font = (v || undefined) as CustomLook["font"]) });
-const radius = computed({ get: () => look.value.radius ?? baseRadius.value, set: (v: number) => (look.value.radius = v) });
-const canSave = computed(() => !props.readonly && !checking.value && !errors.value.length && look.value.label.trim() !== "");
-function save() {
-  if (canSave.value) emit("save", { ...look.value, label: look.value.label.trim(), css: css.value });
-}
+const font = computed({ get: () => look.value.font ?? "", set: (f: string) => form.setFieldValue("font", (f || undefined) as CustomLook["font"]) });
+const radius = computed({ get: () => look.value.radius ?? baseRadius.value, set: (r: number) => form.setFieldValue("radius", r) });
+const formOk = form.useStore((s) => s.canSubmit && !s.isSubmitting);
+// The contrast gate (what onSubmit checks), and the button: also not while invalid or saving.
+const passes = computed(() => !props.readonly && !checking.value && !errors.value.length);
+const canSave = computed(() => passes.value && formOk.value && v.is(Name, look.value.label));
 </script>
 
 <template>
   <Modal v-model:open="open" :title="readonly ? draft.label : t('appearance.editor.title')" size="lg" data-testid="look-editor">
-    <div class="flex max-h-[75dvh] flex-col gap-4 overflow-y-auto">
+    <form id="look-form" class="flex max-h-[75dvh] flex-col gap-4 overflow-y-auto" novalidate @submit="submit">
       <div class="flex flex-wrap gap-3">
-        <Input v-model="look.label" class="flex-1" :label="t('appearance.editor.name')" :disabled="readonly" data-testid="look-name" />
-        <Select v-model="look.base" :label="t('appearance.editor.base')" :options="MATERIALS.map((m) => ({ value: m, label: m[0]!.toUpperCase() + m.slice(1) }))" :disabled="readonly" data-testid="look-base" />
+        <form.Field v-slot="{ field }" name="label" :validators="{ onChange: Name }">
+          <Input
+            :model-value="field.state.value"
+            class="flex-1"
+            :label="t('appearance.editor.name')"
+            :error="fieldError(field.state.meta)"
+            :disabled="readonly"
+            data-testid="look-name"
+            @update:model-value="field.handleChange"
+            @blur="field.handleBlur"
+          />
+        </form.Field>
+        <form.Field v-slot="{ field }" name="base">
+          <Select
+            :model-value="field.state.value"
+            :label="t('appearance.editor.base')"
+            :options="MATERIALS.map((m) => ({ value: m, label: m[0]!.toUpperCase() + m.slice(1) }))"
+            :disabled="readonly"
+            data-testid="look-base"
+            @update:model-value="(m: string) => field.handleChange(m as Material)"
+          />
+        </form.Field>
       </div>
       <div class="grid grid-cols-2 gap-3" aria-hidden="true">
         <div v-for="scheme in ['light', 'dark'] as const" :key="scheme" :data-material="look.id" :data-theme="scheme" class="flex flex-col gap-2 rounded-lg border border-line bg-canvas p-3 text-fg" :data-testid="`look-preview-${scheme}`">
@@ -103,11 +136,11 @@ function save() {
           <li v-for="w in warnings" :key="w">{{ w }}</li>
         </ul>
       </Collapsible>
-    </div>
+    </form>
     <div class="mt-4 flex flex-wrap justify-end gap-3">
       <Button variant="secondary" @click="open = false">{{ readonly ? t("appearance.close") : t("appearance.cancel") }}</Button>
       <Button v-if="readonly" variant="primary" data-testid="look-duplicate" @click="emit('duplicate')">{{ t("appearance.duplicate") }}</Button>
-      <Button v-else variant="primary" :disabled="!canSave" data-testid="look-save" @click="save">{{ t("appearance.save") }}</Button>
+      <Button v-else type="submit" form="look-form" variant="primary" :disabled="!canSave" data-testid="look-save">{{ t("appearance.save") }}</Button>
     </div>
   </Modal>
 </template>

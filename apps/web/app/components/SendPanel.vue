@@ -6,10 +6,17 @@ import { createDrop, discardUpload, pendingUpload, resumeUpload } from "~/lib/dr
 import type { Outgoing } from "~/lib/session";
 import type { Recipient } from "~/lib/transfer";
 import { Button, Card, FileUpload, Textarea } from "@crystal-neuo/vue";
+import { useForm } from "@tanstack/vue-form";
+import * as v from "valibot";
 
 const { $t } = useI18n();
-const files = ref<File[]>([]);
-const text = ref("");
+// What to send: files, or else text. Sendable when either has something.
+const Sendable = v.object({ files: v.array(v.instance(File)), text: v.string() });
+const ok = (s: { files: File[]; text: string }) => v.is(Sendable, s) && (s.files.length > 0 || s.text.trim() !== "");
+const form = useForm({ defaultValues: { files: [] as File[], text: "" } });
+const values = form.useStore((s) => s.values);
+const files = computed(() => values.value.files);
+const text = computed(() => values.value.text);
 const initial = ref("");
 const busy = ref(false);
 const t = useCodeTransfer("receive");
@@ -22,7 +29,7 @@ onMounted(() => {
 });
 
 const total = computed(() => files.value.reduce((n, f) => n + f.size, 0));
-const ready = computed(() => files.value.length > 0 || text.value.trim() !== "");
+const ready = computed(() => ok(values.value));
 
 function outgoing(): Outgoing {
   if (files.value.length) return { files: files.value.map((f) => ({ path: f.webkitRelativePath || f.name, file: f })) };
@@ -66,9 +73,13 @@ function discard() {
 
 <template>
   <div class="flex flex-col gap-5">
-    <div data-tour="files"><FileUpload v-model:files="files" :label="String($t('send.files'))" multiple :disabled="busy" data-testid="files" /></div>
+    <form.Field v-slot="{ field }" name="files">
+      <div data-tour="files"><FileUpload :files="field.state.value" :label="String($t('send.files'))" multiple :disabled="busy" data-testid="files" @update:files="field.handleChange" /></div>
+    </form.Field>
     <p v-if="files.length" class="text-sm text-muted">{{ $t("send.chosen", { n: files.length, size: formatBytes(total) }) }}</p>
-    <Textarea v-else v-model="text" :label="String($t('send.text'))" :rows="4" :disabled="busy" data-testid="text" />
+    <form.Field v-else v-slot="{ field }" name="text">
+      <Textarea :model-value="field.state.value" :label="String($t('send.text'))" :rows="4" :disabled="busy" data-testid="text" @update:model-value="field.handleChange" @blur="field.handleBlur" />
+    </form.Field>
     <p class="text-sm text-muted">{{ $t("send.several") }}</p>
     <CodeChoice :disabled="busy || !ready" :initial="initial" @show="start('show')" @join="(c) => start('join', c)" />
     <Card v-if="pending && !busy" size="sm" role="status">

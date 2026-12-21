@@ -22,7 +22,8 @@
     "hint": "Enter it on the other side in Halyard, open the link below, or run: {cmd}",
     "copy": "Copy code",
     "copied": "Copied",
-    "waiting": "Waiting for the other side. The code works once and for 10 minutes."
+    "waiting": "Waiting for the other side. The code works once and for 10 minutes.",
+    "bad": "That isn't a code: codes look like 17-4821-7703 (separate several with spaces)."
   },
   "stage": {
     "connecting": "Connecting to the server…",
@@ -374,7 +375,8 @@
       "font": "Type face",
       "fontBase": "The material's own",
       "errors": "Below WCAG AA: fix these to save",
-      "warnings": "Below AAA ({n}), allowed"
+      "warnings": "Below AAA ({n}), allowed",
+      "badName": "Give the look a name of up to 60 characters."
     }
   },
   "workspace": {
