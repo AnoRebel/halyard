@@ -1,6 +1,7 @@
 package remotefs
 
 import (
+	"encoding/json"
 	"errors"
 	"io"
 
@@ -21,6 +22,9 @@ type Server struct {
 	// Local, if set, returns a chunk this device already has (by hash).
 	Local  func(hash []byte) []byte
 	Params chunk.Params
+	// Custom answers request kinds this package doesn't know (folder sync's
+	// own messages); its result is sent back as kind "ok".
+	Custom func(kind string, extra json.RawMessage) (any, error)
 }
 
 // Serve runs requests until the connection ends. mode is the session's
@@ -88,7 +92,14 @@ func (s *Server) handle(st *stream, kind string, r req) error {
 	switch kind {
 	case "list", "stat", "read", "write", "mkdir", "remove", "rename":
 	default:
-		return ErrInvalid
+		if s.Custom == nil {
+			return ErrInvalid
+		}
+		v, err := s.Custom(kind, r.Extra)
+		if err != nil {
+			return err
+		}
+		return broken(st.w.Send("ok", v))
 	}
 	d, err := s.Open(r.Grant, write)
 	if err != nil {

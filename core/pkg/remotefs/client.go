@@ -1,6 +1,7 @@
 package remotefs
 
 import (
+	"encoding/json"
 	"io"
 	"os"
 	"path/filepath"
@@ -28,6 +29,9 @@ func NewClient(conn io.ReadWriteCloser, mode secure.Mode, pairKey, sid []byte) (
 	return &Client{st: st, c: conn, Params: chunk.Default}, nil
 }
 
+// Moved is how many chunk bytes this connection has sent and received.
+func (c *Client) Moved() int64 { return c.st.moved }
+
 // Close ends the connection.
 func (c *Client) Close() error { return c.c.Close() }
 
@@ -36,6 +40,15 @@ func (c *Client) call(kind string, r req, out string, v any) error {
 		return err
 	}
 	return c.st.expect(out, v)
+}
+
+// Call sends a request the server answers with its Custom handler.
+func (c *Client) Call(kind string, body, out any) error {
+	b, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	return c.call(kind, req{Extra: b}, "ok", out)
 }
 
 // Roots lists the grants this device may use on the remote device.

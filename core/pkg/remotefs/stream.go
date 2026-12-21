@@ -90,6 +90,7 @@ type stream struct {
 	codec      *chunkcodec.Codec
 	send, recv *secure.ContentKey // nil outside e2e
 	sent, got  uint64
+	moved      int64 // chunk bytes sent and received
 }
 
 func newStream(conn io.ReadWriteCloser, mode secure.Mode, pairKey, sid []byte, initiator bool) (*stream, error) {
@@ -112,6 +113,7 @@ func newStream(conn io.ReadWriteCloser, mode secure.Mode, pairKey, sid []byte, i
 }
 
 func (s *stream) sendChunk(raw []byte) error {
+	s.moved += int64(len(raw))
 	flags, p := s.codec.Seal(raw, false, s.send, s.sent)
 	err := s.w.SendChunk(wire.Chunk{Index: s.sent, Flags: flags, Payload: p})
 	s.sent++
@@ -132,6 +134,7 @@ func (s *stream) recvChunk(c manifest.Chunk) ([]byte, error) {
 		return nil, fmt.Errorf("remote: chunk %d out of order", f.Chunk.Index)
 	}
 	s.got++
+	s.moved += int64(c.Size)
 	return s.codec.Open(f.Chunk.Payload, f.Chunk.Flags, s.recv, f.Chunk.Index, c.Size, c.Hash)
 }
 

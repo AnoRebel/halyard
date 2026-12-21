@@ -1,6 +1,7 @@
 package remotefs
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -38,6 +39,7 @@ type req struct {
 	Entry     Entry            `json:"entry,omitzero"`
 	Chunks    []manifest.Chunk `json:"chunks,omitempty"`
 	Overwrite bool             `json:"overwrite,omitempty"`
+	Extra     json.RawMessage  `json:"extra,omitempty"` // a Custom request's body
 }
 
 type fileMsg struct {
