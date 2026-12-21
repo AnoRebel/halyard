@@ -5,9 +5,11 @@ import { desktopTours } from "../app/utils/tours";
 
 import DesktopSendPanel from "../app/components/DesktopSendPanel.vue";
 import DesktopDevicesPanel from "../app/components/DesktopDevicesPanel.vue";
+import DesktopReceivePanel from "../app/components/DesktopReceivePanel.vue";
 import HelpMenu from "../app/components/HelpMenu.vue";
 
-vi.mock("#bindings/core", () => ({ Service: { Peers: vi.fn(async () => []), Send: vi.fn(), PickFiles: vi.fn(), Size: vi.fn(), TestPeer: vi.fn() } }));
+vi.mock("#bindings/core", () => ({ Service: { Peers: vi.fn(async () => []), Send: vi.fn(), PickFiles: vi.fn(), Size: vi.fn(), TestPeer: vi.fn(),
+  Requests: vi.fn(async () => []), Status: vi.fn(async () => ({})), ReceiveSettings: vi.fn(async () => ({ dest: "/d", ask_paired: false })) } }));
 vi.mock("#bindings/help", () => ({ Service: { Available: vi.fn(async () => true), Open: vi.fn() } }));
 vi.mock("@wailsio/runtime", () => ({ Events: { On: () => () => {} } }));
 
@@ -41,6 +43,16 @@ describe("desktop tours", () => {
     mount(DesktopDevicesPanel, { attachTo: host, global });
     await flushPromises();
     expect(presentSteps(desktopTours.workspace!).map((s) => s.text)).toContain(key);
+  });
+
+  it("show where received files go, on the Receive panel", async () => {
+    const host = document.createElement("section");
+    host.dataset.panel = "receive";
+    document.body.append(host);
+    const w = mount(DesktopReceivePanel, { attachTo: host, global });
+    await flushPromises();
+    expect(presentSteps(desktopTours.workspace!).map((s) => s.text)).toContain("tours.desktop-receive.text");
+    w.unmount();
   });
 
   it("run once on first use, and again when replayed", async () => {

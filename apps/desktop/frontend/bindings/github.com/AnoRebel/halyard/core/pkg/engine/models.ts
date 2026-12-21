@@ -249,6 +249,105 @@ export class PeerState {
 }
 
 /**
+ * ReceiveSettings say where an always-on receiver (the daemon, the desktop
+ * app) saves transfers and when it asks first. They live in the state
+ * directory.
+ */
+export class ReceiveSettings {
+    /**
+     * Dest is the folder transfers are saved in; empty means
+     * DefaultReceiveDir.
+     */
+    "dest": string;
+
+    /**
+     * AskPaired asks before receiving from paired devices too (devices
+     * trusted only for one transfer, through a code, are always asked).
+     */
+    "ask_paired": boolean;
+
+    /** Creates a new ReceiveSettings instance. */
+    constructor($$source: Partial<ReceiveSettings> = {}) {
+        if (!("dest" in $$source)) {
+            this["dest"] = "";
+        }
+        if (!("ask_paired" in $$source)) {
+            this["ask_paired"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ReceiveSettings instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ReceiveSettings {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new ReceiveSettings($$parsedSource as Partial<ReceiveSettings>);
+    }
+}
+
+/**
+ * Request is a transfer waiting for the user to accept or decline it
+ * (ReceiveOptions.UseSettings). Nothing is written before it is accepted.
+ */
+export class Request {
+    "session": string;
+    "peer": string;
+    "peer_name"?: string;
+
+    /**
+     * Paired is false for a device trusted only for this transfer (a code).
+     */
+    "paired": boolean;
+
+    /**
+     * Names are the top-level names (at most 20); Files counts every file.
+     */
+    "names"?: string[];
+    "files": number;
+    "text"?: boolean;
+    "total_bytes": number;
+    "time": string;
+
+    /** Creates a new Request instance. */
+    constructor($$source: Partial<Request> = {}) {
+        if (!("session" in $$source)) {
+            this["session"] = "";
+        }
+        if (!("peer" in $$source)) {
+            this["peer"] = "";
+        }
+        if (!("paired" in $$source)) {
+            this["paired"] = false;
+        }
+        if (!("files" in $$source)) {
+            this["files"] = 0;
+        }
+        if (!("total_bytes" in $$source)) {
+            this["total_bytes"] = 0;
+        }
+        if (!("time" in $$source)) {
+            this["time"] = "0001-01-01T00:00:00.000Z";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Request instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Request {
+        const $$createField4_0 = $$createType4;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("names" in $$parsedSource) {
+            $$parsedSource["names"] = $$createField4_0($$parsedSource["names"]);
+        }
+        return new Request($$parsedSource as Partial<Request>);
+    }
+}
+
+/**
  * SessionInfo describes a session for status output and APIs.
  */
 export class SessionInfo {

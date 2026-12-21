@@ -25,7 +25,9 @@ onMounted(() => {
     Events.On("halyard:confirm-quit", (ev) => (confirmQuit.value = Number(ev.data) || 1)),
     Events.On("halyard:changelog", () => (changelogOpen.value = true)),
     Events.On("halyard:navigate", (ev) => {
-      const to = String(ev.data);
+      // A panel request carries a time, so asking for the same panel again
+      // is a new navigation.
+      const to = String(ev.data).replace(/\?panel=.*/, (q) => `${q}&at=${Date.now()}`);
       if (router.resolve(to).matched.length) void router.push(to);
       else missing.value = to;
     }),

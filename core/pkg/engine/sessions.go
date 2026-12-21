@@ -336,9 +336,17 @@ func (e *Engine) register(info SessionInfo, cancel context.CancelFunc) (*session
 func (e *Engine) finish(s *session, f func(*SessionInfo)) {
 	e.mu.Lock()
 	f(&s.info)
+	i := s.info
 	e.mu.Unlock()
 	close(s.done)
+	// The session's own last event, without a peer: per-peer events arrive
+	// before the session's state settles, so followers learn the outcome here.
+	if k := endKinds[i.State]; k != "" {
+		e.raw.Emit(events.Event{Kind: k, Session: i.ID, Direction: i.Direction, TotalBytes: i.TotalBytes, Error: i.Error})
+	}
 }
+
+var endKinds = map[string]string{StateCompleted: events.Completed, StateFailed: events.Failed, StateDeclined: events.Declined, StatePaused: events.Paused}
 
 // Target is a recipient: a paired peer (name or ID) and optionally where
 // to reach it.
@@ -854,7 +862,7 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 			if res.Manifest != nil {
 				i.Mode, i.TotalBytes = res.Manifest.Mode, res.Manifest.TotalSize
 			}
-			i.Paths, i.Text = res.Paths, res.Text
+			i.Paths, i.Text = receivedFiles(res), res.Text
 			if !res.Complete {
 				i.State, p.State = StatePaused, StatePaused
 			}
@@ -869,4 +877,18 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 	if o.OnDone != nil {
 		o.OnDone(sess.snapshot(e))
 	}
+}
+
+// receivedFiles is res.Paths without folders (Finalize lists every entry).
+func receivedFiles(res *transfer.Result) []string {
+	if res.Manifest == nil || len(res.Paths) != len(res.Manifest.Files) {
+		return res.Paths
+	}
+	var out []string
+	for k, f := range res.Manifest.Files {
+		if f.Type != "dir" {
+			out = append(out, res.Paths[k])
+		}
+	}
+	return out
 }

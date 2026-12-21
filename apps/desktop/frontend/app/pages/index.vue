@@ -1,12 +1,12 @@
 <script setup lang="ts">
-// The desktop start page: the workspace. Send and Transfers come from the
-// core; Receive is a placeholder until its screen lands (desktop-app 3.1).
+// The desktop start page: the workspace. ?panel= (the tray's quick actions)
+// brings a panel forward and focuses ?focus=.
 import { Button } from "@crystal-neuo/vue";
 import { ArrowLeftRight, Download, Network, Send, Settings } from "@lucide/vue";
 import type { PanelDef } from "@halyard/ui/app/composables/useWorkspace";
 import { Service as About } from "#bindings/about";
 import { Service as Sessions } from "#bindings/core";
-import { ComingPanel, DesktopDevicesPanel, DesktopSendPanel, DesktopTransfersPanel, NuxtLink } from "#components";
+import { DesktopDevicesPanel, DesktopReceivePanel, DesktopSendPanel, DesktopTransfersPanel, NuxtLink } from "#components";
 
 const { $t } = useI18n();
 const tour = useTour(); // the workspace tour, once its panels are placed
@@ -18,10 +18,11 @@ onMounted(async () => {
   engine.value = String(s.error ? $t("desktop.engine.failed", { error: s.error }) : $t(`desktop.engine.${s.mode}`));
 });
 
-const coming = (what: "send" | "receive") => () => h(ComingPanel, { what });
+const route = useRoute();
+const show = computed(() => (route.query.panel ? { id: String(route.query.panel), focus: String(route.query.focus ?? ""), at: route.query.at } : undefined));
 const panels = computed<PanelDef[]>(() => [
   { id: "send", title: String($t("home.send")), icon: Send, component: DesktopSendPanel, w: 8, h: 12, minW: 4, minH: 8 },
-  { id: "receive", title: String($t("home.receive")), icon: Download, component: coming("receive"), w: 4, h: 12, minW: 3, minH: 6 },
+  { id: "receive", title: String($t("home.receive")), icon: Download, component: DesktopReceivePanel, w: 4, h: 12, minW: 3, minH: 6 },
   { id: "transfers", title: String($t("home.transfers")), icon: ArrowLeftRight, component: DesktopTransfersPanel, w: 12, h: 7, minW: 4, minH: 4 },
   { id: "devices", title: String($t("desktop.devices.title")), icon: Network, component: DesktopDevicesPanel, w: 12, h: 8, minW: 4, minH: 5 },
 ]);
@@ -30,7 +31,7 @@ const panels = computed<PanelDef[]>(() => [
 <template>
   <main class="mx-auto flex min-h-dvh max-w-6xl flex-col gap-4 px-4 pt-4 pb-8 md:px-6">
     <LinkPanel />
-    <Workspace app="desktop" :panels="panels" @ready="tour('workspace')">
+    <Workspace app="desktop" :panels="panels" :show="show" @ready="tour('workspace')">
       <template #title>
         <header class="flex min-w-0 items-center gap-3 text-sail-text">
           <HalyardMark :size="28" />

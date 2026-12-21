@@ -10,6 +10,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (core) When a session ends, the event stream sends a last event for it without a peer, giving its final state.
+- (desktop) Receiving in the app: while Halyard runs, in the window or the tray, paired devices can send to this device. Files go to Halyard in the Downloads folder, changeable on the Receive panel and under Settings → Receiving. Transfers through a one-shot code, or all of them with "Ask before receiving from paired devices", wait for Accept or Decline with a notification, and nothing is saved before you accept.
 - (cli) `halyard daemon` receives from paired devices while it runs, into Halyard in the Downloads folder; `--no-receive` turns that off.
 - (core) The daemon API sets where received transfers go and whether to ask first (`/v1/receive`), and lists and answers transfers that wait for an answer (`/v1/requests`, `requested` events). Nothing is written before one is accepted.
 - (desktop) Sending to a device can pick the connection (automatic by default) and shows about how long it will take, from that connection's latest speed test.
@@ -123,6 +125,9 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (core) A received folder's session lists only its files: folders no longer count as files, so "6 files" for a folder of 5 now says 5, and `halyard recv` no longer prints a "saved" line for each folder.
+- (desktop) A finished transfer could stay listed as running in the tray, and its notification could be missed, when its last event arrived before the transfer was marked done.
+- (desktop) The tray's Send files…, Send text… and Receive… bring that panel into view, instead of saying the screen doesn't exist yet.
 - (web) Escape closes the changelog from its search field, and focus returns to the menu button that opened it.
 - (desktop) Escape closes the changelog from its search field, and focus returns to the menu button that opened it.
 - (core) Listing devices with latency only no longer drops a connection's speed from an earlier test.

@@ -33,6 +33,8 @@ type Status struct {
 	Mode     string `json:"mode"` // attached | in-process | "" when not started
 	StateDir string `json:"stateDir"`
 	Error    string `json:"error,omitempty"`
+	// ReceiveError says why this app is not receiving (in-process only).
+	ReceiveError string `json:"receiveError,omitempty"`
 }
 
 // Status reports the mode, or why the engine did not start.
@@ -40,7 +42,7 @@ func (s *Service) Status() Status {
 	if s.err != nil {
 		return Status{Error: s.err.Error()}
 	}
-	return Status{Mode: s.core.Mode, StateDir: s.core.StateDir}
+	return Status{Mode: s.core.Mode, StateDir: s.core.StateDir, ReceiveError: s.core.ReceiveError()}
 }
 
 var errNotStarted = errors.New("the transfer engine did not start")
@@ -171,6 +173,48 @@ func (s *Service) PickFiles() ([]string, error) {
 		CanChooseFiles(true).
 		CanChooseDirectories(true).
 		PromptForMultipleSelection()
+}
+
+// ReceiveSettings says where received transfers go and when to ask.
+func (s *Service) ReceiveSettings(ctx context.Context) (engine.ReceiveSettings, error) {
+	if err := s.ready(); err != nil {
+		return engine.ReceiveSettings{}, err
+	}
+	return s.core.Client.ReceiveSettings(ctx)
+}
+
+// SetReceiveSettings saves them; an empty Dest is the default folder.
+func (s *Service) SetReceiveSettings(ctx context.Context, in engine.ReceiveSettings) (engine.ReceiveSettings, error) {
+	if err := s.ready(); err != nil {
+		return engine.ReceiveSettings{}, err
+	}
+	return s.core.Client.SetReceiveSettings(ctx, in)
+}
+
+// ChooseFolder opens the system's folder dialog at dir; empty when cancelled.
+func (s *Service) ChooseFolder(dir string) (string, error) {
+	return application.Get().Dialog.OpenFile().
+		CanChooseFiles(false).
+		CanChooseDirectories(true).
+		CanCreateDirectories(true).
+		SetDirectory(dir).
+		PromptForSingleSelection()
+}
+
+// Requests lists received transfers waiting for an answer.
+func (s *Service) Requests(ctx context.Context) ([]engine.Request, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	return s.core.Client.Requests(ctx)
+}
+
+// Answer accepts or declines one.
+func (s *Service) Answer(ctx context.Context, session string, accept bool) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	return s.core.Client.Answer(ctx, session, accept)
 }
 
 // Core is the running core, or nil if it didn't start.

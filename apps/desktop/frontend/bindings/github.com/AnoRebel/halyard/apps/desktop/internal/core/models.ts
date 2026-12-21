@@ -112,6 +112,11 @@ export class Status {
     "stateDir": string;
     "error"?: string;
 
+    /**
+     * ReceiveError says why this app is not receiving (in-process only).
+     */
+    "receiveError"?: string;
+
     /** Creates a new Status instance. */
     constructor($$source: Partial<Status> = {}) {
         if (!("mode" in $$source)) {

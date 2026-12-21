@@ -5,6 +5,16 @@
       "entries": [
         {
           "type": "added",
+          "component": "core",
+          "text": "When a session ends, the event stream sends a last event for it without a peer, giving its final state."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "Receiving in the app: while Halyard runs, in the window or the tray, paired devices can send to this device. Files go to Halyard in the Downloads folder, changeable on the Receive panel and under Settings → Receiving. Transfers through a one-shot code, or all of them with \"Ask before receiving from paired devices\", wait for Accept or Decline with a notification, and nothing is saved before you accept."
+        },
+        {
+          "type": "added",
           "component": "cli",
           "text": "`halyard daemon` receives from paired devices while it runs, into Halyard in the Downloads folder; `--no-receive` turns that off."
         },
@@ -532,6 +542,21 @@
           "type": "changed",
           "component": "web",
           "text": "The interface is built on the Crystal Neuo design system: its buttons, fields, menus, dialogs, and notices, in light or dark mode following the system setting. Its looks, modes, density, and platform styles become choices in Appearance."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "A received folder's session lists only its files: folders no longer count as files, so \"6 files\" for a folder of 5 now says 5, and `halyard recv` no longer prints a \"saved\" line for each folder."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "A finished transfer could stay listed as running in the tray, and its notification could be missed, when its last event arrived before the transfer was marked done."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "The tray's Send files…, Send text… and Receive… bring that panel into view, instead of saying the screen doesn't exist yet."
         },
         {
           "type": "fixed",

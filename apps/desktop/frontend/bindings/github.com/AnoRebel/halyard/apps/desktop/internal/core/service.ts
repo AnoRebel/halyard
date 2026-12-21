@@ -21,6 +21,13 @@ import * as engine$0 from "../../../../core/pkg/engine/models.js";
 import * as $models from "./models.js";
 
 /**
+ * Answer accepts or declines one.
+ */
+export function Answer(session: string, accept: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1550706003, session, accept);
+}
+
+/**
  * Cancel stops a session and deletes what it saved; it cannot be resumed.
  */
 export function Cancel(id: string): $CancellablePromise<void> {
@@ -35,6 +42,13 @@ export function Capabilities(): $CancellablePromise<string[]> {
     return $Call.ByID(4130679763).then(($result: any) => {
         return $$createType0($result);
     });
+}
+
+/**
+ * ChooseFolder opens the system's folder dialog at dir; empty when cancelled.
+ */
+export function ChooseFolder(dir: string): $CancellablePromise<string> {
+    return $Call.ByID(993091040, dir);
 }
 
 /**
@@ -83,6 +97,24 @@ export function PickFiles(): $CancellablePromise<string[]> {
 }
 
 /**
+ * ReceiveSettings says where received transfers go and when to ask.
+ */
+export function ReceiveSettings(): $CancellablePromise<engine$0.ReceiveSettings> {
+    return $Call.ByID(4011468083).then(($result: any) => {
+        return $$createType6($result);
+    });
+}
+
+/**
+ * Requests lists received transfers waiting for an answer.
+ */
+export function Requests(): $CancellablePromise<engine$0.Request[]> {
+    return $Call.ByID(4009830783).then(($result: any) => {
+        return $$createType8($result);
+    });
+}
+
+/**
  * Resume resumes a session.
  */
 export function Resume(id: string): $CancellablePromise<engine$0.SessionInfo> {
@@ -105,6 +137,15 @@ export function Send($in: $models.SendInput): $CancellablePromise<engine$0.Sessi
  */
 export function Sessions(): $CancellablePromise<engine$0.SessionInfo[]> {
     return $Call.ByID(1440899248).then(($result: any) => {
+        return $$createType9($result);
+    });
+}
+
+/**
+ * SetReceiveSettings saves them; an empty Dest is the default folder.
+ */
+export function SetReceiveSettings($in: engine$0.ReceiveSettings): $CancellablePromise<engine$0.ReceiveSettings> {
+    return $Call.ByID(3296793601, $in).then(($result: any) => {
         return $$createType6($result);
     });
 }
@@ -121,7 +162,7 @@ export function Size(paths: string[]): $CancellablePromise<number> {
  */
 export function Status(): $CancellablePromise<$models.Status> {
     return $Call.ByID(455124771).then(($result: any) => {
-        return $$createType7($result);
+        return $$createType10($result);
     });
 }
 
@@ -131,7 +172,7 @@ export function Status(): $CancellablePromise<$models.Status> {
  */
 export function TestPeer(peer: string, connection: string): $CancellablePromise<engine$0.ConnectionResult[]> {
     return $Call.ByID(2236260317, peer, connection).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType12($result);
     });
 }
 
@@ -142,7 +183,10 @@ const $$createType2 = $Create.Nullable($$createType1);
 const $$createType3 = engine$0.SessionInfo.createFrom;
 const $$createType4 = engine$0.PeerConnections.createFrom;
 const $$createType5 = $Create.Array($$createType4);
-const $$createType6 = $Create.Array($$createType3);
-const $$createType7 = $models.Status.createFrom;
-const $$createType8 = engine$0.ConnectionResult.createFrom;
-const $$createType9 = $Create.Array($$createType8);
+const $$createType6 = engine$0.ReceiveSettings.createFrom;
+const $$createType7 = engine$0.Request.createFrom;
+const $$createType8 = $Create.Array($$createType7);
+const $$createType9 = $Create.Array($$createType3);
+const $$createType10 = $models.Status.createFrom;
+const $$createType11 = engine$0.ConnectionResult.createFrom;
+const $$createType12 = $Create.Array($$createType11);

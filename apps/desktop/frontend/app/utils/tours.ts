@@ -10,6 +10,7 @@ export const desktopTours: Record<string, TourStep[]> = {
   workspace: [
     s('[data-tour="drop"]', "desktop-drop"),
     s('[data-tour="encryption"]', "desktop-encryption"),
+    s('[data-panel="receive"]', "desktop-receive"),
     s('[data-panel="transfers"]', "desktop-transfers"),
     s('[data-panel="devices"]', "desktop-devices"), // when the Devices panel is shown
     s(undefined, "desktop-tray"),

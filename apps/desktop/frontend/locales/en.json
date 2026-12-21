@@ -54,7 +54,8 @@
         "waiting": "Waiting for a path",
         "completed": "Done",
         "failed": "Failed",
-        "declined": "Declined"
+        "declined": "Declined",
+        "asking": "Waiting for your answer"
       },
       "failedHint": "Not delivered. Resume tries again.",
       "via": "via {path}",
@@ -64,11 +65,6 @@
       "cancelReceive": "The partial data is deleted and it can't be resumed. Files already received in full stay where they are.",
       "cancelConfirm": "Cancel transfer",
       "keep": "Keep it"
-    },
-    "coming": {
-      "send": "Sending from the app comes in a later build.",
-      "receive": "Receiving in the app comes in a later build.",
-      "hint": "Until then, the halyard command does it, and its transfers show below."
     },
     "updatesTitle": "Updates",
     "send": {
@@ -163,6 +159,25 @@
       "autoLatency": "Measure latency when listing devices",
       "autoSpeed": "Test speed when listing devices",
       "settingsHint": "A speed test sends up to 32 MB per connection, one at a time. Over the relay it counts against the server's limits."
+    },
+    "receive": {
+      "savingTo": "Saving to",
+      "change": "Change",
+      "useDefault": "Use the default",
+      "notReceiving": "This app is not receiving: {error}",
+      "ready": "Ready to receive",
+      "readyHint": "Paired devices can send to this device while Halyard runs, in the window or in the tray.",
+      "wants": "{name} wants to send",
+      "once": "Trusted for this transfer only",
+      "filesOf": "{names} ({n} files, {size})",
+      "textOf": "Text ({size})",
+      "more": " and {n} more",
+      "accept": "Accept",
+      "decline": "Decline",
+      "settingsTitle": "Receiving",
+      "askPaired": "Ask before receiving from paired devices",
+      "settingsHint": "Transfers through a one-shot code or link always ask first. Nothing is saved before you accept.",
+      "fileOf": "{name} ({size})"
     }
   }
 }

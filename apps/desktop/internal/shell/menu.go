@@ -13,9 +13,9 @@ const (
 	ActOpen      = "open:" // + session ID
 	ActPauseAll  = "pause-all"
 	ActResumeAll = "resume-all"
-	ActSendFiles = "route:/send?what=files"
-	ActSendText  = "route:/send?what=text"
-	ActReceive   = "route:/receive"
+	ActSendFiles = "route:/?panel=send&focus=files" // the start page brings the panel forward
+	ActSendText  = "route:/?panel=send&focus=text"
+	ActReceive   = "route:/?panel=receive"
 	ActMuteHour  = "mute:1h"
 	ActMuteDay   = "mute:tomorrow"
 	ActUnmute    = "unmute"

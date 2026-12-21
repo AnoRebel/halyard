@@ -340,7 +340,7 @@
           "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled", "requested"] },
           "session": { "type": "string" },
           "direction": { "type": "string", "enum": ["send", "receive"] },
-          "peer": { "type": "string", "description": "The other device's ID" },
+          "peer": { "type": "string", "description": "The other device's ID. Absent on a session's last event, which gives its final state once it has ended." },
           "path": { "type": "string", "description": "Transport path, e.g. lan or relay" },
           "bytes": { "type": "integer", "format": "int64" },
           "total_bytes": { "type": "integer", "format": "int64" },

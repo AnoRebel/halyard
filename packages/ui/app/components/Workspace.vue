@@ -8,7 +8,10 @@ import { clampFree, clampGrid, COLS, freeToGrid, gridToFree, moveTo, nudge, orde
 import { useWorkspace, type PanelDef } from "../composables/useWorkspace";
 
 // toolbarClass: room for what the app overlays on the toolbar row (the web app's fixed menu).
-const props = defineProps<{ app: string; panels: PanelDef[]; toolbarClass?: string }>();
+// show: a panel to bring into view, added back if hidden, focusing its
+// [data-reveal=focus] control if there is one (the tray's quick actions);
+// a new object asks again.
+const props = defineProps<{ app: string; panels: PanelDef[]; toolbarClass?: string; show?: { id: string; focus?: string } }>();
 // Panels are on screen and still (for tours that point at them).
 const emit = defineEmits<{ ready: [] }>();
 const { $t } = useI18n();
@@ -209,6 +212,22 @@ watch(ws.loaded, async (ok) => {
   await nextTick();
   if (!canvas.value) emit("ready"); // empty workspace or one panel full size: nothing to place
 });
+
+watch(
+  () => [props.show, ws.loaded.value] as const,
+  async ([want, ok]) => {
+    if (!want?.id || !ok) return;
+    ws.add(want.id);
+    if (full.value && full.value !== want.id) full.value = null;
+    await nextTick();
+    const el = document.querySelector<HTMLElement>(`[data-panel="${CSS.escape(want.id)}"]`);
+    el?.scrollIntoView({ block: "nearest" });
+    const t = want.focus ? el?.querySelector<HTMLElement>(`[data-reveal="${CSS.escape(want.focus)}"]`) : null;
+    const control = "button, input, textarea, select";
+    (t?.matches(control) ? t : t?.querySelector<HTMLElement>(control))?.focus(); // a component may wrap the control
+  },
+  { immediate: true },
+);
 
 function tidy() {
   if (state.value.mode !== "free") return;

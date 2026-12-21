@@ -8,8 +8,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/daemon"
@@ -29,6 +31,17 @@ type Core struct {
 	Mode     string
 	StateDir string
 	stop     func() // in-process only
+
+	mu         sync.Mutex
+	receiveErr string // in-process: why this app is not receiving
+}
+
+// ReceiveError says why an in-process engine is not receiving ("" when it
+// is, or when attached: the daemon receives).
+func (c *Core) ReceiveError() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.receiveErr
 }
 
 // DefaultStateDir is the CLI's default: HALYARD_STATE, or <config>/halyard.
@@ -62,11 +75,22 @@ func Start(ctx context.Context, stateDir string, cfg engine.Config) (*Core, erro
 		return nil, fmt.Errorf("serving the local API: %w", err)
 	}
 	sctx, cancel := context.WithCancel(context.Background())
-	served := make(chan error, 1)
+	served, received := make(chan error, 1), make(chan struct{})
+	core := &Core{Mode: ModeInProcess, StateDir: stateDir}
 	go func() { served <- daemon.Serve(sctx, e, ln, info) }()
+	go func() {
+		defer close(received)
+		if err := daemon.Receive(sctx, e); err != nil && sctx.Err() == nil {
+			log.Printf("not receiving: %v", err)
+			core.mu.Lock()
+			core.receiveErr = err.Error()
+			core.mu.Unlock()
+		}
+	}()
 	stop := func() {
 		cancel()
 		<-served
+		<-received
 		e.Close()
 	}
 
@@ -75,7 +99,8 @@ func Start(ctx context.Context, stateDir string, cfg engine.Config) (*Core, erro
 	for {
 		c, err := daemon.Connect(ctx, stateDir)
 		if err == nil {
-			return &Core{Client: c, Mode: ModeInProcess, StateDir: stateDir, stop: stop}, nil
+			core.Client, core.stop = c, stop
+			return core, nil
 		}
 		if time.Now().After(deadline) {
 			stop()
@@ -84,6 +109,7 @@ func Start(ctx context.Context, stateDir string, cfg engine.Config) (*Core, erro
 		select {
 		case err := <-served: // Serve has returned: don't wait on it again
 			cancel()
+			<-received
 			e.Close()
 			return nil, fmt.Errorf("serving the local API: %w", err)
 		case <-time.After(20 * time.Millisecond):

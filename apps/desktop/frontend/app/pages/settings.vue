@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Desktop settings: startup and closing, workspace, appearance, updates.
+// Desktop settings: startup and closing, receiving, workspace, devices, appearance, updates.
 import { ArrowLeft } from "@lucide/vue";
 import { Button } from "@crystal-neuo/vue";
 import { NuxtLink } from "#components";
@@ -18,6 +18,10 @@ const panels = computed(() => ["send", "receive", "transfers"].map((id) => ({ id
     <section id="startup" class="flex flex-col gap-4">
       <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.startupTitle") }}</h2>
       <StartupSettings />
+    </section>
+    <section id="receiving" class="flex flex-col gap-4">
+      <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.receive.settingsTitle") }}</h2>
+      <ReceiveSettings />
     </section>
     <section id="workspace" class="flex flex-col gap-4">
       <h2 class="m-0 text-xl font-semibold">{{ $t("settings.workspace") }}</h2>

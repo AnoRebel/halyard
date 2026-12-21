@@ -7,5 +7,7 @@ export {
     Measurement,
     PeerConnections,
     PeerState,
+    ReceiveSettings,
+    Request,
     SessionInfo
 } from "./models.js";

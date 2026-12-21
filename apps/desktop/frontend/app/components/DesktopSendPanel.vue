@@ -127,11 +127,11 @@ async function send(unencrypted = false) {
         </div>
       </div>
       <p v-else class="m-0 text-sm text-muted">{{ $t("desktop.send.drop") }}</p>
-      <Button variant="secondary" size="sm" class="self-start" data-testid="pick-files" @click="pick">
+      <Button variant="secondary" size="sm" class="self-start" data-testid="pick-files" data-reveal="files" @click="pick">
         <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.send.choose") }}
       </Button>
     </div>
-    <Textarea v-if="!files.length" v-model="text" :label="String($t('desktop.send.text'))" :rows="3" />
+    <Textarea v-if="!files.length" v-model="text" data-reveal="text" :label="String($t('desktop.send.text'))" :rows="3" />
 
     <section class="flex flex-col gap-2" :aria-label="String($t('desktop.send.toLabel'))">
       <div class="flex items-center gap-2">

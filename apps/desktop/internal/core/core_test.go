@@ -3,9 +3,11 @@ package core
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -34,7 +36,50 @@ func halyard(state string, args ...string) *exec.Cmd {
 	return c
 }
 
-var fileKeys = engine.Config{FileKeyStore: true}
+// fileKeys keeps the device key in a file and receives on a free port, so
+// tests don't take the real one (47474).
+var fileKeys = engine.Config{FileKeyStore: true, PeerPort: freePort()}
+
+func freePort() int {
+	u, err := net.ListenUDP("udp", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		panic(err)
+	}
+	defer u.Close()
+	return u.LocalAddr().(*net.UDPAddr).Port
+}
+
+// An in-process core receives; with the port taken it says why it doesn't.
+func TestInProcessReceives(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	c, err := Start(ctx, t.TempDir(), fileKeys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	dest := t.TempDir()
+	if s, err := c.SetReceiveSettings(ctx, engine.ReceiveSettings{Dest: dest, AskPaired: true}); err != nil || s.Dest != dest {
+		t.Fatal(s, err)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if e := c.ReceiveError(); e != "" {
+		t.Fatalf("not receiving: %s", e)
+	}
+
+	// A second app on another state but the same port can't receive.
+	c2, err := Start(ctx, t.TempDir(), fileKeys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c2.Close()
+	for i := 0; i < 50 && c2.ReceiveError() == ""; i++ {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !strings.Contains(c2.ReceiveError(), "port") {
+		t.Fatalf("ReceiveError %q", c2.ReceiveError())
+	}
+}
 
 // pairStates pairs fresh state directories a and b ("b" and "a" to each other)
 // and closes both engines, so the states are free again.

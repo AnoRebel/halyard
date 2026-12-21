@@ -1,6 +1,7 @@
 // Package notify turns session events into desktop notifications: received,
-// sent (every recipient done), and failed or needs attention, each once per
-// session, all silenced while Do not disturb is on.
+// sent (every recipient done), failed or needs attention, and incoming
+// transfers waiting for an answer, each once per session, all silenced while
+// Do not disturb is on.
 //
 // ponytail: English-only native strings; have the window pass translated
 // strings in when a second locale ships.
@@ -30,6 +31,12 @@ type Notice struct {
 // session still running wait for the last one.
 func Decide(ev events.Event, s engine.SessionInfo) (Notice, bool) {
 	switch ev.Kind {
+	case events.Requested:
+		if s.State != engine.StateAsking {
+			return Notice{}, false // already answered
+		}
+		return Notice{Session: s.ID, Title: names(s.Peers) + " wants to send you " + units.Format(s.TotalBytes),
+			Body: "Open Halyard to accept or decline."}, true
 	case events.Completed, events.Failed, events.Declined:
 	default:
 		return Notice{}, false // started, progress, paused (the user paused it)
