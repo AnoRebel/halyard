@@ -210,7 +210,7 @@ func TestDaemonPauseResume(t *testing.T) {
 	a, b := t.TempDir(), t.TempDir()
 	pairCLI(t, a, b)
 
-	d := cmd(a, "daemon")
+	d := cmd(a, "daemon", "--no-receive")
 	if err := d.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestDaemonPauseResume(t *testing.T) {
 func TestSendGoesThroughDaemon(t *testing.T) {
 	a, b := t.TempDir(), t.TempDir()
 	pairCLI(t, a, b)
-	d := cmd(a, "daemon")
+	d := cmd(a, "daemon", "--no-receive")
 	if err := d.Start(); err != nil {
 		t.Fatal(err)
 	}

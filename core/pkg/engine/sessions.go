@@ -46,6 +46,7 @@ const (
 	StateFailed    = "failed" // resumable unless declined
 	StateDeclined  = "declined"
 	StateWaiting   = "waiting" // a recipient with no path right now; retried
+	StateAsking    = "asking"  // a received transfer waits for the user to accept it
 )
 
 // Re-dialing a recipient: backoff between attempts, and how long a link
@@ -692,6 +693,11 @@ type ReceiveOptions struct {
 	// Code, if set, is a one-shot code this device waits on: its exchange
 	// arrives on the same listeners as sessions.
 	Code *Code
+	// UseSettings takes the destination from ReceiveSettings at each session
+	// (Dest is ignored) and asks the user (Requests, Answer) before
+	// receiving from a device trusted only through a code, or from any
+	// device when AskPaired is on.
+	UseSettings bool
 }
 
 // Receive accepts sessions from paired peers on ln until ctx is done.
@@ -810,11 +816,19 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 	defer context.AfterFunc(rctx, func() { conn.Close() })()
 	info := SessionInfo{ID: string(sid), Direction: "receive", State: StateRunning, Path: tr.Name(),
 		Peers: []PeerState{{ID: peer.ID, Name: from.Name, State: StateRunning}}}
+	dest, paired, ask := o.Dest, e.pairedKey(peer.Key), false
+	if o.UseSettings {
+		s := e.ReceiveSettings()
+		dest, ask = s.Dest, !paired || s.AskPaired
+		if os.MkdirAll(dest, 0o755) != nil {
+			return
+		}
+	}
 	sess, err := e.register(info, cancel)
 	if err != nil {
 		return
 	}
-	r := &transfer.Receiver{State: e.cfg.StateDir, Dest: o.Dest, Codec: e.codec, Events: &e.raw,
+	r := &transfer.Receiver{State: e.cfg.StateDir, Dest: dest, Codec: e.codec, Events: &e.raw,
 		Collision: o.Collision, Zstd: true, Part: -1, Path: tr.Name(), Relay: tr.Relay(),
 		Accept: func(m *manifest.Manifest) bool {
 			if m.SessionID != string(sid) {
@@ -823,7 +837,10 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 			if m.Mode == string(secure.ModeNone) && !o.AllowNone {
 				return false
 			}
-			return o.Accept == nil || o.Accept(m, from)
+			if o.Accept != nil && !o.Accept(m, from) {
+				return false
+			}
+			return !ask || e.ask(rctx, sess, m, paired)
 		}}
 	res, err := r.Receive(rctx, wire.New(conn), peer)
 	// Close before reporting the session done: callers (recv) may exit then,

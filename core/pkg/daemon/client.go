@@ -147,6 +147,35 @@ func (c *Client) TestPeer(ctx context.Context, ref, connection string, speed boo
 	return r.Results, c.do(ctx, "POST", "/v1/peers/"+url.PathEscape(ref)+"/test", body, &r)
 }
 
+// ReceiveSettings returns where transfers are saved and when to ask.
+func (c *Client) ReceiveSettings(ctx context.Context) (engine.ReceiveSettings, error) {
+	var s engine.ReceiveSettings
+	return s, c.do(ctx, "GET", "/v1/receive", nil, &s)
+}
+
+// SetReceiveSettings saves them (an empty Dest is the default folder).
+func (c *Client) SetReceiveSettings(ctx context.Context, s engine.ReceiveSettings) (engine.ReceiveSettings, error) {
+	var out engine.ReceiveSettings
+	return out, c.do(ctx, "PUT", "/v1/receive", s, &out)
+}
+
+// Requests lists received transfers waiting for an answer.
+func (c *Client) Requests(ctx context.Context) ([]engine.Request, error) {
+	var r struct {
+		Requests []engine.Request `json:"requests"`
+	}
+	return r.Requests, c.do(ctx, "GET", "/v1/requests", nil, &r)
+}
+
+// Answer accepts or declines a waiting transfer.
+func (c *Client) Answer(ctx context.Context, session string, accept bool) error {
+	verb := "decline"
+	if accept {
+		verb = "accept"
+	}
+	return c.do(ctx, "POST", "/v1/requests/"+url.PathEscape(session)+"/"+verb, nil, nil)
+}
+
 // Send starts a session in the daemon.
 func (c *Client) Send(ctx context.Context, req engine.SendRequest) (engine.SessionInfo, error) {
 	var i engine.SessionInfo

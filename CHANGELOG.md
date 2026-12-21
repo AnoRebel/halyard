@@ -10,6 +10,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) `halyard daemon` receives from paired devices while it runs, into Halyard in the Downloads folder; `--no-receive` turns that off.
+- (core) The daemon API sets where received transfers go and whether to ask first (`/v1/receive`), and lists and answers transfers that wait for an answer (`/v1/requests`, `requested` events). Nothing is written before one is accepted.
 - (desktop) Sending to a device can pick the connection (automatic by default) and shows about how long it will take, from that connection's latest speed test.
 - (desktop) The tray's hover text shows each running transfer's speed and time left.
 - (desktop) A Devices panel lists paired devices and each way to reach them, with latency, and tests the speed of one connection or all of them. Settings → Devices chooses whether listing measures latency (on) and tests speed (off).

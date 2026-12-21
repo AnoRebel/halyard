@@ -12,7 +12,6 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/identity"
 	"github.com/AnoRebel/halyard/core/pkg/journal"
-	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
 	"github.com/spf13/cobra"
 )
 
@@ -61,7 +60,7 @@ func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
 	// Server listeners first: once the main address accepts, all are ready.
 	var lns []net.Listener
 	if a.server != "" {
-		if lns, err = serverListeners(ctx, e); err != nil {
+		if lns, err = e.ServerListeners(ctx); err != nil {
 			return err
 		}
 	}
@@ -160,21 +159,4 @@ func showCode(a *app, c *engine.Code, other string) {
 		return
 	}
 	fmt.Fprintf(a.stderr, "Code: %s (valid until %s, one try)\nOn the other side: %s\n", c.Code, c.Expires.Local().Format("15:04"), other)
-}
-
-// serverListeners accepts through the rendezvous server: hole punching,
-// WebRTC, and the relay.
-func serverListeners(ctx context.Context, e *engine.Engine) ([]net.Listener, error) {
-	var lns []net.Listener
-	for _, t := range []string{rendezvous.TransportPunch, rendezvous.TransportWebRTC, rendezvous.TransportRelay} {
-		l, err := e.Listen(ctx, t+":")
-		if err != nil {
-			for _, l := range lns {
-				l.Close()
-			}
-			return nil, fmt.Errorf("cannot listen through the rendezvous server (%s): %w", t, err)
-		}
-		lns = append(lns, l)
-	}
-	return lns, nil
 }

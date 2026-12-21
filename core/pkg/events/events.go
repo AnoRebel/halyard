@@ -16,7 +16,8 @@ const (
 	Failed    = "failed"
 	Declined  = "declined"
 	Paused    = "paused"
-	Canceled  = "canceled" // stopped and its saved state deleted (Engine.Cancel)
+	Canceled  = "canceled"  // stopped and its saved state deleted (Engine.Cancel)
+	Requested = "requested" // a received transfer waits for the user (Engine.Requests)
 )
 
 // Event describes something that happened in a session.

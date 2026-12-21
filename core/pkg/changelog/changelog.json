@@ -5,6 +5,16 @@
       "entries": [
         {
           "type": "added",
+          "component": "cli",
+          "text": "`halyard daemon` receives from paired devices while it runs, into Halyard in the Downloads folder; `--no-receive` turns that off."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "The daemon API sets where received transfers go and whether to ask first (`/v1/receive`), and lists and answers transfers that wait for an answer (`/v1/requests`, `requested` events). Nothing is written before one is accepted."
+        },
+        {
+          "type": "added",
           "component": "desktop",
           "text": "Sending to a device can pick the connection (automatic by default) and shows about how long it will take, from that connection's latest speed test."
         },

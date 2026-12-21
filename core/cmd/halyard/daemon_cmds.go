@@ -24,7 +24,7 @@ func (a *app) client(ctx context.Context) (*daemon.Client, error) {
 
 func newDaemon(a *app) *cobra.Command {
 	var endpoint string
-	var allowRemote bool
+	var allowRemote, noReceive bool
 	c := &cobra.Command{
 		Use:   "daemon",
 		Short: "Run the local API that the desktop app and other clients use",
@@ -34,6 +34,11 @@ listing, pausing, and resuming sessions. While it runs, "halyard send",
 their sessions show in every client (the desktop app serves the same API).
 Only one Halyard process uses a state directory at a time; others, such as
 "halyard recv" or "send --code", stop with a message saying which holds it.
+
+It also receives from paired devices (on the LAN and overlays, and through
+the server when one is set) into Halyard in the Downloads folder, like the
+desktop app. The API's /v1/receive changes the folder or makes it ask first;
+--no-receive turns receiving off.
 
 The API listens on an owner-only unix socket (Unix) or loopback TCP
 (Windows). Every request needs the token in <state>/daemon.token as an
@@ -61,11 +66,20 @@ unless --unsafe-allow-remote is given.`,
 				return err
 			}
 			a.progress("Halyard daemon listening on %s:%s (Ctrl-C to stop)\n", info.Network, info.Address)
+			if !noReceive {
+				a.progress("Receiving into %s\n", e.ReceiveSettings().Dest)
+				go func() {
+					if err := daemon.Receive(cmd.Context(), e); err != nil && cmd.Context().Err() == nil {
+						a.progress("warning: not receiving: %v\n", err)
+					}
+				}()
+			}
 			return daemon.Serve(cmd.Context(), e, ln, info)
 		},
 	}
 	c.Flags().StringVar(&endpoint, "listen", "", "unix:PATH or tcp:HOST:PORT (default: unix socket in the state directory; loopback TCP on Windows)")
 	c.Flags().BoolVar(&allowRemote, "unsafe-allow-remote", false, "allow a non-loopback TCP address")
+	c.Flags().BoolVar(&noReceive, "no-receive", false, "don't receive transfers (only serve the API)")
 	return c
 }
 

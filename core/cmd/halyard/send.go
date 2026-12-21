@@ -175,7 +175,7 @@ func codePeer(ctx context.Context, a *app, e *engine.Engine, code bool, join str
 	if join != "" {
 		return e.JoinCode(ctx, join)
 	}
-	lns, err := serverListeners(ctx, e)
+	lns, err := e.ServerListeners(ctx)
 	if err != nil {
 		return peers.Peer{}, err
 	}

@@ -24,6 +24,7 @@ import (
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/journal"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
 	"github.com/AnoRebel/halyard/core/pkg/version"
 )
@@ -144,6 +145,11 @@ var Routes = []string{
 	"GET /v1/peers",
 	"POST /v1/peers/{id}/test",
 	"GET /v1/events",
+	"GET /v1/receive",
+	"PUT /v1/receive",
+	"GET /v1/requests",
+	"POST /v1/requests/{id}/accept",
+	"POST /v1/requests/{id}/decline",
 }
 
 // Handler returns the API handler; every request needs token.
@@ -245,6 +251,26 @@ func Handler(e *engine.Engine, token string) http.Handler {
 			}
 			w.WriteHeader(204)
 		},
+		"GET /v1/receive": func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, 200, e.ReceiveSettings())
+		},
+		"PUT /v1/receive": func(w http.ResponseWriter, r *http.Request) {
+			var s engine.ReceiveSettings
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&s); err != nil {
+				writeJSON(w, 400, apiError{"invalid JSON body: " + err.Error()})
+				return
+			}
+			if err := e.SetReceiveSettings(s); err != nil {
+				writeJSON(w, 400, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 200, e.ReceiveSettings())
+		},
+		"GET /v1/requests": func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, 200, map[string]any{"requests": e.Requests()})
+		},
+		"POST /v1/requests/{id}/accept":  answer(e, true),
+		"POST /v1/requests/{id}/decline": answer(e, false),
 		// A stream of session events, one JSON object per line, until the
 		// client hangs up or the daemon stops.
 		"GET /v1/events": func(w http.ResponseWriter, r *http.Request) {
@@ -291,4 +317,34 @@ func Handler(e *engine.Engine, token string) http.Handler {
 		}
 		mux.ServeHTTP(w, r)
 	})
+}
+
+func answer(e *engine.Engine, accept bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if err := e.Answer(r.PathValue("id"), accept); err != nil {
+			writeJSON(w, 404, apiError{err.Error()})
+			return
+		}
+		w.WriteHeader(204)
+	}
+}
+
+// Receive accepts transfers for the API's host (the daemon, the desktop
+// app) until ctx is done: on the LAN and overlays at the peer port, and
+// through the rendezvous server when the engine uses one. ReceiveSettings
+// say where files go and when to ask (Requests).
+func Receive(ctx context.Context, e *engine.Engine) error {
+	ln, err := e.Listen(ctx, fmt.Sprintf("lan:0.0.0.0:%d", e.PeerPort()))
+	if err != nil {
+		return fmt.Errorf("cannot receive on port %d: %w", e.PeerPort(), err)
+	}
+	lns, err := e.ServerListeners(ctx)
+	if err != nil {
+		ln.Close()
+		return err
+	}
+	if stop, err := e.Announce(ln); err == nil {
+		defer stop()
+	}
+	return e.ReceiveOn(ctx, append([]net.Listener{ln}, lns...), engine.ReceiveOptions{UseSettings: true, Collision: journal.CollisionRename})
 }

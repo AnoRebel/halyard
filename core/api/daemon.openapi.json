@@ -145,6 +145,65 @@
           "401": { "$ref": "#/components/responses/Unauthorized" }
         }
       }
+    },
+    "/v1/receive": {
+      "get": {
+        "operationId": "getReceiveSettings",
+        "summary": "Where received transfers are saved and when to ask",
+        "description": "The daemon and the desktop app receive while they run: on the LAN and overlays at the peer port, and through the rendezvous server when one is configured.",
+        "responses": {
+          "200": { "description": "Settings", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReceiveSettings" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "put": {
+        "operationId": "setReceiveSettings",
+        "summary": "Change where received transfers are saved and when to ask",
+        "description": "Applies to the next transfer that arrives.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReceiveSettings" } } } },
+        "responses": {
+          "200": { "description": "Saved settings", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ReceiveSettings" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/requests": {
+      "get": {
+        "operationId": "listRequests",
+        "summary": "Received transfers waiting for an answer",
+        "description": "A `requested` event announces each one. Nothing is written before it is accepted; one nobody answers within 10 minutes is declined.",
+        "responses": {
+          "200": { "description": "Oldest first", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["requests"], "properties": { "requests": { "type": "array", "items": { "$ref": "#/components/schemas/Request" } } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/requests/{id}/accept": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "post": {
+        "operationId": "acceptRequest",
+        "summary": "Accept a waiting transfer",
+        "responses": {
+          "204": { "description": "Accepted" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/requests/{id}/decline": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "post": {
+        "operationId": "declineRequest",
+        "summary": "Decline a waiting transfer",
+        "description": "The sender is told it was declined.",
+        "responses": {
+          "204": { "description": "Declined" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
     }
   },
   "components": {
@@ -160,6 +219,27 @@
     },
     "schemas": {
       "Error": { "type": "object", "required": ["error"], "properties": { "error": { "type": "string" } } },
+      "ReceiveSettings": {
+        "type": "object", "required": ["dest", "ask_paired"],
+        "properties": {
+          "dest": { "type": "string", "description": "Absolute folder received transfers are saved in; an empty string sets the default, Halyard in the Downloads folder." },
+          "ask_paired": { "type": "boolean", "description": "Ask before receiving from paired devices too. Devices trusted only through a one-shot code are always asked." }
+        }
+      },
+      "Request": {
+        "type": "object", "required": ["session", "peer", "paired", "files", "total_bytes", "time"],
+        "properties": {
+          "session": { "type": "string" },
+          "peer": { "type": "string", "description": "Sender's device ID" },
+          "peer_name": { "type": "string" },
+          "paired": { "type": "boolean", "description": "False for a device trusted only for this transfer (a one-shot code)" },
+          "names": { "type": "array", "items": { "type": "string" }, "description": "Top-level names, at most 20" },
+          "files": { "type": "integer", "description": "Number of files" },
+          "text": { "type": "boolean", "description": "The transfer is text" },
+          "total_bytes": { "type": "integer", "format": "int64" },
+          "time": { "type": "string", "format": "date-time" }
+        }
+      },
       "Target": {
         "type": "object", "required": ["peer"],
         "properties": {
@@ -257,7 +337,7 @@
         "type": "object", "required": ["time", "kind", "session", "direction", "bytes", "total_bytes", "chunks"],
         "properties": {
           "time": { "type": "string", "format": "date-time" },
-          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled"] },
+          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled", "requested"] },
           "session": { "type": "string" },
           "direction": { "type": "string", "enum": ["send", "receive"] },
           "peer": { "type": "string", "description": "The other device's ID" },
@@ -280,7 +360,7 @@
         "type": "object", "required": ["content_type", "data"],
         "properties": { "content_type": { "type": "string" }, "data": { "type": "string" } }
       },
-      "State": { "type": "string", "enum": ["running", "waiting", "paused", "completed", "failed", "declined"] },
+      "State": { "type": "string", "enum": ["running", "waiting", "asking", "paused", "completed", "failed", "declined"] },
       "SessionInfo": {
         "type": "object", "required": ["id", "direction", "state", "total_bytes", "peers"],
         "properties": {
