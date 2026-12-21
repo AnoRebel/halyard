@@ -10,6 +10,6 @@ const { latency, speed } = useMeasureSettings();
   <div class="flex flex-col gap-3" data-testid="measure-settings">
     <Checkbox :checked="latency" :label="String($t('desktop.devices.autoLatency'))" data-testid="auto-latency" @update:checked="(on: boolean) => (latency = on)" />
     <Checkbox :checked="speed" :label="String($t('desktop.devices.autoSpeed'))" data-testid="auto-speed" @update:checked="(on: boolean) => (speed = on)" />
-    <p class="m-0! text-sm text-muted">{{ $t("desktop.devices.settingsHint") }}</p>
+    <p class="m-0 text-sm text-muted">{{ $t("desktop.devices.settingsHint") }}</p>
   </div>
 </template>

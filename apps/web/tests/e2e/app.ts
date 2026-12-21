@@ -52,6 +52,16 @@ const ctx = await browser.newContext();
 await ctx.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
 const page = await ctx.newPage();
 let failures = 0;
+// A pointer click at the element's centre, as a person makes it. Playwright's click
+// first scrolls the page (by ~70 px here, with the item already visible), and
+// Crystal Neuo closes an open submenu when the page scrolls.
+async function tap(l: import("playwright").Locator) {
+  await l.waitFor();
+  await Bun.sleep(250); // the menu's pop-in
+  const b = (await l.boundingBox())!;
+  await l.page().mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+}
+
 async function check(name: string, fn: () => Promise<void>) {
   try {
     await fn();
@@ -198,11 +208,14 @@ await check("workspace: drag, keyboard move, hide and add, saved per device, one
   await panel("send").waitFor();
   if (await panel("transfers").count()) throw new Error("hidden panel came back after a reload");
   if (!(await leftmost())) throw new Error("the dragged layout was not kept after a reload");
+  // Add panel and Presets are submenus, opened by a click.
   await p.getByRole("button", { name: "Arrange", exact: true }).click();
-  await p.getByRole("menuitem", { name: "Transfers" }).click();
+  await tap(p.getByRole("menuitem", { name: "Add panel" }));
+  await tap(p.getByRole("menuitem", { name: "Transfers" }));
   await panel("transfers").waitFor();
+  await p.getByRole("menu").waitFor({ state: "detached" }); // the menu closed after its items changed
 
-  // Every control in the workspace has an accessible name (no axe here: see workspace design, accessibility).
+  // Every control in the workspace has an accessible name (the axe audit below checks the rest).
   const unnamed = await p.locator('[data-testid="workspace"] button').evaluateAll((bs) =>
     bs.filter((b) => !(b.getAttribute("aria-label") || b.textContent?.trim())).map((b) => b.outerHTML.slice(0, 80)),
   );
@@ -237,8 +250,27 @@ await check("workspace: drag, keyboard move, hide and add, saved per device, one
   await p.getByRole("button", { name: `${o1[1] === "send" ? "Send" : o1[1] === "receive" ? "Receive" : "Transfers"} options`, exact: true }).click();
   await p.getByRole("menuitem", { name: "Move up" }).click();
   let o2 = await order();
-  for (let i = 0; i < 20 && o2.join() === o1.join(); i++) o2 = await Bun.sleep(100).then(order); // the menu acts after it closes
+  for (let i = 0; i < 20 && o2.join() === o1.join(); i++) o2 = await Bun.sleep(100).then(order); // the move animates
   if (o2[0] !== o1[1] || o2[1] !== o1[0]) throw new Error(`Move up: ${o1.join()} -> ${o2.join()}`);
+  await c.close();
+});
+
+await check("workspace: presets from the Arrange menu's Presets submenu", async () => {
+  const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
+  await c.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
+  const p = await c.newPage();
+  await p.goto(origin + "/");
+  await p.locator(".ws-canvas.is-placed").waitFor();
+  const preset = async (name: string) => {
+    await p.getByRole("button", { name: "Arrange", exact: true }).click();
+    await tap(p.getByRole("menuitem", { name: "Presets" }));
+    await tap(p.getByRole("menuitem", { name, exact: true }));
+    await p.getByRole("menu").waitFor({ state: "detached" });
+  };
+  await preset("Simple");
+  await p.waitForFunction(() => document.querySelectorAll("[data-panel]").length === 1);
+  await preset("Standard"); // removes "Add panel", above Presets: the menu must still close
+  await p.waitForFunction(() => document.querySelectorAll("[data-panel]").length === 3);
   await c.close();
 });
 
@@ -255,6 +287,12 @@ await check("workspace: no WCAG 2.2 A/AA violations, in the grid, with a panel p
       throw new Error(`${when}: ` + r.violations.map((v) => `${v.id} (${v.nodes.length}: ${v.nodes[0]?.target.join(" ")})`).join("; "));
   };
   await audit("grid");
+  // Utilities beat Crystal Neuo's element defaults (its own layer since 4.12.1), with no "!".
+  const title = await p.locator('[data-panel="send"] h2').evaluate((h) => {
+    const cs = getComputedStyle(h);
+    return { size: cs.fontSize, margin: cs.marginTop + " " + cs.marginBottom, tracking: cs.letterSpacing };
+  });
+  if (title.size !== "15px" || title.margin !== "0px 0px") throw new Error("panel title styles: " + JSON.stringify(title));
   await p.locator('[data-panel="send"] [data-testid="panel-handle"]').focus();
   await p.keyboard.press("Space"); // picked up: the live region announces it
   await audit("picked up");

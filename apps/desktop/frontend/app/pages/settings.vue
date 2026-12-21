@@ -14,25 +14,25 @@ const panels = computed(() => ["send", "receive", "transfers"].map((id) => ({ id
     <Button href="/" :link-as="NuxtLink" variant="ghost" size="sm" class="self-start" data-testid="back-home">
       <ArrowLeft :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("workspace.back") }}
     </Button>
-    <h1 class="m-0! text-2xl! font-semibold!">{{ $t("settings.title") }}</h1>
+    <h1 class="m-0 text-2xl font-semibold">{{ $t("settings.title") }}</h1>
     <section id="startup" class="flex flex-col gap-4">
-      <h2 class="m-0! text-xl! font-semibold!">{{ $t("desktop.startupTitle") }}</h2>
+      <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.startupTitle") }}</h2>
       <StartupSettings />
     </section>
     <section id="workspace" class="flex flex-col gap-4">
-      <h2 class="m-0! text-xl! font-semibold!">{{ $t("settings.workspace") }}</h2>
+      <h2 class="m-0 text-xl font-semibold">{{ $t("settings.workspace") }}</h2>
       <WorkspaceSettings app="desktop" :panels="panels" />
     </section>
     <section id="devices" class="flex flex-col gap-4">
-      <h2 class="m-0! text-xl! font-semibold!">{{ $t("desktop.devices.settingsTitle") }}</h2>
+      <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.devices.settingsTitle") }}</h2>
       <MeasureSettings />
     </section>
     <section id="appearance" class="flex flex-col gap-4">
-      <h2 class="m-0! text-xl! font-semibold!">{{ $t("desktop.appearance") }}</h2>
+      <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.appearance") }}</h2>
       <AppearanceSettings />
     </section>
     <section id="updates" class="flex flex-col gap-4">
-      <h2 class="m-0! text-xl! font-semibold!">{{ $t("desktop.updatesTitle") }}</h2>
+      <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.updatesTitle") }}</h2>
       <UpdateSettings @ready="tour('desktop-updates')" />
       <ChangelogButton />
     </section>

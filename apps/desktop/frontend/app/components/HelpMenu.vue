@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The in-app Help menu: the documentation and the changelog (both built in,
 // so they work offline) and the start page's tour.
-import { computed, onMounted, ref, useTemplateRef } from "vue";
+import { computed, onMounted, ref } from "vue";
 import { useI18n } from "#imports";
 import { Menu } from "@crystal-neuo/vue";
 import { Service as Help } from "#bindings/help";
@@ -10,15 +10,7 @@ import { useChangelogOpen } from "../composables/useChangelogOpen";
 const emit = defineEmits<{ tour: [] }>();
 const { $t } = useI18n();
 const changelog = useChangelogOpen();
-// The dialog gives focus back to what had it when it opened. Opened from a
-// menu item, that's hidden afterwards (Enter would open it again): open it
-// once the menu has closed, from the Help button.
-const root = useTemplateRef<{ $el: HTMLElement }>("menu");
-const openChangelog = () =>
-  setTimeout(() => {
-    root.value?.$el.querySelector?.<HTMLElement>("button")?.focus();
-    changelog.value = true;
-  });
+const openChangelog = () => (changelog.value = true); // the dialog returns focus to the Help button
 const docs = ref(false); // this build has the docs
 onMounted(async () => (docs.value = await Help.Available().catch(() => false)));
 const items = computed(() => [
@@ -29,5 +21,5 @@ const items = computed(() => [
 </script>
 
 <template>
-  <Menu ref="menu" :label="String($t('menu.help'))" :items="items" trigger-variant="ghost" data-testid="help-menu" />
+  <Menu :label="String($t('menu.help'))" :items="items" trigger-variant="ghost" data-testid="help-menu" />
 </template>

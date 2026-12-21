@@ -126,7 +126,7 @@ async function send(unencrypted = false) {
           </Button>
         </div>
       </div>
-      <p v-else class="m-0! text-sm text-muted">{{ $t("desktop.send.drop") }}</p>
+      <p v-else class="m-0 text-sm text-muted">{{ $t("desktop.send.drop") }}</p>
       <Button variant="secondary" size="sm" class="self-start" data-testid="pick-files" @click="pick">
         <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.send.choose") }}
       </Button>
@@ -135,7 +135,7 @@ async function send(unencrypted = false) {
 
     <section class="flex flex-col gap-2" :aria-label="String($t('desktop.send.toLabel'))">
       <div class="flex items-center gap-2">
-        <h3 class="m-0! text-sm! font-semibold!">{{ $t("desktop.send.toLabel") }}</h3>
+        <h3 class="m-0 text-sm font-semibold">{{ $t("desktop.send.toLabel") }}</h3>
         <Button variant="ghost" size="sm" class="ml-auto" :disabled="looking" @click="look">
           <RefreshCw :size="14" :stroke-width="1.75" :class="{ 'motion-safe:animate-spin': looking }" aria-hidden="true" /><span class="sr-only">{{ $t("desktop.send.refresh") }}</span>
         </Button>
@@ -143,7 +143,7 @@ async function send(unencrypted = false) {
       <div v-if="looking && !peers.length" class="flex gap-2" aria-busy="true">
         <span v-for="i in 3" :key="i" class="send-skeleton h-9 w-32 rounded-lg" />
       </div>
-      <p v-else-if="!peers.length" class="m-0! text-sm text-muted" data-testid="no-peers">{{ $t("desktop.send.noPeers") }}</p>
+      <p v-else-if="!peers.length" class="m-0 text-sm text-muted" data-testid="no-peers">{{ $t("desktop.send.noPeers") }}</p>
       <div v-else class="flex flex-wrap gap-2">
         <button
           v-for="p in peers"
@@ -171,16 +171,16 @@ async function send(unencrypted = false) {
           :data-testid="`via-${p.id}`"
           @update:model-value="(v: string) => (via = v === 'auto' ? Object.fromEntries(Object.entries(via).filter(([k]) => k !== p.id)) : { ...via, [p.id]: v })"
         />
-        <p v-if="estimate(p)" class="m-0! pb-1.5 text-xs text-muted tabular-nums" data-testid="estimate">{{ estimate(p) }}</p>
+        <p v-if="estimate(p)" class="m-0 pb-1.5 text-xs text-muted tabular-nums" data-testid="estimate">{{ estimate(p) }}</p>
       </div>
     </div>
 
     <SegmentedControl v-model="mode" :label="String($t('desktop.send.modeLabel'))" :options="modes" size="sm" data-tour="encryption" />
-    <p class="m-0! -mt-2 text-xs text-muted">{{ $t(`desktop.send.modeHint.${mode}`) }}</p>
+    <p class="m-0 -mt-2 text-xs text-muted">{{ $t(`desktop.send.modeHint.${mode}`) }}</p>
 
     <div class="flex items-center gap-3">
       <Button :disabled="!ready" data-testid="send" @click="send()">{{ label }}</Button>
-      <p v-if="sent" class="m-0! text-sm text-muted" role="status">{{ sent }}</p>
+      <p v-if="sent" class="m-0 text-sm text-muted" role="status">{{ sent }}</p>
     </div>
     <Alert v-if="error" variant="danger" live>{{ error }}</Alert>
 

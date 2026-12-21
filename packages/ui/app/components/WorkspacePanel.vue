@@ -25,18 +25,16 @@ const emit = defineEmits<{
 
 const { $t } = useI18n();
 const titleId = useId();
-// Act after the menu has closed (see Workspace.vue, later()).
-const later = (fn: () => void) => () => setTimeout(() => setTimeout(fn)); // after its own close task
 const items = computed(() => [
-  { label: String($t("workspace.full")), onSelect: later(() => emit("full")) },
+  { label: String($t("workspace.full")), onSelect: () => emit("full") },
   ...(props.narrow
     ? [
-        { label: String($t("workspace.up")), disabled: props.first, onSelect: later(() => emit("step", -1)) },
-        { label: String($t("workspace.down")), disabled: props.last, onSelect: later(() => emit("step", 1)) },
+        { label: String($t("workspace.up")), disabled: props.first, onSelect: () => emit("step", -1) },
+        { label: String($t("workspace.down")), disabled: props.last, onSelect: () => emit("step", 1) },
       ]
     : []),
   { separator: true as const },
-  { label: String($t("workspace.hide")), onSelect: later(() => emit("hide")) },
+  { label: String($t("workspace.hide")), onSelect: () => emit("hide") },
 ]);
 
 // Dragging starts from the header, but not from its buttons.
@@ -68,8 +66,7 @@ function fromHeader(e: PointerEvent) {
         <GripVertical :size="16" :stroke-width="1.75" aria-hidden="true" />
       </button>
       <component :is="panel.icon" :size="16" :stroke-width="1.75" class="ml-1 text-muted" aria-hidden="true" />
-      <!-- Crystal Neuo styles headings unlayered, above Tailwind utilities: hence the ! -->
-      <h2 :id="titleId" class="m-0! min-w-0 flex-1 truncate text-[0.9375rem]! font-semibold! tracking-normal!">{{ panel.title }}</h2>
+      <h2 :id="titleId" class="m-0 min-w-0 flex-1 truncate text-[0.9375rem] font-semibold tracking-normal">{{ panel.title }}</h2>
       <span :id="`${titleId}-help`" class="sr-only">{{ $t("workspace.keys") }}</span>
       <Menu v-if="!solo" :items="items" trigger-variant="ghost" class="ws-menu" data-testid="panel-menu">
         <template #trigger>

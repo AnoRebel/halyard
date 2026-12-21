@@ -146,7 +146,12 @@
         {
           "type": "added",
           "component": "web",
-          "text": "(desktop) A new default look, Halyard: signal-flag blue on quiet neutrals, with the Geist typefaces bundled. One-shot codes show a signal-flag pennant above each digit; on the desktop, each device has a two-flag mark derived from its ID."
+          "text": "A new default look, Halyard: signal-flag blue on quiet neutrals, with the Geist typefaces bundled. One-shot codes show a signal-flag pennant above each digit."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "A new default look, Halyard: signal-flag blue on quiet neutrals, with the Geist typefaces bundled; each device has a two-flag mark derived from its ID."
         },
         {
           "type": "added",
@@ -490,6 +495,16 @@
         },
         {
           "type": "changed",
+          "component": "web",
+          "text": "The Arrange menu groups **Add panel** and **Presets** in submenus."
+        },
+        {
+          "type": "changed",
+          "component": "desktop",
+          "text": "The Arrange menu groups **Add panel** and **Presets** in submenus."
+        },
+        {
+          "type": "changed",
           "component": "desktop",
           "text": "The tray tooltip reads \"Halyard: …\" (no dashes in the interface's text)."
         },
@@ -507,6 +522,16 @@
           "type": "changed",
           "component": "web",
           "text": "The interface is built on the Crystal Neuo design system: its buttons, fields, menus, dialogs, and notices, in light or dark mode following the system setting. Its looks, modes, density, and platform styles become choices in Appearance."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "Escape closes the changelog from its search field, and focus returns to the menu button that opened it."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "Escape closes the changelog from its search field, and focus returns to the menu button that opened it."
         },
         {
           "type": "fixed",

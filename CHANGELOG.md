@@ -38,7 +38,8 @@ go under "Action required", which comes first in a version.
 - (desktop) Cancel a transfer from its row in Transfers, after a confirmation.
 - (desktop) Send from the app: drop files or folders on the window, choose them, or type text; pick one or more paired devices (each with where it was found) and the encryption, with a confirmation before sending unencrypted. Each transfer shows the path it took.
 - (core) A send's session info carries its text, as a receive's already did, so the daemon API (`GET /v1/sessions`) and clients can tell text sends apart.
-- (web) (desktop) A new default look, Halyard: signal-flag blue on quiet neutrals, with the Geist typefaces bundled. One-shot codes show a signal-flag pennant above each digit; on the desktop, each device has a two-flag mark derived from its ID.
+- (web) A new default look, Halyard: signal-flag blue on quiet neutrals, with the Geist typefaces bundled. One-shot codes show a signal-flag pennant above each digit.
+- (desktop) A new default look, Halyard: signal-flag blue on quiet neutrals, with the Geist typefaces bundled; each device has a two-flag mark derived from its ID.
 - (desktop) The desktop app opens on the workspace: Transfers lists this device's transfers (also those started with the `halyard` command) with pause and resume; Receive shows the command to use until its screen arrives. Startup, Workspace and Appearance moved to **Settings**.
 - (web) The start page is a workspace: Send, Receive and this tab's Transfers as panels you can drag, resize, hide and add back, on a snapping grid or placed freely (Arrange → Tidy snaps them back), with Simple, Standard and Power presets and Reset; by keyboard, focus a panel's handle and press Space, then the arrow keys (Shift resizes). The layout is kept on this device; narrow screens show one column with Move up and Move down. Settings → Workspace sets the layout mode and what opens first (the workspace, or one panel full size). `/send` and `/receive` still open those pages.
 - (core) The daemon API streams session events at `GET /v1/events` (`Client.Events` in Go), so other programs can follow transfers as they happen.
@@ -111,6 +112,8 @@ go under "Action required", which comes first in a version.
 
 ### Changed
 
+- (web) The Arrange menu groups **Add panel** and **Presets** in submenus.
+- (desktop) The Arrange menu groups **Add panel** and **Presets** in submenus.
 - (desktop) The tray tooltip reads "Halyard: …" (no dashes in the interface's text).
 - (cli) With `halyard daemon` (or the desktop app) running, `halyard send` starts its session there, so it shows in every client.
 - (server) The log names devices by their full ID, and the admin ban routes also accept the ID as `halyard pair` shows it (grouped with dashes, any case). Before, the log showed only 8 characters, too few to ban a device.
@@ -118,6 +121,8 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (web) Escape closes the changelog from its search field, and focus returns to the menu button that opened it.
+- (desktop) Escape closes the changelog from its search field, and focus returns to the menu button that opened it.
 - (core) Listing devices with latency only no longer drops a connection's speed from an earlier test.
 - (desktop) The app honours `HALYARD_PEER_PORT` like the CLI, so it finds Tailscale and NetBird devices that listen on another port.
 - (web) Escape closes the changelog while its search field has focus (Safari kept it to clear the field).

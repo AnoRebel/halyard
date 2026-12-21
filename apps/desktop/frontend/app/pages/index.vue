@@ -34,8 +34,8 @@ const panels = computed<PanelDef[]>(() => [
       <template #title>
         <header class="flex min-w-0 items-center gap-3 text-sail-text">
           <HalyardMark :size="28" />
-          <h1 class="m-0! text-xl! font-semibold!">{{ $t("app.name") }}</h1>
-          <p class="m-0! hidden truncate text-sm text-muted lg:block" data-testid="engine" :title="version ? String($t('desktop.version', { version })) : undefined">{{ engine }}</p>
+          <h1 class="m-0 text-xl font-semibold">{{ $t("app.name") }}</h1>
+          <p class="m-0 hidden truncate text-sm text-muted lg:block" data-testid="engine" :title="version ? String($t('desktop.version', { version })) : undefined">{{ engine }}</p>
         </header>
       </template>
       <template #actions>

@@ -63,7 +63,7 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
 <template>
   <div class="flex h-full flex-col gap-3">
     <div class="flex items-center gap-2">
-      <p class="m-0! text-sm text-muted">{{ $t("desktop.devices.hint") }}</p>
+      <p class="m-0 text-sm text-muted">{{ $t("desktop.devices.hint") }}</p>
       <Button class="ml-auto" variant="ghost" size="sm" :disabled="loading" data-testid="devices-refresh" @click="load">
         <RefreshCw :size="14" :stroke-width="1.75" aria-hidden="true" />
         <span class="sr-only">{{ $t("desktop.devices.refresh") }}</span>
@@ -83,7 +83,7 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
             <Gauge :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t(busy(p) ? "desktop.devices.testing" : "desktop.devices.testAll") }}
           </Button>
         </div>
-        <p v-if="!p.connections?.length" class="m-0! text-xs text-muted">{{ $t("desktop.devices.noConnections") }}</p>
+        <p v-if="!p.connections?.length" class="m-0 text-xs text-muted">{{ $t("desktop.devices.noConnections") }}</p>
         <ul v-else class="flex flex-col gap-1 border-l border-line pl-3">
           <li v-for="c in p.connections.filter(Boolean)" :key="c!.name" class="flex items-center gap-3 text-xs" data-testid="connection" :data-name="c!.name">
             <span class="w-28 shrink-0 text-muted">{{ label(c!.name) }}</span>

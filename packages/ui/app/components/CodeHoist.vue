@@ -10,7 +10,7 @@ const offset = (g: number) => groups.value.slice(0, g).reduce((n, x) => n + x.le
 </script>
 
 <template>
-  <div><p :key="code" class="code-hoist m-0! flex flex-wrap items-end gap-x-1 gap-y-2" data-testid="code">
+  <div><p :key="code" class="code-hoist m-0 flex flex-wrap items-end gap-x-1 gap-y-2" data-testid="code">
     <template v-for="(group, g) in groups" :key="g">
       <span v-if="g" class="code-hoist-sep">-</span>
       <span class="inline-flex gap-0.5">
