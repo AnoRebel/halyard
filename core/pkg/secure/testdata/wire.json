@@ -1,0 +1,22 @@
+{
+  "hs_confirm": {
+    "v": 1,
+    "sig": "BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBg=="
+  },
+  "hs_error": {
+    "v": 1,
+    "error": "authentication failed"
+  },
+  "hs_hello": {
+    "v": 1,
+    "sid": "c2Vzc2lvbi0x",
+    "pub": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+    "eph": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+  },
+  "hs_reply": {
+    "v": 1,
+    "pub": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+    "eph": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+    "sig": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQ=="
+  }
+}

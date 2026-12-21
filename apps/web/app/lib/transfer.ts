@@ -7,6 +7,7 @@ import { equal, randomBytes, utf8 } from "./crypto/bytes";
 import * as wc from "./crypto/webcrypto";
 import { accept, dial, Rendezvous, ServerError, type PeerInfo } from "./net";
 import { acceptWithCode, buildManifest, initiate, joinWithCode, receive, respond, serve, type Outgoing, type Progress, type Received } from "./session";
+import { PeerReply, Ticket, checkServer } from "./schemas";
 import { loadZstd } from "./zstd";
 
 export const CODE_TTL_MS = 10 * 60 * 1000;
@@ -66,7 +67,7 @@ export class CodeTransfer {
 
   /** Reserves a slot; returns the code to show and a promise for the exchange. */
   async showCode(): Promise<{ code: string; used: Promise<void> }> {
-    const t = await this.rv.request({ type: "ticket_issue", code: true });
+    const t = checkServer(Ticket, await this.rv.request({ type: "ticket_issue", code: true }), "ticket");
     const secret = secretDigits();
     const code = `${t.ticket}-${secret.slice(0, 4)}-${secret.slice(4)}`;
     const used = (async () => {
@@ -85,7 +86,7 @@ export class CodeTransfer {
     const { slot, secret } = parseCode(code);
     let p: PeerInfo;
     try {
-      p = (await this.rv.request({ type: "ticket_redeem", ticket: slot })) as unknown as PeerInfo;
+      p = checkServer(PeerReply, await this.rv.request({ type: "ticket_redeem", ticket: slot }), "device");
     } catch (e) {
       if (e instanceof ServerError && e.code === "not_found") throw new Error("code not found or expired (ask for a new one)", { cause: e });
       throw e;

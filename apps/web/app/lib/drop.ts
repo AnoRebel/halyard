@@ -7,6 +7,7 @@
 import * as v from "valibot";
 import { readStored, writeStored } from "@halyard/ui/app/utils/stored";
 import { isPast } from "@halyard/ui/app/utils/dates";
+import { DropCreated, DropHeader, Manifest as ManifestSchema, check, checkServer } from "./schemas";
 import { b64url, concat, equal, unb64, utf8 } from "./crypto/bytes";
 import * as wc from "./crypto/webcrypto";
 import { hashChunk, merkleRoot } from "./hash";
@@ -98,14 +99,14 @@ export async function createDrop(out: Outgoing, onProgress: (stage: "preparing" 
     onProgress("preparing", { bytes: (done += raw.length), total: m.total_size });
   }
   const rv = await Rendezvous.connect(serverUrl(), id);
-  let r: Record<string, unknown>;
+  let r: v.InferOutput<typeof DropCreated>;
   try {
-    r = await rv.request({ type: "drop_create", size });
+    r = checkServer(DropCreated, await rv.request({ type: "drop_create", size }), "drop reservation");
   } finally {
     rv.close();
   }
   const link = `${location.origin}/d/${r.drop}#${b64url(ck)}`;
-  const p: PendingUpload = { url: String(r.url), token: String(r.token), link, file: name, size, expires: String(r.expires) };
+  const p: PendingUpload = { url: r.url, token: r.token, link, file: name, size, expires: r.expires };
   writeStored(PENDING, p);
   await resumeUpload((bp) => onProgress("transferring", bp));
   return link;
@@ -215,13 +216,14 @@ export async function openDrop(file: Blob, key: Uint8Array): Promise<Received> {
     return take(n);
   };
   if (!equal(await take(8), MAGIC)) throw new Error("this is not a Halyard drop");
-  const header = JSON.parse(new TextDecoder().decode(await frameOf(64 << 10)));
+  const damaged = "the drop is damaged or not a Halyard drop";
+  const header = check(DropHeader, new TextDecoder().decode(await frameOf(64 << 10)), "drop header", damaged);
   if (header.v !== 1) throw new Error("unsupported drop version");
   if (header.seal) throw new Error("this drop is sealed to one device; open it there with `halyard drop get`");
   const signedBytes = await frameOf(256 << 20);
   const sig = await frameOf(64);
   const signed = new TextDecoder().decode(signedBytes);
-  const m = JSON.parse(signed) as Manifest;
+  const m = check(ManifestSchema, signed, "drop manifest", damaged);
   if (!m.drop || m.mode !== "e2e" || !(await wc.verifyManifest(unb64(m.sender?.key), signedBytes, sig))) throw new Error("the drop's signature does not verify");
   if (m.text) return { manifest: m, text: m.text, files: [], compressed: 0 };
   const chunks = m.chunks ?? [];

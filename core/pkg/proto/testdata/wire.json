@@ -1,0 +1,92 @@
+{
+  "challenge": {
+    "v": 1,
+    "type": "challenge",
+    "nonce": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+  },
+  "challenge_token": {
+    "v": 1,
+    "type": "challenge",
+    "nonce": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+    "token_required": true
+  },
+  "drop_created": {
+    "v": 1,
+    "type": "drop_created",
+    "id": "4",
+    "drop": "d1",
+    "url": "https://s/v1/drops/d1",
+    "token": "tok",
+    "expires": "2026-12-21T15:17:00Z"
+  },
+  "error": {
+    "v": 1,
+    "type": "error",
+    "id": "7",
+    "code": "not_found",
+    "message": "no such ticket"
+  },
+  "error_bare": {
+    "v": 1,
+    "type": "error",
+    "id": "8",
+    "code": "internal"
+  },
+  "peer": {
+    "v": 1,
+    "type": "peer",
+    "id": "3",
+    "device_id": "dev-2",
+    "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+    "online": true,
+    "transports": [
+      "webrtc"
+    ]
+  },
+  "peer_minimal": {
+    "v": 1,
+    "type": "peer",
+    "id": "3",
+    "device_id": "dev-2",
+    "key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+    "online": false
+  },
+  "signal_answer": {
+    "v": 1,
+    "type": "signal",
+    "from": "dev-2",
+    "kind": "answer",
+    "data": {
+      "session": "s1",
+      "sdp": "v=0"
+    }
+  },
+  "signal_offer": {
+    "v": 1,
+    "type": "signal",
+    "from": "dev-2",
+    "kind": "offer",
+    "data": {
+      "session": "s1",
+      "sdp": "v=0"
+    }
+  },
+  "ticket": {
+    "v": 1,
+    "type": "ticket",
+    "id": "2",
+    "ticket": "4821",
+    "expires": "2026-12-21T15:17:00Z"
+  },
+  "welcome": {
+    "v": 1,
+    "type": "welcome",
+    "device_id": "dev-1",
+    "stun": "203.0.113.5:3478"
+  },
+  "welcome_no_stun": {
+    "v": 1,
+    "type": "welcome",
+    "device_id": "dev-1"
+  }
+}

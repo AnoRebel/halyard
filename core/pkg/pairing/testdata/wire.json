@@ -1,0 +1,23 @@
+{
+  "code_confirm": {
+    "v": 1,
+    "confirm": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
+    "sig": "CAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA=="
+  },
+  "code_error": {
+    "v": 1,
+    "error": "wrong code"
+  },
+  "code_offer": {
+    "v": 1,
+    "pub": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+    "spake": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI="
+  },
+  "code_reply": {
+    "v": 1,
+    "pub": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+    "spake": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+    "confirm": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=",
+    "sig": "BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBg=="
+  }
+}

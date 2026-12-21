@@ -8,6 +8,9 @@ import * as spake2 from "./crypto/spake2";
 import * as wc from "./crypto/webcrypto";
 import { hashChunk, merkleRoot } from "./hash";
 import type { Conn } from "./net";
+import { Accept, CodeConfirm, CodeOffer, CodeReply, Control, HsConfirm, HsHello, HsReply, Line, Manifest as ManifestSchema, Need, Offer, check, type Manifest } from "./schemas";
+
+export type { Manifest };
 
 const dec = new TextDecoder();
 
@@ -17,14 +20,14 @@ async function sendLine(c: Conn, m: Record<string, unknown>) {
   await c.write(utf8(JSON.stringify({ v: 1, ...m }) + "\n"));
 }
 
-async function recvLine(c: Conn): Promise<Record<string, string>> {
+async function recvLine(c: Conn) {
   const line: number[] = [];
   for (;;) {
     const b = (await c.read(1))[0]!;
     if (b === 10) break;
     if (line.push(b) > 4096) throw new Error("pairing: message too long");
   }
-  const m = JSON.parse(dec.decode(Uint8Array.from(line)));
+  const m = check(Line, dec.decode(Uint8Array.from(line)), "code exchange message");
   if (m.v !== 1) throw new Error("pairing: unsupported version");
   if (m.error) throw new Error(`the other side reported: ${m.error}`);
   return m;
@@ -44,7 +47,7 @@ export async function joinWithCode(c: Conn, self: wc.Identity, secret: string): 
   const st = spake2.start("A", await spake2.password(utf8(secret)));
   const pubA = self.publicKey;
   await sendLine(c, { pub: b64(pubA), spake: b64(st.message) });
-  const m = await recvLine(c);
+  const m = check(CodeReply, await recvLine(c), "code exchange reply");
   const pubB = unb64(m.pub);
   const fail = async (msg: string) => (await sendLine(c, { error: msg }).catch(() => {}), new Error(msg));
   if (pubB.length !== 32) throw await fail("pairing: protocol error");
@@ -58,7 +61,7 @@ export async function joinWithCode(c: Conn, self: wc.Identity, secret: string): 
 
 /** Code exchange on the side that showed the code; returns the peer's key. */
 export async function acceptWithCode(c: Conn, self: wc.Identity, secret: string): Promise<Uint8Array> {
-  const m = await recvLine(c);
+  const m = check(CodeOffer, await recvLine(c), "code exchange offer");
   const pubA = unb64(m.pub);
   const fail = async (msg: string) => (await sendLine(c, { error: msg }).catch(() => {}), new Error(msg));
   if (pubA.length !== 32) throw await fail("pairing: protocol error");
@@ -67,7 +70,7 @@ export async function acceptWithCode(c: Conn, self: wc.Identity, secret: string)
   const keys = await st.finish(unb64(m.spake), pubA, pubB);
   const sig = await self.sign(codeSigned("B", unb64(m.spake), st.message, pubA, pubB));
   await sendLine(c, { pub: b64(pubB), spake: b64(st.message), confirm: b64(keys.confirmation), sig: b64(sig) });
-  const m2 = await recvLine(c);
+  const m2 = check(CodeConfirm, await recvLine(c), "code exchange confirmation");
   if (!keys.verify(unb64(m2.confirm))) throw await fail(WRONG_CODE);
   if (!(await wc.verify(pubA, codeSigned("A", unb64(m.spake), st.message, pubA, pubB), unb64(m2.sig)))) throw await fail("pairing: invalid peer signature");
   return pubA;
@@ -82,10 +85,10 @@ async function hsSend(c: Conn, m: Record<string, unknown>) {
   await c.write(concat(h, b));
 }
 
-async function hsRecv(c: Conn): Promise<Record<string, string>> {
+async function hsRecv(c: Conn) {
   const n = new DataView((await c.read(4)).buffer).getUint32(0);
   if (n > 4096) throw new Error("handshake message too large");
-  const m = JSON.parse(dec.decode(await c.read(n)));
+  const m = check(Line, dec.decode(await c.read(n)), "handshake message");
   if (m.v !== 1) throw new Error("handshake: unsupported version");
   if (m.error) throw new Error(`authentication failed (the other side reported: ${m.error})`);
   return m;
@@ -104,7 +107,7 @@ export async function initiate(c: Conn, self: wc.Identity, sid: Uint8Array, expe
   const eph = await wc.newX25519();
   const pubI = self.publicKey;
   await hsSend(c, { sid: b64(sid), pub: b64(pubI), eph: b64(eph.publicKey) });
-  const m = await hsRecv(c);
+  const m = check(HsReply, await hsRecv(c), "handshake reply");
   const pubR = unb64(m.pub);
   const ephR = unb64(m.eph);
   if (!equal(pubR, expect)) throw await authFailed(c);
@@ -118,7 +121,7 @@ export async function initiate(c: Conn, self: wc.Identity, sid: Uint8Array, expe
 
 /** Responder side; allow decides whether the initiator's key may connect. */
 export async function respond(c: Conn, self: wc.Identity, allow: (key: Uint8Array) => boolean): Promise<{ sid: Uint8Array; peer: Peer }> {
-  const m = await hsRecv(c);
+  const m = check(HsHello, await hsRecv(c), "handshake");
   const pubI = unb64(m.pub);
   const ephI = unb64(m.eph);
   const sid = unb64(m.sid);
@@ -128,7 +131,7 @@ export async function respond(c: Conn, self: wc.Identity, allow: (key: Uint8Arra
   const pubR = self.publicKey;
   const tR = wc.hsTranscript("R", sid, pubI, ephI, pubR, eph.publicKey, c.binding);
   await hsSend(c, { pub: b64(pubR), eph: b64(eph.publicKey), sig: b64(await self.sign(tR)) });
-  const m2 = await hsRecv(c);
+  const m2 = check(HsConfirm, await hsRecv(c), "handshake confirmation");
   const tI = wc.hsTranscript("I", sid, pubI, ephI, pubR, eph.publicKey, c.binding);
   if (!(await wc.verify(pubI, tI, unb64(m2.sig)))) throw await authFailed(c);
   return { sid, peer: { key: pubI, id: await wc.deviceId(pubI), pairKey: await wc.pairKey(shared, sid, tI) } };
@@ -136,7 +139,7 @@ export async function respond(c: Conn, self: wc.Identity, allow: (key: Uint8Arra
 
 // ---- Wire frames: type(1) || length(4) || body ----
 
-type Frame = { kind: string; body: string } | { chunk: { index: number; flags: number; payload: Uint8Array } };
+type Frame = { kind: string; body: string; m: unknown } | { chunk: { index: number; flags: number; payload: Uint8Array } };
 
 const MAX_FRAME = 32 << 20;
 
@@ -166,9 +169,8 @@ async function recvFrame(c: Conn): Promise<Frame> {
   const body = await c.read(n);
   if (h[0] === 0) {
     const text = dec.decode(body);
-    const env = JSON.parse(text);
-    if (!env.t) throw new Error("bad control frame");
-    return { kind: env.t, body: text };
+    const env = check(Control, text, "control message");
+    return { kind: env.t, body: text, m: env.m };
   }
   if (h[0] === 1 && n >= 12) {
     const dv = new DataView(body.buffer, body.byteOffset);
@@ -197,22 +199,6 @@ export function rawValue(text: string, key: string): string {
 }
 
 // ---- Manifests ----
-
-export interface Manifest {
-  schema_version: number;
-  session_id: string;
-  sender: { id: string; key: string };
-  recipients: { id: string; key: string }[];
-  mode: string;
-  compression: boolean;
-  drop?: boolean;
-  chunking: { algorithm: string; polynomial: number; min: number; avg: number; max: number };
-  files?: { path: string; type: string; size: number; mode: number; mtime: number; first_chunk: number; chunk_count: number }[];
-  chunks?: { hash: string; size: number }[];
-  text?: { content_type: string; data: string };
-  total_size: number;
-  merkle_root?: string;
-}
 
 export const CHUNK = 1 << 20; // the browser cuts fixed-size chunks; receivers only check hashes
 
@@ -274,7 +260,7 @@ export async function serve(c: Conn, peer: Peer, m: Manifest, signed: string, si
   if ("chunk" in f) throw new Error("unexpected chunk");
   if (f.kind === "decline") throw new Error("the recipient declined");
   if (f.kind !== "accept") throw new Error(`unexpected ${f.kind}`);
-  let need = unb64(JSON.parse(f.body).m.need);
+  let need = unb64(check(Accept, f.m, "accept").need ?? "");
   const chunks = m.chunks ?? [];
   // Chunk i lives in the file whose range contains it.
   const owner = (i: number) => {
@@ -295,7 +281,7 @@ export async function serve(c: Conn, peer: Peer, m: Manifest, signed: string, si
     if ("chunk" in r) throw new Error("unexpected chunk");
     if (r.kind === "complete") return;
     if (r.kind !== "need") throw new Error(`unexpected ${r.kind}`);
-    need = unb64(JSON.parse(r.body).m.need);
+    need = unb64(check(Need, r.m, "need").need ?? "");
   }
 }
 
@@ -314,8 +300,8 @@ export async function receive(c: Conn, peer: Peer, zstd: Decompress | null, onPr
   const f = await recvFrame(c);
   if ("chunk" in f || f.kind !== "offer") throw new Error("invalid offer");
   const signed = rawValue(f.body, "manifest");
-  const off = JSON.parse(f.body).m as { sig: string; key?: string; zstd: boolean };
-  const m = JSON.parse(signed) as Manifest;
+  const off = check(Offer, f.m, "offer");
+  const m = check(ManifestSchema, signed, "manifest");
   const sender = unb64(m.sender?.key);
   if (m.schema_version !== 1 || !(await wc.verifyManifest(sender, utf8(signed), unb64(off.sig)))) throw new Error("invalid offer: manifest signature");
   if (!equal(sender, peer.key)) throw new Error("invalid offer: not sent by the connected device");

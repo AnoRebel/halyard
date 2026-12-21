@@ -1,0 +1,279 @@
+{
+  "accept": {
+    "t": "accept",
+    "m": {
+      "zstd": true,
+      "need": "/wE="
+    }
+  },
+  "accept_text": {
+    "t": "accept",
+    "m": {
+      "zstd": false,
+      "need": null
+    }
+  },
+  "complete": {
+    "t": "complete",
+    "m": {}
+  },
+  "decline": {
+    "t": "decline",
+    "m": {
+      "reason": "declined"
+    }
+  },
+  "drop_header_link": {
+    "v": 1
+  },
+  "drop_header_sealed": {
+    "v": 1,
+    "seal": {
+      "eph": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+      "key": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUF"
+    }
+  },
+  "manifest_files": {
+    "schema_version": 1,
+    "session_id": "session-files",
+    "sender": {
+      "id": "sender-id",
+      "key": "gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q="
+    },
+    "recipients": [
+      {
+        "id": "recipient-id",
+        "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM="
+      }
+    ],
+    "mode": "e2e",
+    "compression": false,
+    "chunking": {
+      "algorithm": "rabin",
+      "polynomial": 17349423945073011,
+      "min": 65536,
+      "avg": 262144,
+      "max": 1048576
+    },
+    "files": [
+      {
+        "path": "box",
+        "type": "dir",
+        "size": 0,
+        "mode": 493,
+        "mtime": 1766300000000000000,
+        "first_chunk": 0,
+        "chunk_count": 0
+      },
+      {
+        "path": "box/a.txt",
+        "type": "file",
+        "size": 2400,
+        "mode": 420,
+        "mtime": 1766300000000000000,
+        "first_chunk": 0,
+        "chunk_count": 1
+      },
+      {
+        "path": "box/empty",
+        "type": "dir",
+        "size": 0,
+        "mode": 493,
+        "mtime": 1766300000000000000,
+        "first_chunk": 0,
+        "chunk_count": 0
+      },
+      {
+        "path": "box/zero",
+        "type": "file",
+        "size": 0,
+        "mode": 420,
+        "mtime": 1766300000000000000,
+        "first_chunk": 1,
+        "chunk_count": 0
+      }
+    ],
+    "chunks": [
+      {
+        "hash": "6X0KxQl05JqyqwlB/355IJGos36wXUZWGUxi7h+hjDs=",
+        "size": 2400
+      }
+    ],
+    "total_size": 2400,
+    "merkle_root": "FuXL6ugPjDUb9UKO8UpVuSibrp0Bco9cZK4BmUJRPL4="
+  },
+  "manifest_link_drop": {
+    "schema_version": 1,
+    "session_id": "session-drop",
+    "sender": {
+      "id": "sender-id",
+      "key": "gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q="
+    },
+    "recipients": null,
+    "mode": "e2e",
+    "compression": false,
+    "drop": true,
+    "chunking": {
+      "algorithm": "",
+      "polynomial": 0,
+      "min": 0,
+      "avg": 0,
+      "max": 0
+    },
+    "text": {
+      "content_type": "text/plain; charset=utf-8",
+      "data": "a link drop"
+    },
+    "total_size": 0
+  },
+  "manifest_text": {
+    "schema_version": 1,
+    "session_id": "session-text",
+    "sender": {
+      "id": "sender-id",
+      "key": "gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q="
+    },
+    "recipients": [
+      {
+        "id": "recipient-id",
+        "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM="
+      }
+    ],
+    "mode": "e2e",
+    "compression": false,
+    "chunking": {
+      "algorithm": "",
+      "polynomial": 0,
+      "min": 0,
+      "avg": 0,
+      "max": 0
+    },
+    "text": {
+      "content_type": "text/plain; charset=utf-8",
+      "data": "hello from Go"
+    },
+    "total_size": 0
+  },
+  "need": {
+    "t": "need",
+    "m": {
+      "need": "Ag=="
+    }
+  },
+  "offer": {
+    "t": "offer",
+    "m": {
+      "manifest": {
+        "schema_version": 1,
+        "session_id": "session-files",
+        "sender": {
+          "id": "sender-id",
+          "key": "gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q="
+        },
+        "recipients": [
+          {
+            "id": "recipient-id",
+            "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM="
+          }
+        ],
+        "mode": "e2e",
+        "compression": false,
+        "chunking": {
+          "algorithm": "rabin",
+          "polynomial": 17349423945073011,
+          "min": 65536,
+          "avg": 262144,
+          "max": 1048576
+        },
+        "files": [
+          {
+            "path": "box",
+            "type": "dir",
+            "size": 0,
+            "mode": 493,
+            "mtime": 1766300000000000000,
+            "first_chunk": 0,
+            "chunk_count": 0
+          },
+          {
+            "path": "box/a.txt",
+            "type": "file",
+            "size": 2400,
+            "mode": 420,
+            "mtime": 1766300000000000000,
+            "first_chunk": 0,
+            "chunk_count": 1
+          },
+          {
+            "path": "box/empty",
+            "type": "dir",
+            "size": 0,
+            "mode": 493,
+            "mtime": 1766300000000000000,
+            "first_chunk": 0,
+            "chunk_count": 0
+          },
+          {
+            "path": "box/zero",
+            "type": "file",
+            "size": 0,
+            "mode": 420,
+            "mtime": 1766300000000000000,
+            "first_chunk": 1,
+            "chunk_count": 0
+          }
+        ],
+        "chunks": [
+          {
+            "hash": "6X0KxQl05JqyqwlB/355IJGos36wXUZWGUxi7h+hjDs=",
+            "size": 2400
+          }
+        ],
+        "total_size": 2400,
+        "merkle_root": "FuXL6ugPjDUb9UKO8UpVuSibrp0Bco9cZK4BmUJRPL4="
+      },
+      "sig": "FebRfVwJZu/TdM2xO2cBccy5wdvVIUeoiTCikkZFAHDN2jl1VU3fIXYI6sxGpUsfTm2nLB2lNxzfj57nBC3oBA==",
+      "key": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcH",
+      "zstd": true
+    }
+  },
+  "offer_transport": {
+    "t": "offer",
+    "m": {
+      "manifest": {
+        "schema_version": 1,
+        "session_id": "session-text",
+        "sender": {
+          "id": "sender-id",
+          "key": "gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q="
+        },
+        "recipients": [
+          {
+            "id": "recipient-id",
+            "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM="
+          }
+        ],
+        "mode": "e2e",
+        "compression": false,
+        "chunking": {
+          "algorithm": "",
+          "polynomial": 0,
+          "min": 0,
+          "avg": 0,
+          "max": 0
+        },
+        "text": {
+          "content_type": "text/plain; charset=utf-8",
+          "data": "hello from Go"
+        },
+        "total_size": 0
+      },
+      "sig": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ==",
+      "zstd": false
+    }
+  },
+  "sent": {
+    "t": "sent",
+    "m": {}
+  }
+}

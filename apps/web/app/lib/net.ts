@@ -4,6 +4,8 @@
 // the "halyard" data channel. The Go code is the reference.
 import { b64, b64url, buf, concat, randomBytes, unb64, utf8 } from "./crypto/bytes";
 import type { Identity } from "./crypto/webcrypto";
+import * as v from "valibot";
+import { Challenge, PeerReply, SdpData, ServerError as ServerErrorMsg, ServerMsg, Signal as SignalMsg, Welcome, checkServer } from "./schemas";
 
 const AUTH_LABEL = "halyard/rendezvous/v1";
 
@@ -19,12 +21,7 @@ export class ServerError extends Error {
 
 type Msg = Record<string, unknown> & { type: string; id?: string };
 
-export interface PeerInfo {
-  device_id: string;
-  key: string;
-  online: boolean;
-  transports?: string[];
-}
+export type PeerInfo = v.InferOutput<typeof PeerReply>;
 
 export interface Signal {
   from: string;
@@ -64,28 +61,39 @@ export class Rendezvous {
         for (const p of this.pending.values()) p.fail(this.closed);
         this.pending.clear();
       };
-      ws.onmessage = async (ev) => {
-        const m = JSON.parse(String(ev.data)) as Msg;
+      const handle = async (data: string) => {
+        const m = checkServer(ServerMsg, data, "server message");
         if (stage === "challenge") {
           if (m.type !== "challenge") return reject(new Error("unexpected first message"));
-          if (m.token_required && !token) {
+          const ch = checkServer(Challenge, m, "challenge");
+          if (ch.token_required && !token) {
             ws.close();
             return reject(new ServerError("unauthorized", "this server requires an instance token"));
           }
-          const sig = await id.sign(concat(utf8(AUTH_LABEL), unb64(m.nonce as string)));
+          const sig = await id.sign(concat(utf8(AUTH_LABEL), unb64(ch.nonce)));
           this.raw({ type: "auth", key: b64(id.publicKey), sig: b64(sig), ...(token ? { token } : {}) });
           stage = "welcome";
           return;
         }
         if (stage === "welcome") {
-          if (m.type === "error") return reject(new ServerError(String(m.code), String(m.message)));
-          this.deviceId = String(m.device_id);
-          this.stun = String(m.stun ?? "");
+          if (m.type === "error") {
+            const e = checkServer(ServerErrorMsg, m, "error");
+            return reject(new ServerError(e.code, e.message));
+          }
+          const w = checkServer(Welcome, m, "welcome");
+          this.deviceId = w.device_id;
+          this.stun = w.stun;
           stage = "ready";
           return resolve();
         }
-        this.dispatch(m);
+        this.dispatch(m as Msg);
       };
+      // A message that doesn't fit ends the connection (and what waits on it).
+      ws.onmessage = (ev) =>
+        handle(String(ev.data)).catch((e: Error) => {
+          if (stage !== "ready") reject(e);
+          ws.close(4000, e.message.slice(0, 120));
+        });
     });
   }
 
@@ -97,12 +105,16 @@ export class Rendezvous {
     if (m.id && this.pending.has(m.id)) {
       const p = this.pending.get(m.id)!;
       this.pending.delete(m.id);
-      if (m.type === "error") p.fail(new ServerError(String(m.code), String(m.message)));
-      else p.ok(m);
+      if (m.type !== "error") return p.ok(m);
+      const e = checkServer(ServerErrorMsg, m, "error");
+      p.fail(new ServerError(e.code, e.message));
       return;
     }
     if (m.type === "signal") {
-      const s = m as unknown as Signal;
+      // Anyone may signal this device: one that doesn't fit is dropped, not fatal.
+      const r = v.safeParse(v.intersect([SignalMsg, v.looseObject({ data: SdpData })]), m);
+      if (!r.success) return console.warn("ignored an invalid signal");
+      const s: Signal = { from: r.output.from, kind: r.output.kind, data: r.output.data };
       const i = this.signalWaiters.findIndex((w) => w.match(s));
       if (i >= 0) this.signalWaiters.splice(i, 1)[0]!.ok(s);
       else this.signals.push(s);
