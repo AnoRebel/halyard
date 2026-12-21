@@ -1,0 +1,95 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import PairDialog from "../app/components/PairDialog.vue";
+import { usePairing } from "../app/composables/usePairing";
+
+const core = vi.hoisted(() => ({ IssueTicket: vi.fn(), WaitPaired: vi.fn(), PairTicket: vi.fn() }));
+const clip = vi.hoisted(() => ({ SetText: vi.fn() }));
+vi.mock("#bindings/core", () => ({ Service: core }));
+vi.mock("@wailsio/runtime", () => ({ Clipboard: clip }));
+
+// A cancellable promise the test settles.
+function pending<T>() {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const p = new Promise<T>((res, rej) => ((resolve = res), (reject = rej))) as Promise<T> & { cancel: () => void };
+  p.cancel = vi.fn(() => reject(new Error("cancelled")));
+  return Object.assign(p, { resolve });
+}
+
+const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
+const mountDialog = () => mount(PairDialog, { attachTo: document.body, global: { config: { globalProperties: { $t } }, stubs: { Teleport: true } } });
+const q = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+const input = async (id: string, v: string) => {
+  const el = q(id)!.matches("input, textarea") ? q(id)! : q(id)!.querySelector("input, textarea")!;
+  (el as HTMLInputElement).value = v;
+  el.dispatchEvent(new Event("input"));
+  await flushPromises();
+};
+
+beforeEach(() => vi.clearAllMocks());
+afterEach(() => {
+  usePairing().open.value = false;
+  document.body.innerHTML = "";
+});
+
+describe("Pair a device", () => {
+  it("shows this device's link, copies it, and says who paired", async () => {
+    const wait = pending<string>();
+    core.WaitPaired.mockReturnValue(wait);
+    core.IssueTicket.mockResolvedValue({ ticket: "halyard1:x", link: "halyard://pair?t=halyard1%3Ax", expires: "2026-12-21T12:30:00Z" });
+    const pairing = usePairing();
+    const w = mountDialog();
+    pairing.show("show");
+    await flushPromises();
+    await input("pair-name", " phone ");
+    q("pair-create")!.click();
+    await flushPromises();
+    expect(core.WaitPaired).toHaveBeenCalledBefore(core.IssueTicket);
+    expect(core.IssueTicket).toHaveBeenCalledWith("phone");
+    expect(q("pair-link")!.textContent).toBe("halyard://pair?t=halyard1%3Ax");
+    q("pair-copy")!.click();
+    await flushPromises();
+    expect(clip.SetText).toHaveBeenCalledWith("halyard://pair?t=halyard1%3Ax");
+    const before = pairing.paired.value;
+    wait.resolve("abcdefghijklmnop");
+    await flushPromises();
+    expect(q("pair-done")!.textContent).toContain('"name":"phone"');
+    expect(pairing.paired.value).toBe(before + 1);
+    w.unmount();
+  });
+
+  it("stops waiting when closed", async () => {
+    const wait = pending<string>();
+    core.WaitPaired.mockReturnValue(wait);
+    core.IssueTicket.mockResolvedValue({ ticket: "t", link: "l", expires: "2026-12-21T12:30:00Z" });
+    const pairing = usePairing();
+    const w = mountDialog();
+    pairing.show("show");
+    await flushPromises();
+    q("pair-create")!.click();
+    await flushPromises();
+    pairing.open.value = false;
+    await flushPromises();
+    expect(wait.cancel).toHaveBeenCalled();
+    w.unmount();
+  });
+
+  it("uses a link from the other device, filled in from a halyard:// link", async () => {
+    core.PairTicket.mockRejectedValueOnce(new Error("pairing failed: could not reach the device"));
+    core.PairTicket.mockResolvedValueOnce({ id: "zyxwvutsrqpo", name: "laptop" });
+    const pairing = usePairing();
+    const w = mountDialog();
+    pairing.show("use", "halyard1:abc");
+    await flushPromises();
+    await input("pair-name", "laptop");
+    q("pair-join")!.click();
+    await flushPromises();
+    expect(core.PairTicket).toHaveBeenCalledWith("halyard1:abc", "laptop");
+    expect(q("pair-error")!.textContent).toContain("could not reach");
+    q("pair-join")!.click();
+    await flushPromises();
+    expect(q("pair-done")!.textContent).toContain('"name":"laptop"');
+    w.unmount();
+  });
+});

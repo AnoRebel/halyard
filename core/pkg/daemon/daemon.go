@@ -15,6 +15,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -150,6 +151,8 @@ var Routes = []string{
 	"GET /v1/requests",
 	"POST /v1/requests/{id}/accept",
 	"POST /v1/requests/{id}/decline",
+	"POST /v1/pair/tickets",
+	"POST /v1/pair",
 }
 
 // Handler returns the API handler; every request needs token.
@@ -271,6 +274,44 @@ func Handler(e *engine.Engine, token string) http.Handler {
 		},
 		"POST /v1/requests/{id}/accept":  answer(e, true),
 		"POST /v1/requests/{id}/decline": answer(e, false),
+		// A one-time pairing ticket for this device; it is answered while the
+		// daemon receives.
+		"POST /v1/pair/tickets": func(w http.ResponseWriter, r *http.Request) {
+			req := struct {
+				Name       string `json:"name"`
+				TTLSeconds int    `json:"ttl_seconds"`
+			}{TTLSeconds: 600}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+				writeJSON(w, 400, apiError{"invalid JSON body: " + err.Error()})
+				return
+			}
+			if req.TTLSeconds < 1 || req.TTLSeconds > 3600 {
+				writeJSON(w, 400, apiError{"ttl_seconds must be between 1 and 3600"})
+				return
+			}
+			it, err := e.IssueTicket(e.PeerPort(), req.Name, time.Duration(req.TTLSeconds)*time.Second)
+			if err != nil {
+				writeJSON(w, 400, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 201, it)
+		},
+		"POST /v1/pair": func(w http.ResponseWriter, r *http.Request) {
+			var req struct {
+				Ticket string `json:"ticket"`
+				Name   string `json:"name"`
+			}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 65536)).Decode(&req); err != nil {
+				writeJSON(w, 400, apiError{"invalid JSON body: " + err.Error()})
+				return
+			}
+			p, err := e.PairTicket(r.Context(), req.Ticket, req.Name)
+			if err != nil {
+				writeJSON(w, 400, apiError{"pairing failed: " + err.Error()})
+				return
+			}
+			writeJSON(w, 200, p)
+		},
 		// A stream of session events, one JSON object per line, until the
 		// client hangs up or the daemon stops.
 		"GET /v1/events": func(w http.ResponseWriter, r *http.Request) {

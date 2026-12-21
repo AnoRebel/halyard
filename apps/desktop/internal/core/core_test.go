@@ -287,3 +287,33 @@ func TestSize(t *testing.T) {
 		t.Fatal("a missing path has no size")
 	}
 }
+
+// Two apps pair with a ticket: one shows its link and waits, the other uses it.
+func TestPairWithTicket(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	a := NewService(t.TempDir(), engine.Config{FileKeyStore: true, PeerPort: freePort()})
+	b := NewService(t.TempDir(), engine.Config{FileKeyStore: true, PeerPort: freePort()})
+	defer a.Core().Close()
+	defer b.Core().Close()
+	time.Sleep(200 * time.Millisecond) // both receiving
+	waiting := make(chan string, 1)
+	go func() { id, _ := a.WaitPaired(ctx); waiting <- id }()
+	time.Sleep(100 * time.Millisecond) // subscribed
+	it, err := a.IssueTicket(ctx, "tablet")
+	if err != nil {
+		t.Skip(err) // no network address on this machine
+	}
+	p, err := b.PairTicket(ctx, "  "+it.Link+"\n", " desk ")
+	if err != nil || p.Name != "desk" {
+		t.Fatalf("PairTicket: %+v %v", p, err)
+	}
+	select {
+	case id := <-waiting:
+		if id == "" || id == p.ID {
+			t.Fatalf("WaitPaired returned %q", id)
+		}
+	case <-ctx.Done():
+		t.Fatal("WaitPaired never returned")
+	}
+}

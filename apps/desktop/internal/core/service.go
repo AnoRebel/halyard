@@ -5,10 +5,13 @@ import (
 	"errors"
 	"io/fs"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/daemon"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/events"
+	"github.com/AnoRebel/halyard/core/pkg/peers"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -215,6 +218,41 @@ func (s *Service) Answer(ctx context.Context, session string, accept bool) error
 		return err
 	}
 	return s.core.Client.Answer(ctx, session, accept)
+}
+
+// IssueTicket creates a one-time pairing ticket for this device, valid for
+// ten minutes, saving the device that uses it as name.
+func (s *Service) IssueTicket(ctx context.Context, name string) (engine.IssuedTicket, error) {
+	if err := s.ready(); err != nil {
+		return engine.IssuedTicket{}, err
+	}
+	return s.core.Client.IssueTicket(ctx, name, 10*time.Minute)
+}
+
+// WaitPaired waits until a device uses a ticket this device issued and
+// returns its ID. Cancelling the call stops waiting.
+func (s *Service) WaitPaired(ctx context.Context) (string, error) {
+	if err := s.ready(); err != nil {
+		return "", err
+	}
+	evs, err := s.core.Client.Events(ctx)
+	if err != nil {
+		return "", err
+	}
+	for ev := range evs {
+		if ev.Kind == events.Paired {
+			return ev.Peer, nil
+		}
+	}
+	return "", ctx.Err()
+}
+
+// PairTicket pairs with the device that issued ticket (its text or link).
+func (s *Service) PairTicket(ctx context.Context, ticket, name string) (peers.Peer, error) {
+	if err := s.ready(); err != nil {
+		return peers.Peer{}, err
+	}
+	return s.core.Client.PairTicket(ctx, strings.TrimSpace(ticket), strings.TrimSpace(name))
 }
 
 // Core is the running core, or nil if it didn't start.

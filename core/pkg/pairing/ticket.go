@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net/url"
 	"strings"
 	"time"
 
@@ -32,9 +33,16 @@ func (t Ticket) Encode() string {
 	return ticketPrefix + base64.RawURLEncoding.EncodeToString(b)
 }
 
-// ParseTicket decodes and sanity-checks a ticket string.
+// Link returns the ticket as a halyard://pair link.
+func (t Ticket) Link() string { return "halyard://pair?t=" + url.QueryEscape(t.Encode()) }
+
+// ParseTicket decodes and sanity-checks a ticket string, or a halyard://pair
+// link carrying one.
 func ParseTicket(s string) (Ticket, error) {
 	s = strings.TrimSpace(s)
+	if u, err := url.Parse(s); err == nil && u.Scheme == "halyard" && u.Host == "pair" {
+		s = u.Query().Get("t")
+	}
 	if !strings.HasPrefix(s, ticketPrefix) {
 		return Ticket{}, errors.New("pairing: not a Halyard ticket")
 	}

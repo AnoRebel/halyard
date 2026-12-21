@@ -16,6 +16,7 @@ import (
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/events"
+	"github.com/AnoRebel/halyard/core/pkg/peers"
 )
 
 // ErrNotRunning means no daemon is running for the state directory.
@@ -174,6 +175,19 @@ func (c *Client) Answer(ctx context.Context, session string, accept bool) error 
 		verb = "accept"
 	}
 	return c.do(ctx, "POST", "/v1/requests/"+url.PathEscape(session)+"/"+verb, nil, nil)
+}
+
+// IssueTicket asks the daemon for a one-time pairing ticket, saving the
+// device that uses it as name.
+func (c *Client) IssueTicket(ctx context.Context, name string, ttl time.Duration) (engine.IssuedTicket, error) {
+	var it engine.IssuedTicket
+	return it, c.do(ctx, "POST", "/v1/pair/tickets", map[string]any{"name": name, "ttl_seconds": int(ttl / time.Second)}, &it)
+}
+
+// PairTicket pairs with the device that issued ticket.
+func (c *Client) PairTicket(ctx context.Context, ticket, name string) (peers.Peer, error) {
+	var p peers.Peer
+	return p, c.do(ctx, "POST", "/v1/pair", map[string]string{"ticket": ticket, "name": name}, &p)
 }
 
 // Send starts a session in the daemon.

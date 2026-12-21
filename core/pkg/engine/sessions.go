@@ -792,6 +792,13 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 		return
 	}
 	defer conn.Close()
+	if e.hasTickets() { // only then: peeking hides the connection's own type (migration)
+		var tok []byte
+		if tok, conn = ticketJoin(conn); tok != nil {
+			e.answerTicket(conn, tok)
+			return
+		}
+	}
 	if o.Code != nil {
 		var code bool
 		if code, conn = isCode(conn); code {

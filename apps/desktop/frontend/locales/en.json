@@ -14,7 +14,8 @@
       "drop": "This link opens a drop on {host}.",
       "later": "Nothing was done: acting on links comes with the transfer screens in a later build.",
       "error": "This link can't be used: {error}",
-      "dismiss": "Dismiss"
+      "dismiss": "Dismiss",
+      "pairAction": "Pair…"
     },
     "shell": {
       "askTitle": "Keep Halyard running?",
@@ -146,7 +147,7 @@
       "hint": "Paired devices and each way to reach them.",
       "refresh": "Refresh",
       "none": "No paired devices yet.",
-      "noneHint": "Pair one with halyard pair, then it is listed here with each way to reach it.",
+      "noneHint": "Pair one with Pair a device, then it is listed here with each way to reach it.",
       "noConnections": "Not reachable right now.",
       "unreachable": "Unreachable",
       "latency": "{ms} ms",
@@ -178,6 +179,25 @@
       "askPaired": "Ask before receiving from paired devices",
       "settingsHint": "Transfers through a one-shot code or link always ask first. Nothing is saved before you accept.",
       "fileOf": "{name} ({size})"
+    },
+    "pair": {
+      "title": "Pair a device",
+      "modeLabel": "How to pair",
+      "show": "Show my link",
+      "use": "Use a link",
+      "showHint": "Send this link to the other device (in a chat or a note, for example) and open it there. It works once, on the same network or over Tailscale or NetBird.",
+      "name": "Name for the other device (optional)",
+      "create": "Create link",
+      "copy": "Copy link",
+      "copied": "Copied",
+      "waiting": "Waiting for the other device. The link works until {time}.",
+      "useHint": "On the other device, choose Show my link (or run halyard pair --ticket), then paste what it shows here.",
+      "ticket": "Link or ticket from the other device",
+      "join": "Pair",
+      "joining": "Pairing…",
+      "done": "Paired with {name}.",
+      "close": "Done",
+      "open": "Pair a device"
     }
   }
 }

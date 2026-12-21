@@ -258,9 +258,9 @@ keep the drop this long (the server's default and maximum apply)
 The e2e, transport, and none encryption modes
 .RE
 .TP
-\fBpair\fP [code]
+\fBpair\fP [code | ticket]
 .RS 4
-Pair with another device using a short code
+Pair with another device using a short code or a ticket
 .RE
 .TP
 \fBOPTIONS\fP
@@ -271,8 +271,11 @@ address to listen on (showing a code) or connect to (entering a code)
 \fB--name\fP
 name to remember the other device by
 .TP
+\fB--ticket\fP
+show a ticket (and halyard:// link) instead of a code
+.TP
 \fB--ttl\fP
-how long the code stays valid
+how long the code or ticket stays valid
 .RE
 .TP
 \fBEXAMPLES\fP
@@ -284,6 +287,13 @@ how long the code stays valid
   # Device 2
 .PP
   halyard pair 1234-5678 --name laptop
+.PP
+.PP
+  # With a ticket
+.PP
+  halyard pair --ticket --name phone
+.PP
+  halyard pair halyard1:eyJ2IjoxLC\&.\&.\&. --name laptop
 .RE
 .TP
 \fBpairing\fP

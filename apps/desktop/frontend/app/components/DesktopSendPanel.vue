@@ -12,6 +12,7 @@ import { File, FolderOpen, RefreshCw, X } from "@lucide/vue";
 import { Events } from "@wailsio/runtime";
 import { Service as Sessions } from "#bindings/core";
 import { useMeasureSettings } from "../composables/useMeasureSettings";
+import { usePairing } from "../composables/usePairing";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 const { $t, $has } = useI18n();
@@ -46,6 +47,7 @@ onMounted(() => {
   off = Events.On("halyard:files-dropped", (ev) => add(((ev.data as string[] | null) ?? []).filter(Boolean)));
 });
 onBeforeUnmount(() => off?.());
+watch(usePairing().paired, look); // a device was just paired
 
 const add = (paths: string[]) => (files.value = [...new Set([...files.value, ...paths])]);
 async function pick() {

@@ -1,13 +1,19 @@
 <script setup lang="ts">
 // A halyard:// link the app was opened with. A link only shows what it asks
-// for; nothing happens until the user confirms on the screen it opens (the
-// pairing, receive and drop screens come with the transfer screens).
+// for; nothing happens until the user confirms on the screen it opens. A
+// pair link opens Pair a device with its ticket filled in.
 import { Alert, Button, Card } from "@crystal-neuo/vue";
 import { Events } from "@wailsio/runtime";
 import { Service as Links } from "#bindings/links";
 import type { Opened } from "#bindings/links";
+import { usePairing } from "../composables/usePairing";
 
 const opened = ref<Opened | null>(null);
+const pairing = usePairing();
+function pair(ticket: string) {
+  pairing.show("use", ticket);
+  opened.value = null;
+}
 const host = (u?: string) => {
   try {
     return new URL(u ?? "").host;
@@ -37,10 +43,15 @@ onBeforeUnmount(() => off?.());
         </template>
         <template v-else>{{ $t("desktop.link.drop", { host: host(opened.link.drop) }) }}</template>
       </p>
-      <p class="text-sm text-muted">{{ $t("desktop.link.later") }}</p>
+      <p v-if="opened.link.kind !== 'pair'" class="text-sm text-muted">{{ $t("desktop.link.later") }}</p>
     </template>
-    <Button variant="secondary" class="mt-2 self-start" data-testid="link-dismiss" @click="opened = null">
-      {{ $t("desktop.link.dismiss") }}
-    </Button>
+    <div class="mt-2 flex flex-wrap gap-2">
+      <Button v-if="opened.link?.kind === 'pair'" data-testid="link-pair" @click="pair(opened.link.ticket ?? '')">
+        {{ $t("desktop.link.pairAction") }}
+      </Button>
+      <Button variant="secondary" data-testid="link-dismiss" @click="opened = null">
+        {{ $t("desktop.link.dismiss") }}
+      </Button>
+    </div>
   </Card>
 </template>

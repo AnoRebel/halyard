@@ -3,18 +3,20 @@
 // (and a speed test, if the user turned it on) is measured as the list
 // loads; "Test speed" runs a speed test on one connection or all of them.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
-import { onMounted, ref, shallowRef } from "vue";
+import { onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
 import { Button } from "@crystal-neuo/vue";
-import { Gauge, RefreshCw } from "@lucide/vue";
+import { Gauge, Plus, RefreshCw } from "@lucide/vue";
 import { Service as Sessions } from "#bindings/core";
 import { formatSpeed } from "@halyard/ui/app/utils/rate";
 import { useMeasureSettings } from "../composables/useMeasureSettings";
+import { usePairing } from "../composables/usePairing";
 import type { Connection, PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 const { $t, $has } = useI18n();
 const { latency, speed } = useMeasureSettings();
+const pairing = usePairing();
 const devices = shallowRef<PeerConnections[]>([]);
 const loading = ref(false);
 const testing = ref(""); // "peer" or "peer/connection" while a test runs
@@ -32,6 +34,7 @@ async function load() {
   }
 }
 onMounted(load);
+watch(pairing.paired, load); // a device was just paired
 
 async function test(p: PeerConnections, connection = "") {
   testing.value = connection ? `${p.id}/${connection}` : p.id;
@@ -63,8 +66,11 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
 <template>
   <div class="flex h-full flex-col gap-3">
     <div class="flex items-center gap-2">
-      <p class="m-0 text-sm text-muted">{{ $t("desktop.devices.hint") }}</p>
-      <Button class="ml-auto" variant="ghost" size="sm" :disabled="loading" data-testid="devices-refresh" @click="load">
+      <p class="m-0 min-w-0 text-sm text-muted">{{ $t("desktop.devices.hint") }}</p>
+      <Button class="ml-auto shrink-0 whitespace-nowrap" variant="secondary" size="sm" data-testid="pair-open" @click="pairing.show('show')">
+        <Plus :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.pair.open") }}
+      </Button>
+      <Button variant="ghost" size="sm" :disabled="loading" data-testid="devices-refresh" @click="load">
         <RefreshCw :size="14" :stroke-width="1.75" aria-hidden="true" />
         <span class="sr-only">{{ $t("desktop.devices.refresh") }}</span>
       </Button>

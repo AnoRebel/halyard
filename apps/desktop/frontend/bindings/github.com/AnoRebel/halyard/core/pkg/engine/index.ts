@@ -4,6 +4,7 @@
 export {
     Connection,
     ConnectionResult,
+    IssuedTicket,
     Measurement,
     PeerConnections,
     PeerState,

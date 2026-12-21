@@ -10,6 +10,9 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) Pair a device: on the Devices panel, Show my link creates a one-time pairing link to open on the other device, and Use a link pairs with a link or ticket from it. A `halyard://pair` link opens this with the link filled in.
+- (cli) Pairing with a ticket: `halyard pair --ticket` shows a one-time ticket and `halyard://pair` link naming this device's addresses (local network, Tailscale, NetBird); `halyard pair <ticket or link>` on the other device pairs without typing a code or an address.
+- (core) Ticket pairing in the daemon API: `POST /v1/pair/tickets` issues a ticket the daemon answers while it receives, `POST /v1/pair` uses one, and a `paired` event reports a device that used this device's ticket.
 - (core) When a session ends, the event stream sends a last event for it without a peer, giving its final state.
 - (desktop) Receiving in the app: while Halyard runs, in the window or the tray, paired devices can send to this device. Files go to Halyard in the Downloads folder, changeable on the Receive panel and under Settings → Receiving. Transfers through a one-shot code, or all of them with "Ask before receiving from paired devices", wait for Accept or Decline with a notification, and nothing is saved before you accept.
 - (cli) `halyard daemon` receives from paired devices while it runs, into Halyard in the Downloads folder; `--no-receive` turns that off.

@@ -18,6 +18,7 @@ const (
 	Paused    = "paused"
 	Canceled  = "canceled"  // stopped and its saved state deleted (Engine.Cancel)
 	Requested = "requested" // a received transfer waits for the user (Engine.Requests)
+	Paired    = "paired"    // a device paired with a ticket this device issued; Peer is its ID, no Session
 )
 
 // Event describes something that happened in a session.

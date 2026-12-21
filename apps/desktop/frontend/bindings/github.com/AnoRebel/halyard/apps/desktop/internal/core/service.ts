@@ -15,6 +15,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as engine$0 from "../../../../core/pkg/engine/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as peers$0 from "../../../../core/pkg/peers/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -68,11 +71,30 @@ export function Core(): $CancellablePromise<$models.Core | null> {
 }
 
 /**
+ * IssueTicket creates a one-time pairing ticket for this device, valid for
+ * ten minutes, saving the device that uses it as name.
+ */
+export function IssueTicket(name: string): $CancellablePromise<engine$0.IssuedTicket> {
+    return $Call.ByID(4148332672, name).then(($result: any) => {
+        return $$createType3($result);
+    });
+}
+
+/**
+ * PairTicket pairs with the device that issued ticket (its text or link).
+ */
+export function PairTicket(ticket: string, name: string): $CancellablePromise<peers$0.Peer> {
+    return $Call.ByID(235119965, ticket, name).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
  * Pause pauses a session.
  */
 export function Pause(id: string): $CancellablePromise<engine$0.SessionInfo> {
     return $Call.ByID(4187695089, id).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType5($result);
     });
 }
 
@@ -83,7 +105,7 @@ export function Pause(id: string): $CancellablePromise<engine$0.SessionInfo> {
  */
 export function Peers(latency: boolean, speed: boolean): $CancellablePromise<engine$0.PeerConnections[]> {
     return $Call.ByID(158321762, latency, speed).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType7($result);
     });
 }
 
@@ -101,7 +123,7 @@ export function PickFiles(): $CancellablePromise<string[]> {
  */
 export function ReceiveSettings(): $CancellablePromise<engine$0.ReceiveSettings> {
     return $Call.ByID(4011468083).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType8($result);
     });
 }
 
@@ -110,7 +132,7 @@ export function ReceiveSettings(): $CancellablePromise<engine$0.ReceiveSettings>
  */
 export function Requests(): $CancellablePromise<engine$0.Request[]> {
     return $Call.ByID(4009830783).then(($result: any) => {
-        return $$createType8($result);
+        return $$createType10($result);
     });
 }
 
@@ -119,7 +141,7 @@ export function Requests(): $CancellablePromise<engine$0.Request[]> {
  */
 export function Resume(id: string): $CancellablePromise<engine$0.SessionInfo> {
     return $Call.ByID(865072182, id).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType5($result);
     });
 }
 
@@ -128,7 +150,7 @@ export function Resume(id: string): $CancellablePromise<engine$0.SessionInfo> {
  */
 export function Send($in: $models.SendInput): $CancellablePromise<engine$0.SessionInfo> {
     return $Call.ByID(1432640275, $in).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType5($result);
     });
 }
 
@@ -137,7 +159,7 @@ export function Send($in: $models.SendInput): $CancellablePromise<engine$0.Sessi
  */
 export function Sessions(): $CancellablePromise<engine$0.SessionInfo[]> {
     return $Call.ByID(1440899248).then(($result: any) => {
-        return $$createType9($result);
+        return $$createType11($result);
     });
 }
 
@@ -146,7 +168,7 @@ export function Sessions(): $CancellablePromise<engine$0.SessionInfo[]> {
  */
 export function SetReceiveSettings($in: engine$0.ReceiveSettings): $CancellablePromise<engine$0.ReceiveSettings> {
     return $Call.ByID(3296793601, $in).then(($result: any) => {
-        return $$createType6($result);
+        return $$createType8($result);
     });
 }
 
@@ -162,7 +184,7 @@ export function Size(paths: string[]): $CancellablePromise<number> {
  */
 export function Status(): $CancellablePromise<$models.Status> {
     return $Call.ByID(455124771).then(($result: any) => {
-        return $$createType10($result);
+        return $$createType12($result);
     });
 }
 
@@ -172,21 +194,31 @@ export function Status(): $CancellablePromise<$models.Status> {
  */
 export function TestPeer(peer: string, connection: string): $CancellablePromise<engine$0.ConnectionResult[]> {
     return $Call.ByID(2236260317, peer, connection).then(($result: any) => {
-        return $$createType12($result);
+        return $$createType14($result);
     });
+}
+
+/**
+ * WaitPaired waits until a device uses a ticket this device issued and
+ * returns its ID. Cancelling the call stops waiting.
+ */
+export function WaitPaired(): $CancellablePromise<string> {
+    return $Call.ByID(2985500289);
 }
 
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = $models.Core.createFrom;
 const $$createType2 = $Create.Nullable($$createType1);
-const $$createType3 = engine$0.SessionInfo.createFrom;
-const $$createType4 = engine$0.PeerConnections.createFrom;
-const $$createType5 = $Create.Array($$createType4);
-const $$createType6 = engine$0.ReceiveSettings.createFrom;
-const $$createType7 = engine$0.Request.createFrom;
-const $$createType8 = $Create.Array($$createType7);
-const $$createType9 = $Create.Array($$createType3);
-const $$createType10 = $models.Status.createFrom;
-const $$createType11 = engine$0.ConnectionResult.createFrom;
-const $$createType12 = $Create.Array($$createType11);
+const $$createType3 = engine$0.IssuedTicket.createFrom;
+const $$createType4 = peers$0.Peer.createFrom;
+const $$createType5 = engine$0.SessionInfo.createFrom;
+const $$createType6 = engine$0.PeerConnections.createFrom;
+const $$createType7 = $Create.Array($$createType6);
+const $$createType8 = engine$0.ReceiveSettings.createFrom;
+const $$createType9 = engine$0.Request.createFrom;
+const $$createType10 = $Create.Array($$createType9);
+const $$createType11 = $Create.Array($$createType5);
+const $$createType12 = $models.Status.createFrom;
+const $$createType13 = engine$0.ConnectionResult.createFrom;
+const $$createType14 = $Create.Array($$createType13);

@@ -86,6 +86,39 @@ export class ConnectionResult {
 }
 
 /**
+ * IssuedTicket is a pairing ticket this device handed out. Done delivers
+ * the device that used it; it is closed unused when the ticket expires.
+ */
+export class IssuedTicket {
+    "ticket": string;
+    "link": string;
+    "expires": string;
+
+    /** Creates a new IssuedTicket instance. */
+    constructor($$source: Partial<IssuedTicket> = {}) {
+        if (!("ticket" in $$source)) {
+            this["ticket"] = "";
+        }
+        if (!("link" in $$source)) {
+            this["link"] = "";
+        }
+        if (!("expires" in $$source)) {
+            this["expires"] = "0001-01-01T00:00:00.000Z";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new IssuedTicket instance from a string or object.
+     */
+    static createFrom($$source: any = {}): IssuedTicket {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new IssuedTicket($$parsedSource as Partial<IssuedTicket>);
+    }
+}
+
+/**
  * Measurement is one connection's latency and, when asked for, speed.
  */
 export class Measurement {

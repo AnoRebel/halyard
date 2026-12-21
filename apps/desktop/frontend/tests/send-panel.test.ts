@@ -2,6 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Select } from "@crystal-neuo/vue";
 import DesktopSendPanel from "../app/components/DesktopSendPanel.vue";
+import { usePairing } from "../app/composables/usePairing";
 
 const core = vi.hoisted(() => ({ Peers: vi.fn(), Send: vi.fn(), PickFiles: vi.fn(), Size: vi.fn() }));
 const drop = vi.hoisted(() => ({ handler: undefined as undefined | ((ev: { data: unknown }) => void) }));
@@ -49,6 +50,16 @@ describe("desktop Send panel", () => {
     const w = panel();
     await flushPromises();
     expect(w.find('[data-testid="no-peers"]').exists()).toBe(true);
+  });
+
+  it("lists a device as soon as it is paired", async () => {
+    core.Peers.mockResolvedValue([]);
+    const w = panel();
+    await flushPromises();
+    core.Peers.mockResolvedValue([lab]);
+    usePairing().paired.value++;
+    await flushPromises();
+    expect(w.find('[data-testid="no-peers"]').exists()).toBe(false);
   });
 
   it("is ready only with something to send and a recipient, and names the recipient", async () => {

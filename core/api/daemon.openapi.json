@@ -204,6 +204,42 @@
           "404": { "$ref": "#/components/responses/Error" }
         }
       }
+    },
+    "/v1/pair/tickets": {
+      "post": {
+        "operationId": "issueTicket",
+        "summary": "Create a one-time pairing ticket for this device",
+        "description": "The ticket names this device's network addresses at the peer port and its identity key. It is answered while the daemon receives, works once, and expires after ttl_seconds. The device that uses it is paired and saved as name; a `paired` event follows.",
+        "requestBody": { "content": { "application/json": { "schema": {
+          "type": "object",
+          "properties": {
+            "name": { "type": "string", "description": "Name to save the device that uses the ticket as" },
+            "ttl_seconds": { "type": "integer", "minimum": 1, "maximum": 3600, "default": 600 }
+          } } } } },
+        "responses": {
+          "201": { "description": "Ticket", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Ticket" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/pair": {
+      "post": {
+        "operationId": "pairWithTicket",
+        "summary": "Pair with the device that issued a ticket",
+        "description": "Dials the addresses in the ticket, checks the device's identity key against it, and saves the device with the address that answered.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["ticket"],
+          "properties": {
+            "ticket": { "type": "string", "description": "The ticket text (halyard1:…) or its halyard://pair link" },
+            "name": { "type": "string", "description": "Name to save the device as" }
+          } } } } },
+        "responses": {
+          "200": { "description": "Paired", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PairedPeer" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
     }
   },
   "components": {
@@ -224,6 +260,24 @@
         "properties": {
           "dest": { "type": "string", "description": "Absolute folder received transfers are saved in; an empty string sets the default, Halyard in the Downloads folder." },
           "ask_paired": { "type": "boolean", "description": "Ask before receiving from paired devices too. Devices trusted only through a one-shot code are always asked." }
+        }
+      },
+      "Ticket": {
+        "type": "object", "required": ["ticket", "link", "expires"],
+        "properties": {
+          "ticket": { "type": "string", "description": "halyard1:…" },
+          "link": { "type": "string", "description": "halyard://pair?t=…, opens the desktop app at pairing" },
+          "expires": { "type": "string", "format": "date-time" }
+        }
+      },
+      "PairedPeer": {
+        "type": "object", "required": ["id", "key", "paired_at"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "key": { "type": "string", "format": "byte", "description": "Ed25519 identity key" },
+          "addrs": { "type": "array", "items": { "type": "string" } },
+          "paired_at": { "type": "string", "format": "date-time" }
         }
       },
       "Request": {
@@ -337,10 +391,10 @@
         "type": "object", "required": ["time", "kind", "session", "direction", "bytes", "total_bytes", "chunks"],
         "properties": {
           "time": { "type": "string", "format": "date-time" },
-          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled", "requested"] },
-          "session": { "type": "string" },
-          "direction": { "type": "string", "enum": ["send", "receive"] },
-          "peer": { "type": "string", "description": "The other device's ID. Absent on a session's last event, which gives its final state once it has ended." },
+          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled", "requested", "paired"] },
+          "session": { "type": "string", "description": "Empty on a `paired` event, which is about a device, not a session" },
+          "direction": { "type": "string", "enum": ["send", "receive", ""], "description": "Empty on a `paired` event" },
+          "peer": { "type": "string", "description": "The other device's ID (on `paired`, the device that used this device's ticket). Absent on a session's last event, which gives its final state once it has ended." },
           "path": { "type": "string", "description": "Transport path, e.g. lan or relay" },
           "bytes": { "type": "integer", "format": "int64" },
           "total_bytes": { "type": "integer", "format": "int64" },

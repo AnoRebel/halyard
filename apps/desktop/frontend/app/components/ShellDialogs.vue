@@ -66,4 +66,5 @@ async function quit() {
     <Button variant="secondary" class="mt-4" @click="missing = ''">{{ $t("desktop.shell.ok") }}</Button>
   </Modal>
   <ChangelogModal v-model:open="changelogOpen" :changelog="changelog" mode="full" />
+  <PairDialog />
 </template>

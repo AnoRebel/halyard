@@ -253,7 +253,7 @@
     },
     "desktop-devices": {
       "title": "Devices and connections",
-      "text": "Each paired device with every way to reach it and how quick it is. Test speed measures one connection; when sending, pick a connection and see about how long it will take."
+      "text": "Each paired device with every way to reach it and how quick it is. Pair a device shows a link for another device to open, or takes one from it. Test speed measures one connection; when sending, pick a connection and see about how long it will take."
     }
   },
   "settings": {

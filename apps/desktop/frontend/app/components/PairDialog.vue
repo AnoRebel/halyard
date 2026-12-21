@@ -1,0 +1,115 @@
+<script setup lang="ts">
+// Pair a device: show this device's one-time link and wait for the other
+// device to use it, or use a link (or ticket) from the other device.
+// Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
+import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { useI18n } from "#imports";
+import { Alert, Button, Input, Modal, SegmentedControl, Textarea } from "@crystal-neuo/vue";
+import { Clipboard } from "@wailsio/runtime";
+import { Service as Core } from "#bindings/core";
+import { usePairing } from "../composables/usePairing";
+
+const { $t } = useI18n();
+const { open, mode, ticket, paired } = usePairing();
+const name = ref("");
+const link = ref("");
+const until = ref("");
+const busy = ref(false);
+const error = ref("");
+const done = ref(""); // the paired device's name
+const copied = ref(false);
+let waiting: { cancel(): void } | null = null;
+const modes = computed(() => [
+  { value: "show", label: String($t("desktop.pair.show")) },
+  { value: "use", label: String($t("desktop.pair.use")) },
+]);
+const short = (id: string) => id.slice(0, 9);
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+function reset() {
+  waiting?.cancel();
+  waiting = null;
+  link.value = error.value = done.value = name.value = "";
+  copied.value = busy.value = false;
+}
+watch(open, (o) => !o && reset());
+watch(mode, reset);
+onBeforeUnmount(() => waiting?.cancel());
+
+async function create() {
+  busy.value = true;
+  error.value = "";
+  const who = name.value.trim();
+  // Listen first: the other device may be quick.
+  const w = Core.WaitPaired();
+  waiting = w;
+  w.then((id) => {
+    done.value = who || short(id);
+    paired.value++;
+  }).catch(() => {}); // cancelled
+  try {
+    const it = await Core.IssueTicket(who);
+    link.value = it.link;
+    until.value = new Date(it.expires).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch (e) {
+    w.cancel();
+    error.value = message(e);
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function copy() {
+  await Clipboard.SetText(link.value);
+  copied.value = true;
+}
+
+async function pair() {
+  busy.value = true;
+  error.value = "";
+  try {
+    const p = await Core.PairTicket(ticket.value, name.value);
+    done.value = p.name || short(p.id);
+    paired.value++;
+  } catch (e) {
+    error.value = message(e);
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <Modal :open="open" :title="String($t('desktop.pair.title'))" data-testid="pair-dialog" @update:open="(o) => (open = o)">
+    <div v-if="done" class="flex flex-col gap-3" aria-live="polite" data-testid="pair-done">
+      <p class="m-0 font-semibold">{{ $t("desktop.pair.done", { name: done }) }}</p>
+      <Button class="self-start" @click="open = false">{{ $t("desktop.pair.close") }}</Button>
+    </div>
+    <div v-else class="flex flex-col gap-4">
+      <SegmentedControl v-model="mode" :label="String($t('desktop.pair.modeLabel'))" :options="modes" size="sm" data-testid="pair-mode" />
+      <template v-if="mode === 'show'">
+        <p class="m-0 text-sm text-muted">{{ $t("desktop.pair.showHint") }}</p>
+        <template v-if="!link">
+          <Input v-model="name" :label="String($t('desktop.pair.name'))" data-testid="pair-name" />
+          <Button class="self-start" :disabled="busy" data-testid="pair-create" @click="create">{{ $t("desktop.pair.create") }}</Button>
+        </template>
+        <template v-else>
+          <p class="m-0 break-all font-mono text-xs select-all" data-testid="pair-link">{{ link }}</p>
+          <div class="flex flex-wrap items-center gap-3">
+            <Button variant="secondary" size="sm" data-testid="pair-copy" @click="copy">{{ $t(copied ? "desktop.pair.copied" : "desktop.pair.copy") }}</Button>
+            <span class="text-sm text-muted" aria-live="polite" data-testid="pair-waiting">{{ $t("desktop.pair.waiting", { time: until }) }}</span>
+          </div>
+        </template>
+      </template>
+      <template v-else>
+        <p class="m-0 text-sm text-muted">{{ $t("desktop.pair.useHint") }}</p>
+        <Textarea v-model="ticket" :label="String($t('desktop.pair.ticket'))" :rows="3" data-testid="pair-ticket" />
+        <Input v-model="name" :label="String($t('desktop.pair.name'))" data-testid="pair-name" />
+        <Button class="self-start" :disabled="busy || !ticket.trim()" data-testid="pair-join" @click="pair">
+          {{ $t(busy ? "desktop.pair.joining" : "desktop.pair.join") }}
+        </Button>
+      </template>
+      <Alert v-if="error" variant="danger" live data-testid="pair-error">{{ error }}</Alert>
+    </div>
+  </Modal>
+</template>

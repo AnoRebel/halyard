@@ -65,6 +65,7 @@ type Engine struct {
 	mu        sync.Mutex
 	sessions  map[string]*session
 	requests  map[string]*pending // received transfers waiting for an answer (receiving.go)
+	tickets   map[string]*issued  // pairing tickets this device issued, by token (ticket.go)
 	closers   []func() error      // rendezvous connection, UDP socket
 	rdv       *rendezvous.Client  // set by UseRendezvous
 	netAddrs  func() []string     // the device's addresses; nil means localAddrs (tests replace it)
@@ -115,7 +116,7 @@ func New(cfg Config) (*Engine, error) {
 		overlays = []OverlaySource{discovery.Tailscale{Port: cfg.PeerPort}, discovery.NetBird{Port: cfg.PeerPort}}
 	}
 	e := &Engine{cfg: cfg, id: l.Identity, warning: l.Warning, peers: peers.Open(cfg.StateDir),
-		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}, requests: map[string]*pending{}, lock: lock}
+		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}, requests: map[string]*pending{}, tickets: map[string]*issued{}, lock: lock}
 	ok = true
 	ch, stop := e.raw.Subscribe(4096)
 	e.stopSub = stop

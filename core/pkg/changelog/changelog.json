@@ -5,6 +5,21 @@
       "entries": [
         {
           "type": "added",
+          "component": "desktop",
+          "text": "Pair a device: on the Devices panel, Show my link creates a one-time pairing link to open on the other device, and Use a link pairs with a link or ticket from it. A `halyard://pair` link opens this with the link filled in."
+        },
+        {
+          "type": "added",
+          "component": "cli",
+          "text": "Pairing with a ticket: `halyard pair --ticket` shows a one-time ticket and `halyard://pair` link naming this device's addresses (local network, Tailscale, NetBird); `halyard pair \u003cticket or link\u003e` on the other device pairs without typing a code or an address."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "Ticket pairing in the daemon API: `POST /v1/pair/tickets` issues a ticket the daemon answers while it receives, `POST /v1/pair` uses one, and a `paired` event reports a device that used this device's ticket."
+        },
+        {
+          "type": "added",
           "component": "core",
           "text": "When a session ends, the event stream sends a last event for it without a peer, giving its final state."
         },
