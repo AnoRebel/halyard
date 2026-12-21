@@ -18,7 +18,18 @@ var (
 	testPluginOnce sync.Once
 	testPlugin     []byte
 	testPluginErr  error
+	// pluginCache keeps the compiled test plugin for the whole run: under
+	// -race, wazero takes about 40 s to compile it.
+	pluginCache string
 )
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if pluginCache != "" {
+		os.RemoveAll(pluginCache)
+	}
+	os.Exit(code)
+}
 
 // buildTestPlugin builds testdata/plugin for wasip1 (once per run).
 func buildTestPlugin(t *testing.T) []byte {
@@ -30,6 +41,10 @@ func buildTestPlugin(t *testing.T) []byte {
 			return
 		}
 		defer os.RemoveAll(dir)
+		if pluginCache, err = os.MkdirTemp("", "engine-plugin-cache"); err != nil {
+			testPluginErr = err
+			return
+		}
 		out := filepath.Join(dir, "p.wasm")
 		cmd := exec.Command("go", "build", "-buildmode=c-shared", "-o", out, "./testdata/plugin")
 		cmd.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm")
@@ -38,7 +53,17 @@ func buildTestPlugin(t *testing.T) []byte {
 			t.Log(string(b))
 			return
 		}
-		testPlugin, testPluginErr = os.ReadFile(out)
+		if testPlugin, testPluginErr = os.ReadFile(out); testPluginErr != nil {
+			return
+		}
+		// Compile into the cache now, before any test starts its clock.
+		ctx := context.Background()
+		p, err := plugin.Load(ctx, "warm", testPlugin, nil, plugin.Limits{CacheDir: pluginCache}, nil)
+		if err != nil {
+			testPluginErr = err
+			return
+		}
+		p.Close(ctx)
 	})
 	if testPluginErr != nil {
 		t.Fatal(testPluginErr)
@@ -60,7 +85,7 @@ func pluginEngine(t *testing.T, caps []string, cfg map[string]any, opts ...func(
 	host := plugin.FSMethods()
 	maps.Copy(host, plugin.NetMethods())
 	maps.Copy(host, plugin.BlobMethods())
-	p, err := plugin.Load(ctx, "t", buildTestPlugin(t), cs, plugin.Limits{}, host)
+	p, err := plugin.Load(ctx, "t", buildTestPlugin(t), cs, plugin.Limits{CacheDir: pluginCache}, host)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +125,8 @@ func hooksOf(t *testing.T, p *plugin.Plugin) []plugin.SessionInfo {
 }
 
 func TestPluginDiscovery(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	a, p := pluginEngine(t, []string{"discovery:provide"}, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second) // after loading: slow under -race
 	defer cancel()
 	b := newEngine(t)
 	ln, err := b.Listen(ctx, "lan:127.0.0.1:0")
@@ -108,9 +134,9 @@ func TestPluginDiscovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	go b.ReceiveOnce(ctx, ln, ReceiveOptions{Dest: t.TempDir()})
-	a, _ := pluginEngine(t, []string{"discovery:provide"}, map[string]any{
-		"peers": []map[string]any{{"name": "lab-box", "addrs": []string{ln.Addr().String()}}},
-	})
+	if err := p.Call(ctx, "config", map[string]any{"peers": []map[string]any{{"name": "lab-box", "addrs": []string{ln.Addr().String()}}}}, nil); err != nil {
+		t.Fatal(err)
+	}
 	peers, err := a.OverlayPeers(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -121,6 +147,7 @@ func TestPluginDiscovery(t *testing.T) {
 }
 
 func TestPluginTransport(t *testing.T) {
+	buildTestPlugin(t) // compiles the plugin before the clock starts
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	a, _ := pluginEngine(t, []string{"transport:scheme:echo", "net:dial:127.0.0.1:0"}, nil)
@@ -157,12 +184,12 @@ func TestPluginTransport(t *testing.T) {
 }
 
 func TestPluginAcceptTransformHookStore(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
 	store := t.TempDir()
 	a, ap := pluginEngine(t, []string{"manifest:transform", "session:hook:*"}, nil)
 	b, bp := pluginEngine(t, []string{"auth:check", "storage:backend", "session:hook:done", "fs:write:" + store},
 		map[string]any{"deny": []string{a.Identity().ID()}, "store_dir": store})
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second) // after loading: slow under -race
+	defer cancel()
 	pair(t, a, b)
 	recv := t.TempDir()
 	if err := b.SetReceiveSettings(ReceiveSettings{Dest: recv, Store: "t"}); err != nil {
