@@ -28,6 +28,9 @@
     "eslint": "catalog:tooling",
     "typescript": "catalog:tooling",
     "vitest": "catalog:testing",
-    "vue-tsc": "catalog:tooling"
+    "vue-tsc": "catalog:tooling",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/test-utils": "catalog:testing",
+    "happy-dom": "catalog:testing"
   }
 }

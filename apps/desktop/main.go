@@ -26,6 +26,9 @@ import (
 // The shell's events (internal/shell) cover the rest.
 const eventLink = "halyard:link"
 
+// eventFilesDropped carries the paths of files dropped on the window.
+const eventFilesDropped = "halyard:files-dropped"
+
 // The generated frontend. `all:` is required: Nuxt puts its chunks in _nuxt
 // and translations in _locales, which a plain embed skips, and the window
 // would open onto a blank page. embed_test.go guards it.
@@ -117,12 +120,18 @@ func main() {
 		Height:    720,
 		MinWidth:  560,
 		MinHeight: 480,
-		// Harbor's dark canvas, so the window doesn't flash white before the
-		// page paints.
-		BackgroundColour: application.NewRGB(0x0b, 0x15, 0x20),
-		URL:              "/",
+		// The Halyard look's dark canvas, so the window doesn't flash white
+		// before the page paints.
+		BackgroundColour: application.NewRGB(0x0e, 0x10, 0x14),
+		// Files dropped on the window go to the Send panel (eventFilesDropped).
+		EnableFileDrop: true,
+		URL:            "/",
 		// Opened at login with "Start in the tray": the tray only.
 		Hidden: shell.StartHidden(state, os.Args),
+	})
+
+	window.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
+		app.Event.Emit(eventFilesDropped, e.Context().DroppedFiles())
 	})
 
 	tray := app.SystemTray.New()

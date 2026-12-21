@@ -8,5 +8,6 @@ export {
 
 export {
     Core,
+    SendInput,
     Status
 } from "./models.js";

@@ -3,5 +3,6 @@
 
 export {
     PeerState,
+    PeerView,
     SessionInfo
 } from "./models.js";

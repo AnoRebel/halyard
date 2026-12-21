@@ -8,7 +8,7 @@ import { Service as Sessions } from "#bindings/core";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import type { SessionInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
-const { $t } = useI18n();
+const { $t, $has } = useI18n();
 const list = shallowRef<SessionInfo[]>([]);
 const error = ref("");
 let timer: ReturnType<typeof setInterval> | undefined;
@@ -40,6 +40,8 @@ const what = (s: SessionInfo) =>
         ? $t("desktop.transfers.text")
         : formatBytes(total(s)),
   );
+// The transport path(s) in use, e.g. "Local network" or "Relay".
+const via = (s: SessionInfo) => [...new Set(s.peers.map((p) => p.path || "").filter(Boolean))].map((p) => ($has(`desktop.path.${p}`) ? $t(`desktop.path.${p}`) : p)).join(", ");
 const who = (s: SessionInfo) => s.peers.map((p) => p.name || p.id.slice(0, 9)).join(", ");
 // Failed sends can be resumed too: resume tries the recipients again.
 const paused = (s: SessionInfo) => s.state === "paused" || (s.state === "failed" && s.direction === "send");
@@ -61,7 +63,7 @@ async function toggle(s: SessionInfo) {
       <div class="flex items-center gap-2 text-sm">
         <component :is="s.direction === 'send' ? ArrowUpRight : ArrowDownLeft" :size="16" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
         <span class="min-w-0 truncate font-medium">{{ what(s) }}</span>
-        <span class="flex min-w-0 items-center gap-1.5 text-muted"><DeviceMark v-for="p in s.peers.slice(0, 3)" :id="p.id" :key="p.id" /><span class="truncate">{{ who(s) }}</span></span>
+        <span class="flex min-w-0 items-center gap-1.5 text-muted"><DeviceMark v-for="p in s.peers.slice(0, 3)" :id="p.id" :key="p.id" /><span class="truncate">{{ who(s) }}</span><span v-if="via(s)" class="shrink-0 text-xs" data-testid="path">{{ $t("desktop.transfers.via", { path: via(s) }) }}</span></span>
         <span class="ml-auto shrink-0 text-muted">{{ $t(`desktop.transfers.state.${s.state}`) }}</span>
         <Button v-if="canToggle(s)" variant="ghost" size="sm" @click="toggle(s)">
           <component :is="paused(s) ? Play : Pause" :size="14" :stroke-width="1.75" aria-hidden="true" />

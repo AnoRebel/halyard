@@ -356,7 +356,7 @@ func (e *Engine) saveTargets(sid string, t map[string]targetState) error {
 func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[string]targetState) (SessionInfo, error) {
 	m := s.Manifest
 	s.Codec, s.Events = e.codec, &e.events
-	info := SessionInfo{ID: m.SessionID, Direction: "send", State: StateRunning, Mode: m.Mode, TotalBytes: m.TotalSize}
+	info := SessionInfo{ID: m.SessionID, Direction: "send", State: StateRunning, Mode: m.Mode, TotalBytes: m.TotalSize, Text: m.Text}
 	for _, r := range m.Recipients {
 		st := StateRunning
 		if targets[r.ID].Done {
@@ -522,7 +522,7 @@ func (e *Engine) Sessions() []SessionInfo {
 		}
 		info := SessionInfo{ID: id, Direction: "send", State: StatePaused}
 		if s, err := transfer.LoadOutbox(e.cfg.StateDir, id, e.codec); err == nil {
-			info.Mode, info.TotalBytes = s.Manifest.Mode, s.Manifest.TotalSize
+			info.Mode, info.TotalBytes, info.Text = s.Manifest.Mode, s.Manifest.TotalSize, s.Manifest.Text
 			for _, r := range s.Manifest.Recipients {
 				info.Peers = append(info.Peers, PeerState{ID: r.ID, Name: e.peerName(r.ID), State: StatePaused})
 			}

@@ -56,7 +56,8 @@
         "failed": "Failed",
         "declined": "Declined"
       },
-      "failedHint": "Not delivered. Resume tries again."
+      "failedHint": "Not delivered. Resume tries again.",
+      "via": "via {path}"
     },
     "coming": {
       "send": "Sending from the app comes in a later build.",
@@ -64,6 +65,46 @@
       "hint": "Until then, the halyard command does it, and its transfers show below."
     },
     "updatesTitle": "Updates",
-    "updatesLater": "Checking for and installing updates comes in a later build."
+    "updatesLater": "Checking for and installing updates comes in a later build.",
+    "send": {
+      "drop": "Drop files or folders on the window, or choose them.",
+      "choose": "Choose files",
+      "remove": "Remove {name}",
+      "text": "Or text",
+      "toLabel": "To",
+      "refresh": "Look for devices again",
+      "noPeers": "No paired devices yet. Pair one with halyard pair, then look again.",
+      "send": "Send",
+      "to": "Send to {name}",
+      "toMany": "Send to {n} devices",
+      "sendingTo": "Sending to {name}. It shows in Transfers.",
+      "sendingToMany": "Sending to {n} devices. It shows in Transfers.",
+      "modeLabel": "Encryption",
+      "mode": {
+        "e2e": "End to end",
+        "transport": "In transit",
+        "none": "None"
+      },
+      "modeHint": {
+        "e2e": "Encrypted between the two devices with keys only they have. Can go through a relay.",
+        "transport": "Only the connection's own encryption, for less CPU on a path you trust. Never through a relay.",
+        "none": "No encryption: isolated test networks only. The receiver must allow it. Never through a relay."
+      },
+      "unencryptedTitle": "Send without encryption?",
+      "unencryptedText": "Anyone on the network between these devices can read and change what you send. Use this only on an isolated test network. The receiving device must allow unencrypted sessions.",
+      "unencryptedConfirm": "Send unencrypted",
+      "cancel": "Cancel"
+    },
+    "path": {
+      "lan": "Local network",
+      "tailscale": "Tailscale",
+      "netbird": "NetBird",
+      "manual": "Saved address",
+      "punched": "Direct",
+      "relay": "Relay",
+      "webrtc": "WebRTC",
+      "http": "HTTPS",
+      "loopback": "This device"
+    }
   }
 }

@@ -1,0 +1,109 @@
+import { flushPromises, mount } from "@vue/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import DesktopSendPanel from "../app/components/DesktopSendPanel.vue";
+
+const core = vi.hoisted(() => ({ Peers: vi.fn(), Send: vi.fn(), PickFiles: vi.fn() }));
+const drop = vi.hoisted(() => ({ handler: undefined as undefined | ((ev: { data: unknown }) => void) }));
+vi.mock("#bindings/core", () => ({ Service: core }));
+vi.mock("@wailsio/runtime", () => ({
+  Events: {
+    On: (name: string, fn: (ev: { data: unknown }) => void) => {
+      if (name === "halyard:files-dropped") drop.handler = fn;
+      return () => (drop.handler = undefined);
+    },
+  },
+}));
+
+const lab = { id: "sthjlbtloxnnc67dtdyqgb7rgqrx4wki", name: "lab", paired: true, sources: ["lan"] };
+const stranger = { id: "zzzz", name: "", paired: false, sources: ["lan"] };
+
+function panel() {
+  return mount(DesktopSendPanel, { global: { stubs: { DeviceMark: true, Teleport: true } }, attachTo: document.body });
+}
+const sendButton = (w: ReturnType<typeof panel>) => w.get('[data-testid="send"]');
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  core.Peers.mockResolvedValue([lab, stranger]);
+  core.Send.mockResolvedValue({ id: "s1" });
+  document.body.innerHTML = "";
+});
+
+describe("desktop Send panel", () => {
+  it("shows a placeholder while looking, then only paired devices", async () => {
+    let done!: (v: unknown) => void;
+    core.Peers.mockReturnValue(new Promise((r) => (done = r)));
+    const w = panel();
+    await flushPromises();
+    expect(w.find('[aria-busy="true"]').exists()).toBe(true);
+    done([lab, stranger]);
+    await flushPromises();
+    const peers = w.findAll('[data-testid="peer"]');
+    expect(peers).toHaveLength(1);
+    expect(peers[0]!.text()).toContain("lab");
+  });
+
+  it("says how to pair when there are no devices", async () => {
+    core.Peers.mockResolvedValue([]);
+    const w = panel();
+    await flushPromises();
+    expect(w.find('[data-testid="no-peers"]').exists()).toBe(true);
+  });
+
+  it("is ready only with something to send and a recipient, and names the recipient", async () => {
+    const w = panel();
+    await flushPromises();
+    expect(sendButton(w).attributes("disabled")).toBeDefined();
+    await w.get("textarea").setValue("meet at 6");
+    expect(sendButton(w).attributes("disabled")).toBeDefined();
+    await w.get('[data-testid="peer"]').trigger("click");
+    expect(w.get('[data-testid="peer"]').attributes("aria-pressed")).toBe("true");
+    expect(sendButton(w).attributes("disabled")).toBeUndefined();
+    expect(sendButton(w).text()).toContain('desktop.send.to {"name":"lab"}');
+    await sendButton(w).trigger("click");
+    await flushPromises();
+    expect(core.Send).toHaveBeenCalledWith({ paths: [], text: "meet at 6", to: [lab.id], mode: "e2e", unencrypted: false });
+    expect(w.get('[role="status"]').text()).toContain("desktop.send.sendingTo");
+  });
+
+  it("takes files dropped on the window, once each, instead of text", async () => {
+    const w = panel();
+    await flushPromises();
+    drop.handler!({ data: ["/home/u/a.iso", "/home/u/b.txt", "/home/u/a.iso"] });
+    await flushPromises();
+    expect(w.text()).toContain("a.iso");
+    expect(w.text()).toContain("b.txt");
+    expect(w.find("textarea").exists()).toBe(false);
+    await w.get('[data-testid="peer"]').trigger("click");
+    await sendButton(w).trigger("click");
+    await flushPromises();
+    expect(core.Send.mock.calls[0]![0]).toMatchObject({ paths: ["/home/u/a.iso", "/home/u/b.txt"], text: "" });
+  });
+
+  it("asks before sending unencrypted, and sends only after confirming", async () => {
+    const w = panel();
+    await flushPromises();
+    await w.get("textarea").setValue("x");
+    await w.get('[data-testid="peer"]').trigger("click");
+    await w.get('input[type="radio"][value="none"]').setValue(true);
+    await sendButton(w).trigger("click");
+    await flushPromises();
+    expect(core.Send).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("desktop.send.unencryptedTitle");
+    const confirm = [...document.querySelectorAll("button")].find((b) => b.textContent?.includes("desktop.send.unencryptedConfirm"));
+    confirm!.click();
+    await flushPromises();
+    expect(core.Send).toHaveBeenCalledWith(expect.objectContaining({ mode: "none", unencrypted: true }));
+  });
+
+  it("shows why a send failed", async () => {
+    core.Send.mockRejectedValue(new Error("peer not found"));
+    const w = panel();
+    await flushPromises();
+    await w.get("textarea").setValue("x");
+    await w.get('[data-testid="peer"]').trigger("click");
+    await sendButton(w).trigger("click");
+    await flushPromises();
+    expect(w.text()).toContain("peer not found");
+  });
+});

@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -201,4 +202,29 @@ func TestInProcessCloseFreesState(t *testing.T) {
 		t.Fatalf("restart: %v", err)
 	}
 	c2.Close()
+}
+
+// The window's Send: an unencrypted send needs the confirmation flag, and a
+// confirmed one reaches the engine (here it fails on the unknown peer, after
+// the guard).
+func TestSendNeedsUnencryptedConfirmation(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	c, err := Start(ctx, t.TempDir(), fileKeys)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	s := &Service{core: c}
+	in := SendInput{Text: "hi", To: []string{"nobody"}, Mode: "none"}
+	if _, err := s.Send(ctx, in); !errors.Is(err, errUnconfirmed) {
+		t.Fatalf("unconfirmed: %v", err)
+	}
+	in.Unencrypted = true
+	if _, err := s.Send(ctx, in); err == nil || errors.Is(err, errUnconfirmed) {
+		t.Fatalf("confirmed: %v", err)
+	}
+	if peers, err := s.Peers(ctx); err != nil || len(peers) != 0 {
+		t.Fatalf("peers %v %v", peers, err)
+	}
 }

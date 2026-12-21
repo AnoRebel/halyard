@@ -49,6 +49,9 @@ func Decide(ev events.Event, s engine.SessionInfo) (Notice, bool) {
 	case s.State == engine.StateCompleted:
 		n.Title = "Sent to " + who
 		n.Body = units.Format(s.TotalBytes)
+		if s.Text != nil {
+			n.Body = firstLine(s.Text.Data, "Text")
+		}
 	case s.State == engine.StateDeclined:
 		n.Title = who + " declined the transfer"
 	default: // failed, or some recipients didn't finish

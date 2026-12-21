@@ -62,6 +62,53 @@ export class PeerState {
 }
 
 /**
+ * PeerView is a device this one knows: paired, discovered, or both.
+ */
+export class PeerView {
+    "id": string;
+    "name"?: string;
+    "paired": boolean;
+
+    /**
+     * Sources says where the device was found: lan, tailscale, netbird, and
+     * manual for addresses saved with a paired peer.
+     */
+    "sources": string[];
+    "endpoints"?: transport$0.Endpoint[];
+
+    /** Creates a new PeerView instance. */
+    constructor($$source: Partial<PeerView> = {}) {
+        if (!("id" in $$source)) {
+            this["id"] = "";
+        }
+        if (!("paired" in $$source)) {
+            this["paired"] = false;
+        }
+        if (!("sources" in $$source)) {
+            this["sources"] = [];
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new PeerView instance from a string or object.
+     */
+    static createFrom($$source: any = {}): PeerView {
+        const $$createField3_0 = $$createType2;
+        const $$createField4_0 = $$createType4;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("sources" in $$parsedSource) {
+            $$parsedSource["sources"] = $$createField3_0($$parsedSource["sources"]);
+        }
+        if ("endpoints" in $$parsedSource) {
+            $$parsedSource["endpoints"] = $$createField4_0($$parsedSource["endpoints"]);
+        }
+        return new PeerView($$parsedSource as Partial<PeerView>);
+    }
+}
+
+/**
  * SessionInfo describes a session for status output and APIs.
  */
 export class SessionInfo {
@@ -109,9 +156,9 @@ export class SessionInfo {
      * Creates a new SessionInfo instance from a string or object.
      */
     static createFrom($$source: any = {}): SessionInfo {
-        const $$createField6_0 = $$createType3;
-        const $$createField7_0 = $$createType4;
-        const $$createField8_0 = $$createType6;
+        const $$createField6_0 = $$createType6;
+        const $$createField7_0 = $$createType2;
+        const $$createField8_0 = $$createType8;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("peers" in $$parsedSource) {
             $$parsedSource["peers"] = $$createField6_0($$parsedSource["peers"]);
@@ -129,8 +176,10 @@ export class SessionInfo {
 // Private type creation functions
 const $$createType0 = transport$0.Attempt.createFrom;
 const $$createType1 = $Create.Array($$createType0);
-const $$createType2 = PeerState.createFrom;
-const $$createType3 = $Create.Array($$createType2);
-const $$createType4 = $Create.Array($Create.Any);
-const $$createType5 = manifest$0.InlineText.createFrom;
-const $$createType6 = $Create.Nullable($$createType5);
+const $$createType2 = $Create.Array($Create.Any);
+const $$createType3 = transport$0.Endpoint.createFrom;
+const $$createType4 = $Create.Array($$createType3);
+const $$createType5 = PeerState.createFrom;
+const $$createType6 = $Create.Array($$createType5);
+const $$createType7 = manifest$0.InlineText.createFrom;
+const $$createType8 = $Create.Nullable($$createType7);

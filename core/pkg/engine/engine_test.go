@@ -115,6 +115,9 @@ func TestUnreachableThenResume(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if info.Text == nil || info.Text.Data != "hi" {
+		t.Fatalf("a text send's info has no text: %+v", info.Text) // clients label it by this
+	}
 	if f, _ := a.Wait(ctx, info.ID); f.State != StateFailed {
 		t.Fatalf("want failed, got %+v", f)
 	}
@@ -126,7 +129,7 @@ func TestUnreachableThenResume(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer a2.Close()
-	if s := a2.Sessions(); len(s) != 1 || s[0].State != StatePaused || s[0].ID != info.ID {
+	if s := a2.Sessions(); len(s) != 1 || s[0].State != StatePaused || s[0].ID != info.ID || s[0].Text == nil {
 		t.Fatalf("after restart: %+v", s)
 	}
 	ln, err = b.Listen(ctx, addr)

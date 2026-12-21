@@ -5,13 +5,23 @@
       "entries": [
         {
           "type": "added",
+          "component": "desktop",
+          "text": "Send from the app: drop files or folders on the window, choose them, or type text; pick one or more paired devices (each with where it was found) and the encryption, with a confirmation before sending unencrypted. Each transfer shows the path it took."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "A send's session info carries its text, as a receive's already did, so the daemon API (`GET /v1/sessions`) and clients can tell text sends apart."
+        },
+        {
+          "type": "added",
           "component": "web",
           "text": "(desktop) A new default look, Halyard: signal-flag blue on quiet neutrals, with the Geist typefaces bundled. One-shot codes show a signal-flag pennant above each digit; on the desktop, each device has a two-flag mark derived from its ID."
         },
         {
           "type": "added",
           "component": "desktop",
-          "text": "The desktop app opens on the workspace: Transfers lists this device's transfers (also those started with the `halyard` command) with pause and resume; Send and Receive show the command to use until their screens arrive. Startup, Workspace and Appearance moved to **Settings**."
+          "text": "The desktop app opens on the workspace: Transfers lists this device's transfers (also those started with the `halyard` command) with pause and resume; Receive shows the command to use until its screen arrives. Startup, Workspace and Appearance moved to **Settings**."
         },
         {
           "type": "added",

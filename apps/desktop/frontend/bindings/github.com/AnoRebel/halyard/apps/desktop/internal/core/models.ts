@@ -35,6 +35,63 @@ export class Core {
 }
 
 /**
+ * SendInput is what the Send panel asks for: files or text, to one or more
+ * devices (names or IDs), in an encryption mode.
+ */
+export class SendInput {
+    "paths": string[];
+    "text": string;
+    "to": string[];
+
+    /**
+     * e2e (default) | transport | none
+     */
+    "mode": string;
+
+    /**
+     * Unencrypted must be set to send with mode none: the window asks first.
+     */
+    "unencrypted": boolean;
+
+    /** Creates a new SendInput instance. */
+    constructor($$source: Partial<SendInput> = {}) {
+        if (!("paths" in $$source)) {
+            this["paths"] = [];
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+        if (!("to" in $$source)) {
+            this["to"] = [];
+        }
+        if (!("mode" in $$source)) {
+            this["mode"] = "";
+        }
+        if (!("unencrypted" in $$source)) {
+            this["unencrypted"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SendInput instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SendInput {
+        const $$createField0_0 = $$createType0;
+        const $$createField2_0 = $$createType0;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("paths" in $$parsedSource) {
+            $$parsedSource["paths"] = $$createField0_0($$parsedSource["paths"]);
+        }
+        if ("to" in $$parsedSource) {
+            $$parsedSource["to"] = $$createField2_0($$parsedSource["to"]);
+        }
+        return new SendInput($$parsedSource as Partial<SendInput>);
+    }
+}
+
+/**
  * Status says how the app reaches its engine.
  */
 export class Status {
@@ -65,3 +122,6 @@ export class Status {
         return new Status($$parsedSource as Partial<Status>);
     }
 }
+
+// Private type creation functions
+const $$createType0 = $Create.Array($Create.Any);

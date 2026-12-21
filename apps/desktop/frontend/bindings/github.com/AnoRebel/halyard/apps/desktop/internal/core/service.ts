@@ -46,6 +46,24 @@ export function Pause(id: string): $CancellablePromise<engine$0.SessionInfo> {
 }
 
 /**
+ * Peers lists paired and discovered devices with where each was found.
+ */
+export function Peers(): $CancellablePromise<engine$0.PeerView[]> {
+    return $Call.ByID(158321762).then(($result: any) => {
+        return $$createType4($result);
+    });
+}
+
+/**
+ * PickFiles opens the system's file dialog; empty when cancelled.
+ */
+export function PickFiles(): $CancellablePromise<string[]> {
+    return $Call.ByID(1707788243).then(($result: any) => {
+        return $$createType5($result);
+    });
+}
+
+/**
  * Resume resumes a session.
  */
 export function Resume(id: string): $CancellablePromise<engine$0.SessionInfo> {
@@ -55,11 +73,20 @@ export function Resume(id: string): $CancellablePromise<engine$0.SessionInfo> {
 }
 
 /**
+ * Send starts a session; it shows in Sessions like any other.
+ */
+export function Send($in: $models.SendInput): $CancellablePromise<engine$0.SessionInfo> {
+    return $Call.ByID(1432640275, $in).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * Sessions lists sessions (running, paused, and resumable).
  */
 export function Sessions(): $CancellablePromise<engine$0.SessionInfo[]> {
     return $Call.ByID(1440899248).then(($result: any) => {
-        return $$createType3($result);
+        return $$createType6($result);
     });
 }
 
@@ -68,7 +95,7 @@ export function Sessions(): $CancellablePromise<engine$0.SessionInfo[]> {
  */
 export function Status(): $CancellablePromise<$models.Status> {
     return $Call.ByID(455124771).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType7($result);
     });
 }
 
@@ -76,5 +103,8 @@ export function Status(): $CancellablePromise<$models.Status> {
 const $$createType0 = $models.Core.createFrom;
 const $$createType1 = $Create.Nullable($$createType0);
 const $$createType2 = engine$0.SessionInfo.createFrom;
-const $$createType3 = $Create.Array($$createType2);
-const $$createType4 = $models.Status.createFrom;
+const $$createType3 = engine$0.PeerView.createFrom;
+const $$createType4 = $Create.Array($$createType3);
+const $$createType5 = $Create.Array($Create.Any);
+const $$createType6 = $Create.Array($$createType2);
+const $$createType7 = $models.Status.createFrom;

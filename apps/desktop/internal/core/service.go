@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
 // Service is what the window may call. It is created before the engine
@@ -70,6 +71,50 @@ func (s *Service) Resume(ctx context.Context, id string) (engine.SessionInfo, er
 		return engine.SessionInfo{}, err
 	}
 	return s.core.Resume(ctx, id)
+}
+
+// Peers lists paired and discovered devices with where each was found.
+func (s *Service) Peers(ctx context.Context) ([]engine.PeerView, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	return s.core.Peers(ctx)
+}
+
+// SendInput is what the Send panel asks for: files or text, to one or more
+// devices (names or IDs), in an encryption mode.
+type SendInput struct {
+	Paths []string `json:"paths"`
+	Text  string   `json:"text"`
+	To    []string `json:"to"`
+	Mode  string   `json:"mode"` // e2e (default) | transport | none
+	// Unencrypted must be set to send with mode none: the window asks first.
+	Unencrypted bool `json:"unencrypted"`
+}
+
+var errUnconfirmed = errors.New("sending without encryption needs confirmation")
+
+// Send starts a session; it shows in Sessions like any other.
+func (s *Service) Send(ctx context.Context, in SendInput) (engine.SessionInfo, error) {
+	if err := s.ready(); err != nil {
+		return engine.SessionInfo{}, err
+	}
+	if in.Mode == "none" && !in.Unencrypted {
+		return engine.SessionInfo{}, errUnconfirmed
+	}
+	req := engine.SendRequest{Paths: in.Paths, Text: in.Text, Mode: in.Mode}
+	for _, p := range in.To {
+		req.To = append(req.To, engine.Target{Peer: p})
+	}
+	return s.core.Send(ctx, req)
+}
+
+// PickFiles opens the system's file dialog; empty when cancelled.
+func (s *Service) PickFiles() ([]string, error) {
+	return application.Get().Dialog.OpenFile().
+		CanChooseFiles(true).
+		CanChooseDirectories(true).
+		PromptForMultipleSelection()
 }
 
 // Core is the running core, or nil if it didn't start.
