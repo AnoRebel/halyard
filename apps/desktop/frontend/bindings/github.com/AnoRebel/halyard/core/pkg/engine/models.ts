@@ -428,6 +428,11 @@ export class SessionInfo {
     "eta_seconds"?: number;
     "error"?: string;
 
+    /**
+     * Anonymous: the session ran on a throwaway identity (Config.Anonymous).
+     */
+    "anonymous"?: boolean;
+
     /** Creates a new SessionInfo instance. */
     constructor($$source: Partial<SessionInfo> = {}) {
         if (!("id" in $$source)) {

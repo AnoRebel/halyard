@@ -91,6 +91,7 @@ type Engine struct {
 	closers   []func() error      // rendezvous connection, UDP socket
 	rdv       *rendezvous.Client  // set by UseRendezvous; read through rendezvous()
 	rdvURL    string
+	rdvToken  string                                       // the instance token rdvURL was used with (NewAnonymous)
 	rdvUp     chan struct{}                                // closed when rdv is set
 	visUntil  time.Time                                    // visible until then while hidden (visibility.go)
 	visCh     chan struct{}                                // closed and replaced when visibility may have changed

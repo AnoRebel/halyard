@@ -194,10 +194,11 @@ func (c *Client) PairTicket(ctx context.Context, ticket, name string) (peers.Pee
 	return p, c.do(ctx, "POST", "/v1/pair", map[string]string{"ticket": ticket, "name": name}, &p)
 }
 
-// ReceiveDrop starts receiving a link drop into the receive folder.
-func (c *Client) ReceiveDrop(ctx context.Context, link string) (DropReceive, error) {
+// ReceiveDrop starts receiving a link drop into the receive folder;
+// anonymous fetches it on a throwaway identity.
+func (c *Client) ReceiveDrop(ctx context.Context, link string, anonymous bool) (DropReceive, error) {
 	var d DropReceive
-	return d, c.do(ctx, "POST", "/v1/drops/receive", map[string]string{"link": link}, &d)
+	return d, c.do(ctx, "POST", "/v1/drops/receive", map[string]any{"link": link, "anonymous": anonymous}, &d)
 }
 
 // DropReceive reports a drop receive that ReceiveDrop started.
@@ -230,10 +231,11 @@ func (c *Client) UseServer(ctx context.Context, url, token string) (Server, erro
 	return s, c.do(ctx, "PUT", "/v1/server", map[string]string{"url": url, "token": token}, &s)
 }
 
-// JoinCode uses a one-shot code another device shows.
-func (c *Client) JoinCode(ctx context.Context, code string) (peers.Peer, error) {
+// JoinCode uses a one-shot code another device shows; anonymous uses it on
+// a throwaway identity, which receives what that device sends.
+func (c *Client) JoinCode(ctx context.Context, code string, anonymous bool) (peers.Peer, error) {
 	var p peers.Peer
-	return p, c.do(ctx, "POST", "/v1/codes/join", map[string]string{"code": code}, &p)
+	return p, c.do(ctx, "POST", "/v1/codes/join", map[string]any{"code": code, "anonymous": anonymous}, &p)
 }
 
 // Send starts a session in the daemon.

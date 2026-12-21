@@ -116,8 +116,10 @@ func Serve(ctx context.Context, e *engine.Engine, ln net.Listener, info Info) er
 	defer os.Remove(filepath.Join(state, InfoFile))
 	defer os.Remove(filepath.Join(state, TokenFile))
 
+	an := &anons{}
+	defer an.closeAll()
 	srv := &http.Server{
-		Handler:           Handler(e, token),
+		Handler:           handler(e, token, an),
 		ReadHeaderTimeout: 10 * time.Second,
 		// Requests end with the daemon, so event streams don't hold up Shutdown.
 		BaseContext: func(net.Listener) context.Context { return ctx },
@@ -195,10 +197,30 @@ var Routes = []string{
 }
 
 // Handler returns the API handler; every request needs token.
-func Handler(e *engine.Engine, token string) http.Handler {
+func Handler(e *engine.Engine, token string) http.Handler { return handler(e, token, &anons{}) }
+
+func handler(e *engine.Engine, token string, an *anons) http.Handler {
 	mux := http.NewServeMux()
+	sessions := func() []engine.SessionInfo {
+		out := []engine.SessionInfo{}
+		for _, en := range an.engines(e) {
+			out = append(out, en.Sessions()...)
+		}
+		return out
+	}
+	// owner is the engine running session id (the main one if none does).
+	owner := func(id string) *engine.Engine {
+		for _, en := range an.engines(e) {
+			for _, s := range en.Sessions() {
+				if s.ID == id {
+					return en
+				}
+			}
+		}
+		return e
+	}
 	find := func(id string) (engine.SessionInfo, bool) {
-		for _, s := range e.Sessions() {
+		for _, s := range sessions() {
 			if s.ID == id {
 				return s, true
 			}
@@ -211,7 +233,8 @@ func Handler(e *engine.Engine, token string) http.Handler {
 		// GET /v1/drops/receive/{id} for progress and the result.
 		"POST /v1/drops/receive": func(w http.ResponseWriter, r *http.Request) {
 			var req struct {
-				Link string `json:"link"`
+				Link      string `json:"link"`
+				Anonymous bool   `json:"anonymous"`
 			}
 			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil {
 				writeJSON(w, 400, apiError{"invalid JSON body: " + err.Error()})
@@ -221,7 +244,16 @@ func Handler(e *engine.Engine, token string) http.Handler {
 				writeJSON(w, 400, apiError{err.Error()})
 				return
 			}
-			writeJSON(w, 202, fetches.start(e, req.Link))
+			en, done := e, func() {}
+			if req.Anonymous { // a throwaway identity, closed with all it kept once the fetch ends
+				ae, err := engine.New(engine.Config{Anonymous: true})
+				if err != nil {
+					writeJSON(w, 500, apiError{err.Error()})
+					return
+				}
+				en, done = ae, func() { ae.Close() }
+			}
+			writeJSON(w, 202, fetches.start(en, e.ReceiveSettings().Dest, req.Link, done))
 		},
 		"GET /v1/drops/receive/{id}": func(w http.ResponseWriter, r *http.Request) {
 			if d, ok := fetches.get(r.PathValue("id")); ok {
@@ -274,11 +306,7 @@ func Handler(e *engine.Engine, token string) http.Handler {
 			}
 		},
 		"GET /v1/sessions": func(w http.ResponseWriter, r *http.Request) {
-			s := e.Sessions()
-			if s == nil {
-				s = []engine.SessionInfo{}
-			}
-			writeJSON(w, 200, map[string]any{"sessions": s})
+			writeJSON(w, 200, map[string]any{"sessions": sessions()})
 		},
 		"POST /v1/sessions": func(w http.ResponseWriter, r *http.Request) {
 			var req engine.SendRequest
@@ -303,7 +331,7 @@ func Handler(e *engine.Engine, token string) http.Handler {
 		},
 		"POST /v1/sessions/{id}/pause": func(w http.ResponseWriter, r *http.Request) {
 			id := r.PathValue("id")
-			if err := e.Pause(id); err != nil {
+			if err := owner(id).Pause(id); err != nil {
 				writeJSON(w, 409, apiError{err.Error()})
 				return
 			}
@@ -311,7 +339,7 @@ func Handler(e *engine.Engine, token string) http.Handler {
 			writeJSON(w, 200, s)
 		},
 		"POST /v1/sessions/{id}/cancel": func(w http.ResponseWriter, r *http.Request) {
-			if err := e.Cancel(r.PathValue("id")); err != nil {
+			if err := owner(r.PathValue("id")).Cancel(r.PathValue("id")); err != nil {
 				writeJSON(w, 404, apiError{err.Error()})
 				return
 			}
@@ -333,10 +361,14 @@ func Handler(e *engine.Engine, token string) http.Handler {
 			writeJSON(w, 200, e.ReceiveSettings())
 		},
 		"GET /v1/requests": func(w http.ResponseWriter, r *http.Request) {
-			writeJSON(w, 200, map[string]any{"requests": e.Requests()})
+			out := []engine.Request{}
+			for _, en := range an.engines(e) {
+				out = append(out, en.Requests()...)
+			}
+			writeJSON(w, 200, map[string]any{"requests": out})
 		},
-		"POST /v1/requests/{id}/accept":  answer(e, true),
-		"POST /v1/requests/{id}/decline": answer(e, false),
+		"POST /v1/requests/{id}/accept":  answer(an, e, true),
+		"POST /v1/requests/{id}/decline": answer(an, e, false),
 		// A one-time pairing ticket for this device; it is answered while the
 		// daemon receives.
 		"POST /v1/pair/tickets": func(w http.ResponseWriter, r *http.Request) {
@@ -671,10 +703,23 @@ func Handler(e *engine.Engine, token string) http.Handler {
 		// answer (Requests).
 		"POST /v1/codes/join": func(w http.ResponseWriter, r *http.Request) {
 			var req struct {
-				Code string `json:"code"`
+				Code      string `json:"code"`
+				Anonymous bool   `json:"anonymous"`
 			}
 			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil {
 				writeJSON(w, 400, apiError{"invalid JSON body: " + err.Error()})
+				return
+			}
+			if req.Anonymous {
+				p, err := joinAnonymous(r.Context(), an, e, req.Code)
+				switch {
+				case errors.Is(err, engine.ErrCodeNeedsServer):
+					writeJSON(w, 409, apiError{err.Error()})
+				case err != nil:
+					writeJSON(w, 400, apiError{err.Error()})
+				default:
+					writeJSON(w, 200, p)
+				}
 				return
 			}
 			p, err := e.JoinCode(r.Context(), req.Code)
@@ -692,6 +737,8 @@ func Handler(e *engine.Engine, token string) http.Handler {
 		"GET /v1/events": func(w http.ResponseWriter, r *http.Request) {
 			ch, stop := e.Events(256)
 			defer stop()
+			ach, astop := an.bus.Subscribe(256) // anonymous engines'
+			defer astop()
 			w.Header().Set("Content-Type", "application/x-ndjson")
 			w.WriteHeader(200)
 			flush := func() {
@@ -710,11 +757,16 @@ func Handler(e *engine.Engine, token string) http.Handler {
 						return
 					}
 					flush()
+				case ev := <-ach:
+					if enc.Encode(ev) != nil {
+						return
+					}
+					flush()
 				}
 			}
 		},
 		"POST /v1/sessions/{id}/resume": func(w http.ResponseWriter, r *http.Request) {
-			info, err := e.Resume(context.WithoutCancel(r.Context()), r.PathValue("id"))
+			info, err := owner(r.PathValue("id")).Resume(context.WithoutCancel(r.Context()), r.PathValue("id"))
 			if err != nil {
 				writeJSON(w, 409, apiError{err.Error()})
 				return
@@ -735,9 +787,15 @@ func Handler(e *engine.Engine, token string) http.Handler {
 	})
 }
 
-func answer(e *engine.Engine, accept bool) http.HandlerFunc {
+func answer(an *anons, e *engine.Engine, accept bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := e.Answer(r.PathValue("id"), accept); err != nil {
+		var err error
+		for _, en := range an.engines(e) {
+			if err = en.Answer(r.PathValue("id"), accept); !errors.Is(err, engine.ErrNoRequest) {
+				break
+			}
+		}
+		if err != nil {
 			writeJSON(w, 404, apiError{err.Error()})
 			return
 		}
@@ -809,8 +867,7 @@ type dropFetches struct {
 	m  map[string]*DropReceive
 }
 
-func (f *dropFetches) start(e *engine.Engine, link string) DropReceive {
-	dest := e.ReceiveSettings().Dest
+func (f *dropFetches) start(e *engine.Engine, dest, link string, done func()) DropReceive {
 	d := &DropReceive{ID: rand.Text(), Total: -1, Dest: dest}
 	f.mu.Lock()
 	f.m[d.ID] = d
@@ -838,6 +895,7 @@ func (f *dropFetches) start(e *engine.Engine, link string) DropReceive {
 			d.Session, d.Paths, d.Text = res.SessionID, res.Paths, res.Text
 			d.From = res.Manifest.Sender.ID
 		}
+		done()
 		time.AfterFunc(time.Hour, func() { f.mu.Lock(); delete(f.m, d.ID); f.mu.Unlock() })
 	}()
 	return snap

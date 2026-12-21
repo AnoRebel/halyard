@@ -247,7 +247,7 @@
         "summary": "Receive a link drop into the receive folder",
         "description": "Starts in the background; poll GET /v1/drops/receive/{id}. Needs no server setting: the link names the server.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": {
-          "type": "object", "required": ["link"], "properties": { "link": { "type": "string", "description": "https://host/d/ID#KEY" } } } } } },
+          "type": "object", "required": ["link"], "properties": { "link": { "type": "string", "description": "https://host/d/ID#KEY" }, "anonymous": { "type": "boolean", "description": "Fetch it on a throwaway identity, closed with all it kept when the fetch ends" } } } } } },
         "responses": {
           "202": { "description": "Started", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DropReceive" } } } },
           "400": { "$ref": "#/components/responses/Error" },
@@ -600,7 +600,7 @@
         "summary": "Use a one-shot code another device shows",
         "description": "Runs the code exchange through the rendezvous server with the device showing the code (SLOT-NNNN-NNNN). The device is trusted until the engine stops, not saved; what it sends waits for an answer (see /v1/requests). 409 when the engine has no server.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": {
-          "type": "object", "required": ["code"], "properties": { "code": { "type": "string" } } } } } },
+          "type": "object", "required": ["code"], "properties": { "code": { "type": "string" }, "anonymous": { "type": "boolean", "description": "Use the code on a throwaway identity, not this device's. It receives what the other device sends (asking first), and its sessions, requests and events appear beside the device's own; it is closed, with all it kept, once idle (ten minutes after its last session ends, or thirty without one)." } } } } } },
         "responses": {
           "200": { "description": "The device that showed the code", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PairedPeer" } } } },
           "400": { "$ref": "#/components/responses/Error" },
@@ -982,7 +982,8 @@
           "text": { "$ref": "#/components/schemas/InlineText" },
           "bytes_per_second": { "type": "number", "description": "Sum of the running peers' rolling speeds" },
           "eta_seconds": { "type": "integer", "description": "The longest of the running peers' times left" },
-          "error": { "type": "string" }
+          "error": { "type": "string" },
+          "anonymous": { "type": "boolean", "description": "The session runs on a throwaway identity" }
         }
       }
     }

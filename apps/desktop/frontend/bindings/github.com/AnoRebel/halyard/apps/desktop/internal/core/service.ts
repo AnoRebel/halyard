@@ -176,10 +176,11 @@ export function IssueTicket(name: string): $CancellablePromise<engine$0.IssuedTi
 
 /**
  * JoinCode uses a one-shot code another device shows; what it sends then
- * waits in Receive for an answer.
+ * waits in Receive for an answer. anonymous uses a throwaway identity for
+ * it instead of this device's.
  */
-export function JoinCode(code: string): $CancellablePromise<peers$0.Peer> {
-    return $Call.ByID(627494452, code).then(($result: any) => {
+export function JoinCode(code: string, anonymous: boolean): $CancellablePromise<peers$0.Peer> {
+    return $Call.ByID(627494452, code, anonymous).then(($result: any) => {
         return $$createType9($result);
     });
 }
@@ -240,10 +241,10 @@ export function PutTheme(id: string, data: json$0.RawMessage): $CancellablePromi
 
 /**
  * ReceiveDrop starts receiving a link drop into the receive folder; follow
- * it with DropReceive.
+ * it with DropReceive. anonymous fetches it on a throwaway identity.
  */
-export function ReceiveDrop(link: string): $CancellablePromise<daemon$0.DropReceive> {
-    return $Call.ByID(3298288507, link).then(($result: any) => {
+export function ReceiveDrop(link: string, anonymous: boolean): $CancellablePromise<daemon$0.DropReceive> {
+    return $Call.ByID(3298288507, link, anonymous).then(($result: any) => {
         return $$createType6($result);
     });
 }

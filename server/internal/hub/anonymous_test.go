@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/AnoRebel/halyard/core/pkg/daemon"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
 	"github.com/AnoRebel/halyard/server/internal/config"
@@ -142,5 +143,118 @@ func TestAnonymousLinkDrop(t *testing.T) {
 	}
 	if strings.Contains(env.logs.String(), a.Identity().ID()) {
 		t.Fatal("the server logged the anonymous sender")
+	}
+}
+
+// Through the daemon API: an anonymous code join receives on a throwaway
+// identity (its request, session and events listed beside the device's
+// own, the session marked anonymous), and an anonymous link drop is
+// fetched the same way.
+func TestDaemonAnonymous(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	cfg := config.Defaults(config.SelfHost)
+	cfg.STUNListen = ""
+	env := start(t, cfg)
+	a, b := newEngine(t), newEngine(t)
+	for _, en := range []*engine.Engine{a, b} {
+		if err := en.UseRendezvous(ctx, env.url, ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ln, info, err := daemon.Listen(daemon.DefaultEndpoint(b.StateDir()), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go daemon.Serve(ctx, b, ln, info)
+	var c *daemon.Client
+	for c == nil {
+		c, _ = daemon.Connect(ctx, b.StateDir())
+		time.Sleep(20 * time.Millisecond)
+	}
+	dest := t.TempDir()
+	if _, err := c.SetReceiveSettings(ctx, engine.ReceiveSettings{Dest: dest}); err != nil {
+		t.Fatal(err)
+	}
+	evs, err := c.Events(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	lns, err := a.ServerListeners(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := a.NewCode(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	joined := make(chan string, 1)
+	go func() { p, _ := a.AwaitCode(ctx, lns, code); joined <- p.ID }()
+	if _, err := c.JoinCode(ctx, code.Code, true); err != nil {
+		t.Fatal(err)
+	}
+	anon := <-joined
+	if anon == "" || anon == b.Identity().ID() {
+		t.Fatalf("the code was joined as %q (the device is %s)", anon, b.Identity().ID())
+	}
+
+	src := filepath.Join(t.TempDir(), "note.txt")
+	os.WriteFile(src, []byte("to someone unnamed"), 0o600)
+	s, err := a.Send(ctx, engine.SendRequest{Paths: []string{src}, To: []engine.Target{{Peer: anon, Addr: rendezvous.TransportRelay + ":" + anon}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var reqs []engine.Request
+	for len(reqs) == 0 && ctx.Err() == nil {
+		reqs, _ = c.Requests(ctx)
+		time.Sleep(50 * time.Millisecond)
+	}
+	if len(reqs) != 1 {
+		t.Fatalf("requests: %+v", reqs)
+	}
+	if err := c.Answer(ctx, reqs[0].Session, true); err != nil {
+		t.Fatal(err)
+	}
+	if f, _ := a.Wait(ctx, s.ID); f.State != engine.StateCompleted {
+		t.Fatalf("send: %+v", f)
+	}
+	for done := false; !done; {
+		select {
+		case ev := <-evs:
+			done = ev.Session == s.ID && ev.Kind == "completed"
+		case <-ctx.Done():
+			t.Fatal("the anonymous session's events did not reach the API's stream")
+		}
+	}
+	listed := false
+	for !listed && ctx.Err() == nil {
+		ss, _ := c.Sessions(ctx)
+		for _, x := range ss {
+			listed = listed || (x.ID == s.ID && x.Anonymous && x.State == engine.StateCompleted)
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if !listed {
+		t.Fatal("the anonymous session is not listed as such")
+	}
+	if got, _ := os.ReadFile(filepath.Join(dest, "note.txt")); string(got) != "to someone unnamed" {
+		t.Fatalf("received %q", got)
+	}
+
+	drop, err := a.SendDrop(ctx, engine.DropRequest{Text: "for whoever"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := c.ReceiveDrop(ctx, drop.Link, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for !d.Done && ctx.Err() == nil {
+		time.Sleep(50 * time.Millisecond)
+		d, _ = c.DropReceive(ctx, d.ID)
+	}
+	if d.Error != "" || d.Text == nil || d.Text.Data != "for whoever" {
+		t.Fatalf("anonymous drop: %+v", d)
 	}
 }

@@ -47,10 +47,10 @@ func TestDaemonReceiveDrop(t *testing.T) {
 	if _, err := c.SetReceiveSettings(ctx, engine.ReceiveSettings{Dest: dest}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.ReceiveDrop(ctx, "https://example.org/not-a-drop"); err == nil {
+	if _, err := c.ReceiveDrop(ctx, "https://example.org/not-a-drop", false); err == nil {
 		t.Fatal("accepted a link that isn't a drop")
 	}
-	d, err := c.ReceiveDrop(ctx, drop.Link)
+	d, err := c.ReceiveDrop(ctx, drop.Link, false)
 	if err != nil || d.Dest != dest {
 		t.Fatal(d, err)
 	}

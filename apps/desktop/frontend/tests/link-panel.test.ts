@@ -29,9 +29,25 @@ describe("receive links", () => {
     expect(core.UseLinkServer).not.toHaveBeenCalled();
     await click(w, "link-receive");
     expect(core.UseLinkServer).toHaveBeenCalledWith("https://relay.example");
-    expect(core.JoinCode).toHaveBeenCalledWith("ab-1234-5678");
+    expect(core.JoinCode).toHaveBeenCalledWith("ab-1234-5678", false);
     expect(w.get('[data-testid="link-joined"]').text()).toContain('"name":"abcdefghi"');
     expect(w.find('[data-testid="link-receive"]').exists()).toBe(false);
+  });
+
+  it("can run anonymously: off by default, explained when on, gone once joined", async () => {
+    links.Pending.mockResolvedValue(receiveLink);
+    core.UseLinkServer.mockResolvedValue(undefined);
+    core.JoinCode.mockResolvedValue({ id: "abcdefghijklm", name: "" });
+    const w = mount(LinkPanel, { global });
+    await flushPromises();
+    const box = w.get('[data-testid="link-anonymous"]');
+    expect((box.element as HTMLInputElement).checked).toBe(false);
+    expect(w.find('[data-testid="link-anonymous-hint"]').exists()).toBe(false);
+    await box.setValue(true);
+    expect(w.get('[data-testid="link-anonymous-hint"]').text()).toBe("desktop.link.anonymousHint");
+    await click(w, "link-receive");
+    expect(core.JoinCode).toHaveBeenCalledWith("ab-1234-5678", true);
+    expect(w.find('[data-testid="link-anonymous"]').exists()).toBe(false);
   });
 
   it("offer to switch when Halyard uses another server, and never join", async () => {
@@ -98,6 +114,23 @@ describe("drop links", () => {
   const dropLink = { link: { kind: "drop", drop: "https://relay.example/d/abc#key" } };
   const start = { id: "j1", got: 0, total: -1, done: false, dest: "/dl" };
 
+  it("can be fetched anonymously", async () => {
+    links.Pending.mockResolvedValue(dropLink);
+    core.ReceiveDrop.mockResolvedValue({ ...start, done: true, paths: ["plan.txt"] });
+    const w = mount(LinkPanel, { global });
+    await flushPromises();
+    await w.get('[data-testid="link-anonymous"]').setValue(true);
+    await click(w, "link-drop");
+    expect(core.ReceiveDrop).toHaveBeenCalledWith("https://relay.example/d/abc#key", true);
+  });
+
+  it("pair links have no anonymous option", async () => {
+    links.Pending.mockResolvedValue({ link: { kind: "pair", ticket: "halyard1:x" } });
+    const w = mount(LinkPanel, { global });
+    await flushPromises();
+    expect(w.find('[data-testid="link-anonymous"]').exists()).toBe(false);
+  });
+
   it("do nothing until confirmed, then show progress and what arrived", async () => {
     vi.useFakeTimers();
     links.Pending.mockResolvedValue(dropLink);
@@ -108,7 +141,7 @@ describe("drop links", () => {
     await flushPromises();
     expect(core.ReceiveDrop).not.toHaveBeenCalled();
     await click(w, "link-drop");
-    expect(core.ReceiveDrop).toHaveBeenCalledWith("https://relay.example/d/abc#key");
+    expect(core.ReceiveDrop).toHaveBeenCalledWith("https://relay.example/d/abc#key", false);
     await vi.advanceTimersByTimeAsync(300);
     expect(w.find('[data-testid="drop-progress"]').exists()).toBe(true);
     await vi.advanceTimersByTimeAsync(300);

@@ -5,9 +5,11 @@
 // the link's server for this run when Halyard has none), and what the other
 // device then sends waits in Receive to be accepted. A drop link downloads
 // the drop into the receive folder, showing progress, then what arrived.
+// Receive and drop links can run anonymously: on a throwaway identity, not
+// this device's, with nothing kept about them afterwards.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { Alert, Button, Card, Progress as ProgressBar } from "@crystal-neuo/vue";
+import { Alert, Button, Card, Checkbox, Progress as ProgressBar } from "@crystal-neuo/vue";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import type { DropReceive } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
 import { Events } from "@wailsio/runtime";
@@ -28,10 +30,11 @@ const otherServer = ref(false); // Halyard uses another server than the link's
 const joined = ref(""); // the device whose code was used
 const saved = ref(false); // the link's server is saved for next time
 const drop = ref<DropReceive | null>(null); // a drop link being received
+const anonymous = ref(false); // use a throwaway identity for this link
 let timer: ReturnType<typeof setTimeout> | undefined;
 watch(opened, () => {
   failed.value = joined.value = "";
-  otherServer.value = saved.value = false;
+  otherServer.value = saved.value = anonymous.value = false;
   drop.value = null;
   clearTimeout(timer);
 });
@@ -46,7 +49,7 @@ async function receive(code: string, server: string) {
       otherServer.value = message(e).startsWith("this link is for");
       throw e;
     }
-    const p = await Core.JoinCode(code);
+    const p = await Core.JoinCode(code, anonymous.value);
     joined.value = p.name || p.id.slice(0, 9);
   } catch (e) {
     failed.value = message(e);
@@ -57,7 +60,7 @@ async function receive(code: string, server: string) {
 async function receiveDrop(link: string) {
   failed.value = "";
   try {
-    drop.value = await Core.ReceiveDrop(link);
+    drop.value = await Core.ReceiveDrop(link, anonymous.value);
     const follow = async () => {
       const d = drop.value;
       if (!d || d.done) return;
@@ -119,6 +122,16 @@ onBeforeUnmount(() => {
         <template v-else>{{ $t("desktop.link.drop", { host: host(opened.link.drop) }) }}</template>
       </p>
       <p v-if="opened.link.kind === 'drop' && !drop" class="m-0 text-sm text-muted">{{ $t("desktop.link.dropHint") }}</p>
+      <template v-if="opened.link.kind !== 'pair' && !joined && !drop">
+        <Checkbox
+          :checked="anonymous"
+          :disabled="busy"
+          :label="String($t('desktop.link.anonymous'))"
+          data-testid="link-anonymous"
+          @update:checked="(on: boolean) => (anonymous = on)"
+        />
+        <p v-if="anonymous" class="m-0 text-sm text-muted" data-testid="link-anonymous-hint">{{ $t("desktop.link.anonymousHint") }}</p>
+      </template>
       <template v-if="drop && !drop.done">
         <ProgressBar
           :value="drop.total > 0 ? Math.round((drop.got / drop.total) * 100) : 0"

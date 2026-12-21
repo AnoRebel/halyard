@@ -178,12 +178,13 @@ func (s *Service) UseLinkServerFromNow(ctx context.Context, server string) (Serv
 }
 
 // JoinCode uses a one-shot code another device shows; what it sends then
-// waits in Receive for an answer.
-func (s *Service) JoinCode(ctx context.Context, code string) (peers.Peer, error) {
+// waits in Receive for an answer. anonymous uses a throwaway identity for
+// it instead of this device's.
+func (s *Service) JoinCode(ctx context.Context, code string, anonymous bool) (peers.Peer, error) {
 	if err := s.ready(); err != nil {
 		return peers.Peer{}, err
 	}
-	return s.core.Client.JoinCode(ctx, strings.TrimSpace(code))
+	return s.core.Client.JoinCode(ctx, strings.TrimSpace(code), anonymous)
 }
 
 func hostOf(raw string) string {

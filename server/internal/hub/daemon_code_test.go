@@ -45,7 +45,7 @@ func TestDaemonServerAndCode(t *testing.T) {
 	if s, err := c.Server(ctx); err != nil || s.URL != "" {
 		t.Fatalf("server before: %+v %v", s, err)
 	}
-	if _, err := c.JoinCode(ctx, "x-1234-5678"); err == nil {
+	if _, err := c.JoinCode(ctx, "x-1234-5678", false); err == nil {
 		t.Fatal("joined a code with no server")
 	}
 	for range 2 { // the same server again is fine
@@ -67,7 +67,7 @@ func TestDaemonServerAndCode(t *testing.T) {
 	}
 	trusted := make(chan error, 1)
 	go func() { _, err := a.AwaitCode(ctx, lns, code); trusted <- err }()
-	p, err := c.JoinCode(ctx, code.Code)
+	p, err := c.JoinCode(ctx, code.Code, false)
 	if err != nil || p.ID != a.Identity().ID() {
 		t.Fatalf("join: %+v %v", p, err)
 	}

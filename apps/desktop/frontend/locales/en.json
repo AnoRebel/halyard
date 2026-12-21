@@ -25,7 +25,9 @@
       "dropSaved": "Saved in {dest}:",
       "dropText": "The drop is this text:",
       "copy": "Copy",
-      "copied": "Copied"
+      "copied": "Copied",
+      "anonymous": "Receive anonymously",
+      "anonymousHint": "Halyard uses a throwaway identity for this instead of this device's, so the other side doesn't learn which device you are. Only the files are kept: the transfer isn't listed after a while and can't be resumed once Halyard closes."
     },
     "shell": {
       "askTitle": "Keep Halyard running?",

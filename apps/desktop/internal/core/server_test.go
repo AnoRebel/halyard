@@ -52,7 +52,7 @@ func TestSetServer(t *testing.T) {
 	if err := s.UseLinkServer(ctx, "http://127.0.0.1:1"); err == nil {
 		t.Fatal("connected to nothing")
 	}
-	if _, err := s.JoinCode(ctx, "x-1234-5678"); err == nil {
+	if _, err := s.JoinCode(ctx, "x-1234-5678", false); err == nil {
 		t.Fatal("joined a code with no server")
 	}
 }
