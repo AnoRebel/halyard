@@ -405,7 +405,12 @@
       "clearText": "This deletes {n} recorded transfers from this device. It can't be undone.",
       "exportCsv": "Export as CSV",
       "exportJson": "Export as JSON",
-      "saved": "Saved to {path}"
+      "saved": "Saved to {path}",
+      "perDay": "Sent and received per day (the last 30 days with transfers)",
+      "byResult": "Transfers by result",
+      "day": "Day",
+      "bytes": "Bytes",
+      "resultAxis": "Result"
     }
   }
 }

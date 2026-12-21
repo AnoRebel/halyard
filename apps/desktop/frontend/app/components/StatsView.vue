@@ -6,7 +6,9 @@
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { useI18n } from "#imports";
-import { formatDateTime } from "@halyard/ui/app/utils/dates";
+import { dayKey, formatDateTime, formatDayKey } from "@halyard/ui/app/utils/dates";
+import ChartFrame from "@halyard/ui/app/components/ChartFrame.vue";
+import type { ChartSpec } from "@halyard/ui/app/utils/charts";
 import { Alert, Button, Checkbox, Dialog } from "@crystal-neuo/vue";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import { Service as Core } from "#bindings/core";
@@ -56,6 +58,35 @@ async function exportAs(format: "csv" | "json") {
 }
 const recent = computed(() => [...(data.value?.rows ?? [])].reverse().slice(0, 10));
 const when = (iso: string) => formatDateTime(iso);
+
+// Charts: bytes per local day (the last 30 days that had transfers), and how runs ended.
+const perDay = computed<ChartSpec>(() => {
+  const by = new Map<string, { send: number; receive: number }>();
+  for (const r of data.value?.rows ?? []) {
+    const k = dayKey(r.end);
+    const e = by.get(k) ?? { send: 0, receive: 0 };
+    if (r.direction === "send" || r.direction === "receive") e[r.direction] += r.bytes;
+    by.set(k, e);
+  }
+  const days = [...by.keys()].sort().slice(-30);
+  const series = (dir: "send" | "receive", tone: "sail" | "muted") => ({ name: String($t(`desktop.stats.dir.${dir}`)), tone, points: days.map((k) => ({ x: k, y: by.get(k)![dir] })) });
+  return {
+    kind: "bar",
+    series: [series("send", "sail"), series("receive", "muted")],
+    x: { label: String($t("desktop.stats.day")), format: (k) => formatDayKey(String(k)) },
+    y: { label: String($t("desktop.stats.bytes")), format: formatBytes },
+  };
+});
+const byResult = computed<ChartSpec>(() => {
+  const n = new Map<string, number>();
+  for (const r of data.value?.rows ?? []) n.set(r.result, (n.get(r.result) ?? 0) + 1);
+  return {
+    kind: "bar",
+    series: [{ name: String($t("desktop.stats.transfers")), points: [...n].map(([res, c]) => ({ x: String($t(`desktop.stats.result.${res}`)), y: c })) }],
+    x: { label: String($t("desktop.stats.resultAxis")) },
+    y: { label: String($t("desktop.stats.transfers")), format: (c) => (Number.isInteger(c) ? String(c) : "") },
+  };
+});
 const seconds = (ms: number) => (ms < 1000 ? "<1 s" : `${Math.round(ms / 1000)} s`);
 </script>
 
@@ -84,6 +115,10 @@ const seconds = (ms: number) => (ms < 1000 ? "<1 s" : `${Math.round(ms / 1000)} 
         <div><dt class="text-muted">{{ $t("desktop.stats.sent") }}</dt><dd class="m-0 tabular-nums" data-testid="stats-sent">{{ formatBytes(data.totals.bytes_sent) }}</dd></div>
         <div><dt class="text-muted">{{ $t("desktop.stats.received") }}</dt><dd class="m-0 tabular-nums" data-testid="stats-received">{{ formatBytes(data.totals.bytes_received) }}</dd></div>
       </dl>
+      <div v-if="data.rows.length" class="grid gap-4 lg:grid-cols-2" data-testid="stats-charts">
+        <ChartFrame :spec="perDay" :label="String($t('desktop.stats.perDay'))" data-testid="stats-per-day" />
+        <ChartFrame :spec="byResult" :label="String($t('desktop.stats.byResult'))" data-testid="stats-by-result" />
+      </div>
       <p v-if="!data.rows.length" class="m-0 text-sm text-muted" data-testid="stats-empty">{{ $t(settings.enabled ? "desktop.stats.emptyOn" : "desktop.stats.emptyOff") }}</p>
       <ul v-else class="m-0 flex list-none flex-col gap-1 p-0 text-sm" data-testid="stats-rows">
         <li v-for="(r, i) in recent" :key="i" class="flex flex-wrap gap-x-3">

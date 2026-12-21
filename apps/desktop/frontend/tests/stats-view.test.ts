@@ -107,4 +107,40 @@ describe("stats view", () => {
     d!.destroy();
     expect(startTour("desktop-stats", (k) => k)).toBeNull();
   });
+
+  it("charts bytes sent and received per day, and runs by result, with the values in a table", async () => {
+    const at = (day: string) => ({ start: `${day}T11:00:00Z`, end: `${day}T12:00:00Z` }); // midday: the same local day anywhere
+    core.Stats.mockResolvedValue(
+      stats({
+        rows: [
+          row({ ...at("2026-12-19"), bytes: 1000 }),
+          row({ ...at("2026-12-20"), bytes: 2000 }),
+          row({ ...at("2026-12-20"), direction: "receive", bytes: 500, result: "failed" }),
+          row({ ...at("2026-12-21"), direction: "receive", bytes: 70 }),
+        ],
+      }),
+    );
+    const w = mount(StatsView, { global });
+    await flushPromises();
+    const table = (id: string) =>
+      w.get(`[data-testid="${id}"] [data-testid="chart-table"]`).findAll("tbody tr").map((tr) => tr.findAll("th, td").map((c) => c.text()));
+    expect(w.get('[data-testid="stats-per-day"] caption').text()).toBe("desktop.stats.perDay");
+    expect(table("stats-per-day")).toEqual([
+      ["Dec 19", "1.0 KB", "0 B"],
+      ["Dec 20", "2.0 KB", "500 B"],
+      ["Dec 21", "0 B", "70 B"],
+    ]);
+    expect(table("stats-by-result")).toEqual([
+      ["desktop.stats.result.completed", "3"],
+      ["desktop.stats.result.failed", "1"],
+    ]);
+  });
+
+  it("shows no chart while nothing is recorded", async () => {
+    core.Stats.mockResolvedValue(stats({ rows: [], totals: { sessions: 0, completed: 0, failed: 0, bytes_sent: 0, bytes_received: 0 } }));
+    const w = mount(StatsView, { global });
+    await flushPromises();
+    expect(w.find('[data-testid="stats-empty"]').exists()).toBe(true);
+    expect(w.find('[data-testid="stats-charts"]').exists()).toBe(false);
+  });
 });

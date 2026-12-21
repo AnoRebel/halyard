@@ -22,6 +22,7 @@
     "@date-fns/tz": "catalog:libs",
     "valibot": "catalog:libs",
     "@tanstack/vue-form": "catalog:libs",
+    "@tanstack/charts": "catalog:libs",
     "@tanstack/vue-charts": "catalog:libs"
   },
   "devDependencies": {

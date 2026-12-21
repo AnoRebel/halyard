@@ -44,6 +44,11 @@ export const formatDateTime = (d: When | null | undefined, o: Opts = {}) => fmt(
 export const formatDay = (d: When | null | undefined, o: Opts = {}) => fmt(d, "PP", o);
 /** The calendar day (yyyy-MM-dd) a moment falls on, for grouping by day. */
 export const dayKey = (d: When, o: Opts = {}) => fmt(d, "yyyy-MM-dd", o);
+/** A dayKey as a short label ("Dec 21"), read as that local day (not UTC midnight, which can be the day before). */
+export function formatDayKey(key: string, o: Opts = {}): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  return m ? fmt(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12), "MMM d", o) : "";
+}
 
 /** The moment ms from now (or from `from`). */
 export const after = (ms: number, from: When = new Date()) => addMilliseconds(from, ms);

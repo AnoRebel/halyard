@@ -108,6 +108,7 @@
         "@fontsource-variable/geist-mono": "^5.3.1",
         "@halyard/types": "workspace:*",
         "@lucide/vue": "^1.94.0",
+        "@tanstack/charts": "catalog:libs",
         "@tanstack/vue-charts": "catalog:libs",
         "@tanstack/vue-form": "catalog:libs",
         "@vueuse/core": "catalog:libs",
@@ -138,6 +139,7 @@
   "catalogs": {
     "libs": {
       "@date-fns/tz": "^1.5.0",
+      "@tanstack/charts": "^1.5.1",
       "@tanstack/vue-charts": "^1.5.1",
       "@tanstack/vue-form": "^1.33.6",
       "@vueuse/core": "^15.1.0",
