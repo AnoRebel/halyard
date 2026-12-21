@@ -401,6 +401,11 @@
         {
           "type": "fixed",
           "component": "desktop",
+          "text": "The window no longer flashes a dark or blank frame as it opens: it appears once the page has painted, in the colours of your look."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
           "text": "Guided tours on Linux showed wide gaps between words and no step numbers; tours now use the app's typeface and colours."
         },
         {

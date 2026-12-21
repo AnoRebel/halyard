@@ -13,6 +13,10 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as time$0 from "../../../../../../../time/models.js";
+
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -23,11 +27,36 @@ export function AnswerClose(close: string): $CancellablePromise<void> {
 }
 
 /**
+ * Painted is called by the page after its first paint; the first call shows
+ * a window that RevealWhenPainted is holding back. Later calls do nothing,
+ * so a hidden window (tray) stays hidden on reload.
+ */
+export function Painted(): $CancellablePromise<void> {
+    return $Call.ByID(3403527076);
+}
+
+/**
  * Quit quits now; the window calls it once the user confirmed. Sessions
  * stay resumable.
  */
 export function Quit(): $CancellablePromise<void> {
     return $Call.ByID(4087962872);
+}
+
+/**
+ * RevealWhenPainted shows the hidden window once the page calls Painted, or
+ * after fallback if it never does.
+ */
+export function RevealWhenPainted(fallback: time$0.Duration): $CancellablePromise<void> {
+    return $Call.ByID(978097143, fallback);
+}
+
+/**
+ * SetCanvas takes the page background of the look now showing (#rrggbb):
+ * the window uses it at once and at the next start, before the page paints.
+ */
+export function SetCanvas(hex: string): $CancellablePromise<void> {
+    return $Call.ByID(2614877569, hex);
 }
 
 /**

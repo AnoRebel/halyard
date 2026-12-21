@@ -174,3 +174,25 @@ func TestNoDashes(t *testing.T) {
 		}
 	}
 }
+
+func TestCanvasRGB(t *testing.T) {
+	for in, want := range map[string][3]uint8{
+		"#f2f3f5": {0xf2, 0xf3, 0xf5},
+		"#0E1014": {0x0e, 0x10, 0x14},
+		"":        {0x0e, 0x10, 0x14}, // never reported: the default
+		"#fff":    {0x0e, 0x10, 0x14},
+		"red":     {0x0e, 0x10, 0x14},
+		"#12345g": {0x0e, 0x10, 0x14},
+	} {
+		if r, g, b := CanvasRGB(in); [3]uint8{r, g, b} != want {
+			t.Errorf("CanvasRGB(%q) = %v, want %v", in, [3]uint8{r, g, b}, want)
+		}
+	}
+	dir := t.TempDir()
+	if err := (Settings{Canvas: "#f2f3f5"}).Save(dir); err != nil {
+		t.Fatal(err)
+	}
+	if s, _ := LoadSettings(dir); s.Canvas != "#f2f3f5" {
+		t.Fatalf("canvas not kept: %+v", s)
+	}
+}

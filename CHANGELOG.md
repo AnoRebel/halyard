@@ -96,6 +96,7 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (desktop) The window no longer flashes a dark or blank frame as it opens: it appears once the page has painted, in the colours of your look.
 - (desktop) Guided tours on Linux showed wide gaps between words and no step numbers; tours now use the app's typeface and colours.
 - (core) A recipient that could not be reached at all ended its part of the session without a `failed` event, so event consumers never learned of it.
 - (core) Two Halyard processes could use the same state directory at once and share session journals; the second now stops and names the process that holds it (`engine.StateInUseError` for programs embedding the engine).

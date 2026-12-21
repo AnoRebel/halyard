@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 )
 
@@ -28,6 +29,34 @@ type Settings struct {
 	Close       string    `json:"close,omitempty"`
 	StartInTray bool      `json:"start_in_tray,omitempty"` // when opened at login
 	MutedUntil  time.Time `json:"muted_until,omitzero"`
+	// Canvas is the active look's page background (#rrggbb), the window's
+	// colour before the page paints, so a light look doesn't flash dark.
+	Canvas string `json:"canvas,omitempty"`
+}
+
+// DefaultCanvas is the Halyard look's dark canvas, used until a look has
+// reported its own.
+const DefaultCanvas = "#0e1014"
+
+// CanvasRGB parses a #rrggbb colour; anything else gives DefaultCanvas.
+func CanvasRGB(hex string) (r, g, b uint8) {
+	if !validCanvas(hex) {
+		hex = DefaultCanvas
+	}
+	var v [3]uint8
+	for i := range v {
+		n, _ := strconv.ParseUint(hex[1+2*i:3+2*i], 16, 8)
+		v[i] = uint8(n)
+	}
+	return v[0], v[1], v[2]
+}
+
+func validCanvas(hex string) bool {
+	if len(hex) != 7 || hex[0] != '#' {
+		return false
+	}
+	_, err := strconv.ParseUint(hex[1:], 16, 32)
+	return err == nil
 }
 
 // LoadSettings reads the settings; a missing file is the defaults.

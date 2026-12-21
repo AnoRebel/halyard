@@ -42,20 +42,22 @@ type Sessions interface {
 // Shell owns the tray and the window's close button, and is bound to the
 // window for the close, quit and startup settings.
 type Shell struct {
-	app      *application.App
-	win      application.Window
-	tray     *application.SystemTray
-	state    string
-	appID    string
-	core     Sessions // nil if the engine didn't start
-	quiet    *notify.Quiet
-	mu       sync.Mutex
-	settings Settings
-	live     map[string]*Transfer
-	order    []string
-	painted  time.Time
-	queued   bool
-	quitting bool
+	app       *application.App
+	win       application.Window
+	tray      *application.SystemTray
+	state     string
+	appID     string
+	core      Sessions // nil if the engine didn't start
+	quiet     *notify.Quiet
+	mu        sync.Mutex
+	settings  Settings
+	live      map[string]*Transfer
+	order     []string
+	painted   time.Time
+	queued    bool
+	quitting  bool
+	reveal    sync.Once
+	revealing bool // the window waits for Painted
 }
 
 // New takes over the window's close button, puts the menu on tray and
@@ -422,6 +424,47 @@ func (s *Shell) AnswerClose(close string) error {
 	}
 	s.requestQuit()
 	return nil
+}
+
+// RevealWhenPainted shows the hidden window once the page calls Painted, or
+// after fallback if it never does.
+func (s *Shell) RevealWhenPainted(fallback time.Duration) {
+	s.mu.Lock()
+	s.revealing = true
+	s.mu.Unlock()
+	time.AfterFunc(fallback, s.Painted)
+}
+
+// Painted is called by the page after its first paint; the first call shows
+// a window that RevealWhenPainted is holding back. Later calls do nothing,
+// so a hidden window (tray) stays hidden on reload.
+func (s *Shell) Painted() {
+	s.reveal.Do(func() {
+		s.mu.Lock()
+		waiting := s.revealing
+		s.mu.Unlock()
+		if waiting {
+			s.show()
+		}
+	})
+}
+
+// SetCanvas takes the page background of the look now showing (#rrggbb):
+// the window uses it at once and at the next start, before the page paints.
+func (s *Shell) SetCanvas(hex string) error {
+	hex = strings.ToLower(hex)
+	if !validCanvas(hex) {
+		return fmt.Errorf("not a #rrggbb colour: %q", hex)
+	}
+	r, g, b := CanvasRGB(hex)
+	s.win.SetBackgroundColour(application.NewRGB(r, g, b))
+	s.mu.Lock()
+	same := s.settings.Canvas == hex
+	s.mu.Unlock()
+	if same {
+		return nil
+	}
+	return s.save(func(st *Settings) { st.Canvas = hex })
 }
 
 // SetStartInTray sets whether a start at login opens without a window.

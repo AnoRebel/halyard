@@ -9,6 +9,7 @@ import (
 	"log"
 	"os"
 	"runtime"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -54,6 +55,10 @@ var (
 const trayName = "Halyard"
 
 const appID = "net.anorebel.halyard"
+
+// revealFallback shows the window even if the page never says it painted
+// (it failed to load): a window that never appears is worse than a flash.
+const revealFallback = 3 * time.Second
 
 func main() {
 	state, err := core.DefaultStateDir()
@@ -114,20 +119,24 @@ func main() {
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 	})
 
+	// The last look's page background, so the window shows that colour, not
+	// a fixed one, until the page paints (no dark flash for a light look).
+	saved, _ := shell.LoadSettings(state)
+	bgR, bgG, bgB := shell.CanvasRGB(saved.Canvas)
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title:     "Halyard",
-		Width:     1000,
-		Height:    720,
-		MinWidth:  560,
-		MinHeight: 480,
-		// The Halyard look's dark canvas, so the window doesn't flash white
-		// before the page paints.
-		BackgroundColour: application.NewRGB(0x0e, 0x10, 0x14),
+		Title:            "Halyard",
+		Width:            1000,
+		Height:           720,
+		MinWidth:         560,
+		MinHeight:        480,
+		BackgroundColour: application.NewRGB(bgR, bgG, bgB),
 		// Files dropped on the window go to the Send panel (eventFilesDropped).
 		EnableFileDrop: true,
 		URL:            "/",
 		// Opened at login with "Start in the tray": the tray only.
-		Hidden: shell.StartHidden(state, os.Args),
+		// Shown once the page has painted (shell.RevealWhenPainted), so
+		// the web view's first, unpainted frame is never on screen.
+		Hidden: true,
 	})
 
 	window.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
@@ -146,7 +155,11 @@ func main() {
 	if c := sessions.Core(); c != nil { // not a typed nil: the shell checks for nil
 		src = c
 	}
-	app.RegisterService(application.NewService(shell.New(ctx, app, window, tray, state, appID, src, quiet)))
+	sh := shell.New(ctx, app, window, tray, state, appID, src, quiet)
+	if !shell.StartHidden(state, os.Args) {
+		sh.RevealWhenPainted(revealFallback)
+	}
+	app.RegisterService(application.NewService(sh))
 
 	// A link that started the app (macOS always; Linux and Windows on first launch).
 	app.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(e *application.ApplicationEvent) {
