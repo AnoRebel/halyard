@@ -426,9 +426,10 @@ func (s *Shell) AnswerClose(close string) error {
 	return nil
 }
 
-// RevealWhenPainted shows the hidden window once the page calls Painted, or
-// after fallback if it never does.
-func (s *Shell) RevealWhenPainted(fallback time.Duration) {
+// RevealWhenPainted shows s's hidden window once the page calls Painted, or
+// after fallback if it never does. A function, not a method, so the page
+// can't call it (Wails binds a service's exported methods).
+func RevealWhenPainted(s *Shell, fallback time.Duration) {
 	s.mu.Lock()
 	s.revealing = true
 	s.mu.Unlock()

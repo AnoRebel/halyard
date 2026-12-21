@@ -157,7 +157,7 @@ func main() {
 	}
 	sh := shell.New(ctx, app, window, tray, state, appID, src, quiet)
 	if !shell.StartHidden(state, os.Args) {
-		sh.RevealWhenPainted(revealFallback)
+		shell.RevealWhenPainted(sh, revealFallback)
 	}
 	app.RegisterService(application.NewService(sh))
 

@@ -13,10 +13,6 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
-import * as time$0 from "../../../../../../../time/models.js";
-
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore: Unused imports
 import * as $models from "./models.js";
 
 /**
@@ -41,14 +37,6 @@ export function Painted(): $CancellablePromise<void> {
  */
 export function Quit(): $CancellablePromise<void> {
     return $Call.ByID(4087962872);
-}
-
-/**
- * RevealWhenPainted shows the hidden window once the page calls Painted, or
- * after fallback if it never does.
- */
-export function RevealWhenPainted(fallback: time$0.Duration): $CancellablePromise<void> {
-    return $Call.ByID(978097143, fallback);
 }
 
 /**
