@@ -16,8 +16,8 @@ import (
 )
 
 type recvFlags struct {
-	listen, dest, conflict, join  string
-	allowNone, keep, code, hidden bool
+	listen, dest, conflict, join             string
+	allowNone, keep, code, hidden, anonymous bool
 }
 
 func (f *recvFlags) register(c *cobra.Command) {
@@ -49,6 +49,11 @@ func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
 	}
 	o.Only = only
 	a.hidden = f.hidden
+	if f.anonymous && !f.code && f.join == "" {
+		return usagef("--anonymous is for one-shot codes only (--code or --join): paired devices know this device by its key")
+	}
+	a.anonymous = f.anonymous
+	a.hidden = a.hidden || f.anonymous // a throwaway identity has nothing to announce
 	e, err := a.engine()
 	if err != nil {
 		return err
@@ -145,6 +150,7 @@ and finished files appear only after every byte is verified.`,
 		RunE: func(cmd *cobra.Command, _ []string) error { return receive(a, cmd, &f, "") },
 	}
 	f.register(c)
+	c.Flags().BoolVar(&f.anonymous, "anonymous", false, anonymousHelp)
 	c.Flags().BoolVar(&f.keep, "keep", false, "keep receiving after the first session")
 	c.Flags().BoolVar(&f.code, "code", false, "show a one-shot code for a sender that is not paired (needs --server)")
 	c.Flags().StringVar(&f.join, "join", "", "receive from the sender that shows this one-shot code (needs --server)")

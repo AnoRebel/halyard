@@ -38,6 +38,7 @@ type app struct {
 	fileStore  bool
 	autoResume bool
 	hidden     bool   // recv/daemon --hidden: not visible to unpaired devices
+	anonymous  bool   // --anonymous: a throwaway identity, nothing kept
 	server     string // rendezvous URL; "" = none
 	token      string // its instance token
 	stdout     io.Writer
@@ -64,6 +65,9 @@ func (a *app) state() string {
 func (a *app) engine() (*engine.Engine, error) {
 	cfg := engine.Config{StateDir: a.state(), FileKeyStore: a.fileStore,
 		AutoResume: a.autoResume || os.Getenv("HALYARD_AUTO_RESUME") == "1", Hidden: a.hidden}
+	if a.anonymous { // its own temporary folder; the device's state is not touched
+		cfg = engine.Config{Anonymous: true, Hidden: a.hidden}
+	}
 	if p := os.Getenv("HALYARD_PEER_PORT"); p != "" {
 		n, err := strconv.Atoi(p)
 		if err != nil || n < 1 || n > 65535 {

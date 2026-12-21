@@ -107,3 +107,40 @@ func TestAnonymousThroughDemoRelay(t *testing.T) {
 		}
 	}
 }
+
+// An anonymous device leaves a link drop: it is stored without a sender,
+// and an anonymous device can open it.
+func TestAnonymousLinkDrop(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	cfg := config.Defaults(config.Demo)
+	cfg.STUNListen = ""
+	env := start(t, cfg)
+	a, err := engine.New(engine.Config{Anonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	if err := a.UseRendezvous(ctx, env.url, ""); err != nil {
+		t.Fatal(err)
+	}
+	d, err := a.SendDrop(ctx, engine.DropRequest{Text: "left anonymously"})
+	if err != nil || d.Link == "" {
+		t.Fatal(d, err)
+	}
+	if x, ok, err := env.st.GetDrop(ctx, d.ID); err != nil || !ok || x.Sender != "" {
+		t.Fatalf("drop row %+v %v %v: want no sender", x, ok, err)
+	}
+	b, err := engine.New(engine.Config{Anonymous: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer b.Close()
+	res, err := b.ReceiveDrop(ctx, engine.DropFetch{Ref: d.Link, Dest: t.TempDir()})
+	if err != nil || res.Text == nil || res.Text.Data != "left anonymously" {
+		t.Fatal(res, err)
+	}
+	if strings.Contains(env.logs.String(), a.Identity().ID()) {
+		t.Fatal("the server logged the anonymous sender")
+	}
+}

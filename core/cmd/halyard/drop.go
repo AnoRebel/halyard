@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -53,6 +54,9 @@ sealed to that paired device; without it, the command prints a link to share.`,
 			if (len(args) == 0) == (req.Text == "") {
 				return usagef("give files/folders to drop, or --text")
 			}
+			if a.anonymous && req.To != "" {
+				return usagef("--anonymous is for link drops only: a sealed drop tells the paired device who sent it")
+			}
 			e, err := a.engine()
 			if err != nil {
 				return err
@@ -87,6 +91,7 @@ sealed to that paired device; without it, the command prints a link to share.`,
 	f.StringVar(&req.ContentType, "content-type", "", "content type of --text (default text/plain; charset=utf-8)")
 	f.DurationVar(&ttl, "ttl", 0, "keep the drop this long (the server's default and maximum apply)")
 	f.BoolVar(&req.NoCompression, "no-compress", false, "never compress chunks")
+	f.BoolVar(&a.anonymous, "anonymous", false, anonymousHelp)
 	return c
 }
 
@@ -134,6 +139,9 @@ the next time.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			f := engine.DropFetch{Ref: args[0], Dest: dest, Collision: journal.Collision(conflict)}
+			if a.anonymous && !strings.Contains(f.Ref, "#") {
+				return usagef("--anonymous is for drop links only: a drop sealed to this device needs this device's key")
+			}
 			switch f.Collision {
 			case journal.CollisionRename, journal.CollisionOverwrite, journal.CollisionSkip:
 			default:
@@ -173,6 +181,7 @@ the next time.`,
 		},
 	}
 	c.Flags().StringVarP(&dest, "dest", "d", ".", "directory to save the drop's files in")
+	c.Flags().BoolVar(&a.anonymous, "anonymous", false, anonymousHelp)
 	c.Flags().StringVar(&conflict, "on-conflict", "rename", "when a file exists: rename, overwrite, or skip")
 	return c
 }

@@ -80,6 +80,9 @@ Use "-" as the only path to send standard input as text.`,
 			} else if n == 0 && !code && len(join) == 0 {
 				return usagef("name at least one recipient with --peer (or use a one-shot --code)")
 			}
+			if a.anonymous && (len(to) > 0 || (!code && len(join) == 0)) {
+				return usagef("--anonymous is for one-shot codes only (--code or --join, without --peer): paired devices know this device by its key")
+			}
 			m, err := secure.ParseMode(mode)
 			if err != nil {
 				return usageError{err}
@@ -162,9 +165,12 @@ Use "-" as the only path to send standard input as text.`,
 	f.StringVar(&via, "via", "", "send over this one of the recipients' connections only, no fallback: lan, tailscale, netbird, manual, punched or relay (see halyard peers)")
 	f.BoolVar(&code, "code", false, "show a one-shot code for a recipient that is not paired (needs --server)")
 	f.StringArrayVar(&join, "join", nil, "send to the recipient that shows this one-shot code (needs --server; repeatable, and combines with --peer)")
+	f.BoolVar(&a.anonymous, "anonymous", false, anonymousHelp)
 	c.MarkFlagsMutuallyExclusive("parts", "part-size")
 	return c
 }
+
+const anonymousHelp = "use a throwaway identity for this transfer (codes and drop links only): it is not this device's, and nothing about the transfer is kept once it ends, so it can't be resumed after this command exits"
 
 // codePeer runs a one-shot code exchange (showing a code, or using the
 // other side's) and returns the peer it trusts for this run.

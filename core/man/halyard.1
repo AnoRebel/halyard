@@ -184,6 +184,9 @@ Download and decrypt a drop
 .TP
 \fBOPTIONS\fP
 .RS 4
+\fB--anonymous\fP
+use a throwaway identity for this transfer (codes and drop links only): it is not this device's, and nothing about the transfer is kept once it ends, so it can't be resumed after this command exits
+.TP
 \fB-d, --dest\fP
 directory to save the drop's files in
 .TP
@@ -217,6 +220,9 @@ Upload files or text as an encrypted drop
 .TP
 \fBOPTIONS\fP
 .RS 4
+\fB--anonymous\fP
+use a throwaway identity for this transfer (codes and drop links only): it is not this device's, and nothing about the transfer is kept once it ends, so it can't be resumed after this command exits
+.TP
 \fB--content-type\fP
 content type of --text (default text/plain; charset=utf-8)
 .TP
@@ -545,6 +551,9 @@ Receive files or text from paired devices
 \fB--allow-unencrypted\fP
 accept sessions sent with --encrypt=none
 .TP
+\fB--anonymous\fP
+use a throwaway identity for this transfer (codes and drop links only): it is not this device's, and nothing about the transfer is kept once it ends, so it can't be resumed after this command exits
+.TP
 \fB--code\fP
 show a one-shot code for a sender that is not paired (needs --server)
 .TP
@@ -740,6 +749,9 @@ Send files, folders, or text to paired devices
 .TP
 \fBOPTIONS\fP
 .RS 4
+\fB--anonymous\fP
+use a throwaway identity for this transfer (codes and drop links only): it is not this device's, and nothing about the transfer is kept once it ends, so it can't be resumed after this command exits
+.TP
 \fB--code\fP
 show a one-shot code for a recipient that is not paired (needs --server)
 .TP

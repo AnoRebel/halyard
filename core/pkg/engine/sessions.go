@@ -210,6 +210,8 @@ type SessionInfo struct {
 	BytesPerSecond float64 `json:"bytes_per_second,omitempty"`
 	ETASeconds     int64   `json:"eta_seconds,omitempty"`
 	Error          string  `json:"error,omitempty"`
+	// Anonymous: the session ran on a throwaway identity (Config.Anonymous).
+	Anonymous bool `json:"anonymous,omitempty"`
 }
 
 type session struct {
@@ -328,6 +330,7 @@ func (e *Engine) register(info SessionInfo, cancel context.CancelFunc) (*session
 	if s := e.sessions[info.ID]; s != nil && s.info.State == StateRunning {
 		return nil, fmt.Errorf("session %s is already running", info.ID)
 	}
+	info.Anonymous = e.cfg.Anonymous
 	s := &session{info: info, cancel: cancel, done: make(chan struct{})}
 	e.sessions[info.ID] = s
 	return s, nil

@@ -126,3 +126,73 @@ func TestCodeTransfers(t *testing.T) {
 		t.Fatalf("a burnt code still works: %s", errOut)
 	}
 }
+
+// TestAnonymousCodes: --anonymous code transfers in both directions leave the
+// anonymous side's state folder untouched, and --anonymous is refused where
+// a paired device or this device's key is involved.
+func TestAnonymousCodes(t *testing.T) {
+	stunAddr, stop, err := rvstub.STUN()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
+	srv := rvstub.New(rvstub.Options{STUN: stunAddr})
+	defer srv.Close()
+	anon := filepath.Join(t.TempDir(), "never-created")
+	b := t.TempDir()
+	src := filepath.Join(t.TempDir(), "note.txt")
+	os.WriteFile(src, []byte("from a stranger"), 0o644)
+
+	// The anonymous side sends to a code.
+	dest := t.TempDir()
+	recv := cmd(b, "recv", "--server", srv.URL(), "--code", "--dest", dest, "--json")
+	var recvErr syncBuffer
+	recv.Stderr = &recvErr
+	if err := recv.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer recv.Process.Kill()
+	code := waitCode(t, &recvErr)
+	out, errOut, rc := runCLI(t, anon, "send", "--anonymous", "--server", srv.URL(), "--join", code, src, "--json")
+	if rc != 0 || jsonObj(t, out)["state"] != "completed" || jsonObj(t, out)["anonymous"] != true {
+		t.Fatalf("send --anonymous --join: %d %s %s", rc, out, errOut)
+	}
+	if err := recv.Wait(); err != nil {
+		t.Fatalf("recv --code: %v\n%s", err, recvErr.String())
+	}
+	if got, _ := os.ReadFile(filepath.Join(dest, "note.txt")); string(got) != "from a stranger" {
+		t.Fatalf("received %q", got)
+	}
+
+	// The anonymous side receives with a code.
+	dest = t.TempDir()
+	send := cmd(b, "send", "--server", srv.URL(), "--code", src, "--json")
+	var sendErr syncBuffer
+	send.Stderr = &sendErr
+	if err := send.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer send.Process.Kill()
+	code = waitCode(t, &sendErr)
+	if out, errOut, rc := runCLI(t, anon, "recv", "--anonymous", "--server", srv.URL(), "--join", code, "--dest", dest, "--json"); rc != 0 || jsonObj(t, out)["anonymous"] != true {
+		t.Fatalf("recv --anonymous --join: %d %s %s", rc, out, errOut)
+	}
+	if err := send.Wait(); err != nil {
+		t.Fatalf("send --code: %v\n%s", err, sendErr.String())
+	}
+	if _, err := os.Stat(anon); !os.IsNotExist(err) {
+		t.Fatalf("the anonymous runs touched the state folder: %v", err)
+	}
+
+	for _, args := range [][]string{
+		{"send", "--anonymous", "--peer", "laptop", src},
+		{"send", "--anonymous", "--server", srv.URL(), "--join", "1-2-3", "--peer", "laptop", src},
+		{"recv", "--anonymous"},
+		{"drop", "send", "--anonymous", "--to", "laptop", src},
+		{"drop", "get", "--anonymous", "3fa9"},
+	} {
+		if _, errOut, rc := runCLI(t, anon, args...); rc != 2 || !strings.Contains(strings.ToLower(errOut), "--anonymous") {
+			t.Errorf("%v: want a usage error about --anonymous, got %d %s", args, rc, errOut)
+		}
+	}
+}
