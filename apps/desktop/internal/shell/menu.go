@@ -2,6 +2,7 @@ package shell
 
 import (
 	"fmt"
+	"github.com/AnoRebel/halyard/core/pkg/units"
 	"strings"
 	"time"
 )
@@ -29,7 +30,9 @@ type Transfer struct {
 	Label   string // "report.pdf → laptop"
 	Percent int    // 0–100, or -1 when the size is unknown
 	Paused  bool
-	Waiting bool // a recipient has no path right now; retried
+	Waiting bool    // a recipient has no path right now; retried
+	Speed   float64 // bytes per second, 0 until measured
+	ETA     int64   // seconds left, 0 when unknown
 }
 
 // MenuState is everything the menu depends on.
@@ -110,7 +113,14 @@ func transferLine(t Transfer) string {
 	case t.Waiting:
 		return t.Label + " · waiting for a path"
 	case t.Percent >= 0:
-		return fmt.Sprintf("%s · %d%%", t.Label, t.Percent)
+		s := fmt.Sprintf("%s · %d%%", t.Label, t.Percent)
+		if t.Speed > 0 {
+			s += fmt.Sprintf(", %s/s", units.Format(int64(t.Speed)))
+		}
+		if t.ETA > 0 {
+			s += ", " + (time.Duration(t.ETA) * time.Second).String() + " left"
+		}
+		return s
 	}
 	return t.Label
 }

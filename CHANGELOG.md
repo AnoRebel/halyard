@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) The tray's hover text shows each running transfer's speed and time left.
 - (desktop) A Devices panel lists paired devices and each way to reach them, with latency, and tests the speed of one connection or all of them. Settings → Devices chooses whether listing measures latency (on) and tests speed (off).
 - (desktop) Transfers show their speed and time left while they run, and their average speed once done.
 - (web) Transfers in the browser show their speed and time left while they run, and their average speed once done.

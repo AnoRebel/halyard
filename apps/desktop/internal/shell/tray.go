@@ -161,6 +161,7 @@ func (s *Shell) note(i engine.SessionInfo) {
 		s.order = append(s.order, i.ID)
 	}
 	t.Label, t.Paused, t.Waiting = label(i), i.State == engine.StatePaused, i.State == engine.StateWaiting
+	t.Speed, t.ETA = i.BytesPerSecond, i.ETASeconds
 	var done int64
 	for _, p := range i.Peers {
 		done += p.Bytes

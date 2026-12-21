@@ -6,6 +6,11 @@
         {
           "type": "added",
           "component": "desktop",
+          "text": "The tray's hover text shows each running transfer's speed and time left."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
           "text": "A Devices panel lists paired devices and each way to reach them, with latency, and tests the speed of one connection or all of them. Settings → Devices chooses whether listing measures latency (on) and tests speed (off)."
         },
         {
