@@ -1,0 +1,36 @@
+#!/bin/sh
+# Sign release artifacts and lay out one channel for upload:
+#
+#   deploy/releases/publish.sh 1.2.0 stable out/ \
+#       linux/amd64=dist/halyard_linux_amd64 darwin/arm64=dist/halyard_darwin_arm64 ...
+#
+# writes OUTDIR/CHANNEL/latest.json (the update manifest) with every artifact
+# copied beside it, ready to upload as-is to the URL the apps check. The
+# signing key comes from HALYARD_RELEASE_KEY_FILE (a file) or
+# HALYARD_RELEASE_KEY (its PEM text).
+set -eu
+
+[ $# -ge 4 ] || { echo "usage: $0 VERSION CHANNEL OUTDIR GOOS/GOARCH=FILE..." >&2; exit 2; }
+version=$1 channel=$2
+mkdir -p "$3/$channel"
+dir=$(cd "$3/$channel" && pwd)
+shift 3
+
+key=
+if [ -n "${HALYARD_RELEASE_KEY_FILE:-}" ]; then
+	key=$(cd "$(dirname "$HALYARD_RELEASE_KEY_FILE")" && pwd)/$(basename "$HALYARD_RELEASE_KEY_FILE")
+fi
+
+# Copy each artifact beside the manifest and sign the copy.
+artifacts=
+for a in "$@"; do
+	case $a in *=*) target=${a%%=*}= file=${a#*=} ;; *) target='' file=$a ;; esac
+	cp "$file" "$dir/"
+	artifacts="$artifacts $target$dir/$(basename "$file")"
+done
+
+cd "$(dirname "$0")/../../core"
+# shellcheck disable=SC2086 # artifact paths are word-split on purpose (no spaces in release names)
+go run ./cmd/halyard-release manifest ${key:+-key "$key"} -version "$version" -channel "$channel" \
+	-out "$dir/latest.json" $artifacts
+echo "wrote $dir/latest.json"

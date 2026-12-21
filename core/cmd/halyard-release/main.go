@@ -1,0 +1,182 @@
+// Command halyard-release signs release artifacts and writes the update
+// manifest that the desktop app and `halyard update` read (core/pkg/update).
+// Maintainers run it; it is not shipped to users.
+//
+//	halyard-release keygen -out release.key        # prints the public key to pin
+//	halyard-release manifest -key release.key -version 1.2.0 -channel stable \
+//	    -out stable/latest.json linux/amd64=dist/halyard_linux_amd64 ...
+//
+// The private key comes from -key, or from HALYARD_RELEASE_KEY (its PEM
+// text, for CI secrets). It is never printed.
+package main
+
+import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/x509"
+	"encoding/base64"
+	"encoding/json"
+	"encoding/pem"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/update"
+)
+
+func main() {
+	if err := run(os.Args[1:], os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, "halyard-release:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string, stdout io.Writer) error {
+	if len(args) == 0 {
+		return errors.New("usage: halyard-release keygen|manifest [flags]")
+	}
+	switch args[0] {
+	case "keygen":
+		return keygen(args[1:], stdout)
+	case "manifest":
+		return manifest(args[1:])
+	}
+	return fmt.Errorf("unknown command %q (keygen or manifest)", args[0])
+}
+
+func keygen(args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet("keygen", flag.ContinueOnError)
+	out := fs.String("out", "", "file for the private key (created, owner-only; never overwritten)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *out == "" {
+		return errors.New("keygen: -out is required")
+	}
+	pub, priv, err := ed25519.GenerateKey(rand.Reader)
+	if err != nil {
+		return err
+	}
+	der, err := x509.MarshalPKCS8PrivateKey(priv)
+	if err != nil {
+		return err
+	}
+	f, err := os.OpenFile(*out, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	if err := pem.Encode(f, &pem.Block{Type: "PRIVATE KEY", Bytes: der}); err != nil {
+		f.Close()
+		return err
+	}
+	if err := f.Close(); err != nil {
+		return err
+	}
+	fmt.Fprintln(stdout, base64.StdEncoding.EncodeToString(pub))
+	return nil
+}
+
+func loadKey(path string) (ed25519.PrivateKey, error) {
+	var b []byte
+	var err error
+	if path != "" {
+		b, err = os.ReadFile(path)
+	} else if env := os.Getenv("HALYARD_RELEASE_KEY"); env != "" {
+		b = []byte(env)
+	} else {
+		return nil, errors.New("no signing key: pass -key FILE or set HALYARD_RELEASE_KEY")
+	}
+	if err != nil {
+		return nil, err
+	}
+	blk, _ := pem.Decode(b)
+	if blk == nil {
+		return nil, errors.New("the signing key is not PEM")
+	}
+	k, err := x509.ParsePKCS8PrivateKey(blk.Bytes)
+	if err != nil {
+		return nil, errors.New("the signing key is not a PKCS #8 private key")
+	}
+	ed, ok := k.(ed25519.PrivateKey)
+	if !ok {
+		return nil, errors.New("the signing key is not Ed25519")
+	}
+	return ed, nil
+}
+
+func manifest(args []string) error {
+	fs := flag.NewFlagSet("manifest", flag.ContinueOnError)
+	keyPath := fs.String("key", "", "private key file (default: $HALYARD_RELEASE_KEY)")
+	version := fs.String("version", "", "release version, e.g. 1.2.0")
+	channel := fs.String("channel", "stable", "release channel: stable or beta")
+	name := fs.String("name", "", "release name (optional)")
+	notes := fs.String("notes", "", "file with release notes (optional)")
+	out := fs.String("out", "", "manifest file to write, e.g. stable/latest.json")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if *version == "" || *out == "" || fs.NArg() == 0 {
+		return errors.New("manifest: -version, -out and at least one artifact (GOOS/GOARCH=path, or path for any platform) are required")
+	}
+	if *channel != "stable" && *channel != "beta" {
+		return fmt.Errorf("manifest: channel %q is not stable or beta", *channel)
+	}
+	key, err := loadKey(*keyPath)
+	if err != nil {
+		return err
+	}
+	m := update.Manifest{SchemaVersion: update.SchemaVersion, Version: *version, Channel: *channel,
+		Name: *name, PublishedAt: time.Now().UTC().Format(time.RFC3339)}
+	if *notes != "" {
+		b, err := os.ReadFile(*notes)
+		if err != nil {
+			return err
+		}
+		m.Notes = string(b)
+	}
+	for _, arg := range fs.Args() {
+		a, err := artifact(key, arg)
+		if err != nil {
+			return err
+		}
+		m.Artifacts = append(m.Artifacts, a)
+	}
+	b, _ := json.MarshalIndent(m, "", "  ")
+	if err := os.MkdirAll(filepath.Dir(*out), 0o755); err != nil {
+		return err
+	}
+	return os.WriteFile(*out, append(b, '\n'), 0o644)
+}
+
+// artifact signs one "GOOS/GOARCH=path" (or bare path: any platform). Its URL
+// is the file name, relative to the manifest: publish the files beside it.
+func artifact(key ed25519.PrivateKey, arg string) (update.Artifact, error) {
+	target, path, ok := strings.Cut(arg, "=")
+	if !ok {
+		target, path = "", arg
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return update.Artifact{}, err
+	}
+	defer f.Close()
+	a, err := update.Sign(key, f)
+	if err != nil {
+		return update.Artifact{}, err
+	}
+	a.Filename = filepath.Base(path)
+	a.URL = a.Filename
+	if target != "" {
+		goos, goarch, ok := strings.Cut(target, "/")
+		if !ok || goos == "" || goarch == "" {
+			return update.Artifact{}, fmt.Errorf("artifact %q: want GOOS/GOARCH=path", arg)
+		}
+		a.Platform, a.Arch = goos, goarch
+	}
+	return a, nil
+}

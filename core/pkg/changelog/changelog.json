@@ -6,6 +6,11 @@
         {
           "type": "added",
           "component": "core",
+          "text": "Signed releases: one update manifest per channel (the Wails updater's endpoint format) with a SHA-256 digest and an Ed25519 signature per file; `core/pkg/update` verifies it without Wails, and maintainers sign with `halyard-release` and `deploy/releases/publish.sh`."
+        },
+        {
+          "type": "added",
+          "component": "core",
           "text": "`GET /v1/version` also lists the daemon's `capabilities` (`Client.About` in Go), so clients show a feature only where the running daemon offers it."
         },
         {

@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (core) Signed releases: one update manifest per channel (the Wails updater's endpoint format) with a SHA-256 digest and an Ed25519 signature per file; `core/pkg/update` verifies it without Wails, and maintainers sign with `halyard-release` and `deploy/releases/publish.sh`.
 - (core) `GET /v1/version` also lists the daemon's `capabilities` (`Client.About` in Go), so clients show a feature only where the running daemon offers it.
 - (cli) `halyard cancel ID` stops a transfer and deletes what it saved (a send's outbox, a receive's partial data); it can't be resumed afterwards.
 - (core) The daemon API cancels sessions at `POST /v1/sessions/{id}/cancel` (`Client.Cancel` in Go) and reports a `canceled` event.

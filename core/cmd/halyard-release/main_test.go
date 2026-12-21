@@ -1,0 +1,69 @@
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/AnoRebel/halyard/core/pkg/update"
+)
+
+func TestKeygenAndManifest(t *testing.T) {
+	dir := t.TempDir()
+	key := filepath.Join(dir, "release.key")
+	var out bytes.Buffer
+	if err := run([]string{"keygen", "-out", key}, &out); err != nil {
+		t.Fatal(err)
+	}
+	pub, err := update.ParsePublicKey(out.String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi, _ := os.Stat(key); fi.Mode().Perm() != 0o600 {
+		t.Fatalf("key mode %v", fi.Mode())
+	}
+	if strings.Contains(out.String(), "PRIVATE") {
+		t.Fatal("printed the private key")
+	}
+	if err := run([]string{"keygen", "-out", key}, &out); err == nil {
+		t.Fatal("overwrote an existing key")
+	}
+
+	lin, win := filepath.Join(dir, "halyard_linux_amd64"), filepath.Join(dir, "halyard_windows_amd64.exe")
+	os.WriteFile(lin, []byte("linux build"), 0o644)
+	os.WriteFile(win, []byte("windows build"), 0o644)
+	manifest := filepath.Join(dir, "out", "stable", "latest.json")
+	if err := run([]string{"manifest", "-key", key, "-version", "1.2.0", "-out", manifest, "linux/amd64=" + lin, "windows/amd64=" + win}, nil); err != nil {
+		t.Fatal(err)
+	}
+	var m update.Manifest
+	b, _ := os.ReadFile(manifest)
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	if m.SchemaVersion != 1 || m.Version != "1.2.0" || m.Channel != "stable" || len(m.Artifacts) != 2 {
+		t.Fatalf("manifest: %s", b)
+	}
+	a, ok := m.Pick("windows", "amd64")
+	if !ok || a.URL != "halyard_windows_amd64.exe" {
+		t.Fatalf("pick: %+v", a)
+	}
+	f, _ := os.Open(win)
+	defer f.Close()
+	if err := update.Verify(pub, a, f); err != nil {
+		t.Fatal(err)
+	}
+
+	// The key also comes from the environment (CI), and a channel is checked.
+	pemText, _ := os.ReadFile(key)
+	t.Setenv("HALYARD_RELEASE_KEY", string(pemText))
+	if err := run([]string{"manifest", "-version", "1.2.1", "-out", manifest, lin}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := run([]string{"manifest", "-version", "1", "-channel", "nightly", "-out", manifest, lin}, nil); err == nil {
+		t.Fatal("unknown channel accepted")
+	}
+}
