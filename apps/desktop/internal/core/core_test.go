@@ -228,3 +228,17 @@ func TestSendNeedsUnencryptedConfirmation(t *testing.T) {
 		t.Fatalf("peers %v %v", peers, err)
 	}
 }
+
+func TestSize(t *testing.T) {
+	dir := t.TempDir()
+	os.MkdirAll(filepath.Join(dir, "sub"), 0o755)
+	os.WriteFile(filepath.Join(dir, "a"), make([]byte, 300), 0o644)
+	os.WriteFile(filepath.Join(dir, "sub", "b"), make([]byte, 700), 0o644)
+	s := &Service{}
+	if n, err := s.Size([]string{dir}); err != nil || n != 1000 {
+		t.Fatalf("Size = %d, %v", n, err)
+	}
+	if _, err := s.Size([]string{filepath.Join(dir, "missing")}); err == nil {
+		t.Fatal("a missing path has no size")
+	}
+}

@@ -10,6 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) Sending to a device can pick the connection (automatic by default) and shows about how long it will take, from that connection's latest speed test.
 - (desktop) The tray's hover text shows each running transfer's speed and time left.
 - (desktop) A Devices panel lists paired devices and each way to reach them, with latency, and tests the speed of one connection or all of them. Settings → Devices chooses whether listing measures latency (on) and tests speed (off).
 - (desktop) Transfers show their speed and time left while they run, and their average speed once done.
@@ -117,6 +118,7 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (core) Listing devices with latency only no longer drops a connection's speed from an earlier test.
 - (desktop) The app honours `HALYARD_PEER_PORT` like the CLI, so it finds Tailscale and NetBird devices that listen on another port.
 - (web) Escape closes the changelog while its search field has focus (Safari kept it to clear the field).
 - (desktop) The window no longer flashes a dark or blank frame as it opens: it appears once the page has painted, in the colours of your look.

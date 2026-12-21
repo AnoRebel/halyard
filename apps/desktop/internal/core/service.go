@@ -3,6 +3,8 @@ package core
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"path/filepath"
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/daemon"
@@ -120,6 +122,9 @@ type SendInput struct {
 	Mode  string   `json:"mode"` // e2e (default) | transport | none
 	// Unencrypted must be set to send with mode none: the window asks first.
 	Unencrypted bool `json:"unencrypted"`
+	// Via names the connection to use for a recipient (peer ID → connection
+	// name, as Peers lists them); a recipient not in it is reached automatically.
+	Via map[string]string `json:"via,omitempty"`
 }
 
 var errUnconfirmed = errors.New("sending without encryption needs confirmation")
@@ -134,9 +139,30 @@ func (s *Service) Send(ctx context.Context, in SendInput) (engine.SessionInfo, e
 	}
 	req := engine.SendRequest{Paths: in.Paths, Text: in.Text, Mode: in.Mode}
 	for _, p := range in.To {
-		req.To = append(req.To, engine.Target{Peer: p})
+		req.To = append(req.To, engine.Target{Peer: p, Via: in.Via[p]})
 	}
 	return s.core.Send(ctx, req)
+}
+
+// Size is the total size of files and folders, for the estimate before sending.
+func (s *Service) Size(paths []string) (int64, error) {
+	var n int64
+	for _, p := range paths {
+		err := filepath.WalkDir(p, func(_ string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return err
+			}
+			info, err := d.Info()
+			if err == nil && info.Mode().IsRegular() {
+				n += info.Size()
+			}
+			return err
+		})
+		if err != nil {
+			return 0, err
+		}
+	}
+	return n, nil
 }
 
 // PickFiles opens the system's file dialog; empty when cancelled.

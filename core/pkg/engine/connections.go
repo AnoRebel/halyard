@@ -82,29 +82,45 @@ func orID(v PeerView) string {
 	return v.ID
 }
 
-// measureCache keeps measurements by peer ID and connection name.
+// measureCache keeps measurements by peer ID and connection name. A
+// latency-only result keeps the speed of an earlier test, which expires on
+// its own clock (speedAt), so listing devices never forgets a speed test.
 // ponytail: unbounded map, a few entries per paired peer.
 type measureCache struct {
 	mu sync.Mutex
-	m  map[string]Measurement
+	m  map[string]cached
+}
+
+type cached struct {
+	m       Measurement
+	speedAt time.Time
 }
 
 func (c *measureCache) get(key string) *Measurement {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if m, ok := c.m[key]; ok && time.Since(m.At) < measureTTL {
-		return &m
+	e, ok := c.m[key]
+	if !ok || time.Since(e.m.At) >= measureTTL {
+		return nil
 	}
-	return nil
+	m := e.m
+	if time.Since(e.speedAt) >= measureTTL {
+		m.Bytes, m.Ms, m.BytesPerS = 0, 0, 0
+	}
+	return &m
 }
 
 func (c *measureCache) put(key string, m Measurement) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.m == nil {
-		c.m = map[string]Measurement{}
+		c.m = map[string]cached{}
 	}
-	c.m[key] = m
+	e := cached{m: m, speedAt: m.At}
+	if old, ok := c.m[key]; ok && m.BytesPerS == 0 && old.m.BytesPerS > 0 {
+		e.m.Bytes, e.m.Ms, e.m.BytesPerS, e.speedAt = old.m.Bytes, old.m.Ms, old.m.BytesPerS, old.speedAt
+	}
+	c.m[key] = e
 }
 
 // Connections lists the ways to reach the paired peer ref: one per
@@ -187,8 +203,9 @@ func (e *Engine) MeasureConnections(ctx context.Context, peerID string, cs []Con
 			out[i].Error = err.Error()
 			return
 		}
-		out[i].Measurement = &m
+		// The cached result: a latency-only test keeps an earlier speed.
 		e.measured.put(peerID+"/"+cs[i].Name, m)
+		out[i].Measurement = e.measured.get(peerID + "/" + cs[i].Name)
 	}
 	if !speed || len(cs) > 1 {
 		var wg sync.WaitGroup

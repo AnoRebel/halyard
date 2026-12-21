@@ -53,6 +53,12 @@ export class SendInput {
      */
     "unencrypted": boolean;
 
+    /**
+     * Via names the connection to use for a recipient (peer ID → connection
+     * name, as Peers lists them); a recipient not in it is reached automatically.
+     */
+    "via"?: { [_ in string]?: string };
+
     /** Creates a new SendInput instance. */
     constructor($$source: Partial<SendInput> = {}) {
         if (!("paths" in $$source)) {
@@ -80,12 +86,16 @@ export class SendInput {
     static createFrom($$source: any = {}): SendInput {
         const $$createField0_0 = $$createType0;
         const $$createField2_0 = $$createType0;
+        const $$createField5_0 = $$createType1;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("paths" in $$parsedSource) {
             $$parsedSource["paths"] = $$createField0_0($$parsedSource["paths"]);
         }
         if ("to" in $$parsedSource) {
             $$parsedSource["to"] = $$createField2_0($$parsedSource["to"]);
+        }
+        if ("via" in $$parsedSource) {
+            $$parsedSource["via"] = $$createField5_0($$parsedSource["via"]);
         }
         return new SendInput($$parsedSource as Partial<SendInput>);
     }
@@ -125,3 +135,4 @@ export class Status {
 
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
+const $$createType1 = $Create.Map($Create.Any, $Create.Any);

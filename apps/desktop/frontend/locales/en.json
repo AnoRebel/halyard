@@ -98,7 +98,10 @@
       "unencryptedTitle": "Send without encryption?",
       "unencryptedText": "Anyone on the network between these devices can read and change what you send. Use this only on an isolated test network. The receiving device must allow unencrypted sessions.",
       "unencryptedConfirm": "Send unencrypted",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "auto": "Automatic",
+      "viaLabel": "Connection to {name}",
+      "estimate": "About {time} over {path}"
     },
     "path": {
       "lan": "Local network",

@@ -120,6 +120,23 @@ func TestConnectionsMeasure(t *testing.T) {
 			t.Fatalf("%s not cached: %+v", c.Name, c.Measurement)
 		}
 	}
+
+	// Listing again with latency only (as the app's panels do) keeps each
+	// connection's speed from the test above.
+	views, err := a.Peers(ctx, PeersOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := views[slices.IndexFunc(views, func(v PeerView) bool { return v.Name == "b" })]
+	pc, err := a.WithConnections(ctx, b, "", true, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range pc.Connections {
+		if _, ok := paths[c.Name]; ok && (c.Measurement == nil || c.Measurement.BytesPerS == 0) {
+			t.Fatalf("%s lost its speed in a latency-only listing: %+v", c.Name, c.Measurement)
+		}
+	}
 }
 
 func TestSendVia(t *testing.T) {
@@ -157,5 +174,21 @@ func TestSendVia(t *testing.T) {
 	}
 	if f, _ := a.Wait(ctx, info.ID); f.State != StateFailed || f.Path == "relay" || f.Path == "tailscale" {
 		t.Fatalf("dead manual: %+v", f)
+	}
+}
+
+func TestMeasureCacheKeepsSpeed(t *testing.T) {
+	var c measureCache
+	now := time.Now()
+	c.put("p/lan", Measurement{LatencyMs: 2, BytesPerS: 9e7, Bytes: 1, Ms: 1, At: now.Add(-time.Minute)})
+	c.put("p/lan", Measurement{LatencyMs: 1, At: now}) // a later latency-only listing
+	if m := c.get("p/lan"); m == nil || m.LatencyMs != 1 || m.BytesPerS != 9e7 {
+		t.Fatalf("latency-only listing lost the speed: %+v", m)
+	}
+	// The kept speed expires on its own clock, however often latency is refreshed.
+	c.put("p/lan", Measurement{LatencyMs: 2, BytesPerS: 9e7, At: now.Add(-measureTTL - time.Second)})
+	c.put("p/lan", Measurement{LatencyMs: 1, At: now})
+	if m := c.get("p/lan"); m == nil || m.BytesPerS != 0 || m.LatencyMs != 1 {
+		t.Fatalf("stale speed kept: %+v", m)
 	}
 }

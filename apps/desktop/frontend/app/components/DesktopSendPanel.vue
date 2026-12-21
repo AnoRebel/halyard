@@ -3,17 +3,18 @@
 // or more devices, in an encryption mode. Unencrypted asks first; the core
 // refuses it without that confirmation too. Sessions show in Transfers.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
-import { Alert, Button, Dialog, SegmentedControl, Textarea } from "@crystal-neuo/vue";
+import { Alert, Button, Dialog, SegmentedControl, Select, Textarea } from "@crystal-neuo/vue";
+import { formatClock } from "@halyard/ui/app/utils/rate";
 import { File, FolderOpen, RefreshCw, X } from "@lucide/vue";
 import { Events } from "@wailsio/runtime";
 import { Service as Sessions } from "#bindings/core";
 import { useMeasureSettings } from "../composables/useMeasureSettings";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
-const { $t } = useI18n();
+const { $t, $has } = useI18n();
 const { latency } = useMeasureSettings(); // recipients: latency per the setting, never a speed test
 const peers = shallowRef<PeerConnections[]>([]);
 const looking = ref(true);
@@ -21,6 +22,8 @@ const files = ref<string[]>([]);
 const text = ref("");
 const to = ref<string[]>([]);
 const mode = ref("e2e");
+const via = ref<Record<string, string>>({}); // recipient → connection; absent = automatic
+const size = ref<number | null>(null); // bytes to send, for the estimate
 const confirm = ref(false);
 const busy = ref(false);
 const error = ref("");
@@ -52,6 +55,37 @@ const base = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
 const toggle = (id: string) => (to.value = to.value.includes(id) ? to.value.filter((x) => x !== id) : [...to.value, id]);
 const nameOf = (id: string) => peers.value.find((p) => p.id === id)?.name || id.slice(0, 9);
 
+// The size of what would be sent: files measured by the core, text locally.
+watch(
+  [files, text],
+  async ([fs, t]) => {
+    if (!fs.length) return void (size.value = t.trim() ? new TextEncoder().encode(t).length : null);
+    try {
+      size.value = await Sessions.Size(fs);
+    } catch {
+      size.value = null;
+    }
+  },
+  { immediate: true },
+);
+const pathLabel = (name: string) => String($has(`desktop.path.${name}`) ? $t(`desktop.path.${name}`) : name);
+const chosen = computed(() => peers.value.filter((p) => to.value.includes(p.id) && (p.connections?.length ?? 0) > 0));
+const viaOptions = (p: PeerConnections) => [
+  { value: "auto", label: String($t("desktop.send.auto")) },
+  ...(p.connections ?? []).flatMap((c) =>
+    c ? [{ value: c.name, label: c.measurement?.latencyMs ? `${pathLabel(c.name)} (${c.measurement.latencyMs.toFixed(1)} ms)` : pathLabel(c.name) }] : [],
+  ),
+];
+// About how long, from the latest speed test of the chosen connection (or,
+// when automatic, of the first one that has been tested). Nothing without both.
+function estimate(p: PeerConnections) {
+  const cs = (p.connections ?? []).filter((c) => !!c);
+  const c = via.value[p.id] ? cs.find((c) => c.name === via.value[p.id]) : cs.find((c) => c.measurement?.bytesPerSecond);
+  const bps = c?.measurement?.bytesPerSecond;
+  if (!size.value || !bps || !c) return "";
+  return String($t("desktop.send.estimate", { time: formatClock(Math.max(1, Math.round(size.value / bps))), path: pathLabel(c.name) }));
+}
+
 const what = computed(() => (files.value.length ? "files" : text.value.trim() ? "text" : ""));
 const ready = computed(() => !!what.value && to.value.length > 0 && !busy.value);
 const label = computed(() =>
@@ -68,7 +102,7 @@ async function send(unencrypted = false) {
   busy.value = true;
   error.value = sent.value = "";
   try {
-    await Sessions.Send({ paths: files.value, text: files.value.length ? "" : text.value, to: to.value, mode: mode.value, unencrypted });
+    await Sessions.Send({ paths: files.value, text: files.value.length ? "" : text.value, to: to.value, mode: mode.value, unencrypted, via: via.value });
     sent.value = String(to.value.length === 1 ? $t("desktop.send.sendingTo", { name: nameOf(to.value[0]!) }) : $t("desktop.send.sendingToMany", { n: to.value.length }));
     files.value = [];
     text.value = "";
@@ -126,6 +160,20 @@ async function send(unencrypted = false) {
         </button>
       </div>
     </section>
+
+    <div v-if="chosen.length" class="flex flex-col gap-2" data-testid="via">
+      <div v-for="p in chosen" :key="p.id" class="flex flex-wrap items-end gap-3">
+        <Select
+          :model-value="via[p.id] ?? 'auto'"
+          :label="String($t('desktop.send.viaLabel', { name: p.name || p.id.slice(0, 9) }))"
+          :options="viaOptions(p)"
+          size="sm"
+          :data-testid="`via-${p.id}`"
+          @update:model-value="(v: string) => (via = v === 'auto' ? Object.fromEntries(Object.entries(via).filter(([k]) => k !== p.id)) : { ...via, [p.id]: v })"
+        />
+        <p v-if="estimate(p)" class="m-0! pb-1.5 text-xs text-muted tabular-nums" data-testid="estimate">{{ estimate(p) }}</p>
+      </div>
+    </div>
 
     <SegmentedControl v-model="mode" :label="String($t('desktop.send.modeLabel'))" :options="modes" size="sm" data-tour="encryption" />
     <p class="m-0! -mt-2 text-xs text-muted">{{ $t(`desktop.send.modeHint.${mode}`) }}</p>

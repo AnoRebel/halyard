@@ -110,6 +110,13 @@ export function Sessions(): $CancellablePromise<engine$0.SessionInfo[]> {
 }
 
 /**
+ * Size is the total size of files and folders, for the estimate before sending.
+ */
+export function Size(paths: string[]): $CancellablePromise<number> {
+    return $Call.ByID(2414942256, paths);
+}
+
+/**
  * Status reports the mode, or why the engine did not start.
  */
 export function Status(): $CancellablePromise<$models.Status> {
