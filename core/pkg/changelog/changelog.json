@@ -5,6 +5,16 @@
       "entries": [
         {
           "type": "added",
+          "component": "desktop",
+          "text": "Settings, Appearance: sync your custom looks with your paired devices, and optionally the look in use; deletions reach every device."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "Theme sync between paired devices (`themes/1`), the `/v1/themes` daemon routes and a `themes` event; the newest edit of a theme wins."
+        },
+        {
+          "type": "added",
           "component": "cli",
           "text": "`halyard sync add|list|run|on|off|remove`: keep a folder the same on two paired devices, with only changed chunks sent, a dry run, and conflict policies `keep-both`, `newest`, `prefer-local` and `prefer-remote`."
         },

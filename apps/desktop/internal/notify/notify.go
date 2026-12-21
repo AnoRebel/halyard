@@ -163,22 +163,34 @@ func Run(ctx context.Context, src Source, q *Quiet, show func(Notice)) {
 	// later resumed to the end notifies again, a second recipient's event
 	// for the same finished session doesn't.
 	seen := map[string]bool{}
+	Follow(ctx, src, func(ev events.Event) {
+		if ev.Session == "" {
+			return
+		}
+		s, err := src.Session(ctx, ev.Session)
+		if err != nil {
+			return
+		}
+		n, ok := Decide(ev, s)
+		if !ok || seen[s.ID+"/"+s.State] {
+			return
+		}
+		seen[s.ID+"/"+s.State] = true
+		if off, _ := q.Silenced(time.Now()); !off {
+			show(n)
+		}
+	})
+}
+
+// Follow calls each for every core event until ctx is done, reconnecting
+// if the stream ends.
+func Follow(ctx context.Context, src interface {
+	Events(ctx context.Context) (<-chan events.Event, error)
+}, each func(events.Event)) {
 	for ctx.Err() == nil {
-		evs, err := src.Events(ctx)
-		if err == nil {
+		if evs, err := src.Events(ctx); err == nil {
 			for ev := range evs {
-				s, err := src.Session(ctx, ev.Session)
-				if err != nil {
-					continue
-				}
-				n, ok := Decide(ev, s)
-				if !ok || seen[s.ID+"/"+s.State] {
-					continue
-				}
-				seen[s.ID+"/"+s.State] = true
-				if off, _ := q.Silenced(time.Now()); !off {
-					show(n)
-				}
+				each(ev)
 			}
 		}
 		select {

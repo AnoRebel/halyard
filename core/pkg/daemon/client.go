@@ -19,6 +19,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/foldersync"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
 	"github.com/AnoRebel/halyard/core/pkg/remotefs"
+	"github.com/AnoRebel/halyard/core/pkg/themes"
 )
 
 // ErrNotRunning means no daemon is running for the state directory.
@@ -390,4 +391,32 @@ func (c *Client) RemoveSync(ctx context.Context, id string) error {
 func (c *Client) RunSync(ctx context.Context, id string, o engine.SyncOptions) (foldersync.Result, error) {
 	var out foldersync.Result
 	return out, c.do(ctx, "POST", "/v1/sync/"+url.PathEscape(id)+"/run", o, &out)
+}
+
+// Themes returns the theme store.
+func (c *Client) Themes(ctx context.Context) (ThemesView, error) {
+	var out ThemesView
+	return out, c.do(ctx, "GET", "/v1/themes", nil, &out)
+}
+
+// SetThemeSettings changes this device's theme-sync opt-ins.
+func (c *Client) SetThemeSettings(ctx context.Context, v themes.Settings) (themes.Settings, error) {
+	var out themes.Settings
+	return out, c.do(ctx, "PUT", "/v1/themes/settings", v, &out)
+}
+
+// PutTheme saves a custom theme's definition.
+func (c *Client) PutTheme(ctx context.Context, id string, data json.RawMessage) (themes.Theme, error) {
+	var out themes.Theme
+	return out, c.do(ctx, "PUT", "/v1/themes/"+url.PathEscape(id), map[string]json.RawMessage{"data": data}, &out)
+}
+
+// DeleteTheme deletes a custom theme (on other devices too).
+func (c *Client) DeleteTheme(ctx context.Context, id string) error {
+	return c.do(ctx, "DELETE", "/v1/themes/"+url.PathEscape(id), nil, nil)
+}
+
+// SetActiveTheme records the theme choice.
+func (c *Client) SetActiveTheme(ctx context.Context, id string) error {
+	return c.do(ctx, "PUT", "/v1/themes/active", map[string]string{"id": id}, nil)
 }

@@ -42,6 +42,7 @@ const panels = computed(() => ["send", "receive", "transfers"].map((id) => ({ id
     <section id="appearance" class="flex flex-col gap-4">
       <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.appearance") }}</h2>
       <AppearanceSettings />
+      <ThemeSyncSettings />
     </section>
     <section id="updates" class="flex flex-col gap-4">
       <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.updatesTitle") }}</h2>

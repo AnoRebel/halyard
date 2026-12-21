@@ -35,7 +35,7 @@ const handshakeTimeout = 30 * time.Second
 // feature's screens only where it exists (a desktop app may attach to an
 // older halyard daemon). Later features add their names here.
 func Capabilities() []string {
-	return []string{"send", "receive", "pair", "drop", "cancel", "events", "measure", "server", "codes"}
+	return []string{"send", "receive", "pair", "drop", "cancel", "events", "measure", "server", "codes", "grants", "sync", "themes"}
 }
 
 // Session states.
@@ -816,7 +816,7 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 			_, ok := e.peers.ByKey(key) // a code peer too (halyard share)
 			return ok
 		}
-		if isSync(sid) {
+		if isSync(sid) || isThemes(sid) {
 			return e.pairedKey(key)
 		}
 		p, ok := e.peers.ByKey(key)
@@ -836,6 +836,10 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 	}
 	if isSync(sid) {
 		e.answerSync(ctx, conn, tr, sid, peer)
+		return
+	}
+	if isThemes(sid) {
+		e.answerThemes(ctx, conn, tr, sid, peer)
 		return
 	}
 	conn.SetDeadline(time.Time{})

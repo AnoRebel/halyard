@@ -10,6 +10,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (desktop) Settings, Appearance: sync your custom looks with your paired devices, and optionally the look in use; deletions reach every device.
+- (core) Theme sync between paired devices (`themes/1`), the `/v1/themes` daemon routes and a `themes` event; the newest edit of a theme wins.
 - (cli) `halyard sync add|list|run|on|off|remove`: keep a folder the same on two paired devices, with only changed chunks sent, a dry run, and conflict policies `keep-both`, `newest`, `prefer-local` and `prefer-remote`.
 - (core) Folder sync: the `sync/1` connection, per-pair indexes with tombstones, file watching with a periodic rescan, and automatic retries when the other device is away.
 - (core) Daemon API: `/v1/sync` routes for sync pairs and runs, and a `synced` event after each run; the daemon keeps pairs in sync by itself.

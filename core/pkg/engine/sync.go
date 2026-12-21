@@ -13,6 +13,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/foldersync"
 	"github.com/AnoRebel/halyard/core/pkg/identity"
+	"github.com/AnoRebel/halyard/core/pkg/peers"
 	"github.com/AnoRebel/halyard/core/pkg/remotefs"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
 	"github.com/AnoRebel/halyard/core/pkg/transport"
@@ -136,37 +137,13 @@ func (e *Engine) syncOnce(ctx context.Context, p foldersync.Pair, o SyncOptions)
 	if err != nil {
 		return res, err
 	}
-	addrs := []string{o.Addr}
-	if o.Addr == "" {
-		addrs = e.candidates(peer)
-		// Where it was last seen on the LAN or an overlay, first.
-		if vs, err := e.Peers(ctx, PeersOptions{}); err == nil {
-			for _, v := range vs {
-				if v.ID == peer.ID {
-					var found []string
-					for _, ep := range v.Endpoints {
-						found = append(found, ep.String())
-					}
-					addrs = append(found, addrs...)
-				}
-			}
-		}
-	}
-	dctx, cancel := context.WithTimeout(ctx, DialTimeout*2)
-	conn, _, _, err := e.dialAny(dctx, addrs, secure.ModeE2E)
-	cancel()
+	sid := []byte(syncPrefix + string(secure.ModeE2E) + ":" + p.ID)
+	conn, sp, err := e.dialPaired(ctx, peer, o.Addr, sid)
 	if err != nil {
-		return res, errors.Join(ErrUnreachable, err)
+		return res, err
 	}
 	defer conn.Close()
 	defer context.AfterFunc(ctx, func() { conn.Close() })()
-	sid := []byte(syncPrefix + string(secure.ModeE2E) + ":" + p.ID)
-	conn.SetDeadline(time.Now().Add(handshakeTimeout))
-	sp, err := secure.Initiate(conn, e.id, sid, peer.Key)
-	if err != nil {
-		return res, errors.Join(ErrUnreachable, err)
-	}
-	conn.SetDeadline(time.Time{})
 	c, err := remotefs.NewClient(conn, secure.ModeE2E, sp.PairKey, sid)
 	if err != nil {
 		return res, err
@@ -184,6 +161,41 @@ func (e *Engine) syncOnce(ctx context.Context, p foldersync.Pair, o SyncOptions)
 	return res, err
 }
 
+// dialPaired opens an e2e connection to a paired device for sid: at addr,
+// or where it was last seen on the LAN or an overlay, then its saved
+// addresses. Failing to connect is ErrUnreachable.
+func (e *Engine) dialPaired(ctx context.Context, peer peers.Peer, addr string, sid []byte) (net.Conn, secure.Peer, error) {
+	addrs := []string{addr}
+	if addr == "" {
+		addrs = e.candidates(peer)
+		if vs, err := e.Peers(ctx, PeersOptions{}); err == nil {
+			for _, v := range vs {
+				if v.ID == peer.ID {
+					var found []string
+					for _, ep := range v.Endpoints {
+						found = append(found, ep.String())
+					}
+					addrs = append(found, addrs...)
+				}
+			}
+		}
+	}
+	dctx, cancel := context.WithTimeout(ctx, DialTimeout*2)
+	conn, _, _, err := e.dialAny(dctx, addrs, secure.ModeE2E)
+	cancel()
+	if err != nil {
+		return nil, secure.Peer{}, errors.Join(ErrUnreachable, err)
+	}
+	conn.SetDeadline(time.Now().Add(handshakeTimeout))
+	sp, err := secure.Initiate(conn, e.id, sid, peer.Key)
+	if err != nil {
+		conn.Close()
+		return nil, secure.Peer{}, errors.Join(ErrUnreachable, err)
+	}
+	conn.SetDeadline(time.Time{})
+	return conn, sp, nil
+}
+
 // AutoSyncOptions tunes AutoSync (zero values are the defaults).
 type AutoSyncOptions struct {
 	Watch foldersync.WatchOptions
@@ -193,6 +205,9 @@ type AutoSyncOptions struct {
 	// Reload re-reads the pairs this often (default 30 s), to start and
 	// stop pairs added, turned on or off, or removed meanwhile.
 	Reload time.Duration
+	// Themes syncs custom themes this often (default 5 min), and soon
+	// after ThemesChanged.
+	Themes time.Duration
 }
 
 // AutoSync keeps every enabled pair in step until ctx ends: a run at
@@ -210,9 +225,14 @@ func (e *Engine) AutoSync(ctx context.Context, o AutoSyncOptions) {
 	if o.Reload <= 0 {
 		o.Reload = 30 * time.Second
 	}
+	if o.Themes <= 0 {
+		o.Themes = 5 * time.Minute
+	}
 	running := map[string]context.CancelFunc{}
 	var wg sync.WaitGroup
 	defer wg.Wait()
+	wg.Add(1)
+	go func() { defer wg.Done(); e.themeLoop(ctx, o.Themes) }()
 	tick := time.NewTicker(o.Reload)
 	defer tick.Stop()
 	for {

@@ -92,6 +92,28 @@ export async function importLook(text: string, list = customLooks()): Promise<Cu
   } catch {
     throw new ImportError("not JSON");
   }
+  const def = checkLook(raw);
+  let label = def.label;
+  for (let n = 2; list.some((l) => l.label === label); n++) label = `${def.label} (${n})`;
+  return build({ ...def, id: newId(), label });
+}
+
+/** A look another device synced (its exported form): validated and compiled like an import, keeping its ID. */
+export async function adoptLook(id: string, raw: unknown): Promise<CustomLook> {
+  if (!isCustom(id)) throw new ImportError(`id: "${id}" is not a custom look`);
+  return build({ ...checkLook(raw as Record<string, unknown>), id });
+}
+
+async function build(look: Omit<CustomLook, "css">): Promise<CustomLook> {
+  try {
+    return { ...look, css: (await compile(look)).css };
+  } catch (e) {
+    throw new ImportError(`contrast: ${(e as { errors?: string[] }).errors?.join("; ") ?? String(e)}`);
+  }
+}
+
+/** Every field of an exported look, checked: values reach CSS. */
+function checkLook(raw: Record<string, unknown>): Omit<CustomLook, "css" | "id"> {
   if (raw?.format !== FORMAT) throw new ImportError("format: not a Halyard look");
   if (raw.version !== VERSION) throw new ImportError(`version: ${String(raw.version)} is not supported`);
   if (typeof raw.label !== "string" || !raw.label.trim() || raw.label.length > 60) throw new ImportError("label: missing or too long");
@@ -110,12 +132,5 @@ export async function importLook(text: string, list = customLooks()): Promise<Cu
   const radius = raw.radius === undefined ? undefined : Number(raw.radius);
   if (radius !== undefined && !(radius >= 0 && radius <= 40)) throw new ImportError("radius: must be 0 to 40");
   if (raw.font !== undefined && !(raw.font as string in FONTS)) throw new ImportError(`font: unknown "${String(raw.font)}"`);
-  let label = raw.label.trim();
-  for (let n = 2; list.some((l) => l.label === label); n++) label = `${raw.label.trim()} (${n})`;
-  const look = { id: newId(), label, base: raw.base as Material, light: roles("light"), dark: roles("dark"), radius, font: raw.font as FontKey | undefined };
-  try {
-    return { ...look, css: (await compile(look)).css };
-  } catch (e) {
-    throw new ImportError(`contrast: ${(e as { errors?: string[] }).errors?.join("; ") ?? String(e)}`);
-  }
+  return { label: raw.label.trim(), base: raw.base as Material, light: roles("light"), dark: roles("dark"), radius, font: raw.font as FontKey | undefined };
 }

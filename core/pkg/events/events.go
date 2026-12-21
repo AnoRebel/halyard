@@ -25,6 +25,8 @@ const (
 	Audit = "audit"
 	// Synced ends a folder sync run (Grant is the pair, Error its failure).
 	Synced = "synced"
+	// Themes: this device's synced themes changed (another device's edit).
+	Themes = "themes"
 )
 
 // Event describes something that happened in a session.

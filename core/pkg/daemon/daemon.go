@@ -35,6 +35,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/remotefs"
 	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
+	"github.com/AnoRebel/halyard/core/pkg/themes"
 	"github.com/AnoRebel/halyard/core/pkg/transfer"
 	"github.com/AnoRebel/halyard/core/pkg/version"
 )
@@ -179,6 +180,11 @@ var Routes = []string{
 	"PATCH /v1/sync/{id}",
 	"DELETE /v1/sync/{id}",
 	"POST /v1/sync/{id}/run",
+	"GET /v1/themes",
+	"PUT /v1/themes/settings",
+	"PUT /v1/themes/active",
+	"PUT /v1/themes/{id}",
+	"DELETE /v1/themes/{id}",
 }
 
 // Handler returns the API handler; every request needs token.
@@ -471,6 +477,67 @@ func Handler(e *engine.Engine, token string) http.Handler {
 			default:
 				writeJSON(w, 200, res)
 			}
+		},
+		"GET /v1/themes": func(w http.ResponseWriter, r *http.Request) {
+			set, doc, err := e.Themes().Get()
+			if err != nil {
+				writeJSON(w, 500, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 200, ThemesView{Settings: set, Doc: doc})
+		},
+		"PUT /v1/themes/settings": func(w http.ResponseWriter, r *http.Request) {
+			var req themes.Settings
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&req); err != nil {
+				writeJSON(w, 400, apiError{"a JSON body with sync and sync_active is required"})
+				return
+			}
+			if err := e.Themes().SetSettings(req); err != nil {
+				writeJSON(w, 500, apiError{err.Error()})
+				return
+			}
+			e.ThemesChanged()
+			writeJSON(w, 200, req)
+		},
+		"PUT /v1/themes/active": func(w http.ResponseWriter, r *http.Request) {
+			var req struct {
+				ID string `json:"id"`
+			}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&req); err != nil {
+				writeJSON(w, 400, apiError{"a JSON body with id is required"})
+				return
+			}
+			if err := e.Themes().SetActive(req.ID); err != nil {
+				writeJSON(w, 400, apiError{err.Error()})
+				return
+			}
+			e.ThemesChanged()
+			w.WriteHeader(204)
+		},
+		"PUT /v1/themes/{id}": func(w http.ResponseWriter, r *http.Request) {
+			var req struct {
+				Data json.RawMessage `json:"data"`
+			}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, themes.MaxSize+1024)).Decode(&req); err != nil {
+				writeJSON(w, 400, apiError{"a JSON body with data is required"})
+				return
+			}
+			t, err := e.Themes().Put(r.PathValue("id"), req.Data, false)
+			if err != nil {
+				writeJSON(w, 400, apiError{err.Error()})
+				return
+			}
+			e.ThemesChanged()
+			writeJSON(w, 200, t)
+		},
+		// Deleted themes stay as tombstones, so the deletion reaches other devices.
+		"DELETE /v1/themes/{id}": func(w http.ResponseWriter, r *http.Request) {
+			if _, err := e.Themes().Put(r.PathValue("id"), nil, true); err != nil {
+				writeJSON(w, 400, apiError{err.Error()})
+				return
+			}
+			e.ThemesChanged()
+			w.WriteHeader(204)
 		},
 		// One operation on another device's shared folder (remotefs.Request);
 		// local paths are on this device.
@@ -852,6 +919,12 @@ func EditSync(s *foldersync.Store, id string, req SyncEdit) (foldersync.Pair, er
 			p.Policy = req.Policy
 		}
 	})
+}
+
+// ThemesView is the theme store: this device's opt-ins and the themes.
+type ThemesView struct {
+	Settings themes.Settings `json:"settings"`
+	themes.Doc
 }
 
 // RemoteRequest is a remote operation on a device (peer name or ID).

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { PREPAINT, deleteLook, readAppearance, saveLook, setLook } from "../app/utils/appearance";
-import { compile, customLooks, duplicate, exportLook, importLook, type CustomLook } from "../app/utils/custom-looks";
+import { adoptLook, compile, customLooks, duplicate, exportLook, importLook, type CustomLook } from "../app/utils/custom-looks";
+import { onLookChange, quietly } from "../app/utils/appearance";
 import { BRANDS } from "../app/utils/looks";
 
 const html = document.documentElement;
@@ -104,5 +105,31 @@ describe("import and export", () => {
     expect(await bad((f) => (f.base = "glass"))).toMatch(/^base: /);
     expect(await bad((f) => (f.format = "other"))).toMatch(/^format: /);
     expect(await bad((f) => ((f.light as Record<string, string>).ink = "#EEEEEE"))).toMatch(/^contrast: /);
+  });
+});
+
+describe("synced looks", () => {
+  it("adopts another device's look under its own ID, checked like an import", async () => {
+    const look = await make("harbor", "Tide");
+    const got = await adoptLook(look.id, JSON.parse(exportLook(look)));
+    expect(got.id).toBe(look.id);
+    expect(got.css).toBe(look.css);
+    const evil = JSON.parse(exportLook(look));
+    evil.dark.canvas = "#000000;} body{background:url(//x)";
+    await expect(adoptLook(look.id, evil)).rejects.toThrow(/^dark\.canvas: /);
+    await expect(adoptLook("../x", JSON.parse(exportLook(look)))).rejects.toThrow(/^id: /);
+  });
+
+  it("tells listeners about the user's changes, not quiet ones", async () => {
+    const seen: string[] = [];
+    const off = onLookChange((c) => seen.push(c.kind === "save" ? `save ${c.look.label}` : `${c.kind} ${c.id}`));
+    const look = await make("harbor", "Tide");
+    saveLook(look);
+    setLook(look.id);
+    quietly(() => saveLook({ ...look, label: "From the laptop" }));
+    deleteLook(look.id);
+    off();
+    setLook("kelp");
+    expect(seen).toEqual([`save Tide`, `active ${look.id}`, `delete ${look.id}`, "active halyard"]);
   });
 });

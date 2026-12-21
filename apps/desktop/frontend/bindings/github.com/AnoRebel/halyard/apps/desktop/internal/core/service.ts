@@ -14,6 +14,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise, Create as $Cr
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as json$0 from "../../../../../../../encoding/json/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as daemon$0 from "../../../../core/pkg/daemon/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -21,6 +24,9 @@ import * as engine$0 from "../../../../core/pkg/engine/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as peers$0 from "../../../../core/pkg/peers/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as themes$0 from "../../../../core/pkg/themes/models.js";
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -71,6 +77,13 @@ export function Core(): $CancellablePromise<$models.Core | null> {
     return $Call.ByID(2889804954).then(($result: any) => {
         return $$createType2($result);
     });
+}
+
+/**
+ * DeleteTheme deletes a custom theme, on the other devices too.
+ */
+export function DeleteTheme(id: string): $CancellablePromise<void> {
+    return $Call.ByID(2588012271, id);
 }
 
 /**
@@ -141,6 +154,13 @@ export function PickFiles(): $CancellablePromise<string[]> {
 }
 
 /**
+ * PutTheme saves a custom theme's definition for syncing.
+ */
+export function PutTheme(id: string, data: json$0.RawMessage): $CancellablePromise<void> {
+    return $Call.ByID(3657406259, id, data);
+}
+
+/**
  * ReceiveDrop starts receiving a link drop into the receive folder; follow
  * it with DropReceive.
  */
@@ -205,6 +225,13 @@ export function Sessions(): $CancellablePromise<engine$0.SessionInfo[]> {
 }
 
 /**
+ * SetActiveTheme records the theme choice (synced where both opt in).
+ */
+export function SetActiveTheme(id: string): $CancellablePromise<void> {
+    return $Call.ByID(1373280062, id);
+}
+
+/**
  * SetReceiveSettings saves them; an empty Dest is the default folder.
  */
 export function SetReceiveSettings($in: engine$0.ReceiveSettings): $CancellablePromise<engine$0.ReceiveSettings> {
@@ -224,11 +251,20 @@ export function SetServer(server: string, token: string): $CancellablePromise<$m
 }
 
 /**
+ * SetThemeSettings turns theme sync (and theme-choice sync) on or off.
+ */
+export function SetThemeSettings(v: themes$0.Settings): $CancellablePromise<themes$0.Settings> {
+    return $Call.ByID(2857060725, v).then(($result: any) => {
+        return $$createType14($result);
+    });
+}
+
+/**
  * ShowFor shows a hidden device for minutes (0 hides it again).
  */
 export function ShowFor(minutes: number): $CancellablePromise<engine$0.Visibility> {
     return $Call.ByID(3751727415, minutes).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType15($result);
     });
 }
 
@@ -244,7 +280,7 @@ export function Size(paths: string[]): $CancellablePromise<number> {
  */
 export function Status(): $CancellablePromise<$models.Status> {
     return $Call.ByID(455124771).then(($result: any) => {
-        return $$createType15($result);
+        return $$createType16($result);
     });
 }
 
@@ -254,7 +290,16 @@ export function Status(): $CancellablePromise<$models.Status> {
  */
 export function TestPeer(peer: string, connection: string): $CancellablePromise<engine$0.ConnectionResult[]> {
     return $Call.ByID(2236260317, peer, connection).then(($result: any) => {
-        return $$createType17($result);
+        return $$createType18($result);
+    });
+}
+
+/**
+ * Themes returns the synced themes and this device's theme-sync settings.
+ */
+export function Themes(): $CancellablePromise<daemon$0.ThemesView> {
+    return $Call.ByID(3678794655).then(($result: any) => {
+        return $$createType19($result);
     });
 }
 
@@ -281,7 +326,7 @@ export function UseLinkServerFromNow(server: string): $CancellablePromise<$model
  */
 export function Visibility(): $CancellablePromise<engine$0.Visibility> {
     return $Call.ByID(26872937).then(($result: any) => {
-        return $$createType14($result);
+        return $$createType15($result);
     });
 }
 
@@ -308,7 +353,9 @@ const $$createType10 = engine$0.Request.createFrom;
 const $$createType11 = $Create.Array($$createType10);
 const $$createType12 = $models.ServerView.createFrom;
 const $$createType13 = $Create.Array($$createType6);
-const $$createType14 = engine$0.Visibility.createFrom;
-const $$createType15 = $models.Status.createFrom;
-const $$createType16 = engine$0.ConnectionResult.createFrom;
-const $$createType17 = $Create.Array($$createType16);
+const $$createType14 = themes$0.Settings.createFrom;
+const $$createType15 = engine$0.Visibility.createFrom;
+const $$createType16 = $models.Status.createFrom;
+const $$createType17 = engine$0.ConnectionResult.createFrom;
+const $$createType18 = $Create.Array($$createType17);
+const $$createType19 = daemon$0.ThemesView.createFrom;

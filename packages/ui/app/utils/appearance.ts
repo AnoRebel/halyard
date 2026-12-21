@@ -64,12 +64,35 @@ export function readAppearance(): Appearance {
   };
 }
 
+/** What changed in the user's looks, for a listener (the desktop app syncs them). */
+export type LookChange = { kind: "save"; look: CustomLook } | { kind: "delete"; id: string } | { kind: "active"; id: string };
+const listeners = new Set<(c: LookChange) => void>();
+let muted = 0;
+/** Calls fn for every change the user makes; returns the unsubscribe. */
+export function onLookChange(fn: (c: LookChange) => void) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+const changed = (c: LookChange) => {
+  if (!muted) for (const fn of listeners) fn(c);
+};
+/** Runs f without telling listeners (applying another device's changes). */
+export function quietly<T>(f: () => T): T {
+  muted++;
+  try {
+    return f();
+  } finally {
+    muted--;
+  }
+}
+
 export function setLook(id: string) {
   const custom = isCustom(id) ? customLooks().find((l) => l.id === id) : undefined;
   if (!custom && !BUILTIN_LOOKS.some((l) => l.id === id)) return;
   store(LOOK_CSS_KEY, custom?.css ?? null);
   applyLookCss(custom?.css);
   setMaterial(id);
+  changed({ kind: "active", id });
 }
 
 /** Add or replace a custom look; an active one is re-applied. */
@@ -80,13 +103,15 @@ export function saveLook(look: CustomLook) {
   if (i < 0) list.push(look);
   else list[i] = look;
   saveCustomLooks(list);
-  if (active) setLook(look.id);
+  quietly(() => active && setLook(look.id));
+  changed({ kind: "save", look });
 }
 
 /** Remove a custom look; if it was active, the default look takes over. */
 export function deleteLook(id: string) {
   const active = readAppearance().look === id;
   saveCustomLooks(customLooks().filter((l) => l.id !== id));
+  changed({ kind: "delete", id });
   if (active) setLook(DEFAULT_LOOK);
 }
 

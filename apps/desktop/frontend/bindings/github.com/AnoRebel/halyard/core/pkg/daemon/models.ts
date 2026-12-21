@@ -8,6 +8,9 @@ import { Create as $Create } from "@wailsio/runtime";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
 import * as manifest$0 from "../manifest/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as themes$0 from "../themes/models.js";
 
 /**
  * DropReceive is a link drop being received into the receive folder.
@@ -78,7 +81,53 @@ export class DropReceive {
     }
 }
 
+/**
+ * ThemesView is the theme store: this device's opt-ins and the themes.
+ */
+export class ThemesView {
+    "settings": themes$0.Settings;
+    "themes": { [_ in string]?: themes$0.Theme };
+    "active"?: themes$0.Active | null;
+
+    /** Creates a new ThemesView instance. */
+    constructor($$source: Partial<ThemesView> = {}) {
+        if (!("settings" in $$source)) {
+            this["settings"] = (new themes$0.Settings());
+        }
+        if (!("themes" in $$source)) {
+            this["themes"] = {};
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new ThemesView instance from a string or object.
+     */
+    static createFrom($$source: any = {}): ThemesView {
+        const $$createField0_0 = $$createType3;
+        const $$createField1_0 = $$createType5;
+        const $$createField2_0 = $$createType7;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("settings" in $$parsedSource) {
+            $$parsedSource["settings"] = $$createField0_0($$parsedSource["settings"]);
+        }
+        if ("themes" in $$parsedSource) {
+            $$parsedSource["themes"] = $$createField1_0($$parsedSource["themes"]);
+        }
+        if ("active" in $$parsedSource) {
+            $$parsedSource["active"] = $$createField2_0($$parsedSource["active"]);
+        }
+        return new ThemesView($$parsedSource as Partial<ThemesView>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = manifest$0.InlineText.createFrom;
 const $$createType2 = $Create.Nullable($$createType1);
+const $$createType3 = themes$0.Settings.createFrom;
+const $$createType4 = themes$0.Theme.createFrom;
+const $$createType5 = $Create.Map($Create.Any, $$createType4);
+const $$createType6 = themes$0.Active.createFrom;
+const $$createType7 = $Create.Nullable($$createType6);

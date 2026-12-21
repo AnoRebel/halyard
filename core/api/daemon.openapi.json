@@ -405,6 +405,65 @@
         }
       }
     },
+    "/v1/themes": {
+      "get": {
+        "operationId": "themes",
+        "summary": "Custom themes and theme sync settings",
+        "description": "The themes this device keeps for syncing (deleted ones as tombstones), its theme choice, and its opt-ins. A theme's data is the app's definition, which the app checks and builds its stylesheet from: the core never turns it into CSS.",
+        "responses": {
+          "200": { "description": "The theme store", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ThemesView" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/themes/settings": {
+      "put": {
+        "operationId": "setThemeSettings",
+        "summary": "Turn theme sync on or off",
+        "description": "sync exchanges custom themes with paired devices that turned it on too; sync_active also exchanges the theme choice (only between devices that both turned it on).",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ThemeSettings" } } } },
+        "responses": {
+          "200": { "description": "The settings", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ThemeSettings" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/themes/active": {
+      "put": {
+        "operationId": "setActiveTheme",
+        "summary": "Record the theme choice",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string", "description": "A built-in look or custom-…" } } } } } },
+        "responses": {
+          "204": { "description": "Recorded" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/v1/themes/{id}": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "pattern": "^custom-[a-z0-9]{1,40}$" } }],
+      "put": {
+        "operationId": "putTheme",
+        "summary": "Save a custom theme",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "type": "object", "description": "The theme's definition (at most 8 KiB)" } } } } } },
+        "responses": {
+          "200": { "description": "The theme", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Theme" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTheme",
+        "summary": "Delete a custom theme",
+        "description": "Kept as a tombstone, so the deletion reaches the other devices.",
+        "responses": {
+          "204": { "description": "Deleted" },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
     "/v1/remote": {
       "post": {
         "operationId": "remote",
@@ -700,6 +759,29 @@
           "file_errors": { "type": "array", "items": { "type": "string" }, "description": "path: error, for files left for the next run" }
         }
       },
+      "ThemeSettings": {
+        "type": "object",
+        "properties": {
+          "sync": { "type": "boolean" },
+          "sync_active": { "type": "boolean" }
+        }
+      },
+      "Theme": {
+        "type": "object", "required": ["updated"],
+        "properties": {
+          "data": { "type": "object" },
+          "updated": { "type": "integer", "format": "int64", "description": "Unix milliseconds of the last edit; the newest edit wins" },
+          "deleted": { "type": "boolean" }
+        }
+      },
+      "ThemesView": {
+        "type": "object", "required": ["settings", "themes"],
+        "properties": {
+          "settings": { "$ref": "#/components/schemas/ThemeSettings" },
+          "themes": { "type": "object", "additionalProperties": { "$ref": "#/components/schemas/Theme" } },
+          "active": { "type": "object", "properties": { "id": { "type": "string" }, "updated": { "type": "integer", "format": "int64" } } }
+        }
+      },
       "GrantRequest": {
         "type": "object",
         "properties": {
@@ -756,7 +838,7 @@
         "type": "object", "required": ["time", "kind", "session", "direction", "bytes", "total_bytes", "chunks"],
         "properties": {
           "time": { "type": "string", "format": "date-time" },
-          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled", "requested", "paired", "audit", "synced"], "description": "audit: a remote device used a grant or sync pair on this device (op, grant, file, error); never sent anywhere. synced: a folder sync run ended (grant is the pair ID, bytes, error)" },
+          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled", "requested", "paired", "audit", "synced", "themes"], "description": "audit: a remote device used a grant or sync pair on this device (op, grant, file, error); never sent anywhere. synced: a folder sync run ended (grant is the pair ID, bytes, error). themes: synced themes changed here (reload them)" },
           "session": { "type": "string", "description": "Empty on a `paired` event, which is about a device, not a session" },
           "direction": { "type": "string", "enum": ["send", "receive", ""], "description": "Empty on a `paired` event" },
           "peer": { "type": "string", "description": "The other device's ID (on `paired`, the device that used this device's ticket). Absent on a session's last event, which gives its final state once it has ended." },

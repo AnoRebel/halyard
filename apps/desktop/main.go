@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"time"
 
+	coreevents "github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/services/notifications"
@@ -36,6 +37,9 @@ const eventLink = "halyard:link"
 
 // eventFilesDropped carries the paths of files dropped on the window.
 const eventFilesDropped = "halyard:files-dropped"
+
+// eventThemes: synced themes changed (another device's edit).
+const eventThemes = "halyard:themes"
 
 // The generated frontend. `all:` is required: Nuxt puts its chunks in _nuxt
 // and translations in _locales, which a plain embed skips, and the window
@@ -252,6 +256,11 @@ func main() {
 		if c == nil {
 			return // the window says why the engine didn't start
 		}
+		go notify.Follow(ctx, c, func(ev coreevents.Event) {
+			if ev.Kind == coreevents.Themes {
+				app.Event.Emit(eventThemes) // another device's theme edit: the window reloads them
+			}
+		})
 		if ok, err := notifier.RequestNotificationAuthorization(); err != nil || !ok {
 			log.Printf("notifications are off: %v", err)
 			return

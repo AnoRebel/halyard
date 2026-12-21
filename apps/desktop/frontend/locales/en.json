@@ -227,6 +227,11 @@
       "showFor": "Visible for 10 minutes",
       "until": "Visible until {time}, then hidden again.",
       "hideAgain": "Hide again now"
+    },
+    "themeSync": {
+      "sync": "Sync my custom looks with my paired devices",
+      "active": "Use the same look on all of them",
+      "hint": "Looks sync with paired devices that turned this on too. Editing a look on any of them changes it everywhere, and deleting one deletes it everywhere."
     }
   }
 }

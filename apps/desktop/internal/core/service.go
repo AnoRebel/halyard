@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"path/filepath"
@@ -13,6 +14,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
+	"github.com/AnoRebel/halyard/core/pkg/themes"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -304,4 +306,45 @@ func (s *Service) DropReceive(ctx context.Context, id string) (daemon.DropReceiv
 		return daemon.DropReceive{}, err
 	}
 	return s.core.Client.DropReceive(ctx, id)
+}
+
+// Themes returns the synced themes and this device's theme-sync settings.
+func (s *Service) Themes(ctx context.Context) (daemon.ThemesView, error) {
+	if err := s.ready(); err != nil {
+		return daemon.ThemesView{}, err
+	}
+	return s.core.Client.Themes(ctx)
+}
+
+// SetThemeSettings turns theme sync (and theme-choice sync) on or off.
+func (s *Service) SetThemeSettings(ctx context.Context, v themes.Settings) (themes.Settings, error) {
+	if err := s.ready(); err != nil {
+		return v, err
+	}
+	return s.core.Client.SetThemeSettings(ctx, v)
+}
+
+// PutTheme saves a custom theme's definition for syncing.
+func (s *Service) PutTheme(ctx context.Context, id string, data json.RawMessage) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	_, err := s.core.Client.PutTheme(ctx, id, data)
+	return err
+}
+
+// DeleteTheme deletes a custom theme, on the other devices too.
+func (s *Service) DeleteTheme(ctx context.Context, id string) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	return s.core.Client.DeleteTheme(ctx, id)
+}
+
+// SetActiveTheme records the theme choice (synced where both opt in).
+func (s *Service) SetActiveTheme(ctx context.Context, id string) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	return s.core.Client.SetActiveTheme(ctx, id)
 }
