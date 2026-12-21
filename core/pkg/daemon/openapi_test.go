@@ -11,6 +11,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
+	"github.com/AnoRebel/halyard/core/pkg/remotefs"
 	"github.com/AnoRebel/halyard/core/pkg/transport"
 )
 
@@ -68,6 +69,10 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 		"PeerState":        engine.PeerState{},
 		"InlineText":       manifest.InlineText{},
 		"Event":            events.Event{},
+		"GrantRequest":     GrantRequest{},
+		"Root":             remotefs.Root{},
+		"Entry":            remotefs.Entry{},
+		"RemoteResult":     remotefs.Result{},
 	} {
 		var fields []string
 		rt := reflect.TypeOf(v)

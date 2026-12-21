@@ -261,6 +261,100 @@ keep the drop this long (the server's default and maximum apply)
 The e2e, transport, and none encryption modes
 .RE
 .TP
+\fBgrant\fP
+.RS 4
+Let paired devices reach folders on this device
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBadd\fP --peer NAME FOLDER
+.RS 4
+Let a paired device reach a folder
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--expires\fP
+end the grant after this long (e\&.g\&. 24h); default never
+.TP
+\fB--peer\fP
+the paired device (name or ID)
+.TP
+\fB--write\fP
+also allow writing, creating and deleting files
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard grant add --peer laptop ~/Shared
+.PP
+  halyard grant add --peer phone ~/Inbox --write --expires 24h
+.RE
+.TP
+\fBedit\fP ID [--write | --read-only] [--expires D | --no-expiry]
+.RS 4
+Change a grant's permission or expiry
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--expires\fP
+end the grant this long from now
+.TP
+\fB--no-expiry\fP
+never expire
+.TP
+\fB--read-only\fP
+allow reading only
+.TP
+\fB--write\fP
+allow writing
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard grant edit 3f2a9c01d4e5 --write
+.PP
+  halyard grant edit 3f2a9c01d4e5 --read-only --expires 2h
+.PP
+  halyard grant edit 3f2a9c01d4e5 --no-expiry
+.RE
+.TP
+\fBlist\fP
+.RS 4
+List grants and their state (active, expired, revoked)
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard grant list
+.PP
+  halyard grant list --json
+.RE
+.TP
+\fBrevoke\fP ID
+.RS 4
+End a grant now
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard grant revoke 3f2a9c01d4e5
+.RE
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard grant add --peer laptop ~/Shared
+.PP
+  halyard grant add --peer laptop ~/Inbox --write --expires 72h
+.PP
+  halyard grant list
+.PP
+  halyard grant revoke 3f2a9c01d4e5
+.RE
+.TP
 \fBpair\fP [code | ticket]
 .RS 4
 Pair with another device using a short code or a ticket
@@ -399,6 +493,127 @@ when a file exists: rename, overwrite, or skip
   halyard recv --listen lan:0\&.0\&.0\&.0:47474   # accept from other machines (QUIC)
 .RE
 .TP
+\fBremote\fP
+.RS 4
+Browse, read and write folders another device shares with you
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--addr\fP
+connect to this address only
+.TP
+\fB--join\fP
+the device that shows this one-shot code (halyard share; needs --server)
+.TP
+\fB--mode\fP
+encryption: e2e or transport
+.TP
+\fB--name\fP
+with --join: the name to reach that device by afterwards (default share-XXXX)
+.TP
+\fB--peer\fP
+the paired device (name or ID)
+.RE
+.TP
+\fBCOMMANDS\fP
+.RS 4
+\fBget\fP FOLDER/PATH [LOCAL]
+.RS 4
+Read a file to this device (default: its name, here)
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard remote get --peer laptop Photos/2024/a\&.jpg
+.PP
+  halyard remote get --peer laptop Photos/2024/a\&.jpg ~/Pictures/a\&.jpg
+.RE
+.TP
+\fBls\fP [FOLDER[/PATH]]
+.RS 4
+List a shared folder (no argument: the shared folders)
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard remote ls --peer laptop
+.PP
+  halyard remote ls --peer laptop Photos/2024
+.RE
+.TP
+\fBmkdir\fP FOLDER/PATH
+.RS 4
+Create a folder (needs a read-write grant)
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard remote mkdir --peer laptop Inbox/2026
+.RE
+.TP
+\fBput\fP LOCAL FOLDER/PATH
+.RS 4
+Write a local file to a shared folder (needs a read-write grant)
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--overwrite\fP
+replace a file that exists
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard remote put --peer laptop \&./report\&.pdf Inbox/report\&.pdf
+.PP
+  halyard remote put --peer laptop \&./v2\&.pdf Inbox/report\&.pdf --overwrite
+.RE
+.TP
+\fBrm\fP FOLDER/PATH
+.RS 4
+Delete a file or empty folder (needs a read-write grant)
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard remote rm --peer laptop Inbox/old\&.txt
+.RE
+.TP
+\fBroots\fP
+.RS 4
+List the folders the device shares with you
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard remote roots --peer laptop
+.RE
+.TP
+\fBstat\fP FOLDER/PATH
+.RS 4
+Describe a file or folder
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard remote stat --peer laptop Photos/2024/a\&.jpg
+.RE
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard remote roots --peer laptop
+.PP
+  halyard remote ls --peer laptop Photos/2024
+.PP
+  halyard remote get --peer laptop Photos/2024/a\&.jpg \&./a\&.jpg
+.PP
+  halyard remote put --peer laptop \&./report\&.pdf Inbox/report\&.pdf
+.PP
+  halyard remote --join 4821-1234-5678 ls --server wss://halyard\&.example\&.com/v1/ws
+.RE
+.TP
 \fBresume\fP <session-id>
 .RS 4
 Continue an interrupted session
@@ -501,6 +716,27 @@ confirm --encrypt=none without a prompt
   halyard send --server wss://halyard\&.example\&.com/v1/ws --join 17-4821-7703 \&./report\&.pdf
 .PP
   halyard send --server wss://halyard\&.example\&.com/v1/ws --peer laptop --join 17-4821-7703 --join 52-1290-3374 \&./report\&.pdf
+.RE
+.TP
+\fBshare\fP FOLDER
+.RS 4
+Share a folder with a device that isn't paired, using a one-shot code
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--expires\fP
+stop sharing after this long
+.TP
+\fB--write\fP
+also allow writing, creating and deleting files
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard share --server wss://halyard\&.example\&.com/v1/ws ~/Shared
+.PP
+  halyard share --write --expires 1h \&./drop-box
 .RE
 .TP
 \fBstatus\fP [session-id]

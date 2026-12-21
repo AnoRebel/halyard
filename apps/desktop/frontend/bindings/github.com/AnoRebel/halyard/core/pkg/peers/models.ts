@@ -23,6 +23,11 @@ export class Peer {
     "addrs"?: string[];
     "paired_at": string;
 
+    /**
+     * Until ends a contact (see Remember); paired devices have none.
+     */
+    "until"?: string | null;
+
     /** Creates a new Peer instance. */
     constructor($$source: Partial<Peer> = {}) {
         if (!("id" in $$source)) {

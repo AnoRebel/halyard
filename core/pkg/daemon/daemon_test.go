@@ -84,7 +84,7 @@ func TestRoutesAreServed(t *testing.T) {
 		method, path, _ := strings.Cut(r, " ")
 		path = strings.ReplaceAll(path, "{id}", "nosuch")
 		err := c.do(context.Background(), method, path, nil, nil)
-		if se, ok := err.(*StatusError); ok && se.Code == http.StatusNotFound && !strings.Contains(se.Message, "session") && !strings.Contains(se.Message, "peer") && !strings.Contains(se.Message, "drop receive") {
+		if se, ok := err.(*StatusError); ok && se.Code == http.StatusNotFound && !strings.Contains(se.Message, "session") && !strings.Contains(se.Message, "peer") && !strings.Contains(se.Message, "drop receive") && !strings.Contains(se.Message, "grant") {
 			t.Fatalf("%s not routed", r)
 		}
 	}

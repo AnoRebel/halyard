@@ -26,10 +26,13 @@ import (
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/grants"
 	"github.com/AnoRebel/halyard/core/pkg/journal"
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
+	"github.com/AnoRebel/halyard/core/pkg/remotefs"
 	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
+	"github.com/AnoRebel/halyard/core/pkg/secure"
 	"github.com/AnoRebel/halyard/core/pkg/transfer"
 	"github.com/AnoRebel/halyard/core/pkg/version"
 )
@@ -164,6 +167,11 @@ var Routes = []string{
 	"POST /v1/visibility",
 	"POST /v1/drops/receive",
 	"GET /v1/drops/receive/{id}",
+	"GET /v1/grants",
+	"POST /v1/grants",
+	"PATCH /v1/grants/{id}",
+	"DELETE /v1/grants/{id}",
+	"POST /v1/remote",
 }
 
 // Handler returns the API handler; every request needs token.
@@ -346,6 +354,83 @@ func Handler(e *engine.Engine, token string) http.Handler {
 				return
 			}
 			writeJSON(w, 200, p)
+		},
+		"GET /v1/grants": func(w http.ResponseWriter, r *http.Request) {
+			gs, err := Grants(e)
+			if err != nil {
+				writeJSON(w, 500, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"grants": gs})
+		},
+		"POST /v1/grants": func(w http.ResponseWriter, r *http.Request) {
+			var req GrantRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil || req.Peer == "" || req.Root == "" {
+				writeJSON(w, 400, apiError{"a JSON body with peer and root is required"})
+				return
+			}
+			p, err := e.Paired().Find(req.Peer)
+			if err != nil {
+				writeJSON(w, 404, apiError{err.Error()})
+				return
+			}
+			g, err := e.Grants().Add(grants.Grant{Peer: p.ID, Root: req.Root, Write: req.Write, Expires: req.Expires})
+			if err != nil {
+				writeJSON(w, 400, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 201, grantView(e, g))
+		},
+		"PATCH /v1/grants/{id}": func(w http.ResponseWriter, r *http.Request) {
+			var req GrantRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil {
+				writeJSON(w, 400, apiError{"a JSON body with write and expires is required"})
+				return
+			}
+			g, err := e.Grants().Edit(r.PathValue("id"), req.Write, req.Expires)
+			grantReply(w, e, g, err)
+		},
+		// Revoke: the device is refused from its next request on.
+		"DELETE /v1/grants/{id}": func(w http.ResponseWriter, r *http.Request) {
+			g, err := e.Grants().Revoke(r.PathValue("id"))
+			grantReply(w, e, g, err)
+		},
+		// One operation on another device's shared folder (remotefs.Request);
+		// local paths are on this device.
+		"POST /v1/remote": func(w http.ResponseWriter, r *http.Request) {
+			var req RemoteRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16384)).Decode(&req); err != nil || req.Peer == "" || req.Op == "" {
+				writeJSON(w, 400, apiError{"a JSON body with peer and op is required"})
+				return
+			}
+			mode := secure.ModeE2E
+			if req.Mode != "" {
+				m, err := secure.ParseMode(req.Mode)
+				if err != nil {
+					writeJSON(w, 400, apiError{err.Error()})
+					return
+				}
+				mode = m
+			}
+			c, err := e.OpenRemote(r.Context(), req.Peer, req.Addr, mode)
+			if err != nil {
+				writeJSON(w, 502, apiError{err.Error()})
+				return
+			}
+			defer c.Close()
+			res, err := remotefs.Do(c, req.Request)
+			switch {
+			case errors.Is(err, remotefs.ErrDenied), errors.Is(err, grants.ErrRevoked), errors.Is(err, grants.ErrExpired):
+				writeJSON(w, 403, apiError{err.Error()})
+			case errors.Is(err, remotefs.ErrNotFound):
+				writeJSON(w, 404, apiError{err.Error()})
+			case errors.Is(err, remotefs.ErrExists):
+				writeJSON(w, 409, apiError{err.Error()})
+			case err != nil:
+				writeJSON(w, 400, apiError{err.Error()})
+			default:
+				writeJSON(w, 200, res)
+			}
 		},
 		"GET /v1/visibility": func(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 200, e.Visibility())
@@ -574,4 +659,57 @@ func (f *dropFetches) get(id string) (DropReceive, bool) {
 		return DropReceive{}, false
 	}
 	return *d, true
+}
+
+// GrantRequest adds (peer, root) or edits (write, expires) a grant.
+type GrantRequest struct {
+	Peer    string     `json:"peer,omitempty"` // name or device ID
+	Root    string     `json:"root,omitempty"` // absolute folder
+	Write   bool       `json:"write,omitempty"`
+	Expires *time.Time `json:"expires,omitempty"` // none: never expires
+}
+
+// GrantInfo is a grant with its state and the device's name.
+type GrantInfo struct {
+	grants.Grant
+	Name     string `json:"name"`  // what the other device sees
+	State    string `json:"state"` // active, expired, revoked, pending
+	PeerName string `json:"peer_name,omitempty"`
+}
+
+func grantView(e *engine.Engine, g grants.Grant) GrantInfo {
+	v := GrantInfo{Grant: g, Name: g.Name(), State: g.State(time.Now())}
+	if p, err := e.Paired().Find(g.Peer); err == nil && g.Peer != "" {
+		v.PeerName = p.Name
+	}
+	return v
+}
+
+// Grants lists this device's grants for display.
+func Grants(e *engine.Engine) ([]GrantInfo, error) {
+	gs, err := e.Grants().List()
+	out := make([]GrantInfo, 0, len(gs))
+	for _, g := range gs {
+		out = append(out, grantView(e, g))
+	}
+	return out, err
+}
+
+func grantReply(w http.ResponseWriter, e *engine.Engine, g grants.Grant, err error) {
+	switch {
+	case errors.Is(err, grants.ErrNotFound):
+		writeJSON(w, 404, apiError{err.Error()})
+	case err != nil:
+		writeJSON(w, 409, apiError{err.Error()})
+	default:
+		writeJSON(w, 200, grantView(e, g))
+	}
+}
+
+// RemoteRequest is a remote operation on a device (peer name or ID).
+type RemoteRequest struct {
+	Peer string `json:"peer"`
+	Addr string `json:"addr,omitempty"` // pin the connection
+	Mode string `json:"mode,omitempty"` // e2e (default) or transport
+	remotefs.Request
 }

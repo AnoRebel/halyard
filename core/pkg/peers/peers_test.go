@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func TestStore(t *testing.T) {
@@ -61,5 +62,28 @@ func TestTrust(t *testing.T) {
 	}
 	if _, ok := Open(dir).ByKey(key); ok {
 		t.Fatal("trust was saved")
+	}
+}
+
+func TestContacts(t *testing.T) {
+	dir := t.TempDir()
+	s := Open(dir)
+	pub, _, _ := ed25519.GenerateKey(nil)
+	if err := s.Remember(Peer{ID: "abc123", Name: "shared-abc1", Key: pub}, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	s.Remember(Peer{ID: "old999", Name: "gone", Key: pub}, time.Now().Add(-time.Second))
+	s = Open(dir) // another process
+	if p, err := s.Find("shared-abc1"); err != nil || p.ID != "abc123" {
+		t.Fatalf("Find contact: %v %v", p, err)
+	}
+	if _, err := s.Find("gone"); err == nil {
+		t.Fatal("expired contact found")
+	}
+	if ps, _ := s.List(); len(ps) != 0 {
+		t.Fatal("contact listed as paired")
+	}
+	if _, ok := s.ByKey(pub); ok {
+		t.Fatal("contact trusted for incoming connections")
 	}
 }

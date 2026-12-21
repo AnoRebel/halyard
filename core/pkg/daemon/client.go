@@ -17,6 +17,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
+	"github.com/AnoRebel/halyard/core/pkg/remotefs"
 )
 
 // ErrNotRunning means no daemon is running for the state directory.
@@ -325,4 +326,36 @@ func (c *Client) Wait(ctx context.Context, id string) (engine.SessionInfo, error
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
+}
+
+// Grants lists this device's grants.
+func (c *Client) Grants(ctx context.Context) ([]GrantInfo, error) {
+	var r struct {
+		Grants []GrantInfo `json:"grants"`
+	}
+	return r.Grants, c.do(ctx, "GET", "/v1/grants", nil, &r)
+}
+
+// AddGrant lets a paired device reach a folder.
+func (c *Client) AddGrant(ctx context.Context, g GrantRequest) (GrantInfo, error) {
+	var v GrantInfo
+	return v, c.do(ctx, "POST", "/v1/grants", g, &v)
+}
+
+// EditGrant changes a grant's permission and expiry.
+func (c *Client) EditGrant(ctx context.Context, id string, write bool, expires *time.Time) (GrantInfo, error) {
+	var v GrantInfo
+	return v, c.do(ctx, "PATCH", "/v1/grants/"+url.PathEscape(id), GrantRequest{Write: write, Expires: expires}, &v)
+}
+
+// RevokeGrant ends a grant now.
+func (c *Client) RevokeGrant(ctx context.Context, id string) (GrantInfo, error) {
+	var v GrantInfo
+	return v, c.do(ctx, "DELETE", "/v1/grants/"+url.PathEscape(id), nil, &v)
+}
+
+// Remote runs one operation on another device's shared folder.
+func (c *Client) Remote(ctx context.Context, r RemoteRequest) (remotefs.Result, error) {
+	var v remotefs.Result
+	return v, c.do(ctx, "POST", "/v1/remote", r, &v)
 }

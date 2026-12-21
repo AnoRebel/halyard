@@ -10,6 +10,9 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) Remote folders: `halyard grant add/list/edit/revoke` lets a paired device reach one folder on this device, read-only unless `--write`, with an optional expiry. `halyard remote` lists, reads and writes the folders another device shares with you, and `halyard share` shares a folder for one session with a device that isn't paired, through a one-shot code.
+- (core) The `fs/1` protocol for remote folders: list, stat, read and write inside a granted folder only, as verified, end-to-end encrypted chunks that resume after an interruption. Each request is an `audit` event on the local event stream.
+- (core) Daemon API: `/v1/grants` lists, adds, edits and revokes grants, and `POST /v1/remote` runs an operation on another device's shared folder.
 - (desktop) Drop links open in the app: **Receive…** downloads the drop into the receive folder with progress, then lists the files or shows the text with Copy.
 - (core) `POST /v1/drops/receive` and `GET /v1/drops/receive/{id}` in the daemon API receive a link drop in the background with progress.
 - (desktop) Settings → Visibility and the tray hide the device from devices that aren't paired, or show a hidden device for 10 minutes.

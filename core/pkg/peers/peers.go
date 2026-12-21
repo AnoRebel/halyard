@@ -22,6 +22,8 @@ type Peer struct {
 	Key      ed25519.PublicKey `json:"key"`
 	Addrs    []string          `json:"addrs,omitempty"` // last known addresses
 	PairedAt time.Time         `json:"paired_at"`
+	// Until ends a contact (see Remember); paired devices have none.
+	Until *time.Time `json:"until,omitempty"`
 }
 
 // ErrNotFound is returned when no peer matches.
@@ -29,13 +31,50 @@ var ErrNotFound = errors.New("peer not found (pair with it first: halyard pair)"
 
 // Store is a JSON file of peers (0600).
 type Store struct {
-	mu   sync.Mutex
-	path string
-	temp []Peer // trusted for this process only (one-shot codes); never saved
+	mu       sync.Mutex
+	path     string
+	contacts string // contacts.json: devices met through a shared folder's code
+	temp     []Peer // trusted for this process only (one-shot codes); never saved
 }
 
 // Open returns the store in stateDir.
-func Open(stateDir string) *Store { return &Store{path: filepath.Join(stateDir, "peers.json")} }
+func Open(stateDir string) *Store {
+	return &Store{path: filepath.Join(stateDir, "peers.json"), contacts: filepath.Join(stateDir, "contacts.json")}
+}
+
+// Remember keeps p, met through a one-shot code (a shared folder), until
+// until: Find resolves it, so later commands can reach that device again.
+// It isn't paired: List and ByKey leave it out, so it can't send to this
+// device or use its grants.
+func (s *Store) Remember(p Peer, until time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cs := slices.DeleteFunc(s.loadContacts(), func(q Peer) bool { return q.ID == p.ID || (p.Name != "" && q.Name == p.Name) })
+	u := until.UTC()
+	p.Until = &u
+	cs = append(cs, p)
+	b, err := json.MarshalIndent(cs, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := s.contacts + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.contacts)
+}
+
+// loadContacts returns the contacts not yet expired.
+func (s *Store) loadContacts() []Peer {
+	b, err := os.ReadFile(s.contacts)
+	if err != nil {
+		return nil
+	}
+	var cs []Peer
+	json.Unmarshal(b, &cs)
+	now := time.Now()
+	return slices.DeleteFunc(cs, func(p Peer) bool { return p.Until == nil || !now.Before(*p.Until) })
+}
 
 func (s *Store) load() ([]Peer, error) {
 	b, err := os.ReadFile(s.path)
@@ -119,7 +158,13 @@ func (s *Store) Find(ref string) (Peer, error) {
 	if err != nil {
 		return Peer{}, err
 	}
-	return find(append(ps, s.temp...), ref)
+	all := append(ps, s.temp...)
+	for _, c := range s.loadContacts() {
+		if !slices.ContainsFunc(all, func(p Peer) bool { return p.ID == c.ID }) {
+			all = append(all, c)
+		}
+	}
+	return find(all, ref)
 }
 
 // Trust makes p known for the life of this Store without saving it (a

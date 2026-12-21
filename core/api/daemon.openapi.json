@@ -289,6 +289,83 @@
         }
       }
     },
+    "/v1/grants": {
+      "get": {
+        "operationId": "listGrants",
+        "summary": "Folders this device lets paired devices reach",
+        "description": "Every grant with its state: active, expired, revoked, or pending (a share code not yet used). The same list as `halyard grant list`.",
+        "responses": {
+          "200": { "description": "Grants", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["grants"], "properties": { "grants": { "type": "array", "items": { "$ref": "#/components/schemas/Grant" } } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      },
+      "post": {
+        "operationId": "addGrant",
+        "summary": "Let a paired device reach a folder",
+        "description": "Read-only unless write. root must be an absolute path to an existing folder; it is stored with symlinks resolved.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GrantRequest" } } } },
+        "responses": {
+          "201": { "description": "The grant", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Grant" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/grants/{id}": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "patch": {
+        "operationId": "editGrant",
+        "summary": "Change a grant's permission and expiry",
+        "description": "Sets write and expires (absent: never expires). A revoked grant can't be edited (409).",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/GrantRequest" } } } },
+        "responses": {
+          "200": { "description": "The grant", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Grant" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "revokeGrant",
+        "summary": "Revoke a grant now",
+        "description": "The device is refused from its next request on, even on a connection already open. The grant stays listed as revoked.",
+        "responses": {
+          "200": { "description": "The revoked grant", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Grant" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/remote": {
+      "post": {
+        "operationId": "remote",
+        "summary": "One operation on a folder another device shares with this one",
+        "description": "Connects to the device and runs op: roots (the folders it shares with this device), list, stat, get (to local), put (from local), mkdir or remove. path starts with the shared folder's name or grant ID. local is a path on this device. An interrupted get or put asks only for the missing chunks when repeated.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["peer", "op"],
+          "properties": {
+            "peer": { "type": "string", "description": "Device name or ID (a paired device, or one joined with a share code)" },
+            "addr": { "type": "string", "description": "Connect to this address only" },
+            "mode": { "type": "string", "enum": ["e2e", "transport"], "description": "Default e2e" },
+            "op": { "type": "string", "enum": ["roots", "list", "stat", "get", "put", "mkdir", "remove"] },
+            "path": { "type": "string", "description": "FOLDER/sub/path" },
+            "local": { "type": "string", "description": "get: destination file; put: source file" },
+            "overwrite": { "type": "boolean", "description": "put: replace an existing file" }
+          } } } } },
+        "responses": {
+          "200": { "description": "The result", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RemoteResult" } } } },
+          "400": { "$ref": "#/components/responses/Error" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "403": { "description": "Denied, revoked, or expired on the other device", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "description": "The file exists (put without overwrite)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "502": { "description": "The device could not be reached", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    },
     "/v1/server": {
       "get": {
         "operationId": "getServer",
@@ -504,6 +581,58 @@
           "bytes_per_second": { "type": "number", "description": "Rolling speed over the last 5 s; absent before 2 s of data and when not running" },
           "average_bytes_per_second": { "type": "number", "description": "Average since this run started (a pause starts a new run); kept when the peer completes" },
           "eta_seconds": { "type": "integer", "description": "Seconds left at the rolling speed; absent when unknown, paused or waiting" }
+        }
+      },
+      "GrantRequest": {
+        "type": "object",
+        "properties": {
+          "peer": { "type": "string", "description": "add: the paired device (name or ID)" },
+          "root": { "type": "string", "description": "add: absolute folder" },
+          "write": { "type": "boolean" },
+          "expires": { "type": "string", "format": "date-time", "description": "Absent: never" }
+        }
+      },
+      "Grant": {
+        "type": "object", "required": ["id", "root", "created", "name", "state"],
+        "properties": {
+          "id": { "type": "string" },
+          "peer": { "type": "string", "description": "Device ID; empty for a share code not yet used" },
+          "peer_name": { "type": "string" },
+          "code": { "type": "boolean", "description": "Made by halyard share (lives while it runs)" },
+          "root": { "type": "string" },
+          "name": { "type": "string", "description": "What the other device sees: the folder's name" },
+          "write": { "type": "boolean" },
+          "expires": { "type": "string", "format": "date-time" },
+          "created": { "type": "string", "format": "date-time" },
+          "revoked": { "type": "string", "format": "date-time" },
+          "state": { "type": "string", "enum": ["active", "expired", "revoked", "pending"] }
+        }
+      },
+      "Root": {
+        "type": "object", "required": ["grant", "name"],
+        "properties": {
+          "grant": { "type": "string" },
+          "name": { "type": "string" },
+          "write": { "type": "boolean" },
+          "expires": { "type": "integer", "description": "Unix seconds; absent: never" }
+        }
+      },
+      "Entry": {
+        "type": "object", "required": ["name", "type", "size", "mode", "mtime"],
+        "properties": {
+          "name": { "type": "string" },
+          "type": { "type": "string", "enum": ["file", "dir"] },
+          "size": { "type": "integer" },
+          "mode": { "type": "integer", "description": "Permission bits" },
+          "mtime": { "type": "integer", "description": "Unix nanoseconds" }
+        }
+      },
+      "RemoteResult": {
+        "type": "object",
+        "properties": {
+          "roots": { "type": "array", "items": { "$ref": "#/components/schemas/Root" } },
+          "entries": { "type": "array", "items": { "$ref": "#/components/schemas/Entry" } },
+          "entry": { "$ref": "#/components/schemas/Entry" }
         }
       },
       "Event": {
