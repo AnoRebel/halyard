@@ -11,10 +11,11 @@
     "/v1/version": {
       "get": {
         "operationId": "getVersion",
-        "summary": "Daemon version",
+        "summary": "Daemon version and capabilities",
         "responses": {
           "200": { "description": "Version", "content": { "application/json": { "schema": {
-            "type": "object", "required": ["version"], "properties": { "version": { "type": "string" } } } } } },
+            "type": "object", "required": ["version", "capabilities"], "properties": { "version": { "type": "string" },
+            "capabilities": { "type": "array", "items": { "type": "string" }, "description": "Features this daemon offers, e.g. send, receive, pair, drop, cancel, events. Clients show a feature only when it is listed." } } } } } },
           "401": { "$ref": "#/components/responses/Unauthorized" }
         }
       }

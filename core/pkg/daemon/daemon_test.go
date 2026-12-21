@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -184,5 +185,20 @@ func TestCancelThroughAPI(t *testing.T) {
 	var se *StatusError
 	if err := c.Cancel(ctx, info.ID); !errors.As(err, &se) || se.Code != 404 {
 		t.Fatalf("second cancel: %v", err)
+	}
+}
+
+func TestAboutListsCapabilities(t *testing.T) {
+	e, _ := start(t)
+	c, err := Connect(context.Background(), e.StateDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	i, err := c.About(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if i.Version == "" || !slices.Contains(i.Capabilities, "cancel") {
+		t.Fatalf("info: %+v", i)
 	}
 }

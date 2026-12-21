@@ -38,6 +38,7 @@ const panels = computed<PanelDef[]>(() => [
         </header>
       </template>
       <template #actions>
+        <SurfaceLinks />
         <Button href="/settings" :link-as="NuxtLink" variant="ghost" data-testid="open-settings">
           <Settings :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("settings.title") }}
         </Button>

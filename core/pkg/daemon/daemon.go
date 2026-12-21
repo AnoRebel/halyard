@@ -157,7 +157,7 @@ func Handler(e *engine.Engine, token string) http.Handler {
 	}
 	h := map[string]http.HandlerFunc{
 		"GET /v1/version": func(w http.ResponseWriter, r *http.Request) {
-			writeJSON(w, 200, map[string]string{"version": version.Version})
+			writeJSON(w, 200, About{Version: version.Version, Capabilities: engine.Capabilities()})
 		},
 		"GET /v1/peers": func(w http.ResponseWriter, r *http.Request) {
 			var o engine.PeersOptions

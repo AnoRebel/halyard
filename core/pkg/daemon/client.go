@@ -137,6 +137,18 @@ func (c *Client) Pause(ctx context.Context, id string) (engine.SessionInfo, erro
 	return i, c.do(ctx, "POST", "/v1/sessions/"+id+"/pause", nil, &i)
 }
 
+// About describes the daemon: its version and the features it offers.
+type About struct {
+	Version      string   `json:"version"`
+	Capabilities []string `json:"capabilities"`
+}
+
+// About returns the daemon's version and capabilities.
+func (c *Client) About(ctx context.Context) (About, error) {
+	var i About
+	return i, c.do(ctx, "GET", "/v1/version", nil, &i)
+}
+
 // Cancel stops a session and deletes its saved state; it cannot be resumed.
 func (c *Client) Cancel(ctx context.Context, id string) error {
 	return c.do(ctx, "POST", "/v1/sessions/"+id+"/cancel", nil, nil)

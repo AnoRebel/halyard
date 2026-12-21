@@ -73,6 +73,16 @@ func (s *Service) Resume(ctx context.Context, id string) (engine.SessionInfo, er
 	return s.core.Resume(ctx, id)
 }
 
+// Capabilities lists the features the core offers (it may be an older
+// halyard daemon); the UI shows a feature's screens only when listed.
+func (s *Service) Capabilities(ctx context.Context) ([]string, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	a, err := s.core.About(ctx)
+	return a.Capabilities, err
+}
+
 // Cancel stops a session and deletes what it saved; it cannot be resumed.
 func (s *Service) Cancel(ctx context.Context, id string) error {
 	if err := s.ready(); err != nil {

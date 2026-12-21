@@ -31,6 +31,13 @@ const DefaultAddr = "127.0.0.1:47474"
 // handshakeTimeout bounds the authenticated handshake on a new connection.
 const handshakeTimeout = 30 * time.Second
 
+// Capabilities names the features this core offers, so clients can show a
+// feature's screens only where it exists (a desktop app may attach to an
+// older halyard daemon). Later features add their names here.
+func Capabilities() []string {
+	return []string{"send", "receive", "pair", "drop", "cancel", "events"}
+}
+
 // Session states.
 const (
 	StateRunning   = "running"

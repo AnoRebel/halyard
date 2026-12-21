@@ -28,6 +28,16 @@ export function Cancel(id: string): $CancellablePromise<void> {
 }
 
 /**
+ * Capabilities lists the features the core offers (it may be an older
+ * halyard daemon); the UI shows a feature's screens only when listed.
+ */
+export function Capabilities(): $CancellablePromise<string[]> {
+    return $Call.ByID(4130679763).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Close stops an in-process engine; called when the app quits.
  */
 export function Close(): $CancellablePromise<void> {
@@ -39,7 +49,7 @@ export function Close(): $CancellablePromise<void> {
  */
 export function Core(): $CancellablePromise<$models.Core | null> {
     return $Call.ByID(2889804954).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
@@ -48,7 +58,7 @@ export function Core(): $CancellablePromise<$models.Core | null> {
  */
 export function Pause(id: string): $CancellablePromise<engine$0.SessionInfo> {
     return $Call.ByID(4187695089, id).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -57,7 +67,7 @@ export function Pause(id: string): $CancellablePromise<engine$0.SessionInfo> {
  */
 export function Peers(): $CancellablePromise<engine$0.PeerView[]> {
     return $Call.ByID(158321762).then(($result: any) => {
-        return $$createType4($result);
+        return $$createType5($result);
     });
 }
 
@@ -66,7 +76,7 @@ export function Peers(): $CancellablePromise<engine$0.PeerView[]> {
  */
 export function PickFiles(): $CancellablePromise<string[]> {
     return $Call.ByID(1707788243).then(($result: any) => {
-        return $$createType5($result);
+        return $$createType0($result);
     });
 }
 
@@ -75,7 +85,7 @@ export function PickFiles(): $CancellablePromise<string[]> {
  */
 export function Resume(id: string): $CancellablePromise<engine$0.SessionInfo> {
     return $Call.ByID(865072182, id).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -84,7 +94,7 @@ export function Resume(id: string): $CancellablePromise<engine$0.SessionInfo> {
  */
 export function Send($in: $models.SendInput): $CancellablePromise<engine$0.SessionInfo> {
     return $Call.ByID(1432640275, $in).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
@@ -107,11 +117,11 @@ export function Status(): $CancellablePromise<$models.Status> {
 }
 
 // Private type creation functions
-const $$createType0 = $models.Core.createFrom;
-const $$createType1 = $Create.Nullable($$createType0);
-const $$createType2 = engine$0.SessionInfo.createFrom;
-const $$createType3 = engine$0.PeerView.createFrom;
-const $$createType4 = $Create.Array($$createType3);
-const $$createType5 = $Create.Array($Create.Any);
-const $$createType6 = $Create.Array($$createType2);
+const $$createType0 = $Create.Array($Create.Any);
+const $$createType1 = $models.Core.createFrom;
+const $$createType2 = $Create.Nullable($$createType1);
+const $$createType3 = engine$0.SessionInfo.createFrom;
+const $$createType4 = engine$0.PeerView.createFrom;
+const $$createType5 = $Create.Array($$createType4);
+const $$createType6 = $Create.Array($$createType3);
 const $$createType7 = $models.Status.createFrom;

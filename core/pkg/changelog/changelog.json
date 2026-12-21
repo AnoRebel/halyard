@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "core",
+          "text": "`GET /v1/version` also lists the daemon's `capabilities` (`Client.About` in Go), so clients show a feature only where the running daemon offers it."
+        },
+        {
+          "type": "added",
           "component": "cli",
           "text": "`halyard cancel ID` stops a transfer and deletes what it saved (a send's outbox, a receive's partial data); it can't be resumed afterwards."
         },

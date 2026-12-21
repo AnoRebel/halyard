@@ -111,6 +111,7 @@
       "webrtc": "WebRTC",
       "http": "HTTPS",
       "loopback": "This device"
-    }
+    },
+    "surfaces": "Features"
   }
 }
