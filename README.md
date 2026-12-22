@@ -8,6 +8,16 @@ one-time code. Transfers pick up where they stopped after a dropped
 connection, a closed laptop or a network change. Free and open source, and
 the server is yours to run.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="apps/docs/public/images/web-home-dark.png">
+  <img alt="The Halyard web app: Send and Receive panels, each with a one-time code" src="apps/docs/public/images/web-home-light.png">
+</picture>
+
+<p>
+  <img alt="The desktop app's Send panel, sending to a paired device end to end" src="apps/docs/public/images/desktop-send.png" width="49%">
+  <img alt="The desktop app's Statistics screen with charts of bytes per day and transfers by result" src="apps/docs/public/images/desktop-statistics.png" width="49%">
+</p>
+
 ## What it does
 
 - **Finds the best way through.** The local network first, then your
