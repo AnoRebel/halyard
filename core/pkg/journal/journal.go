@@ -185,6 +185,9 @@ func open(dir, dest string, m *manifest.Manifest) (*Journal, error) {
 	return j, nil
 }
 
+// Dest is the absolute folder the session receives into.
+func (j *Journal) Dest() string { return j.destDir }
+
 // Manifest returns the session manifest.
 func (j *Journal) Manifest() *manifest.Manifest { return j.m }
 

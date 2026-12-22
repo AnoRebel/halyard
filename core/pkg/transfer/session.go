@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sync"
 
 	"github.com/AnoRebel/halyard/core/pkg/chunkcodec"
@@ -329,13 +330,7 @@ func (r *Receiver) Receive(ctx context.Context, c *wire.Conn, peer secure.Peer) 
 		return res, c.Send("complete", struct{}{})
 	}
 
-	j, err := journal.Open(r.State, m.SessionID)
-	if errors.Is(err, os.ErrNotExist) {
-		j, err = journal.Create(r.State, r.Dest, m)
-	} else if err == nil && !bytes.Equal(j.Manifest().MerkleRoot, m.MerkleRoot) {
-		j.Close()
-		return nil, fmt.Errorf("%w: differs from the journaled session", ErrBadOffer)
-	}
+	j, err := resumeOrCreate(r.State, r.Dest, m)
 	if err != nil {
 		return nil, err
 	}
@@ -434,4 +429,28 @@ func (r *Receiver) Receive(ctx context.Context, c *wire.Conn, peer secure.Peer) 
 		emit(events.Completed, nil)
 		return res, c.Send("complete", struct{}{})
 	}
+}
+
+// resumeOrCreate reopens the journal of m's session when it holds exactly
+// m and receives into dest. A journal for anything else (the sender
+// changed the session, or the destination changed) is discarded: the
+// receive starts afresh rather than finish another layout.
+func resumeOrCreate(state, dest string, m *manifest.Manifest) (*journal.Journal, error) {
+	j, err := journal.Open(state, m.SessionID)
+	if errors.Is(err, os.ErrNotExist) {
+		return journal.Create(state, dest, m)
+	}
+	if err != nil {
+		return nil, err
+	}
+	old, err1 := manifest.Encode(j.Manifest())
+	cur, err2 := manifest.Encode(m)
+	abs, err3 := filepath.Abs(dest)
+	if err1 == nil && err2 == nil && err3 == nil && bytes.Equal(old, cur) && j.Dest() == abs {
+		return j, nil
+	}
+	if err := j.Discard(); err != nil {
+		return nil, err
+	}
+	return journal.Create(state, dest, m)
 }

@@ -215,6 +215,35 @@ func TestResumeFetchesOnlyMissing(t *testing.T) {
 	sameTree(t, payload, dest)
 }
 
+func TestResumeOnlyTheSameSession(t *testing.T) {
+	f := newFixture(t, "e2e", 1, Options{}, payload)
+	state, dest := t.TempDir(), t.TempDir()
+	// A journal for the same session ID and chunks but another layout,
+	// then one for the same manifest but another destination: neither is
+	// resumed.
+	other := *f.m
+	other.Files = append([]manifest.File(nil), f.m.Files...)
+	for i := range other.Files {
+		other.Files[i].Path = strings.Replace(other.Files[i].Path, "payload", "elsewhere", 1)
+	}
+	for _, stale := range []struct {
+		m    *manifest.Manifest
+		dest string
+	}{{&other, dest}, {f.m, t.TempDir()}} {
+		j, err := journal.Create(state, stale.dest, stale.m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		j.Close()
+		res, rerr, serr := f.run(t, receiver(t, state, dest), f.recipients[0], 0)
+		if rerr != nil || serr != nil || !res.Complete {
+			t.Fatal(rerr, serr)
+		}
+		sameTree(t, payload, dest)
+		os.RemoveAll(filepath.Join(dest, "payload"))
+	}
+}
+
 func TestCorruptChunkIsRequestedAgain(t *testing.T) {
 	f := newFixture(t, "e2e", 1, Options{}, map[string][]byte{"a.bin": randBytes(20_000, 2)})
 	sc, sp, rc, rp := connect(t, f.sender, f.recipients[0], f.m.SessionID, 0)

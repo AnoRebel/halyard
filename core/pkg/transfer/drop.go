@@ -2,7 +2,6 @@ package transfer
 
 import (
 	"bufio"
-	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/binary"
@@ -10,11 +9,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 
 	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/identity"
-	"github.com/AnoRebel/halyard/core/pkg/journal"
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
 )
@@ -173,13 +170,7 @@ func (r *Receiver) ReceiveDrop(ctx context.Context, rd io.Reader, linkKey []byte
 		emit(events.Completed, nil)
 		return res, nil
 	}
-	j, err := journal.Open(r.State, m.SessionID)
-	if errors.Is(err, os.ErrNotExist) {
-		j, err = journal.Create(r.State, r.Dest, m)
-	} else if err == nil && !bytes.Equal(j.Manifest().MerkleRoot, m.MerkleRoot) {
-		j.Close()
-		return nil, fmt.Errorf("%w: differs from the journaled session", ErrBadDrop)
-	}
+	j, err := resumeOrCreate(r.State, r.Dest, m)
 	if err != nil {
 		return nil, err
 	}
