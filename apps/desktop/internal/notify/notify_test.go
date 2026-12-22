@@ -43,6 +43,8 @@ func TestDecide(t *testing.T) {
 		{"declined", events.Event{Kind: events.Declined},
 			engine.SessionInfo{State: engine.StateDeclined, Direction: "send", Peers: []engine.PeerState{peer("laptop", "declined")}},
 			"laptop declined the transfer", ""},
+		{"declining here is quiet", events.Event{Kind: events.Declined},
+			engine.SessionInfo{State: engine.StateDeclined, Direction: "receive", Peers: []engine.PeerState{peer("desk", "declined")}}, "", ""},
 		{"received a file", done,
 			engine.SessionInfo{State: engine.StateCompleted, Direction: "receive", TotalBytes: 1 << 20, Paths: []string{"/home/u/Downloads/report.pdf"}, Peers: []engine.PeerState{peer("desk", "completed")}},
 			"Received from desk", "report.pdf (1.0 MiB)"},

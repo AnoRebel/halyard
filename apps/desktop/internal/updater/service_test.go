@@ -108,7 +108,7 @@ func TestCheckFollowsChannelAndOff(t *testing.T) {
 	if err := svc.SetUpdateSettings(Settings{Every: Manual, Channel: Beta}); err != nil {
 		t.Fatal(err)
 	}
-	if st := svc.UpdateState(); st.Available != "" {
+	if st := svc.UpdateState(); st.Available != "" || st.Checked || st.Ready {
 		t.Fatalf("channel change kept the old offer: %+v", st)
 	}
 	if st := svc.CheckForUpdate(ctx); st.Available != "1.2.0-beta.1" {

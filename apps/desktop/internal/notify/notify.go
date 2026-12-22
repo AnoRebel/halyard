@@ -44,6 +44,9 @@ func Decide(ev events.Event, s engine.SessionInfo) (Notice, bool) {
 	if s.State == engine.StateRunning || s.State == "" {
 		return Notice{}, false
 	}
+	if s.Direction == "receive" && s.State == engine.StateDeclined {
+		return Notice{}, false // this device declined it: nothing to tell
+	}
 	n := Notice{Session: s.ID}
 	who := names(s.Peers)
 	switch {

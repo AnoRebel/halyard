@@ -179,9 +179,10 @@ func (s *Service) SetUpdateSettings(n Settings) error {
 	}
 	if n.Channel != old.Channel {
 		s.mu.Lock()
-		s.state.Available, s.state.Notes = "", ""
+		s.state.Available, s.state.Notes, s.state.Problem = "", "", ""
+		s.state.Checked = false // the new channel hasn't been asked yet
 		s.mu.Unlock()
-		s.DiscardUpdate()
+		s.DiscardUpdate() // and Ready
 	}
 	return nil
 }
