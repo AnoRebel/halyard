@@ -22,6 +22,11 @@ the server is yours to run.
   <img alt="The desktop app's Statistics screen with charts of bytes per day and transfers by result" src="apps/docs/public/images/desktop-statistics.png" width="49%">
 </p>
 
+<p>
+  <img alt="The Hoist start page: a large Send panel, Receive and a status strip beside it, Transfers below" src="apps/docs/public/images/web-layout-hoist.png" width="49%">
+  <img alt="The desktop app's Station start page: paired devices, a send pad aimed at one, and its connections" src="apps/docs/public/images/desktop-station.png" width="49%">
+</p>
+
 ## What it does
 
 - **Finds the best way through.** The local network first, then your
@@ -37,12 +42,40 @@ the server is yours to run.
 - **More than one-off sends.** Shared and synced folders between paired
   devices, latency and speed tests per connection, WebAssembly plugins, and
   anonymous transfers.
+- **Your start page.** Arrange the panels yourself, or switch to Hoist
+  (sending first), Signal log (every transfer, newest first) or, in the
+  desktop app, Station (your devices first). Every transfer shows each
+  recipient's route and encryption.
 - **Quiet.** No accounts, and no telemetry. Statistics are off unless you
   turn them on, and stay on your device.
 
 It comes as the `halyard` command (and a background daemon with a local API),
 a desktop app for Linux, macOS and Windows, a web app, and `halyard-server`
 for the rendezvous, relay and web app.
+
+## Compared with other tools
+
+From each project's public documentation, as of December 2026; "No" means not
+offered, or not in its documentation. Halyard is new and has had no release yet, and it
+has no phone apps so far. [More on where the others fit better](apps/docs/content/1.user-guide/19.compared.md).
+
+| | Halyard | LocalSend | croc | magic-wormhole | PairDrop | Syncthing | Taildrop |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Command line | Yes | No | Yes | Yes | No | Yes | Yes (`tailscale file`) |
+| Desktop app | Yes | Yes | Third-party | Third-party | Browser or PWA | Web interface | Yes |
+| Phone apps | Not yet (planned) | Yes | Third-party | Third-party | Browser or PWA | Android (community fork), iOS third-party | Yes |
+| In a browser, nothing to install | Yes | Yes | Yes | No | Yes | No | No |
+| Local network without internet | Yes | Yes | Yes | Yes, with a local server | Yes | Yes | Over your tailnet |
+| Across the internet | Yes: direct when possible, else relay | No | Yes, through a relay | Yes, direct or relay | Yes, through a TURN relay | Yes, direct or relay | Over your tailnet |
+| Finds Tailscale and NetBird peers | Yes | No | No | No | No | No | Tailscale only |
+| Encryption | End to end (AES-256-GCM); a relay only sees ciphertext | TLS between the two devices | End to end (PAKE) | End to end (SPAKE2) | WebRTC (DTLS) | TLS between devices | WireGuard |
+| Resumes an interrupted transfer | Yes | No | Yes | No | No | Yes | Yes, for an hour; not to macOS or iOS |
+| One-time codes | Yes | No (a PIN can confirm) | Yes | Yes | Yes | No | No |
+| Delivery to someone offline | Yes (drops) | No | Yes (stored mode, opt-in) | No | No | No (syncs when both are online) | No |
+| Folder sync | Yes | No | No | No | No | Yes (its main job) | No |
+| Account needed | No | No | No | No | No | No | Tailscale account; your own devices only |
+| Run your own server | Yes | Not needed | Yes (relay) | Yes (mailbox and relay) | Yes | Yes (relay, discovery) | Headscale (third-party) |
+| Licence | Apache-2.0 | Apache-2.0 | MIT | MIT | GPL-3.0 | MPL-2.0 | BSD-3-Clause (client) |
 
 ## Getting it
 
