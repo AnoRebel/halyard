@@ -84,7 +84,6 @@ type device struct {
 	via       via
 	endpoints []string
 	accepts   []string      // transports it accepts (Register.Transports)
-	relays    int           // open relays (quota)
 	limit     *rate.Limiter // requests per minute; nil = unlimited
 	anon      bool          // proto.Auth.Anonymous: never logged or stored
 }

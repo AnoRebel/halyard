@@ -21,7 +21,7 @@ const relayJoinTimeout = 30 * time.Second
 // proto.MaxRelayFrame per direction.
 type relaySide struct {
 	session string
-	opener  *device       // counts its open relays
+	opener  string        // ID of the device that opened it (quota)
 	dev, ip string        // whose bytes this side carries (quota)
 	used    *atomic.Int64 // bytes through the relay, both sides (quota)
 	bw      *rate.Limiter // bandwidth of this side; nil = unlimited
@@ -51,6 +51,9 @@ func (h *Hub) openRelay(ctx context.Context, d *device, m *proto.RelayOpen) prot
 	if err := h.checkDay(ctx, d.id, d.via.ip); err != nil {
 		return refuse(err)
 	}
+	if m.Peer == d.id {
+		return errMsg(proto.CodeBadRequest, "a device can't relay to itself")
+	}
 	h.mu.Lock()
 	to := h.devices[m.Peer]
 	if to == nil {
@@ -67,12 +70,11 @@ func (h *Hub) openRelay(ctx context.Context, d *device, m *proto.RelayOpen) prot
 	now := h.now()
 	used := new(atomic.Int64)
 	side := func(dev *device, peer string) *relaySide {
-		return &relaySide{session: m.Session, opener: d, dev: dev.usageID(), ip: dev.via.ip, used: used, bw: h.bandwidth(),
+		return &relaySide{session: m.Session, opener: d.id, dev: dev.usageID(), ip: dev.via.ip, used: used, bw: h.bandwidth(),
 			opened: now, peer: peer, conn: make(chan frameConn, 1), joinBy: now.Add(relayJoinTimeout), done: make(chan struct{})}
 	}
 	h.relays[ready.Token] = side(d, other.Token)
 	h.relays[other.Token] = side(to, ready.Token)
-	d.relays++
 	h.mu.Unlock()
 	h.log.Info("relay opened", "from", d.logID(), "to", to.logID())
 	send(ctx, to.conn, other, "")
@@ -93,9 +95,6 @@ func (h *Hub) dropRelayLocked(k string, r *relaySide, reason string) {
 	}
 	if found {
 		h.countSession("relay", "e2e", relayResult(joined, reason), r.used.Load(), h.now().Sub(r.opened), anon)
-	}
-	if r.opener.relays > 0 {
-		r.opener.relays--
 	}
 }
 

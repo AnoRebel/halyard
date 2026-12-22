@@ -85,9 +85,20 @@ func (h *Hub) rateLimited() *proto.Error {
 	return errMsg(proto.CodeRateLimited, fmt.Sprintf("too many requests; this server allows %d per minute", h.Quota().RequestsPerMinute))
 }
 
-// checkConcurrentLocked refuses a relay over the concurrency limit.
+// checkConcurrentLocked refuses a relay over the concurrency limit. Relays
+// are counted by device ID, so they still count after a reconnect.
 func (h *Hub) checkConcurrentLocked(d *device) error {
-	if n := h.Quota().ConcurrentRelays; n > 0 && d.relays >= n {
+	n := h.Quota().ConcurrentRelays
+	if n <= 0 {
+		return nil
+	}
+	sides := 0 // two per relay
+	for _, r := range h.relays {
+		if r.opener == d.id {
+			sides++
+		}
+	}
+	if sides/2 >= n {
 		return quotaErr("at most %d relays at once on this server", n)
 	}
 	return nil

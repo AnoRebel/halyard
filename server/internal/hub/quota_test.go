@@ -113,13 +113,19 @@ func TestQuotaConcurrentRelays(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	e := start(t, quotaCfg(config.Quota{ConcurrentRelays: 1}))
-	a, b := dial(t, ctx, e.url, newID(), ""), dial(t, ctx, e.url, newID(), "")
+	ida := newID()
+	a, b := dial(t, ctx, e.url, ida, ""), dial(t, ctx, e.url, newID(), "")
 	if _, err := a.OpenRelay(ctx, "s1", b.DeviceID(), "e2e"); err != nil {
 		t.Fatal(err)
 	}
 	_, err := a.OpenRelay(ctx, "s2", b.DeviceID(), "e2e")
 	if code(err) != proto.CodeQuota || !strings.Contains(err.Error(), "at most 1") {
 		t.Fatalf("second relay: %v", err)
+	}
+	// Reconnecting doesn't reset the count.
+	a = dial(t, ctx, e.url, ida, "")
+	if _, err := a.OpenRelay(ctx, "s3", b.DeviceID(), "e2e"); code(err) != proto.CodeQuota {
+		t.Fatalf("after a reconnect: %v", err)
 	}
 }
 
