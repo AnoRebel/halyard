@@ -2,7 +2,19 @@
   "versions": [
     {
       "version": "Unreleased",
+      "actions": [
+        {
+          "type": "action",
+          "component": "server",
+          "text": "A `metrics_listen` reachable from other machines now needs `metrics_token`: until one is set, or the address is moved to `127.0.0.1`, the server refuses to start."
+        }
+      ],
       "entries": [
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "`halyard://` links work with the downloaded Windows `.exe` and the Linux AppImage: the app registers itself for your user when it starts, and again after you move it."
+        },
         {
           "type": "added",
           "component": "core",
@@ -825,6 +837,16 @@
         },
         {
           "type": "changed",
+          "component": "server",
+          "text": "Drop downloads count toward `day_bytes` (for the downloader's address) and are held to the `bandwidth` limit."
+        },
+        {
+          "type": "changed",
+          "component": "server",
+          "text": "One client address can keep at most 64 HTTP-only connections open, and one that tries more than 10 unknown codes or tickets a minute is held off."
+        },
+        {
+          "type": "changed",
           "component": "desktop",
           "text": "Only copies you downloaded yourself update themselves: one installed with Homebrew, Flatpak, Snap, Nix, Scoop, winget or Chocolatey, or with `HALYARD_NO_SELF_UPDATE=1`, points at the release page instead."
         },
@@ -917,6 +939,126 @@
           "type": "changed",
           "component": "core",
           "text": "The plugin compile cache is emptied when a plugin is updated, approved or removed, so replaced plugins no longer take space; the plugins still installed compile once again at their next start."
+        },
+        {
+          "type": "fixed",
+          "component": "server",
+          "text": "A client that read HTTP-only responses slowly could stall the whole server; now it only slows its own connection."
+        },
+        {
+          "type": "fixed",
+          "component": "server",
+          "text": "Pairing code slots are unpredictable, and the instance and metrics tokens are checked in constant time."
+        },
+        {
+          "type": "fixed",
+          "component": "server",
+          "text": "`halyard-server -check-config` no longer prints the metrics token."
+        },
+        {
+          "type": "fixed",
+          "component": "server",
+          "text": "A drop upload that couldn't be saved to disk now fails instead of reporting success."
+        },
+        {
+          "type": "fixed",
+          "component": "server",
+          "text": "`concurrent_relays` can no longer be bypassed by reconnecting, and a device can't open a relay to itself."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "Turning a sync pair off, or excluding files from it, now really stops the other device from reading or changing them, even over a connection it already had open."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "Received files can no longer be placed in the folder that holds other transfers' partial data, and a transfer listing a path inside a file is refused before anything is written."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "A plugin's storage namespace can no longer be `.` or `..`, so plugin storage stays inside the plugin's own data folder."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "Plugin transports respect connection deadlines: a stalled plugin connection times out instead of hanging."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "Resuming a transfer checks that the files, their layout and the destination folder are unchanged; if anything differs, the receive starts over instead of finishing the old layout."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "Grants, sync pairs and other saved settings are flushed to disk before they replace the old file, so a crash or power loss can't leave them empty or half-written."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "A device flooding the server with WebRTC offers can no longer make this device start an unlimited number of connections."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "A `halyard:` link that starts the app now always opens its pairing, receive or drop screen on Linux and Windows."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "Pairing no longer reports \"Paired with\" and a blank name when the engine stops while waiting; it shows the error."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "Switching the update channel no longer shows \"Up to date\" before the new channel has been checked, and declining a transfer no longer notifies you that the sender declined it."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "Settings and tours keep working when storage is blocked or full; cancelling the look editor no longer leaves unsaved colours applied; the first-run tour can't start twice."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "Tab moves through panels in the order they appear on screen, keyboard focus stays in place when opening a panel full size and coming back, and pressing Space on another panel's handle no longer drops the panel being moved."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "The panel resize corner is easier to hit and shows with keyboard focus; the Import look button shows keyboard focus; reduced motion turns off panel animations; changelog dates read as dates."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "A closed server connection ends a waiting transfer at once; leaving a page mid-transfer marks it ended; opening a waiting code's share link opens a new tab instead of cancelling the code."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "Settings, tours and link drops keep working when the browser blocks or fills site storage, and a malformed server configuration no longer breaks the page."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "Link drops: an upload the server keeps refusing stops with an error, browsers without site storage say so, a damaged drop no longer fails every retry, and a new drop no longer shows the previous transfer's status."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "Transfer progress no longer goes past 100%, a failed transfer no longer leaves its panel disabled, and the code field can't be edited while a transfer starts."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "Saving the documentation for offline use can't run twice, and the update prompt no longer shows an empty \"from\" version."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "The same workspace, look editor, keyboard, focus and reduced-motion fixes as the desktop app; screen readers announce transfer stage changes instead of every progress update."
         },
         {
           "type": "fixed",

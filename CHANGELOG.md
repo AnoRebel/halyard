@@ -8,8 +8,13 @@ go under "Action required", which comes first in a version.
 
 ## [Unreleased]
 
+### Action required
+
+- (server) A `metrics_listen` reachable from other machines now needs `metrics_token`: until one is set, or the address is moved to `127.0.0.1`, the server refuses to start.
+
 ### Added
 
+- (desktop) `halyard://` links work with the downloaded Windows `.exe` and the Linux AppImage: the app registers itself for your user when it starts, and again after you move it.
 - (core) `halyard-release prepare` works out the next version from the changelog's Unreleased entries and turns Unreleased into it; the Prepare release workflow runs it, then commits, tags and starts the release.
 - (cli) Release builds for Linux, macOS and Windows on x64 and arm64, published on GitHub; `halyard update` finds new versions there.
 - (desktop) Release builds: an AppImage, `.deb` and `.rpm` for Linux, an `.app` for macOS and an `.exe` for Windows, each on x64 and arm64 (no AppImage on Linux arm64). The AppImage, `.app` and `.exe` update themselves from GitHub releases.
@@ -179,6 +184,8 @@ go under "Action required", which comes first in a version.
 
 ### Changed
 
+- (server) Drop downloads count toward `day_bytes` (for the downloader's address) and are held to the `bandwidth` limit.
+- (server) One client address can keep at most 64 HTTP-only connections open, and one that tries more than 10 unknown codes or tickets a minute is held off.
 - (desktop) Only copies you downloaded yourself update themselves: one installed with Homebrew, Flatpak, Snap, Nix, Scoop, winget or Chocolatey, or with `HALYARD_NO_SELF_UPDATE=1`, points at the release page instead.
 - (cli) `halyard update` also leaves copies installed with Flatpak, Scoop, winget or Chocolatey to their package manager.
 - (desktop) The pointer shows what a control does: a hand on anything you can press, a grab hand on panel handles, a not-allowed sign on disabled controls and a busy pointer while something loads.
@@ -201,6 +208,30 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (server) A client that read HTTP-only responses slowly could stall the whole server; now it only slows its own connection.
+- (server) Pairing code slots are unpredictable, and the instance and metrics tokens are checked in constant time.
+- (server) `halyard-server -check-config` no longer prints the metrics token.
+- (server) A drop upload that couldn't be saved to disk now fails instead of reporting success.
+- (server) `concurrent_relays` can no longer be bypassed by reconnecting, and a device can't open a relay to itself.
+- (core) Turning a sync pair off, or excluding files from it, now really stops the other device from reading or changing them, even over a connection it already had open.
+- (core) Received files can no longer be placed in the folder that holds other transfers' partial data, and a transfer listing a path inside a file is refused before anything is written.
+- (core) A plugin's storage namespace can no longer be `.` or `..`, so plugin storage stays inside the plugin's own data folder.
+- (core) Plugin transports respect connection deadlines: a stalled plugin connection times out instead of hanging.
+- (core) Resuming a transfer checks that the files, their layout and the destination folder are unchanged; if anything differs, the receive starts over instead of finishing the old layout.
+- (core) Grants, sync pairs and other saved settings are flushed to disk before they replace the old file, so a crash or power loss can't leave them empty or half-written.
+- (core) A device flooding the server with WebRTC offers can no longer make this device start an unlimited number of connections.
+- (desktop) A `halyard:` link that starts the app now always opens its pairing, receive or drop screen on Linux and Windows.
+- (desktop) Pairing no longer reports "Paired with" and a blank name when the engine stops while waiting; it shows the error.
+- (desktop) Switching the update channel no longer shows "Up to date" before the new channel has been checked, and declining a transfer no longer notifies you that the sender declined it.
+- (desktop) Settings and tours keep working when storage is blocked or full; cancelling the look editor no longer leaves unsaved colours applied; the first-run tour can't start twice.
+- (desktop) Tab moves through panels in the order they appear on screen, keyboard focus stays in place when opening a panel full size and coming back, and pressing Space on another panel's handle no longer drops the panel being moved.
+- (desktop) The panel resize corner is easier to hit and shows with keyboard focus; the Import look button shows keyboard focus; reduced motion turns off panel animations; changelog dates read as dates.
+- (web) A closed server connection ends a waiting transfer at once; leaving a page mid-transfer marks it ended; opening a waiting code's share link opens a new tab instead of cancelling the code.
+- (web) Settings, tours and link drops keep working when the browser blocks or fills site storage, and a malformed server configuration no longer breaks the page.
+- (web) Link drops: an upload the server keeps refusing stops with an error, browsers without site storage say so, a damaged drop no longer fails every retry, and a new drop no longer shows the previous transfer's status.
+- (web) Transfer progress no longer goes past 100%, a failed transfer no longer leaves its panel disabled, and the code field can't be edited while a transfer starts.
+- (web) Saving the documentation for offline use can't run twice, and the update prompt no longer shows an empty "from" version.
+- (web) The same workspace, look editor, keyboard, focus and reduced-motion fixes as the desktop app; screen readers announce transfer stage changes instead of every progress update.
 - (cli) After a fast transfer, `halyard recv` could print the summary without the average speed.
 - (core) A session's state, its speed included, is up to date the moment a transfer reports progress; the daemon API could briefly show a finished transfer without its average speed.
 - (desktop) The tray and Settings showed the same time in different formats (15:17 and 03:17 PM); both follow Time format now.
