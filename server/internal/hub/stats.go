@@ -218,7 +218,7 @@ func (h *Hub) WriteMetrics(w io.Writer) {
 // it needs.
 func (h *Hub) MetricsHandler(token string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if token != "" && r.Header.Get("Authorization") != "Bearer "+token {
+		if token != "" && !sameSecret(r.Header.Get("Authorization"), "Bearer "+token) {
 			http.Error(w, "metrics token required", http.StatusUnauthorized)
 			return
 		}

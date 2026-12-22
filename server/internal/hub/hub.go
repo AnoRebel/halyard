@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/base64"
 	"github.com/AnoRebel/halyard/core/pkg/plugin"
 	"log/slog"
@@ -253,7 +254,11 @@ func random() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// short shortens a device ID for logs.
+// sameSecret compares two secrets in constant time (hashed first, so their
+// lengths don't show either).
+func sameSecret(a, b string) bool {
+	return subtle.ConstantTimeCompare(tokenHash(a), tokenHash(b)) == 1
+}
 
 func send(ctx context.Context, c frameConn, m proto.Message, id string) error {
 	b, err := proto.Encode(m, id)
@@ -375,7 +380,7 @@ func (h *Hub) authenticate(ctx context.Context, v via, c frameConn) (*device, er
 		return refuse(proto.CodeBadRequest, "expected auth")
 	case len(a.Key) != ed25519.PublicKeySize || !ed25519.Verify(a.Key, append([]byte(proto.AuthLabel), nonce...), a.Sig):
 		return refuse(proto.CodeUnauthorized, "bad signature")
-	case h.cfg.Token != "" && a.Token != h.cfg.Token:
+	case h.cfg.Token != "" && !sameSecret(a.Token, h.cfg.Token):
 		return refuse(proto.CodeUnauthorized, "instance token required")
 	}
 	id := identity.IDOf(a.Key)

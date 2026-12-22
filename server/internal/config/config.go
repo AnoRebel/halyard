@@ -262,6 +262,17 @@ func (c Config) Validate() error {
 	if c.UsageRetentionDays < 0 {
 		return errors.New("usage_retention_days: must be 0 (keep all) or more")
 	}
+	if c.Stats.MetricsListen != "" {
+		host, _, err := net.SplitHostPort(c.Stats.MetricsListen)
+		if err != nil {
+			return fmt.Errorf("stats.metrics_listen: %q is not HOST:PORT (or empty to disable)", c.Stats.MetricsListen)
+		}
+		ip := net.ParseIP(host)
+		loopback := host == "localhost" || (ip != nil && ip.IsLoopback())
+		if !loopback && c.Stats.MetricsToken == "" {
+			return fmt.Errorf("stats.metrics_listen: %q is reachable from other machines; set stats.metrics_token, or listen on 127.0.0.1", c.Stats.MetricsListen)
+		}
+	}
 	if c.AdvisoryChannel != "stable" && c.AdvisoryChannel != "beta" {
 		return fmt.Errorf("advisory_channel: %q is not stable or beta", c.AdvisoryChannel)
 	}
@@ -275,6 +286,9 @@ func (c Config) Redacted() Config {
 	}
 	if c.AdminToken != "" {
 		c.AdminToken = "(set)"
+	}
+	if c.Stats.MetricsToken != "" {
+		c.Stats.MetricsToken = "(set)"
 	}
 	return c
 }

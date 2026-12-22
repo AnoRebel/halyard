@@ -59,7 +59,8 @@ enabled = false
 [stats]
 enabled = false
 include_anonymous = false
-# Prometheus /metrics on a separate address, optionally with a bearer token:
+# Prometheus /metrics on a separate address; a bearer token is required
+# unless the address is loopback:
 # metrics_listen = "127.0.0.1:9100"
 # metrics_token = ""
 # Or on the main listener, behind admin_token:

@@ -48,7 +48,7 @@ func TestDemoProfile(t *testing.T) {
 }
 
 func TestPrecedenceFileEnvFlag(t *testing.T) {
-	p := write(t, "listen = \"127.0.0.1:1\"\ndata_dir = \"/file\"\ntoken = \"t\"\n[quota]\nconcurrent_relays = 2\n")
+	p := write(t, "listen = \"127.0.0.1:1\"\ndata_dir = \"/file\"\ntoken = \"t\"\n[quota]\nconcurrent_relays = 2\n[stats]\nmetrics_token = \"m\"\n")
 	c, err := Load(p, env(map[string]string{
 		"HALYARD_SERVER_LISTEN":                  "127.0.0.1:2",
 		"HALYARD_SERVER_QUOTA_CONCURRENT_RELAYS": "3",
@@ -60,7 +60,7 @@ func TestPrecedenceFileEnvFlag(t *testing.T) {
 	if c.Listen != "127.0.0.1:3" || c.DataDir != "/file" || c.Quota.ConcurrentRelays != 3 || c.Quota.RelayTTL != Duration(30*time.Minute) {
 		t.Fatalf("%+v", c)
 	}
-	if out := c.Redacted().TOML(); strings.Contains(out, "token = 't'") || !strings.Contains(out, "(set)") {
+	if out := c.Redacted().TOML(); strings.Contains(out, "token = 't'") || strings.Contains(out, "metrics_token = 'm'") || !strings.Contains(out, "(set)") {
 		t.Fatalf("token not redacted:\n%s", out)
 	}
 }
@@ -80,6 +80,7 @@ func TestInvalidConfig(t *testing.T) {
 		"bad env int":  {env: map[string]string{"HALYARD_SERVER_QUOTA_CONCURRENT_RELAYS": "many"}, want: "quota.concurrent_relays (HALYARD_SERVER_QUOTA_CONCURRENT_RELAYS)"},
 		"negative":     {file: "[quota]\nrequests_per_minute = -1\n", want: "quota.requests_per_minute"},
 		"syntax":       {file: "listen = \n", want: "halyard.toml:1:"},
+		"open metrics": {file: "[stats]\nmetrics_listen = \":9100\"\n", want: "stats.metrics_listen"},
 	} {
 		p := ""
 		if tc.file != "" {
