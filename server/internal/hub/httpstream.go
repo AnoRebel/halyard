@@ -263,12 +263,34 @@ func (h *Hub) streamGet(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "missing after", http.StatusBadRequest)
 		return
 	}
+	status, body, last := h.nextFrames(r.Context(), s, after)
+	// Written after the hub's lock is released, within a bounded time: a
+	// client that reads slowly holds up only its own request.
+	http.NewResponseController(w).SetWriteDeadline(time.Now().Add(pollWait))
+	switch status {
+	case http.StatusOK:
+		w.Header().Set(proto.HTTPSeqHeader, strconv.FormatInt(last, 10))
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Write(body)
+	case http.StatusGone:
+		w.WriteHeader(status) // body: the reason, empty for a normal end
+		w.Write(body)
+	case http.StatusBadRequest:
+		http.Error(w, "after is ahead of the stream", status)
+	default:
+		w.WriteHeader(status)
+	}
+}
+
+// nextFrames acknowledges s's frames up to after and waits for the next
+// ones; it returns the status to answer with and, for 200, the frames and
+// the last one's number (for 410, the reason).
+func (h *Hub) nextFrames(ctx context.Context, s *stream, after int64) (status int, body []byte, last int64) {
 	deadline := time.After(pollWait)
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if after > s.outSeq {
-		http.Error(w, "after is ahead of the stream", http.StatusBadRequest)
-		return
+		return http.StatusBadRequest, nil, 0
 	}
 	for len(s.out) > 0 && s.out[0].seq <= after { // acknowledged
 		s.outBytes -= len(s.out[0].b)
@@ -277,17 +299,13 @@ func (h *Hub) streamGet(w http.ResponseWriter, r *http.Request) {
 	}
 	for len(s.out) == 0 {
 		if s.closed {
-			w.WriteHeader(http.StatusGone) // body: the reason, empty for a normal end
-			io.WriteString(w, s.reason)
-			return
+			return http.StatusGone, []byte(s.reason), 0
 		}
-		if !s.waitLocked(r.Context(), deadline) {
-			w.WriteHeader(http.StatusNoContent)
-			return
+		if !s.waitLocked(ctx, deadline) {
+			return http.StatusNoContent, nil, 0
 		}
 	}
-	var body []byte
-	last := after
+	last = after
 	for _, f := range s.out {
 		if len(body) > 0 && len(body)+len(f.b) > proto.MaxRelayFrame {
 			break
@@ -295,9 +313,7 @@ func (h *Hub) streamGet(w http.ResponseWriter, r *http.Request) {
 		body = proto.AppendFrame(body, f.b)
 		last = f.seq
 	}
-	w.Header().Set(proto.HTTPSeqHeader, strconv.FormatInt(last, 10))
-	w.Header().Set("Content-Type", "application/octet-stream")
-	w.Write(body)
+	return http.StatusOK, body, last
 }
 
 // streamDelete ends the client's direction.

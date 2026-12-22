@@ -140,7 +140,7 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 	if cfg.Stats.MetricsListen != "" {
 		mux := http.NewServeMux()
 		mux.Handle("GET /metrics", s.Hub.MetricsHandler(cfg.Stats.MetricsToken))
-		msrv := &http.Server{Addr: cfg.Stats.MetricsListen, Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+		msrv := &http.Server{Addr: cfg.Stats.MetricsListen, Handler: mux, ReadHeaderTimeout: 10 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: 2 * time.Minute}
 		go func() {
 			if err := msrv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 				errc <- fmt.Errorf("metrics_listen: %w", err)
@@ -149,7 +149,9 @@ func serve(ctx context.Context, cfg config.Config, log *slog.Logger) error {
 		defer msrv.Close()
 		log.Info("metrics listening", "addr", cfg.Stats.MetricsListen)
 	}
-	srv := &http.Server{Addr: cfg.Listen, Handler: s, ReadHeaderTimeout: 10 * time.Second}
+	// No WriteTimeout: WebSockets, long polls and drop transfers run long.
+	// Responses that could hold shared state set their own write deadline.
+	srv := &http.Server{Addr: cfg.Listen, Handler: s, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go func() { errc <- srv.ListenAndServe() }()
 	log.Info("halyard-server listening", "addr", cfg.Listen, "profile", cfg.Profile, "version", version.Version)
 	select {

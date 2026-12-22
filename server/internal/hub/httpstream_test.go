@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -263,4 +264,50 @@ func TestIdleStreamExpires(t *testing.T) {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+}
+
+// stuckWriter is a client that never reads its response: Write blocks.
+type stuckWriter struct {
+	hdr     http.Header
+	writing chan struct{}
+	release chan struct{}
+}
+
+func (s *stuckWriter) Header() http.Header { return s.hdr }
+func (s *stuckWriter) WriteHeader(int)     {}
+func (s *stuckWriter) Write(b []byte) (int, error) {
+	close(s.writing)
+	<-s.release
+	return len(b), nil
+}
+
+// A GET whose client reads slowly doesn't hold the hub's lock while its
+// response is written.
+func TestStreamGetSlowReader(t *testing.T) {
+	e := start(t, config.Defaults(config.SelfHost))
+	h := e.hub
+	rec := httptest.NewRecorder()
+	h.newStream(rec, func(ctx context.Context, s *stream) {
+		s.Write(ctx, []byte("frame"))
+		<-ctx.Done()
+	})
+	id := rec.Header().Get(proto.HTTPStreamHeader)
+	w := &stuckWriter{hdr: http.Header{}, writing: make(chan struct{}), release: make(chan struct{})}
+	defer close(w.release)
+	r := httptest.NewRequest(http.MethodGet, "/v1/http/s/"+id+"?after=0", nil)
+	r.SetPathValue("id", id)
+	go h.streamGet(w, r)
+	select {
+	case <-w.writing:
+	case <-time.After(5 * time.Second):
+		t.Fatal("no response was written")
+	}
+	for range 100 {
+		if h.mu.TryLock() {
+			h.mu.Unlock()
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("the hub stays locked while a response is written to a slow client")
 }
