@@ -1,3 +1,5 @@
+import { computed, onBeforeUnmount, reactive, ref } from "vue";
+import { useI18n } from "#imports";
 import { CodeTransfer, type Stage } from "~/lib/transfer";
 import type { Progress } from "~/lib/session";
 import { RateMeter, type Rate } from "@halyard/ui/app/utils/rate";
@@ -26,6 +28,15 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
   const error = ref("");
   const link = computed(() => (code.value ? `${location.origin}/${counterpart}#c=${code.value}` : ""));
   let t: CodeTransfer | null = null;
+  const { $t } = useI18n();
+
+  /** Clears what a previous transfer or drop left behind. */
+  function reset() {
+    error.value = "";
+    progress.value = null;
+    meter.reset();
+    rate.value = {};
+  }
 
   function fail(e: unknown) {
     stage.value = "error";
@@ -37,10 +48,7 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
 
   /** Runs the code exchange; returns the transfer, or null after an error. */
   async function pair(mode: "show" | "join", joinCode = ""): Promise<CodeTransfer | null> {
-    error.value = "";
-    progress.value = null;
-    meter.reset();
-    rate.value = {};
+    reset();
     // reactive() unwraps the refs, so the entry follows this transfer live.
     tabTransfers.value.unshift(reactive({ id: nextId++, direction: counterpart === "receive" ? "send" : "receive", started: new Date(), stage, progress, rate, error }) as TabTransfer);
     try {
@@ -75,8 +83,12 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
     }
   };
 
-  onBeforeUnmount(() => t?.close());
-  return { stage, code, link, progress, rate, error, pair, fail, onProgress, done: () => t?.close() };
+  // Leaving the page or panel ends the transfer: say so in the Transfers panel.
+  onBeforeUnmount(() => {
+    if (stage.value === "idle" || stage.value === "done" || stage.value === "error") return t?.close();
+    fail(new Error(String($t("home.left"))));
+  });
+  return { stage, code, link, progress, rate, error, reset, pair, fail, onProgress, done: () => t?.close() };
 }
 
 /** The code from a link (#c=CODE). */

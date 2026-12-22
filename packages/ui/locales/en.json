@@ -11,7 +11,8 @@
     "noTransfersHint": "Transfers you start here appear with their progress. They stop when you close the tab.",
     "sending": "Sending",
     "receiving": "Receiving",
-    "failed": "Failed: {error}"
+    "failed": "Failed: {error}",
+    "left": "the page or panel was closed"
   },
   "code": {
     "show": "Create a code",

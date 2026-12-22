@@ -40,29 +40,38 @@ async function start(mode: "show" | "join", code = "") {
   const out = outgoing();
   busy.value = true;
   recipients.value = [];
-  const tr = await t.pair(mode, code);
+  dropLink.value = "";
   const track = (r: Recipient) => {
     const i = recipients.value.findIndex((x) => x.id === r.id);
     if (i < 0) recipients.value.push(r);
     else recipients.value[i] = r;
   };
-  if (tr) await tr.send(out, t.onProgress, tr.peers.length > 1 ? track : undefined).catch(t.fail);
-  t.done();
-  busy.value = false;
+  try {
+    const tr = await t.pair(mode, code);
+    if (tr) await tr.send(out, t.onProgress, tr.peers.length > 1 ? track : undefined);
+  } catch (e) {
+    t.fail(e);
+  } finally {
+    t.done();
+    busy.value = false;
+  }
 }
 
 /** A link drop: upload now, the recipient downloads later. */
 async function drop(resume = false) {
   busy.value = true;
-  t.error.value = "";
+  t.reset();
+  dropLink.value = "";
+  recipients.value = [];
   try {
     dropLink.value = resume ? await resumeUpload((p) => t.onProgress("transferring", p)) : await createDrop(outgoing(), t.onProgress);
     t.onProgress("done");
   } catch (e) {
     t.fail(e);
+  } finally {
+    pending.value = !!pendingUpload();
+    busy.value = false;
   }
-  pending.value = !!pendingUpload();
-  busy.value = false;
 }
 
 function discard() {

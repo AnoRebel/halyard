@@ -17,6 +17,11 @@ function mountIt(props: { initial?: string; disabled?: boolean } = {}) {
 }
 
 describe("code entry", () => {
+  it("can't be edited while a transfer starts", () => {
+    expect(mountIt({ disabled: true }).input.attributes("disabled")).toBeDefined();
+    expect(mountIt().input.attributes("disabled")).toBeUndefined();
+  });
+
   it("explains what isn't a code under the field and won't connect", async () => {
     const { w, input, type, join } = mountIt();
     expect(join().attributes("disabled")).toBeDefined(); // empty

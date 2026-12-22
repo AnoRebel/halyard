@@ -11,27 +11,34 @@ const got = ref<Received | null>(null);
 const urls = ref<string[]>([]);
 const t = useCodeTransfer("send");
 
+const revoke = () => {
+  urls.value.forEach((u) => URL.revokeObjectURL(u));
+  urls.value = [];
+};
+
 async function start(mode: "show" | "join", code = "") {
   busy.value = true;
   got.value = null;
-  const tr = await t.pair(mode, code);
-  if (tr) {
-    try {
+  revoke();
+  try {
+    const tr = await t.pair(mode, code);
+    if (tr) {
       got.value = await tr.receive(t.onProgress);
       urls.value = got.value.files.map((f) => URL.createObjectURL(f.blob));
-    } catch (e) {
-      t.fail(e);
     }
+  } catch (e) {
+    t.fail(e);
+  } finally {
+    t.done();
+    busy.value = false;
   }
-  t.done();
-  busy.value = false;
 }
 
 onMounted(() => {
   initial.value = codeFromLink();
   if (initial.value) start("join", initial.value); // opened from a code link
 });
-onBeforeUnmount(() => urls.value.forEach((u) => URL.revokeObjectURL(u)));
+onBeforeUnmount(revoke);
 </script>
 
 <template>

@@ -36,7 +36,7 @@ export class Rendezvous {
   private ws!: WebSocket;
   private seq = 0;
   private pending = new Map<string, { ok: (m: Msg) => void; fail: (e: Error) => void }>();
-  private signalWaiters: { match: (s: Signal) => boolean; ok: (s: Signal) => void }[] = [];
+  private signalWaiters: { match: (s: Signal) => boolean; ok: (s: Signal) => void; fail: (e: Error) => void }[] = [];
   private signals: Signal[] = [];
   private closed: Error | null = null;
 
@@ -60,6 +60,7 @@ export class Rendezvous {
         if (stage !== "ready") reject(this.closed);
         for (const p of this.pending.values()) p.fail(this.closed);
         this.pending.clear();
+        for (const w of this.signalWaiters.splice(0)) w.fail(this.closed);
       };
       const handle = async (data: string) => {
         const m = checkServer(ServerMsg, data, "server message");
@@ -139,8 +140,9 @@ export class Rendezvous {
   nextSignal(match: (s: Signal) => boolean, timeoutMs: number): Promise<Signal> {
     const i = this.signals.findIndex(match);
     if (i >= 0) return Promise.resolve(this.signals.splice(i, 1)[0]!);
+    if (this.closed) return Promise.reject(this.closed);
     return new Promise((ok, fail) => {
-      const w = { match, ok: (s: Signal) => (clearTimeout(t), ok(s)) };
+      const w = { match, ok: (s: Signal) => (clearTimeout(t), ok(s)), fail: (e: Error) => (clearTimeout(t), fail(e)) };
       const t = setTimeout(() => {
         this.signalWaiters.splice(this.signalWaiters.indexOf(w), 1);
         fail(new Error("the other side did not connect in time"));
