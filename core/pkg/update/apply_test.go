@@ -128,6 +128,12 @@ func TestSelfUpdatable(t *testing.T) {
 	if ok, why := SelfUpdatable(filepath.Join(dir, "halyard")); !ok {
 		t.Errorf("temp dir: %s", why)
 	}
+	for _, p := range []string{"/nix/store/x-halyard/bin/halyard", "/var/lib/flatpak/app/x/halyard",
+		`C:/Users/me/scoop/apps/halyard/current/halyard.exe`, `C:\Users\me\AppData\Local\Microsoft\WinGet\Packages\x\halyard.exe`} {
+		if ok, _ := PackageManaged(p); !ok {
+			t.Errorf("%s is package-managed", p)
+		}
+	}
 	t.Setenv("HALYARD_NO_SELF_UPDATE", "1")
 	if ok, _ := SelfUpdatable(filepath.Join(dir, "halyard")); ok {
 		t.Error("opt-out ignored")

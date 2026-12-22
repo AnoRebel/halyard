@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+
+	"github.com/AnoRebel/halyard/core/pkg/update"
 )
 
 // CanSelfUpdate reports whether the running copy can replace itself in
@@ -49,6 +51,9 @@ func Eligibility(goos, exe, appImage string) (bool, string) {
 		target = exe
 	default:
 		return false, "in-app updates are not supported on " + goos
+	}
+	if managed, why := update.PackageManaged(target); managed {
+		return false, why
 	}
 	dir := filepath.Dir(target)
 	if !writable(dir) {

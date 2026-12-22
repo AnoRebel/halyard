@@ -66,13 +66,8 @@ func get(ctx context.Context, client *http.Client, u string) (*http.Response, er
 // not, why: package-managed installs (updated by their package manager),
 // HALYARD_NO_SELF_UPDATE=1, or a folder this user can't write.
 func SelfUpdatable(exe string) (bool, string) {
-	if os.Getenv("HALYARD_NO_SELF_UPDATE") == "1" {
-		return false, "self-update is turned off (HALYARD_NO_SELF_UPDATE)"
-	}
-	for _, p := range []string{"/usr/bin/", "/usr/sbin/", "/usr/lib/", "/nix/store/", "/opt/homebrew/", "/usr/local/Cellar/", "/home/linuxbrew/", "/snap/"} {
-		if strings.HasPrefix(filepath.ToSlash(exe), p) {
-			return false, "installed by a package manager (" + filepath.Dir(exe) + "); update it there"
-		}
+	if managed, why := PackageManaged(exe); managed {
+		return false, why
 	}
 	f, err := os.CreateTemp(filepath.Dir(exe), ".halyard-write-probe-*")
 	if err != nil {
@@ -81,6 +76,37 @@ func SelfUpdatable(exe string) (bool, string) {
 	f.Close()
 	os.Remove(f.Name())
 	return true, ""
+}
+
+// PackageManaged reports whether the copy at target (an executable, an
+// AppImage or an .app bundle) belongs to a package manager, which then
+// updates it: only copies people downloaded themselves update themselves.
+// Packagers can also opt out with HALYARD_NO_SELF_UPDATE=1.
+func PackageManaged(target string) (bool, string) {
+	if os.Getenv("HALYARD_NO_SELF_UPDATE") == "1" {
+		return true, "self-update is turned off (HALYARD_NO_SELF_UPDATE)"
+	}
+	p := strings.ToLower(strings.ReplaceAll(target, `\`, "/")) // Windows paths on any OS
+	for _, m := range []string{
+		"/usr/bin/", "/usr/sbin/", "/usr/lib/", "/usr/share/", "/opt/homebrew/", "/usr/local/cellar/",
+		"/usr/local/caskroom/", "/home/linuxbrew/", "/nix/store/", "/snap/", "/var/lib/flatpak/",
+		"/.local/share/flatpak/", "/scoop/apps/", "/winget/packages/", "/windowsapps/", "/chocolatey/lib/",
+	} {
+		if strings.Contains(p, m) {
+			return true, "installed by a package manager (" + filepath.Dir(target) + "); update it there"
+		}
+	}
+	// A Homebrew cask copies the .app into /Applications, so the cask's own
+	// record is what tells.
+	if strings.HasSuffix(p, ".app") {
+		name := strings.TrimSuffix(filepath.Base(p), ".app")
+		for _, room := range []string{"/opt/homebrew/Caskroom/", "/usr/local/Caskroom/"} {
+			if _, err := os.Stat(room + name); err == nil {
+				return true, "installed with Homebrew; update it with brew upgrade"
+			}
+		}
+	}
+	return false, ""
 }
 
 // Apply downloads artifact a (its URL relative to manifestURL), verifies it

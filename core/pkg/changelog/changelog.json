@@ -806,6 +806,16 @@
         {
           "type": "changed",
           "component": "desktop",
+          "text": "Only copies you downloaded yourself update themselves: one installed with Homebrew, Flatpak, Snap, Nix, Scoop, winget or Chocolatey, or with `HALYARD_NO_SELF_UPDATE=1`, points at the release page instead."
+        },
+        {
+          "type": "changed",
+          "component": "cli",
+          "text": "`halyard update` also leaves copies installed with Flatpak, Scoop, winget or Chocolatey to their package manager."
+        },
+        {
+          "type": "changed",
+          "component": "desktop",
           "text": "The pointer shows what a control does: a hand on anything you can press, a grab hand on panel handles, a not-allowed sign on disabled controls and a busy pointer while something loads."
         },
         {

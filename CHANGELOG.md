@@ -175,6 +175,8 @@ go under "Action required", which comes first in a version.
 
 ### Changed
 
+- (desktop) Only copies you downloaded yourself update themselves: one installed with Homebrew, Flatpak, Snap, Nix, Scoop, winget or Chocolatey, or with `HALYARD_NO_SELF_UPDATE=1`, points at the release page instead.
+- (cli) `halyard update` also leaves copies installed with Flatpak, Scoop, winget or Chocolatey to their package manager.
 - (desktop) The pointer shows what a control does: a hand on anything you can press, a grab hand on panel handles, a not-allowed sign on disabled controls and a busy pointer while something loads.
 - (web) The pointer shows what a control does: a hand on anything you can press, a grab hand on panel handles, a not-allowed sign on disabled controls and a busy pointer while something loads.
 - (web) Every message from the other device and the server is checked before it is used; a malformed one ends the transfer with a clear error.
