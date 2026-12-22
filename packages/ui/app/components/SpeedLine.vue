@@ -2,8 +2,10 @@
 // A running transfer's speed over the last minute, as a small line. It is
 // decorative: the speed is also given as text beside it, and a table that
 // changes every second would keep screen readers talking.
-import { computed } from "vue";
-import ChartFrame from "./ChartFrame.vue";
+import { computed, defineAsyncComponent } from "vue";
+// Loaded when the first line draws, so a start page with nothing running
+// doesn't fetch the chart library.
+const ChartFrame = defineAsyncComponent(() => import("./ChartFrame.vue"));
 import type { ChartSpec } from "../utils/charts";
 
 const props = defineProps<{ samples: readonly number[] }>();

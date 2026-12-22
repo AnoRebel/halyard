@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { mount } from "@vue/test-utils";
+import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import SpeedLine from "../app/components/SpeedLine.vue";
 import { TRAIL, sampleTrails } from "../app/composables/useSpeedTrails";
@@ -18,10 +18,12 @@ describe("speed trails", () => {
 });
 
 describe("speed line", () => {
-  it("draws only with two samples or more, hidden from screen readers", () => {
+  it("draws only with two samples or more, hidden from screen readers", async () => {
     expect(mount(SpeedLine, { props: { samples: [5] } }).find('[data-testid="speed-line"]').exists()).toBe(false);
     const w = mount(SpeedLine, { props: { samples: [5, 9, 7] } });
     expect(w.get('[data-testid="speed-line"]').attributes("aria-hidden")).toBe("true");
+    await flushPromises(); // the chart code loads on first use
+    await new Promise((r) => setTimeout(r, 50));
     expect(w.findAll('[data-testid="chart-table"] tbody tr')).toHaveLength(3);
   });
 });
