@@ -47,6 +47,61 @@ Download the command, the desktop app or the server from
 and Windows on x64 and arm64; the server image is
 `ghcr.io/anorebel/halyard/halyard-server`. Copies you downloaded update
 themselves, after checking the update is signed with Halyard's release key.
+Set `V` to the latest version, and use `arm64` on ARM machines.
+
+**Linux**
+
+```sh
+V=0.1.0; base=https://github.com/AnoRebel/halyard/releases/download/v$V
+curl -fLO "$base/halyard-$V-linux-amd64" -fLO "$base/SHA256SUMS"
+sha256sum --ignore-missing -c SHA256SUMS
+install -Dm755 "halyard-$V-linux-amd64" ~/.local/bin/halyard
+# desktop app: the AppImage (updates itself), or the .deb / .rpm
+curl -fLO "$base/halyard-desktop-$V-linux-amd64.deb" && sudo apt install "./halyard-desktop-$V-linux-amd64.deb"
+```
+
+**macOS**
+
+```sh
+V=0.1.0; base=https://github.com/AnoRebel/halyard/releases/download/v$V
+curl -fLO "$base/halyard-$V-darwin-arm64" -fLO "$base/SHA256SUMS"
+shasum -a 256 --ignore-missing -c SHA256SUMS
+chmod +x "halyard-$V-darwin-arm64" && sudo mv "halyard-$V-darwin-arm64" /usr/local/bin/halyard
+# desktop app
+curl -fLO "$base/halyard-desktop-$V-darwin-arm64.app.zip" && ditto -x -k "halyard-desktop-$V-darwin-arm64.app.zip" /Applications
+```
+
+**Windows** (PowerShell)
+
+```powershell
+$V = "0.1.0"; $dir = "$env:LOCALAPPDATA\Programs\Halyard"
+New-Item -ItemType Directory -Force $dir | Out-Null
+Invoke-WebRequest "https://github.com/AnoRebel/halyard/releases/download/v$V/halyard-$V-windows-amd64.exe" -OutFile "$dir\halyard.exe"
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";$dir", "User")
+# desktop app: download and run halyard-desktop-$V-windows-amd64.exe
+```
+
+The apps aren't signed with Apple or Microsoft certificates yet: on macOS open
+the app the first time with right-click → **Open**, on Windows choose **More
+info → Run anyway**. The [install guide](apps/docs/content/1.user-guide/1.install.md)
+has the details, checksums on Windows included.
+
+### First transfer
+
+```sh
+halyard pair --name desktop                 # on the laptop: shows a code such as 4821-0937
+halyard pair 4821-0937 --name laptop        # on the desktop
+halyard recv --keep --dest ~/Downloads      # on the desktop: wait for transfers
+halyard send --peer desktop ./report.pdf ./photos            # on the laptop
+halyard send --peer desktop --text "meeting moved to 3pm"
+```
+
+Over the internet, or with someone you haven't paired with, use a one-time
+code through a server: `halyard recv --server wss://YOUR-SERVER/v1/ws --code`
+prints a code, and `halyard send --server wss://YOUR-SERVER/v1/ws --join CODE ./file`
+sends to it. The web app does the same in a browser.
+
+### Building from source
 
 To build from source you need Go and Bun (`mise install` gets the pinned
 versions):
