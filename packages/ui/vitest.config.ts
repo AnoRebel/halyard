@@ -7,5 +7,5 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   plugins: [vue()],
   resolve: { alias: { "#imports": fileURLToPath(new URL("./tests/stubs/imports.ts", import.meta.url)) } },
-  test: { include: ["tests/**/*.test.ts"], environment: "happy-dom" },
+  test: { include: ["tests/**/*.test.ts"], setupFiles: ["./tests/vue-warnings.ts"], environment: "happy-dom" },
 });

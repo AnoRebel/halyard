@@ -5,6 +5,7 @@
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "#imports";
 import { formatTime } from "@halyard/ui/app/utils/dates";
+import QrCode from "@halyard/ui/app/components/QrCode.vue";
 import { Alert, Button, Input, Modal, SegmentedControl, Textarea } from "@crystal-neuo/vue";
 import { CancelError, Clipboard } from "@wailsio/runtime";
 import { useForm } from "@tanstack/vue-form";

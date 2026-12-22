@@ -13,5 +13,5 @@ export default defineConfig({
       "~": fileURLToPath(new URL("./app", import.meta.url)),
     },
   },
-  test: { include: ["tests/**/*.test.ts"], environment: "node" },
+  test: { include: ["tests/**/*.test.ts"], setupFiles: ["../../packages/ui/tests/vue-warnings.ts"], environment: "node" },
 });

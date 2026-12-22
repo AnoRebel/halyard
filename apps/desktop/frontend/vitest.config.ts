@@ -15,5 +15,5 @@ export default defineConfig({
       "#bindings": here("./bindings/github.com/AnoRebel/halyard/apps/desktop/internal"),
     },
   },
-  test: { include: ["tests/**/*.test.ts"], environment: "happy-dom" },
+  test: { include: ["tests/**/*.test.ts"], setupFiles: ["../../../packages/ui/tests/vue-warnings.ts"], environment: "happy-dom" },
 });

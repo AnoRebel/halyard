@@ -6,6 +6,7 @@ import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "#imports";
 import { Button, Modal } from "@crystal-neuo/vue";
 import ChangelogModal from "@halyard/ui/app/components/ChangelogModal.vue";
+import PairDialog from "./PairDialog.vue";
 import { useChangelog } from "@halyard/ui/app/composables/useChangelog";
 import { useChangelogOpen } from "../composables/useChangelogOpen";
 import { Events } from "@wailsio/runtime";

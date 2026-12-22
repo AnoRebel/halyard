@@ -6,6 +6,7 @@ import { createDrop, discardUpload, pendingUpload, resumeUpload } from "~/lib/dr
 import type { Outgoing } from "~/lib/session";
 import type { Recipient } from "~/lib/transfer";
 import { Button, Card, FileUpload, Textarea } from "@crystal-neuo/vue";
+import QrCode from "@halyard/ui/app/components/QrCode.vue";
 import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
 

@@ -14,6 +14,8 @@ vi.mock("@wailsio/runtime", () => ({
 vi.mock("#bindings/shell", () => ({ Shell: { AnswerClose: vi.fn(), Quit: vi.fn() } }));
 const help = vi.hoisted(() => ({ Available: vi.fn(async () => true), Open: vi.fn(async () => {}) }));
 vi.mock("#bindings/help", () => ({ Service: help }));
+// Pairing has its own tests; here it would only pull in the engine bindings.
+vi.mock("../app/components/PairDialog.vue", () => ({ default: { render: () => null } }));
 
 const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
 const global = { config: { globalProperties: { $t } } };

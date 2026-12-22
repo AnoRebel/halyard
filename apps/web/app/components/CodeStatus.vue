@@ -2,6 +2,7 @@
 import { Alert, Button, Card, Progress as ProgressBar } from "@crystal-neuo/vue";
 import type { Progress } from "~/lib/session";
 import { formatBytes } from "~/composables/useCodeTransfer";
+import QrCode from "@halyard/ui/app/components/QrCode.vue";
 
 const props = defineProps<{ stage: string; code: string; link: string; progress: Progress | null; error: string; other: string }>();
 const { $t } = useI18n();
