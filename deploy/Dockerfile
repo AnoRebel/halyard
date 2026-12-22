@@ -5,11 +5,17 @@
 #
 # Configuration comes from HALYARD_SERVER_* variables or a TOML file given
 # with HALYARD_SERVER_CONFIG; state (SQLite) lives in the /data volume.
+#
+# Multi-platform builds (--platform linux/amd64,linux/arm64) build the web
+# app and docs once, on the build machine, and cross-compile the server:
+# nothing runs under emulation.
 
-FROM node:26-trixie-slim AS web
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-debian AS bun
+
+FROM --platform=$BUILDPLATFORM node:26-trixie-slim AS web
 # The Nuxt build runs on Node (it needs Node-only APIs); Bun installs.
 # Bun is one binary; Node, copied the other way, misses shared libraries.
-COPY --from=oven/bun:1.5.0-debian /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
 WORKDIR /src
 # Manifests first, so source changes reuse the installed packages.
 # --ignore-scripts: the root postinstall installs git hooks, which needs git.
@@ -31,7 +37,7 @@ RUN if [ -d apps/web ]; then \
       && cp -R apps/docs/.output/public/. server/internal/web/docs/; \
     fi
 
-FROM golang:1.27.5-trixie AS server
+FROM --platform=$BUILDPLATFORM golang:1.27.5-trixie AS server
 WORKDIR /src
 # The server module reaches core through its replace directive; the
 # repository's go.work also lists modules this image doesn't build.
@@ -48,7 +54,9 @@ COPY --from=web /src/server/internal/web/docs/ server/internal/web/docs/
 ARG VERSION=0.0.0-dev
 # Where releases are announced, for advisory_check (release images set it).
 ARG UPDATE_MANIFEST=
-RUN CGO_ENABLED=0 go build -C server -trimpath \
+ARG TARGETOS=linux
+ARG TARGETARCH
+RUN GOOS=$TARGETOS GOARCH=$TARGETARCH CGO_ENABLED=0 go build -C server -trimpath \
       -ldflags "-s -w -X github.com/AnoRebel/halyard/core/pkg/version.Version=${VERSION} -X main.updateManifest=${UPDATE_MANIFEST}" \
       -o /out/halyard-server ./cmd/halyard-server \
     && mkdir /out/data
