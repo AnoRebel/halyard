@@ -45,8 +45,10 @@ for the rendezvous, relay and web app.
 Download the command, the desktop app or the server from
 [Releases](https://github.com/AnoRebel/halyard/releases), for Linux, macOS
 and Windows on x64 and arm64; the server image is
-`ghcr.io/anorebel/halyard/halyard-server`. Copies you downloaded update
-themselves, after checking the update is signed with Halyard's release key.
+`ghcr.io/anorebel/halyard/halyard-server`. The downloaded `halyard` command
+and desktop app (the macOS `.app`, the Windows `.exe` and the Linux AppImage)
+update themselves, after checking the update is signed with Halyard's release
+key; the `.deb` and `.rpm` update with your package manager.
 Set `V` to the latest version, and use `arm64` on ARM machines.
 
 **Linux**
