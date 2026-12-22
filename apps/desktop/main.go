@@ -24,6 +24,7 @@ import (
 	"github.com/AnoRebel/halyard/apps/desktop/internal/help"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/links"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/notify"
+	"github.com/AnoRebel/halyard/apps/desktop/internal/scheme"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/shell"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/updater"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
@@ -260,6 +261,16 @@ func main() {
 	// as an "open URL" event.
 	if raw, ok := launchLink(runtime.GOOS, os.Args); ok {
 		linkSvc.Open(raw)
+	}
+	// A downloaded .exe or AppImage registers halyard:// for this user
+	// (internal/scheme). Release builds only: a development build would
+	// claim links for a binary that is about to go away.
+	if updateManifest != "" {
+		go func() {
+			if err := scheme.Register(); err != nil {
+				log.Printf("halyard:// links: %v", err)
+			}
+		}()
 	}
 	if runtime.GOOS == "darwin" {
 		app.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(e *application.ApplicationEvent) {
