@@ -109,6 +109,15 @@ func appMenu(openChangelog func(), docs *help.Service) *application.Menu {
 	return m
 }
 
+// launchLink is the halyard: link the program was started with, on the
+// systems that pass links as arguments.
+func launchLink(goos string, args []string) (string, bool) {
+	if goos == "darwin" || len(args) < 2 {
+		return "", false
+	}
+	return links.Find(args[1:])
+}
+
 func main() {
 	state, err := core.DefaultStateDir()
 	if err != nil {
@@ -245,10 +254,18 @@ func main() {
 	}
 	app.RegisterService(application.NewService(sh))
 
-	// A link that started the app (macOS always; Linux and Windows on first launch).
-	app.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(e *application.ApplicationEvent) {
-		openLink(e.Context().URL())
-	})
+	// A link that started the app. On Linux and Windows it is an argument,
+	// kept for the page to take (links.Service.Pending); Wails' own event
+	// there only sees a lone argument containing "://". On macOS it arrives
+	// as an "open URL" event.
+	if raw, ok := launchLink(runtime.GOOS, os.Args); ok {
+		linkSvc.Open(raw)
+	}
+	if runtime.GOOS == "darwin" {
+		app.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(e *application.ApplicationEvent) {
+			openLink(e.Context().URL())
+		})
+	}
 
 	// Notifications follow the core's events, attached or in-process.
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
