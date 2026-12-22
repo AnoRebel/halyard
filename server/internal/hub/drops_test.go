@@ -241,3 +241,47 @@ func TestEngineDrops(t *testing.T) {
 		t.Fatal("ID without a server:", err)
 	}
 }
+
+// An upload whose bytes can't be made durable fails, and the offset it
+// reports is the one stored.
+func TestDropUploadSyncFails(t *testing.T) {
+	if _, err := os.Stat("/dev/null"); err != nil {
+		t.Skip("needs /dev/null, which can't be synced")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	e := start(t, config.Defaults(config.SelfHost))
+	a := dial(t, ctx, e.url, newID(), "")
+	d, err := a.CreateDrop(ctx, 3, "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(e.dir, "drops", d.ID)
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("/dev/null", path); err != nil {
+		t.Skip(err)
+	}
+	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err != nil {
+		t.Skip(err)
+	}
+	defer f.Close()
+	if f.Sync() == nil {
+		t.Skip("this system syncs /dev/null")
+	}
+	req, _ := http.NewRequest(http.MethodPatch, d.URL, strings.NewReader("abc"))
+	req.Header.Set("Authorization", "Bearer "+d.Token)
+	req.Header.Set("Tus-Resumable", "1.0.0")
+	req.Header.Set("Content-Type", "application/offset+octet-stream")
+	req.Header.Set("Upload-Offset", "0")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusInternalServerError || res.Header.Get("Upload-Offset") != "0" {
+		t.Fatalf("%s, Upload-Offset %q", res.Status, res.Header.Get("Upload-Offset"))
+	}
+}

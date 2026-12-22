@@ -201,7 +201,9 @@ func (h *Hub) dropPatch(w http.ResponseWriter, r *http.Request) {
 	}
 	h.mu.Lock()
 	busy := h.uploading[d.ID]
-	h.uploading[d.ID] = true
+	if !busy {
+		h.uploading[d.ID] = true
+	}
 	h.mu.Unlock()
 	if busy {
 		http.Error(w, "another upload to this drop is running", http.StatusConflict)
@@ -240,15 +242,17 @@ func (h *Hub) dropPatch(w http.ResponseWriter, r *http.Request) {
 			break // EOF, or the client went away: keep what arrived
 		}
 	}
-	if err := f.Sync(); err == nil {
+	err = f.Sync()
+	if err == nil {
 		err = h.store.SetReceived(context.WithoutCancel(r.Context()), d.ID, got)
-		if err != nil {
-			failed = err
-		} else if got == d.Size {
-			h.countSession("drop", "e2e", "stored", d.Size, 0, d.Sender == "")
-			f.Close()
-			h.offloadDrop(context.WithoutCancel(r.Context()), d.ID, d.Size)
-		}
+	}
+	switch {
+	case err != nil: // nothing new is durable: the stored offset stands
+		failed, got = err, d.Received
+	case got == d.Size:
+		h.countSession("drop", "e2e", "stored", d.Size, 0, d.Sender == "")
+		f.Close()
+		h.offloadDrop(context.WithoutCancel(r.Context()), d.ID, d.Size)
 	}
 	w.Header().Set("Upload-Offset", strconv.FormatInt(got, 10))
 	switch q, isQuota := failed.(quotaError); {
