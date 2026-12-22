@@ -11,8 +11,8 @@ const items = computed(() => [
   { label: String($t("menu.appearance")), onSelect: () => navigateTo("/settings") },
   { label: String($t("menu.help")), onSelect: () => navigateTo("/help") },
   { label: String($t("menu.docs")), onSelect: () => (location.href = "/docs/") },
-  { separator: true as const },
-  { type: "heading" as const, label: String($t("menu.version", { version: version.value })) },
+  // The version once it's known, not "Version " while it loads.
+  ...(version.value ? [{ separator: true as const }, { type: "heading" as const, label: String($t("menu.version", { version: version.value })) }] : []),
 ]);
 </script>
 

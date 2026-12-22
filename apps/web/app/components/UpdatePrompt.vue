@@ -2,7 +2,8 @@
 // A new build is waiting (the service worker found it): show what it changes,
 // read from the new build itself, and apply it only when the user agrees.
 import { Button } from "@crystal-neuo/vue";
-import type { Changelog } from "@halyard/ui/app/utils/changelog";
+import { ChangelogSchema, type Changelog } from "@halyard/ui/app/utils/changelog";
+import * as v from "valibot";
 
 const { $pwa } = useNuxtApp();
 const { $t } = useI18n();
@@ -16,11 +17,14 @@ watch(
   async (need) => {
     if (!need) return;
     const fresh = `?fresh=${Date.now()}`; // not the precached copies: the new build's own
+    // The range "from current to next" needs both versions before it shows.
+    current.value ||= await loadBuildVersion();
     try {
-      next.value = (await (await fetch("/build.json" + fresh)).json()).version;
-      changelog.value = await (await fetch("/changelog.json" + fresh)).json();
+      next.value = await fetchBuildVersion(fresh);
+      changelog.value = v.parse(ChangelogSchema, await (await fetch("/changelog.json" + fresh)).json());
     } catch {
       next.value = $t("update.unknown") as string;
+      changelog.value = { versions: [] };
     }
     open.value = true;
   },

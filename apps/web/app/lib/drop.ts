@@ -5,7 +5,7 @@
 // are random, so a rebuilt drop would differ) and downloads are appended in
 // committed pieces.
 import * as v from "valibot";
-import { readStored, writeStored } from "@halyard/ui/app/utils/stored";
+import { readStored, removeStored, writeStored } from "@halyard/ui/app/utils/stored";
 import { isPast } from "@halyard/ui/app/utils/dates";
 import { DropCreated, DropHeader, Manifest as ManifestSchema, check, checkServer } from "./schemas";
 import { b64url, concat, equal, unb64, utf8 } from "./crypto/bytes";
@@ -20,8 +20,25 @@ const MAGIC = utf8("HLYDROP1");
 const PIECE = 4 << 20; // bytes per PATCH request and per committed download piece
 
 async function opfs(name: string, create = true): Promise<FileSystemFileHandle | null> {
-  const dir = await navigator.storage.getDirectory();
-  return dir.getFileHandle(name, { create }).catch(() => null);
+  try {
+    return await (await navigator.storage.getDirectory()).getFileHandle(name, { create });
+  } catch {
+    return null; // missing, or no origin-private file system here
+  }
+}
+
+async function opfsFile(name: string): Promise<FileSystemFileHandle> {
+  const h = await opfs(name);
+  if (!h) throw new Error("this browser cannot store drops (it may block site storage, as private windows often do)");
+  return h;
+}
+
+async function removeOpfs(name: string) {
+  try {
+    await (await navigator.storage.getDirectory()).removeEntry(name);
+  } catch {
+    /* already gone */
+  }
 }
 
 async function appendTo(h: FileSystemFileHandle, at: number, b: Uint8Array) {
@@ -72,8 +89,8 @@ export function pendingUpload(): PendingUpload | null {
 
 export function discardUpload() {
   const p = readStored(PENDING, PendingUpload, null);
-  localStorage.removeItem(PENDING);
-  if (p) navigator.storage.getDirectory().then((d) => d.removeEntry(p.file).catch(() => {}));
+  removeStored(PENDING);
+  if (p) void removeOpfs(p.file);
 }
 
 /** Encrypts out into a link drop, reserves it on the server, and uploads it; returns the link. */
@@ -85,7 +102,7 @@ export async function createDrop(out: Outgoing, onProgress: (stage: "preparing" 
   const ck = crypto.getRandomValues(new Uint8Array(32));
   const sid = utf8(m.session_id);
   const name = `drop-up-${m.session_id}`;
-  const h = (await opfs(name))!;
+  const h = await opfsFile(name);
   let size = 0;
   const put = async (b: Uint8Array) => {
     await appendTo(h, size, b);
@@ -107,8 +124,8 @@ export async function createDrop(out: Outgoing, onProgress: (stage: "preparing" 
   }
   const link = `${location.origin}/d/${r.drop}#${b64url(ck)}`;
   const p: PendingUpload = { url: r.url, token: r.token, link, file: name, size, expires: r.expires };
-  writeStored(PENDING, p);
-  await resumeUpload((bp) => onProgress("transferring", bp));
+  writeStored(PENDING, p); // for resuming after a reload; this upload goes on without it
+  await resumeUpload((bp) => onProgress("transferring", bp), p);
   return link;
 }
 
@@ -120,8 +137,7 @@ async function chunkBytes(out: Outgoing, m: Manifest, i: number): Promise<Uint8A
 }
 
 /** Uploads the pending drop from where the server left off; returns its link. */
-export async function resumeUpload(onProgress: (p: Progress) => void): Promise<string> {
-  const p = pendingUpload();
+export async function resumeUpload(onProgress: (p: Progress) => void, p = pendingUpload()): Promise<string> {
   if (!p) throw new Error("no unfinished upload");
   const file = await (await opfs(p.file, false))?.getFile();
   if (!file || file.size !== p.size) {
@@ -142,7 +158,7 @@ export async function resumeUpload(onProgress: (p: Progress) => void): Promise<s
           headers: { ...auth, "Content-Type": "application/offset+octet-stream", "Upload-Offset": String(offset) },
           body,
         });
-        if (res.status === 409) break; // offset moved: ask again
+        if (res.status === 409) throw new Error("the server's upload offset kept changing; try again"); // ask again, a few times
         if (!res.ok) throw new Error(`upload refused: ${res.status} ${(await res.text()).trim()}`);
         offset += body.size;
       }
@@ -165,7 +181,7 @@ export async function resumeUpload(onProgress: (p: Progress) => void): Promise<s
 export async function fetchDrop(link: string, onProgress: (p: Progress) => void): Promise<Received> {
   const { id, url, key } = parseDropLink(link);
   const name = `drop-down-${id}`;
-  const h = (await opfs(name))!;
+  const h = await opfsFile(name);
   let have = (await h.getFile()).size;
   const res = await fetch(url, { headers: have ? { Range: `bytes=${have}-` } : {} });
   if (res.status === 404) throw new Error("this drop does not exist or has expired");
@@ -196,9 +212,13 @@ export async function fetchDrop(link: string, onProgress: (p: Progress) => void)
   } else {
     throw new Error(`cannot download the drop: ${res.status} ${(await res.text()).trim()}`);
   }
-  const r = await openDrop(await h.getFile(), key);
-  await navigator.storage.getDirectory().then((d) => d.removeEntry(name));
-  return r;
+  // Opened or not, the bytes are done with: a damaged copy kept here would
+  // only be resumed (and fail) again.
+  try {
+    return await openDrop(await h.getFile(), key);
+  } finally {
+    await removeOpfs(name);
+  }
 }
 
 /** Verifies and decrypts a complete link drop. */

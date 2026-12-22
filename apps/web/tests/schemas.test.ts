@@ -5,7 +5,7 @@ import secure from "../../../core/pkg/secure/testdata/wire.json";
 import pairing from "../../../core/pkg/pairing/testdata/wire.json";
 import proto from "../../../core/pkg/proto/testdata/wire.json";
 import * as s from "../app/lib/schemas";
-import { receive, respond } from "../app/lib/session";
+import { receive, respond, serve, type Manifest, type Progress } from "../app/lib/session";
 import type { Conn } from "../app/lib/net";
 
 // Which schemas each message Go writes must pass (core/pkg/*/testdata/wire.json).
@@ -124,5 +124,29 @@ describe("invalid messages", () => {
     const c = fakeConn(...lengthPrefixed('{"v":1,"pub":"AA=="}'));
     const self = { publicKey: new Uint8Array(32), sign: async () => new Uint8Array(64) } as never;
     await expect(respond(c, self, () => true)).rejects.toThrowError("the other side sent something invalid");
+  });
+});
+
+describe("server config", () => {
+  const limits = { session_bytes: 1, day_bytes: 2, bandwidth_bytes_per_second: 0, concurrent_relays: 0, relay_ttl_seconds: 0, requests_per_minute: 60, drop_ttl_seconds: 3600, drop_storage_bytes: 0 };
+  const config = { profile: "demo", version: "0.1.0", token_required: false, stun: true, limits };
+  it("accepts what halyard-server sends", () => {
+    expect(v.is(s.PublicConfig, config)).toBe(true);
+  });
+  it("rejects a config without its limits or with a damaged one", () => {
+    expect(v.is(s.PublicConfig, { ...config, limits: undefined })).toBe(false);
+    expect(v.is(s.PublicConfig, { ...config, limits: { ...limits, day_bytes: "2" } })).toBe(false);
+  });
+});
+
+describe("sending", () => {
+  it("counts a chunk sent again once, so progress never passes the total", async () => {
+    const need = '{"need":"AQ=="}'; // chunk 0
+    const c = fakeConn(...control(`{"t":"accept","m":${need}}`), ...control(`{"t":"need","m":${need}}`), ...control('{"t":"complete","m":{}}'));
+    const m = { session_id: "s", total_size: 3, chunks: [{ size: 3 }], files: [{ first_chunk: 0, chunk_count: 1 }] } as unknown as Manifest;
+    const seen: Progress[] = [];
+    const peer = { key: new Uint8Array(32), id: "p", pairKey: new Uint8Array(32) };
+    await serve(c, peer, m, "{}", new Uint8Array(64), { files: [{ path: "a", file: new File(["abc"], "a") }] }, new Uint8Array(32), (p) => seen.push(p));
+    expect(seen.map((p) => p.bytes)).toEqual([3, 3]);
   });
 });

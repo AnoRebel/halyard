@@ -267,6 +267,8 @@ export async function serve(c: Conn, peer: Peer, m: Manifest, signed: string, si
     const fi = m.files!.findIndex((x) => i >= x.first_chunk && i < x.first_chunk + x.chunk_count);
     return { file: (out as { files: { file: File }[] }).files[fi]!.file, offset: (i - m.files![fi]!.first_chunk) * CHUNK };
   };
+  // A chunk sent again (the receiver asked for it twice) counts once.
+  const counted = new Set<number>();
   let sent = 0;
   for (;;) {
     for (let i = 0; i < chunks.length; i++) {
@@ -274,7 +276,11 @@ export async function serve(c: Conn, peer: Peer, m: Manifest, signed: string, si
       const { file, offset } = owner(i);
       const raw = new Uint8Array(await file.slice(offset, offset + chunks[i]!.size).arrayBuffer());
       await sendChunk(c, i, 0, await wc.sealChunk(ck, sid, i, 0, raw));
-      onProgress?.({ bytes: (sent += raw.length), total: m.total_size });
+      if (!counted.has(i)) {
+        counted.add(i);
+        sent += raw.length;
+      }
+      onProgress?.({ bytes: sent, total: m.total_size });
     }
     await sendControl(c, "sent", "{}");
     const r = await recvFrame(c);

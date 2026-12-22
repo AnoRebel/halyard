@@ -6,6 +6,7 @@
 // whose text says only who sent it; the details go to the console, never
 // to the page (they come from untrusted input).
 import * as v from "valibot";
+import type * as T from "@halyard/types";
 
 export class InvalidMessage extends Error {}
 
@@ -90,3 +91,23 @@ export const DropCreated = v.looseObject({ drop: v.pipe(v.string(), v.minLength(
 export const Signal = v.looseObject({ from: v.string(), kind: v.string(), data: v.optional(v.unknown()) });
 /** The data of a WebRTC offer or answer signal. */
 export const SdpData = v.looseObject({ session: v.string(), sdp: v.string() });
+
+// ---- GET /v1/config ----
+
+const Limits = v.looseObject({
+  session_bytes: Count,
+  day_bytes: Count,
+  bandwidth_bytes_per_second: Count,
+  concurrent_relays: Count,
+  relay_ttl_seconds: Count,
+  requests_per_minute: Count,
+  drop_ttl_seconds: Count,
+  drop_storage_bytes: Count,
+}) satisfies v.GenericSchema<unknown, T.Limits>;
+export const PublicConfig = v.looseObject({
+  profile: v.picklist(["self-host", "demo"]),
+  version: v.string(),
+  token_required: v.boolean(),
+  stun: v.boolean(),
+  limits: Limits,
+}) satisfies v.GenericSchema<unknown, T.PublicConfig>;

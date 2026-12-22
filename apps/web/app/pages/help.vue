@@ -4,12 +4,13 @@ import { NuxtLink } from "#components";
 import { docsSaved, saveDocs } from "~/lib/offline-docs";
 
 const { $t } = useI18n();
-const saved = ref(false);
+const saved = ref<boolean | null>(null); // null until it's known
 const saving = ref<{ done: number; total: number } | null>(null);
 const error = ref("");
 onMounted(async () => (saved.value = await docsSaved().catch(() => false)));
 
 async function save() {
+  if (saving.value) return;
   error.value = "";
   saving.value = { done: 0, total: 0 };
   try {
@@ -39,7 +40,7 @@ async function save() {
         <li><a href="/docs/" class="underline" data-testid="docs-link">{{ $t("help.all") }}</a></li>
       </ul>
       <p class="text-sm text-muted">{{ $t("help.offline") }}</p>
-      <Button variant="secondary" class="self-start" :loading="!!saving" data-testid="save-docs" @click="save">
+      <Button variant="secondary" class="self-start" :loading="!!saving" :disabled="!!saving || saved === null" data-testid="save-docs" @click="save">
         {{ saved ? $t("help.saveAgain") : $t("help.save") }}
       </Button>
       <p aria-live="polite" class="text-sm" data-testid="save-docs-status">
