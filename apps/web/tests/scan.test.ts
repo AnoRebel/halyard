@@ -16,6 +16,10 @@ describe("scanned text", () => {
     expect(codeFromScan(" 17-4821-7703 ")).toBe("17-4821-7703");
     expect(codeFromScan("https://example.com/")).toBe("");
     expect(codeFromScan("hello")).toBe("");
+    // Only real codes: 9 to 12 digits, as the code field accepts.
+    for (const bad of ["---------", "12345678", "1234-5678-90123", "https://h.example/send#c=junk"]) expect(codeFromScan(bad), bad).toBe("");
+    expect(codeFromScan("123-456-789")).toBe("123-456-789");
+    expect(codeFromScan("1234-5678-9012")).toBe("1234-5678-9012");
   });
 });
 
@@ -42,5 +46,56 @@ describe("scanner", () => {
     await vi.waitFor(() => expect(w.emitted("code")?.[0]).toEqual(["17-4821-7703"]), { timeout: 2000 });
     await flushPromises();
     expect(stopTrack).toHaveBeenCalled();
+  });
+
+  it("stops a camera that arrives after the scanner was closed", async () => {
+    const stopTrack = vi.fn();
+    let grant!: (s: unknown) => void;
+    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: () => new Promise((r) => (grant = r)) } });
+    const w = mount(QrScanner, { props: { open: true }, attachTo: document.body });
+    await flushPromises();
+    await w.setProps({ open: false });
+    grant({ getTracks: () => [{ stop: stopTrack }] });
+    await flushPromises();
+    expect(stopTrack).toHaveBeenCalled();
+  });
+
+  it("closed and opened again while asking: only the newest camera stays on", async () => {
+    const grants: ((s: unknown) => void)[] = [];
+    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: () => new Promise((r) => grants.push(r)) } });
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    vi.spyOn(HTMLMediaElement.prototype, "srcObject", "set").mockImplementation(() => {});
+    const w = mount(QrScanner, { props: { open: true }, attachTo: document.body });
+    await flushPromises();
+    await w.setProps({ open: false });
+    await w.setProps({ open: true });
+    await flushPromises();
+    const first = vi.fn(), second = vi.fn();
+    grants[1]!({ getTracks: () => [{ stop: second }] });
+    await flushPromises();
+    grants[0]!({ getTracks: () => [{ stop: first }] });
+    await flushPromises();
+    expect(first).toHaveBeenCalled();
+    expect(second).not.toHaveBeenCalled();
+    w.unmount();
+    expect(second).toHaveBeenCalled();
+  });
+
+  it("stops the camera when the video can't play, or nothing can read QR codes", async () => {
+    for (const fail of ["play", "detect"] as const) {
+      const stopTrack = vi.fn();
+      vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: () => Promise.resolve({ getTracks: () => [{ stop: stopTrack }] }) } });
+      vi.stubGlobal("BarcodeDetector", Object.assign(
+        class { detect = () => Promise.reject(new Error("no reader")); },
+        { getSupportedFormats: () => Promise.resolve(["qr_code"]) },
+      ));
+      vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => (fail === "play" ? Promise.reject(new Error("blocked")) : Promise.resolve()));
+      vi.spyOn(HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(4);
+      vi.spyOn(HTMLMediaElement.prototype, "srcObject", "set").mockImplementation(() => {});
+      const w = mount(QrScanner, { props: { open: true }, attachTo: document.body });
+      await vi.waitFor(() => expect(stopTrack, fail).toHaveBeenCalled(), { timeout: 2000 });
+      w.unmount();
+      vi.restoreAllMocks();
+    }
   });
 });

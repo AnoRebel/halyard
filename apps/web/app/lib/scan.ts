@@ -9,6 +9,9 @@ export interface Detector {
 
 let detector: Promise<Detector> | null = null;
 
+/** A one-time code as parseCode reads it: digits and hyphens, 9 to 12 digits. */
+export const isCode = (c: string) => /^[\d-]+$/.test(c) && c.replace(/\D/g, "").length >= 9 && c.replace(/\D/g, "").length <= 12;
+
 export function qrDetector(): Promise<Detector> {
   detector ??= (async () => {
     const native = (globalThis as { BarcodeDetector?: { new (o: { formats: string[] }): Detector; getSupportedFormats(): Promise<string[]> } }).BarcodeDetector;
@@ -17,17 +20,18 @@ export function qrDetector(): Promise<Detector> {
     prepareZXingModule({ overrides: { locateFile: (path, prefix) => (path.endsWith(".wasm") ? wasmUrl : prefix + path) } });
     return new BarcodeDetector({ formats: ["qr_code"] });
   })();
+  detector.catch(() => (detector = null)); // a failed load is tried again next time
   return detector;
 }
 
-/** The code in scanned text: a link with #c=CODE, or the code itself; "" if neither. */
+/** The code in scanned text: a link with #c=CODE, or the code itself; "" if neither is a code. */
 export function codeFromScan(text: string): string {
   const t = text.trim();
+  let c = t;
   try {
-    const c = new URLSearchParams(new URL(t).hash.slice(1)).get("c");
-    if (c) return c;
+    c = new URLSearchParams(new URL(t).hash.slice(1)).get("c") ?? "";
   } catch {
-    /* not a link */
+    /* not a link: maybe the code itself */
   }
-  return /^[\d-]{9,14}$/.test(t) ? t : "";
+  return isCode(c) ? c : "";
 }

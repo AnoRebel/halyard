@@ -13,26 +13,37 @@ const { $t } = useI18n();
 const video = ref<HTMLVideoElement>();
 const error = ref("");
 let stream: MediaStream | null = null;
+let session = 0; // each opening; a camera that arrives for an older one is stopped at once
 let busy = false;
 const { pause, resume } = useIntervalFn(tick, 300, { immediate: false });
 
 async function start() {
+  stop();
+  const mine = ++session;
   error.value = "";
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
-    if (!open.value || !video.value) return stop();
-    video.value.srcObject = stream;
+    const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    if (mine !== session || !open.value || !video.value) {
+      s.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    stream = s;
+    video.value.srcObject = s;
     await video.value.play();
-    resume();
+    if (mine === session) resume();
   } catch (e) {
+    if (mine !== session) return;
+    stop();
     error.value = String($t(e instanceof DOMException && e.name === "NotAllowedError" ? "scan.denied" : "scan.noCamera"));
   }
 }
 
 function stop() {
+  session++;
   pause();
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
+  if (video.value) video.value.srcObject = null;
 }
 
 async function tick() {
@@ -50,8 +61,8 @@ async function tick() {
       error.value = String($t("scan.notCode"));
     }
   } catch {
+    stop(); // no reader here: the camera has nothing to do
     error.value = String($t("scan.unsupported"));
-    pause();
   } finally {
     busy = false;
   }

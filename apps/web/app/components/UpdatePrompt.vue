@@ -19,13 +19,11 @@ watch(
     const fresh = `?fresh=${Date.now()}`; // not the precached copies: the new build's own
     // The range "from current to next" needs both versions before it shows.
     current.value ||= await loadBuildVersion();
-    try {
-      next.value = await fetchBuildVersion(fresh);
-      changelog.value = v.parse(ChangelogSchema, await (await fetch("/changelog.json" + fresh)).json());
-    } catch {
-      next.value = $t("update.unknown") as string;
-      changelog.value = { versions: [] };
-    }
+    // Separately: a changelog that fails to load still leaves the version known.
+    next.value = await fetchBuildVersion(fresh).catch(() => $t("update.unknown") as string);
+    changelog.value = await fetch("/changelog.json" + fresh)
+      .then(async (r) => v.parse(ChangelogSchema, await r.json()))
+      .catch(() => ({ versions: [] }));
     open.value = true;
   },
   { immediate: true },

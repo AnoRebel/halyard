@@ -54,6 +54,13 @@ export default defineNuxtConfig({
           handler: "StaleWhileRevalidate",
           options: { cacheName: "halyard-docs" },
         },
+        {
+          // The QR reader and zstd: too big to download for every visitor, so
+          // kept once used (file names carry their hash, so never stale).
+          urlPattern: ({ url }) => url.pathname.startsWith("/_nuxt/") && url.pathname.endsWith(".wasm"),
+          handler: "CacheFirst",
+          options: { cacheName: "halyard-wasm", expiration: { maxEntries: 8 } },
+        },
       ],
     },
     // A tab left open checks for a new build hourly; an update is shown before it applies.

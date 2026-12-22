@@ -108,9 +108,10 @@ function discard() {
       <QrCode :value="dropLink" :label="String($t('drop.qr'))" class="mt-3" />
     </Card>
     <CodeStatus v-bind="{ stage: t.stage.value, code: t.code.value, link: t.link.value, progress: t.progress.value, error: t.error.value }" other="halyard recv --join CODE" />
-    <ul v-if="recipients.length" class="flex flex-col gap-1 text-sm" aria-live="polite">
+    <ul v-if="recipients.length" class="flex flex-col gap-1 text-sm">
+      <!-- Only the state is announced, not every byte count. -->
       <li v-for="r in recipients" :key="r.id" data-testid="recipient" :data-state="r.state">
-        <span class="font-mono">{{ r.id.slice(0, 9) }}</span>: {{ $t(`recipient.${r.state}`) }}
+        <span class="font-mono">{{ r.id.slice(0, 9) }}</span>: <span aria-live="polite">{{ $t(`recipient.${r.state}`) }}</span>
         ({{ formatBytes(r.progress.bytes) }} / {{ formatBytes(r.progress.total) }})<span v-if="r.error">: {{ r.error }}</span>
       </li>
     </ul>

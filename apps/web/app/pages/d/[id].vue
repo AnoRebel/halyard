@@ -16,6 +16,7 @@ async function open() {
   error.value = "";
   try {
     got.value = await fetchDrop(location.href, (p) => (progress.value = p));
+    urls.value.forEach((u) => URL.revokeObjectURL(u));
     urls.value = got.value.files.map((f) => URL.createObjectURL(f.blob));
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -32,9 +33,9 @@ const pct = computed(() => (progress.value?.total ? Math.floor((100 * progress.v
   <main class="mx-auto flex min-h-dvh max-w-xl flex-col gap-6 p-6">
     <NuxtLink to="/" class="flex items-center gap-2 text-sail-text no-underline"><HalyardMark :size="28" /><span class="font-semibold">{{ $t("app.name") }}</span></NuxtLink>
     <h1 class="text-2xl font-semibold">{{ $t("drop.title") }}</h1>
-    <section aria-live="polite" class="flex flex-col gap-2">
+    <section class="flex flex-col gap-2">
       <template v-if="busy">
-        <p data-testid="status">{{ $t("drop.downloading") }}</p>
+        <p aria-live="polite" data-testid="status">{{ $t("drop.downloading") }}</p>
         <ProgressBar v-if="progress" :value="pct" :max="100" :label="String($t('drop.downloading'))" />
         <p v-if="progress" class="text-sm text-muted" data-testid="progress">{{ formatBytes(progress.bytes) }} / {{ formatBytes(progress.total) }}</p>
       </template>

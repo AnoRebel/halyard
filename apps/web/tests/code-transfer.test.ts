@@ -17,4 +17,14 @@ describe("code transfer", () => {
     expect(tabTransfers.value[0]!.stage).toBe("error");
     expect(tabTransfers.value[0]!.error).toBe("home.left");
   });
+
+  it("shows nothing of the last transfer once the next starts", () => {
+    let t!: ReturnType<typeof useCodeTransfer>;
+    mount(defineComponent({ setup: () => ((t = useCodeTransfer("send")), () => h("div")) }));
+    t.code.value = "17-4821-7703";
+    t.onProgress("done");
+    t.reset();
+    expect(t.stage.value).toBe("idle");
+    expect(t.link.value).toBe("");
+  });
 });

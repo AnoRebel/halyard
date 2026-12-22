@@ -211,6 +211,16 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (server) Guessing HTTP stream IDs runs into the same per-address limit as guessing codes, and opening an HTTP relay counts against the request rate.
+- (server) Parallel range requests for one drop share its download rate instead of each getting the full `bandwidth`.
+- (server) Statistics waiting to be written are saved when the server stops, and a slow database can't make the queue grow without bound.
+- (core) A transfer can't write into the partial-transfer folder under another letter case (`.HALYARD-PART`), which case-insensitive file systems treat as the same folder.
+- (core) A sync pair whose ID is added again for another device refuses the old device's connection.
+- (core) A plugin connection's read deadline also ends a read the plugin is stuck in.
+- (cli) The QR code sets black on white itself, so it reads right on light terminals too (with `NO_COLOR`, light blocks for dark terminals as before); it is drawn only where its link is printed, and links for a server under a sub-path keep it.
+- (web) Scanning: closing the scanner while the camera starts, a video that can't play, or a browser that can't read QR codes no longer leaves the camera on; only real codes are taken from a QR code; and the reader, once used, works offline.
+- (web) A new drop doesn't briefly show the previous code or stage; a failed changelog download no longer hides the new version number; drop progress and recipients announce only state changes to screen readers.
+- (core) The plugin SDK is usable from the repository: it exports its AssemblyScript entry and is type-checked in CI.
 - (server) A client that read HTTP-only responses slowly could stall the whole server; now it only slows its own connection.
 - (server) Pairing code slots are unpredictable, and the instance and metrics tokens are checked in constant time.
 - (server) `halyard-server -check-config` no longer prints the metrics token.

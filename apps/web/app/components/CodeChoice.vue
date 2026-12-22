@@ -8,6 +8,7 @@ import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
 import { fieldError, submitWith } from "@halyard/ui/app/utils/forms";
 import QrScanner from "./QrScanner.vue";
+import { isCode } from "~/lib/scan";
 
 const props = defineProps<{ disabled?: boolean; initial?: string }>();
 const emit = defineEmits<{ show: []; join: [code: string] }>();
@@ -16,7 +17,6 @@ const inputId = useId(); // two of these can share a page (the workspace)
 
 // One or more codes (several make several recipients), split as pair() does:
 // on spaces or commas. Each is what parseCode reads: SLOT-NNNN-NNNN, 9 to 12 digits.
-const isCode = (c: string) => /^[\d-]+$/.test(c) && c.replace(/\D/g, "").length >= 9 && c.replace(/\D/g, "").length <= 12;
 const Code = v.pipe(
   v.string(),
   v.trim(),

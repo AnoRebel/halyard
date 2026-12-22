@@ -27,6 +27,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # to check that CI passed on the commit being released
 
 concurrency:
   group: prepare-release
@@ -41,6 +42,14 @@ jobs:
         with:
           ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
           fetch-depth: 0
+      - name: CI passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ok=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq length)
+          if [ "$ok" != 1 ]; then
+            echo "::error::CI hasn't passed on $GITHUB_SHA yet: wait for it (or fix it), then run this again"; exit 1
+          fi
       - uses: jdx/mise-action@v5
       - name: Version, changelog, commit and tag
         env:

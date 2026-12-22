@@ -25,6 +25,7 @@ COPY apps/docs/package.json apps/docs/
 COPY apps/desktop/frontend/package.json apps/desktop/frontend/
 COPY packages/ui/package.json packages/ui/
 COPY packages/types/package.json packages/types/
+COPY packages/plugin-sdk/package.json packages/plugin-sdk/
 RUN bun install --frozen-lockfile --ignore-scripts
 COPY . .
 ARG VERSION=0.0.0-dev

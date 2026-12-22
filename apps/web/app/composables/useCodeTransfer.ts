@@ -32,6 +32,8 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
 
   /** Clears what a previous transfer or drop left behind. */
   function reset() {
+    stage.value = "idle"; // nothing of the last transfer shows while the next starts
+    code.value = "";
     error.value = "";
     progress.value = null;
     meter.reset();
