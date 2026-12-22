@@ -7,6 +7,7 @@ import { driver, type Driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import * as v from "valibot";
 import { usePreferredReducedMotion } from "@vueuse/core";
+import { effectScope } from "vue";
 import { readStored, writeStored } from "./stored";
 
 export interface TourStep {
@@ -16,11 +17,12 @@ export interface TourStep {
 }
 
 const tours = new Map<string, TourStep[]>();
-let motion: ReturnType<typeof usePreferredReducedMotion> | undefined; // one query, made on first use
+// One query, made on first use in a scope of its own: one made inside a
+// page's scope would stop following the setting when that page unmounts.
+let motion: ReturnType<typeof usePreferredReducedMotion> | undefined;
 const SEEN = "halyard.tours-seen";
 
 export const registerTour = (capability: string, steps: TourStep[]) => void tours.set(capability, steps);
-export const hasTour = (capability: string) => tours.has(capability);
 
 const seen = () => readStored(SEEN, v.array(v.string()), []);
 export const tourSeen = (capability: string) => seen().includes(capability);
@@ -38,7 +40,7 @@ export function startTour(capability: string, t: (key: string, params?: Record<s
   if (!steps.length || (!opts.replay && tourSeen(capability))) return null;
   const d = driver({
     steps: steps.map((s) => ({ element: s.element, popover: { title: t(s.title), description: t(s.text) } })),
-    animate: (motion ??= usePreferredReducedMotion()).value !== "reduce",
+    animate: (motion ??= effectScope(true).run(usePreferredReducedMotion)!).value !== "reduce",
     smoothScroll: false,
     allowKeyboardControl: true, // arrows move, Escape closes
     showProgress: true,

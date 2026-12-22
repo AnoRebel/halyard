@@ -1,6 +1,8 @@
 <script setup lang="ts">
 // One panel of the workspace: a header to drag it by (and a handle button for
 // the keyboard), its menu, its content, and a corner to resize it.
+import { computed, useId } from "vue";
+import { useI18n } from "#imports";
 import { Menu } from "@crystal-neuo/vue";
 import { Ellipsis, GripVertical } from "@lucide/vue";
 import type { PanelDef } from "../composables/useWorkspace";
@@ -102,20 +104,29 @@ function fromHeader(e: PointerEvent) {
   outline: 2px solid var(--color-sail);
   outline-offset: 1px;
 }
+/* A 24px target (WCAG 2.5.8) around an 18px mark; keyboard users resize with
+   Shift and the arrow keys on the handle. */
 .ws-resize {
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 18px;
-  height: 18px;
+  width: 24px;
+  height: 24px;
   cursor: nwse-resize;
   touch-action: none;
-  background: linear-gradient(135deg, transparent 55%, color-mix(in oklab, var(--color-muted) 55%, transparent) 55% 62%, transparent 62% 72%, color-mix(in oklab, var(--color-muted) 55%, transparent) 72% 79%, transparent 79%);
+  background: linear-gradient(135deg, transparent 55%, color-mix(in oklab, var(--color-muted) 55%, transparent) 55% 62%, transparent 62% 72%, color-mix(in oklab, var(--color-muted) 55%, transparent) 72% 79%, transparent 79%) right bottom / 18px 18px no-repeat;
   opacity: 0;
   transition: opacity var(--motion-duration-fast) var(--motion-easing-standard);
 }
 .ws-panel:hover .ws-resize,
+.ws-panel:focus-within .ws-resize,
 .ws-panel.is-lifted .ws-resize {
   opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ws-panel,
+  .ws-resize {
+    transition: none;
+  }
 }
 </style>

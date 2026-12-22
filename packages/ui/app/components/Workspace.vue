@@ -2,11 +2,15 @@
 // The workspace: panels on a 12-column grid (default) or a free canvas,
 // moved and resized by pointer or keyboard (utils/layout does the maths),
 // saved per device (useWorkspace). Narrow screens get one column.
+// Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
+import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
+import { useI18n } from "#imports";
 import { Button, Menu } from "@crystal-neuo/vue";
 import { useEventListener, useResizeObserver } from "@vueuse/core";
 import { ArrowLeft, LayoutGrid, Plus } from "@lucide/vue";
 import { clampFree, clampGrid, COLS, freeToGrid, gridToFree, moveTo, nudge, order, resizeTo, step, toFront, type Item } from "../utils/layout";
 import { useWorkspace, type PanelDef } from "../composables/useWorkspace";
+import WorkspacePanel from "./WorkspacePanel.vue";
 
 // toolbarClass: room for what the app overlays on the toolbar row (the web app's fixed menu).
 // show: a panel to bring into view, added back if hidden, focusing its
@@ -28,14 +32,17 @@ const width = ref(0);
 // Panels animate their moves only after they have been placed once, so the
 // first paint doesn't fly them in from the corner.
 const placed = ref(false);
+let placing = false; // once: more resizes before those frames must not say ready again
 useResizeObserver(canvas, ([e]) => {
   width.value = e!.contentRect.width;
-  if (!placed.value) requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        placed.value = true;
-        emit("ready");
-      }),
-    );
+  if (placed.value || placing) return;
+  placing = true;
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      placed.value = true;
+      emit("ready");
+    }),
+  );
 });
 const colW = computed(() => Math.max(1, (width.value - GAP * (COLS - 1)) / COLS));
 const narrow = computed(() => width.value > 0 && width.value < NARROW);
@@ -143,9 +150,11 @@ function onKey(id: string, e: KeyboardEvent) {
   const p = picked.value;
   if (e.key === " " || e.key === "Enter") {
     e.preventDefault();
+    if (p && p.id !== id) return; // another panel is held: drop that one first
     if (p) {
       picked.value = null;
       announce(id, `${$t("workspace.dropped")} `);
+      refocusHandle(id);
     } else {
       picked.value = { id, grid: state.value.grid, free: freeLayout.value };
       if (state.value.mode === "free") ws.setFree(toFront(freeLayout.value, id));
@@ -160,6 +169,7 @@ function onKey(id: string, e: KeyboardEvent) {
     ws.setFree(p.free);
     picked.value = null;
     announce(id, `${$t("workspace.cancelled")} `);
+    refocusHandle(id);
     return;
   }
   const a = ARROWS[e.key];
@@ -188,11 +198,42 @@ const outline = computed(() => {
   if (!d || state.value.mode === "free") return null;
   return gridToFree(d.preview.filter((i) => i.id === d.id), colW.value, ROW, GAP)[0] ?? null;
 });
+// Panels in the DOM in reading order, so Tab follows what is on screen. The
+// order holds while a panel moves: moving a focused element would drop focus.
+let reading: string[] = [];
+const drawn = computed(() => {
+  const now = order(state.value.mode === "free" ? freeLayout.value : state.value.grid);
+  if (!drag.value && !picked.value) reading = now;
+  const at = new Map(shown.value.map((r, i) => [r.id, { r, i }]));
+  return [...reading, ...now.filter((id) => !reading.includes(id))].flatMap((id) => {
+    const x = at.get(id);
+    return x ? [{ r: x.r, z: drag.value?.id === id ? 100 : state.value.mode === "free" ? x.i + 1 : 1 }] : [];
+  });
+});
+// After a drop the panel may move in the DOM: keep the keyboard on its handle.
+async function refocusHandle(id: string) {
+  await nextTick();
+  const h = root.value?.querySelector<HTMLElement>(`[data-panel="${CSS.escape(id)}"] [data-testid="panel-handle"]`);
+  if (h && document.activeElement !== h) h.focus();
+}
 const height = computed(() => Math.max(0, ...shown.value.map((i) => i.y + i.h)) + GAP);
 const style = (r: Item, z: number) => ({ transform: `translate3d(${r.x}px, ${r.y}px, 0)`, width: `${r.w}px`, height: `${r.h}px`, zIndex: z });
 
 // --- full size, menus ---
 const full = ref<string | null>(null);
+const root = useTemplateRef<HTMLElement>("root");
+// Opening a panel full size and coming back keep the keyboard where it was.
+async function openFull(id: string) {
+  full.value = id;
+  await nextTick();
+  root.value?.querySelector<HTMLElement>('[data-testid="back-to-workspace"]')?.focus();
+}
+async function closeFull() {
+  const id = full.value;
+  full.value = null;
+  await nextTick();
+  if (id) root.value?.querySelector<HTMLElement>(`[data-panel="${CSS.escape(id)}"] [data-testid="panel-menu"] button`)?.focus();
+}
 const fullPanel = computed(() => (full.value ? props.panels.find((p) => p.id === full.value) : undefined));
 watch(ws.loaded, async (ok) => {
   if (!ok) return;
@@ -245,9 +286,9 @@ watch(
 </script>
 
 <template>
-  <section class="flex flex-col gap-3" data-testid="workspace" :data-mode="state.mode" :data-tour="'workspace'">
+  <section ref="root" class="flex flex-col gap-3" data-testid="workspace" :data-mode="state.mode" :data-tour="'workspace'">
     <div v-if="fullPanel" class="flex min-h-[60dvh] flex-col gap-3" data-testid="workspace-full">
-      <Button variant="ghost" size="sm" class="self-start" data-testid="back-to-workspace" @click="full = null">
+      <Button variant="ghost" size="sm" class="self-start" data-testid="back-to-workspace" @click="closeFull">
         <ArrowLeft :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("workspace.back") }}
       </Button>
       <WorkspacePanel :panel="fullPanel" narrow solo class="flex-1" />
@@ -282,7 +323,7 @@ watch(
           :last="i === visiblePanels.length - 1"
           class="min-h-64"
           @hide="ws.hide(p.id)"
-          @full="full = p.id"
+          @full="openFull(p.id)"
           @step="(by) => ws.setGrid(step(state.grid, p.id, by))"
         />
       </div>
@@ -290,19 +331,19 @@ watch(
       <div v-else ref="canvas" class="ws-canvas relative" :class="{ 'is-dragging': drag, 'is-placed': placed }" :style="{ height: `${height}px` }">
         <div v-if="outline" class="ws-outline" :style="style(outline, 0)" aria-hidden="true" />
         <WorkspacePanel
-          v-for="(r, i) in width ? shown : []"
+          v-for="{ r, z } in width ? drawn : []"
           :key="r.id"
           :panel="panel(r.id)"
           class="ws-item"
           :class="{ 'is-held': drag?.id === r.id }"
-          :style="style(r, drag?.id === r.id ? 100 : state.mode === 'free' ? i + 1 : 1)"
+          :style="style(r, z)"
           :picked="picked?.id === r.id"
           :dragging="drag?.id === r.id"
           @move="(e) => begin(r.id, 'move', e)"
           @resize="(e) => begin(r.id, 'resize', e)"
           @key="(e) => onKey(r.id, e)"
           @hide="ws.hide(r.id)"
-          @full="full = r.id"
+          @full="openFull(r.id)"
         />
       </div>
     </template>
@@ -338,7 +379,8 @@ watch(
   transition: transform var(--motion-duration-fast) var(--motion-easing-standard);
 }
 @media (prefers-reduced-motion: reduce) {
-  .ws-item,
+  .is-placed > .ws-item,
+  .is-placed > .ws-item.is-held,
   .ws-outline {
     transition: none;
   }
