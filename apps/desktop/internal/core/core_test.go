@@ -317,3 +317,27 @@ func TestPairWithTicket(t *testing.T) {
 		t.Fatal("WaitPaired never returned")
 	}
 }
+
+// WaitPaired fails, not succeeds with no peer, when the event stream ends
+// before anyone pairs (the engine stopped).
+func TestWaitPairedStreamEnds(t *testing.T) {
+	s := NewService(t.TempDir(), fileKeys)
+	if s.err != nil {
+		t.Fatal(s.err)
+	}
+	done := make(chan error, 1)
+	go func() {
+		peer, err := s.WaitPaired(context.Background())
+		if err == nil {
+			t.Errorf("paired with %q after the stream ended", peer)
+		}
+		done <- err
+	}()
+	time.Sleep(200 * time.Millisecond) // the stream is open
+	s.Close()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("WaitPaired did not return")
+	}
+}

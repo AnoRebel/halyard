@@ -6,7 +6,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "#imports";
 import { formatTime } from "@halyard/ui/app/utils/dates";
 import { Alert, Button, Input, Modal, SegmentedControl, Textarea } from "@crystal-neuo/vue";
-import { Clipboard } from "@wailsio/runtime";
+import { CancelError, Clipboard } from "@wailsio/runtime";
 import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
 import { fieldError, submitWith } from "@halyard/ui/app/utils/forms";
@@ -79,7 +79,9 @@ async function create() {
   w.then((id) => {
     done.value = who || short(id);
     paired.value++;
-  }).catch(() => {}); // cancelled
+  }).catch((e) => {
+    if (!(e instanceof CancelError)) error.value = message(e); // the engine stopped
+  });
   try {
     const it = await Core.IssueTicket(who);
     link.value = it.link;

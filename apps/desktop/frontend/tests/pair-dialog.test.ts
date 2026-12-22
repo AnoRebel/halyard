@@ -5,16 +5,17 @@ import { usePairing } from "../app/composables/usePairing";
 
 const core = vi.hoisted(() => ({ IssueTicket: vi.fn(), WaitPaired: vi.fn(), PairTicket: vi.fn() }));
 const clip = vi.hoisted(() => ({ SetText: vi.fn() }));
+const CancelError = vi.hoisted(() => class CancelError extends Error {});
 vi.mock("#bindings/core", () => ({ Service: core }));
-vi.mock("@wailsio/runtime", () => ({ Clipboard: clip }));
+vi.mock("@wailsio/runtime", () => ({ Clipboard: clip, CancelError }));
 
 // A cancellable promise the test settles.
 function pending<T>() {
   let resolve!: (v: T) => void;
   let reject!: (e: unknown) => void;
   const p = new Promise<T>((res, rej) => ((resolve = res), (reject = rej))) as Promise<T> & { cancel: () => void };
-  p.cancel = vi.fn(() => reject(new Error("cancelled")));
-  return Object.assign(p, { resolve });
+  p.cancel = vi.fn(() => reject(new CancelError("cancelled")));
+  return Object.assign(p, { resolve, reject });
 }
 
 const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
@@ -72,6 +73,23 @@ describe("Pair a device", () => {
     pairing.open.value = false;
     await flushPromises();
     expect(wait.cancel).toHaveBeenCalled();
+    w.unmount();
+  });
+
+  it("says so when the wait ends without a pairing", async () => {
+    const wait = pending<string>();
+    core.WaitPaired.mockReturnValue(wait);
+    core.IssueTicket.mockResolvedValue({ ticket: "t", link: "l", expires: "2026-12-21T12:30:00Z" });
+    const pairing = usePairing();
+    const w = mountDialog();
+    pairing.show("show");
+    await flushPromises();
+    q("pair-create")!.click();
+    await flushPromises();
+    wait.reject(new Error("the engine stopped before the other device paired"));
+    await flushPromises();
+    expect(q("pair-done")).toBeNull();
+    expect(q("pair-error")!.textContent).toContain("engine stopped");
     w.unmount();
   });
 

@@ -277,7 +277,10 @@ func (s *Service) WaitPaired(ctx context.Context) (string, error) {
 			return ev.Peer, nil
 		}
 	}
-	return "", ctx.Err()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	return "", errors.New("the engine stopped before the other device paired")
 }
 
 // PairTicket pairs with the device that issued ticket (its text or link).
