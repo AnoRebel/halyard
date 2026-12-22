@@ -5,6 +5,21 @@
       "entries": [
         {
           "type": "added",
+          "component": "cli",
+          "text": "Release builds for Linux, macOS and Windows on x64 and arm64, published on GitHub; `halyard update` finds new versions there."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "Release builds: an AppImage, `.deb` and `.rpm` for Linux, an `.app` for macOS and an `.exe` for Windows, each on x64 and arm64 (no AppImage on Linux arm64). The AppImage, `.app` and `.exe` update themselves from GitHub releases."
+        },
+        {
+          "type": "added",
+          "component": "server",
+          "text": "Release binaries for six platforms and the image `ghcr.io/anorebel/halyard/halyard-server` (linux/amd64 and linux/arm64); `advisory_check` follows GitHub releases. The image takes an `UPDATE_MANIFEST` build argument."
+        },
+        {
+          "type": "added",
           "component": "desktop",
           "text": "Settings → Appearance → **Time format**: 12-hour, 24-hour or System. Every time the app shows follows it, the tray's too."
         },

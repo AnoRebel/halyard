@@ -10,6 +10,9 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) Release builds for Linux, macOS and Windows on x64 and arm64, published on GitHub; `halyard update` finds new versions there.
+- (desktop) Release builds: an AppImage, `.deb` and `.rpm` for Linux, an `.app` for macOS and an `.exe` for Windows, each on x64 and arm64 (no AppImage on Linux arm64). The AppImage, `.app` and `.exe` update themselves from GitHub releases.
+- (server) Release binaries for six platforms and the image `ghcr.io/anorebel/halyard/halyard-server` (linux/amd64 and linux/arm64); `advisory_check` follows GitHub releases. The image takes an `UPDATE_MANIFEST` build argument.
 - (desktop) Settings → Appearance → **Time format**: 12-hour, 24-hour or System. Every time the app shows follows it, the tray's too.
 - (web) Settings → Appearance → **Time format**: 12-hour, 24-hour or System.
 - (desktop) Statistics charts: bytes sent and received per day (the last 30 days with transfers) and transfers by result, with the same numbers as a table for screen readers.
