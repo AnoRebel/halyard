@@ -10,7 +10,7 @@ import (
 	"encoding/base64"
 	"github.com/AnoRebel/halyard/core/pkg/plugin"
 	"log/slog"
-	mrand "math/rand/v2"
+	"math/big"
 	"net"
 	"net/http"
 	"strconv"
@@ -35,6 +35,10 @@ const (
 	ticketTTLMax = time.Hour
 )
 
+// redeemMissesPerMinute is how many unknown tickets or codes one client
+// address may try per minute, so open codes can't be found by trying them all.
+const redeemMissesPerMinute = 10
+
 // authTimeout bounds the challenge/auth exchange.
 const authTimeout = 10 * time.Second
 
@@ -51,6 +55,7 @@ type Hub struct {
 	relays  map[string]*relaySide // by join token
 	streams map[string]*stream    // HTTP-only mode, by ID
 	ips     map[string]*ipLimit   // request rate per client IP
+	misses  map[string]*ipLimit   // failed ticket redemptions per client IP
 
 	dropMu    sync.Mutex      // drop storage check + reservation
 	uploading map[string]bool // drop IDs with a PATCH running (under mu)
@@ -109,7 +114,7 @@ type ticket struct {
 // New returns a hub.
 func New(cfg config.Config, st *store.Store, log *slog.Logger) *Hub {
 	h := &Hub{cfg: cfg, store: st, log: log, now: time.Now,
-		devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}, streams: map[string]*stream{}, ips: map[string]*ipLimit{}, uploading: map[string]bool{}}
+		devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}, streams: map[string]*stream{}, ips: map[string]*ipLimit{}, misses: map[string]*ipLimit{}, uploading: map[string]bool{}}
 	h.quota.Store(&cfg.Quota)
 	h.statsSet = StatsSettings{Enabled: cfg.Stats.Enabled, IncludeAnonymous: cfg.Stats.IncludeAnonymous}
 	h.retention.Store(int64(cfg.UsageRetentionDays))
@@ -221,9 +226,11 @@ func (h *Hub) Expire() {
 		}
 	}
 	h.expireStreamsLocked(now)
-	for ip, l := range h.ips {
-		if now.Sub(l.used) > ipIdle {
-			delete(h.ips, ip)
+	for _, m := range []map[string]*ipLimit{h.ips, h.misses} {
+		for ip, l := range m {
+			if now.Sub(l.used) > ipIdle {
+				delete(m, ip)
+			}
 		}
 	}
 }
@@ -448,8 +455,18 @@ func (h *Hub) handle(ctx context.Context, d *device, m proto.Message) proto.Mess
 	case *proto.TicketRedeem:
 		h.mu.Lock()
 		defer h.mu.Unlock()
+		miss := h.misses[d.via.ip]
+		if miss != nil && miss.lim.Tokens() < 1 {
+			return errMsg(proto.CodeRateLimited, "too many unknown tickets or codes; try again in a minute")
+		}
 		t, ok := h.tickets[m.Ticket]
 		if !ok || h.now().After(t.expires) {
+			if miss == nil {
+				miss = &ipLimit{lim: perMinute(redeemMissesPerMinute)}
+				h.misses[d.via.ip] = miss
+			}
+			miss.used = h.now()
+			miss.lim.Allow()
 			return errMsg(proto.CodeNotFound, "unknown or expired ticket")
 		}
 		return h.peerLocked(t.device)
@@ -478,11 +495,16 @@ func (h *Hub) handle(ctx context.Context, d *device, m proto.Message) proto.Mess
 }
 
 // freeSlotLocked picks an unused code slot number: random 1-999 first (short
-// codes), then 1000-9999. Expired slots count as free.
+// codes), then 1000-9999. Expired slots count as free. Slots are
+// unpredictable, so open codes can't be guessed from ones seen before.
 func (h *Hub) freeSlotLocked() string {
-	for _, top := range []int{1000, 10000} {
+	for _, top := range []int64{1000, 10000} {
 		for range 50 {
-			s := strconv.Itoa(1 + mrand.IntN(top-1))
+			n, err := rand.Int(rand.Reader, big.NewInt(top-1))
+			if err != nil {
+				return ""
+			}
+			s := strconv.FormatInt(1+n.Int64(), 10)
 			if t, ok := h.tickets[s]; !ok || h.now().After(t.expires) {
 				return s
 			}

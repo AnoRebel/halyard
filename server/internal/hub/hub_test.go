@@ -227,3 +227,24 @@ func TestAuthRefusals(t *testing.T) {
 		t.Fatalf("banned: %v", err)
 	}
 }
+
+// A client address that keeps trying unknown tickets is held off, so short
+// codes can't be found by trying every slot.
+func TestRedeemMissesThrottled(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	e := start(t, config.Defaults(config.SelfHost))
+	owner, guesser := dial(t, ctx, e.url, newID(), ""), dial(t, ctx, e.url, newID(), "")
+	tk, err := owner.IssueTicket(ctx, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range redeemMissesPerMinute {
+		if _, err := guesser.RedeemTicket(ctx, "guess-"+strconv.Itoa(i)); code(err) != proto.CodeNotFound {
+			t.Fatalf("guess %d: %v", i, err)
+		}
+	}
+	if _, err := guesser.RedeemTicket(ctx, tk.Ticket); code(err) != proto.CodeRateLimited {
+		t.Fatalf("after %d misses: %v", redeemMissesPerMinute, err)
+	}
+}
