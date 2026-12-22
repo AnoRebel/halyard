@@ -27,7 +27,8 @@ RUN if [ -d apps/web ]; then \
       bun --filter @halyard/web generate \
       && bun run embed:web \
       && NUXT_APP_BASE_URL=/docs/ bun --filter @halyard/docs generate \
-      && bun run embed:docs; \
+      && find server/internal/web/docs -mindepth 1 ! -name .gitkeep -delete \
+      && cp -R apps/docs/.output/public/. server/internal/web/docs/; \
     fi
 
 FROM golang:1.27.5-trixie AS server
