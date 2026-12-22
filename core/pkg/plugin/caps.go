@@ -68,6 +68,10 @@ func parseCap(s string) (Cap, error) {
 					return Cap{}, fmt.Errorf("capability %q: the folder must be an absolute path", s)
 				}
 				c.Arg = filepath.Clean(c.Arg)
+			case "storage:namespace":
+				if !storageName(c.Arg) {
+					return Cap{}, fmt.Errorf("capability %q: a namespace is one name of A-Z a-z 0-9 . _ - (not . or ..)", s)
+				}
 			case "net:dial":
 				if _, _, err := net.SplitHostPort(c.Arg); err != nil {
 					return Cap{}, fmt.Errorf("capability %q: want host:port", s)

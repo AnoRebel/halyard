@@ -170,10 +170,15 @@ func TestParseCaps(t *testing.T) {
 	if err != nil || len(cs) != 5 || !cs.Has("session:hook", "done") || cs.Has("session:hook", "failed") {
 		t.Fatalf("%v %v", cs, err)
 	}
-	for _, bad := range []string{"fs:read:relative/dir", "net:dial:example.org", "root", "manifest:transform:x", "fs:read:"} {
+	for _, bad := range []string{"fs:read:relative/dir", "net:dial:example.org", "root", "manifest:transform:x", "fs:read:", "storage:namespace:..", "storage:namespace:a/b"} {
 		if _, err := ParseCaps([]string{bad}); err == nil {
 			t.Errorf("%q accepted", bad)
 		}
+	}
+	// A namespace approved some other way still can't leave the data folder.
+	p := &Plugin{data: t.TempDir(), Caps: Caps{{"storage:namespace", ".."}}}
+	if _, _, err := p.storageDir([]byte(`{"namespace":".."}`)); err != ErrDenied {
+		t.Fatalf("namespace ..: %v", err)
 	}
 	all, _ := ParseCaps([]string{"session:hook:*"})
 	if !all.Has("session:hook", "failed") {

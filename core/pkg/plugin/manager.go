@@ -131,6 +131,10 @@ func (m *Manager) observe(p *Plugin, err error) {
 // data area, one folder per storage:namespace:<name> it holds.
 var keyRE = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 
+// storageName reports whether s can name a storage namespace or key: one
+// file name, never "." or "..".
+func storageName(s string) bool { return keyRE.MatchString(s) && s != "." && s != ".." }
+
 const maxKeys = 1024
 
 type storageArgs struct {
@@ -144,13 +148,17 @@ func (p *Plugin) storageDir(raw json.RawMessage) (string, storageArgs, error) {
 	if err := json.Unmarshal(raw, &a); err != nil {
 		return "", a, err
 	}
-	if p.data == "" || !p.Caps.Has("storage:namespace", a.Namespace) || !keyRE.MatchString(a.Namespace) {
+	if p.data == "" || !p.Caps.Has("storage:namespace", a.Namespace) || !storageName(a.Namespace) {
 		return "", a, ErrDenied
 	}
-	if a.Key != "" && (!keyRE.MatchString(a.Key) || a.Key == "." || a.Key == "..") {
+	if a.Key != "" && !storageName(a.Key) {
 		return "", a, fmt.Errorf("storage key %.40q: use A-Z a-z 0-9 . _ -", a.Key)
 	}
-	return filepath.Join(p.data, a.Namespace), a, nil
+	dir := filepath.Join(p.data, a.Namespace)
+	if filepath.Dir(dir) != filepath.Clean(p.data) {
+		return "", a, ErrDenied
+	}
+	return dir, a, nil
 }
 
 func StorageMethods() map[string]HostFunc {
