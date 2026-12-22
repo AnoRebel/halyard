@@ -7,6 +7,7 @@ import { onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
 import PeerHistory from "./PeerHistory.vue";
+import { useRouteName } from "@halyard/ui/app/composables/useRouteName";
 import { Button, Dialog, Skeleton, SkeletonGroup } from "@crystal-neuo/vue";
 import { ChartLine, Gauge, Plus, RefreshCw, Unlink } from "@lucide/vue";
 import { Service as Sessions } from "#bindings/core";
@@ -15,7 +16,7 @@ import { useMeasureSettings } from "../composables/useMeasureSettings";
 import { usePairing } from "../composables/usePairing";
 import type { Connection, PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
-const { $t, $has } = useI18n();
+const { $t } = useI18n();
 const { latency, speed } = useMeasureSettings();
 const pairing = usePairing();
 const devices = shallowRef<PeerConnections[]>([]);
@@ -84,7 +85,7 @@ async function remove() {
   }
 }
 
-const label = (name: string) => String($has(`desktop.path.${name}`) ? $t(`desktop.path.${name}`) : name);
+const label = useRouteName();
 const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.id || (!!c && testing.value === `${p.id}/${c.name}`);
 </script>
 

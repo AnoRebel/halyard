@@ -4,6 +4,7 @@
 // content. Hidden (with a note) when the core doesn't offer statistics,
 // e.g. an older halyard daemon.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
+import { useRouteName } from "@halyard/ui/app/composables/useRouteName";
 import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
 import { dayKey, formatDateTime, formatDayKey } from "@halyard/ui/app/utils/dates";
@@ -15,6 +16,7 @@ import { Service as Core } from "#bindings/core";
 import type { Stats } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
 
 const { $t } = useI18n();
+const routeName = useRouteName();
 const emit = defineEmits<{ ready: [] }>(); // shown and loaded: the page may start its tour
 const offered = ref<boolean | null>(null);
 const data = shallowRef<Stats | null>(null);
@@ -79,7 +81,7 @@ const rows = computed(() =>
       direction: r.anonymous ? String($t("desktop.stats.anonDir", { dir })) : dir,
       size: formatBytes(r.bytes),
       duration: seconds(r.duration_ms),
-      path: r.path,
+      path: routeName(r.path),
       result: String($t(`desktop.stats.result.${r.result}`)),
     };
   }),
@@ -103,7 +105,7 @@ const columns = computed(() =>
 const any = computed(() => ({ value: "all", label: String($t("desktop.stats.any")) }));
 const directionOptions = computed(() => [any.value, ...["send", "receive"].map((v) => ({ value: v, label: String($t(`desktop.stats.dir.${v}`)) }))]);
 const resultOptions = computed(() => [any.value, ...["completed", "failed", "declined"].map((v) => ({ value: v, label: String($t(`desktop.stats.result.${v}`)) }))]);
-const pathOptions = computed(() => [any.value, ...[...new Set((data.value?.rows ?? []).map((r) => r.path).filter((p): p is string => !!p))].sort().map((v) => ({ value: v, label: v }))]);
+const pathOptions = computed(() => [any.value, ...[...new Set((data.value?.rows ?? []).map((r) => r.path).filter((p): p is string => !!p))].sort().map((v) => ({ value: v, label: routeName(v) }))]);
 const pagerLabels = computed(() => ({
   nav: String($t("pager.nav")),
   first: String($t("pager.first")),

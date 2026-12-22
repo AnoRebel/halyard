@@ -4,7 +4,6 @@
 import { codeFromLink, formatBytes, useCodeTransfer } from "~/composables/useCodeTransfer";
 import { createDrop, discardUpload, pendingUpload, resumeUpload } from "~/lib/drop";
 import type { Outgoing } from "~/lib/session";
-import type { Recipient } from "~/lib/transfer";
 import { Button, Card, FileUpload, Textarea } from "@crystal-neuo/vue";
 import QrCode from "@halyard/ui/app/components/QrCode.vue";
 import { useForm } from "@tanstack/vue-form";
@@ -22,7 +21,7 @@ const initial = ref("");
 const busy = ref(false);
 const t = useCodeTransfer("receive");
 const dropLink = ref("");
-const recipients = ref<Recipient[]>([]);
+const recipients = t.recipients;
 const pending = ref(false);
 onMounted(() => {
   initial.value = codeFromLink();
@@ -40,16 +39,10 @@ function outgoing(): Outgoing {
 async function start(mode: "show" | "join", code = "") {
   const out = outgoing();
   busy.value = true;
-  recipients.value = [];
   dropLink.value = "";
-  const track = (r: Recipient) => {
-    const i = recipients.value.findIndex((x) => x.id === r.id);
-    if (i < 0) recipients.value.push(r);
-    else recipients.value[i] = r;
-  };
   try {
     const tr = await t.pair(mode, code);
-    if (tr) await tr.send(out, t.onProgress, tr.peers.length > 1 ? track : undefined);
+    if (tr) await tr.send(out, t.onProgress, tr.peers.length > 1 ? t.track : undefined);
   } catch (e) {
     t.fail(e);
   } finally {

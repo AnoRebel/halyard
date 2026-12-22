@@ -11,9 +11,10 @@ import { formatSpeed } from "@halyard/ui/app/utils/rate";
 import { Service as Sessions } from "#bindings/core";
 import type { HistoryEntry } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 import { Skeleton } from "@crystal-neuo/vue";
+import { useRouteName } from "@halyard/ui/app/composables/useRouteName";
 
 const props = defineProps<{ peer: string; name: string; refresh?: number }>();
-const { $t, $has } = useI18n();
+const { $t } = useI18n();
 const entries = shallowRef<HistoryEntry[]>([]);
 const loaded = ref(false);
 const error = ref("");
@@ -31,7 +32,7 @@ async function load() {
 onMounted(load);
 watch(() => props.refresh, load); // a test just ran
 
-const label = (name: string) => String($has(`desktop.path.${name}`) ? $t(`desktop.path.${name}`) : name);
+const label = useRouteName();
 // Both charts list every connection in the same order, so each keeps its colour
 // in both (a connection with no speed test has an empty line in the speed chart).
 const connections = computed(() => [...new Set(entries.value.map((e) => e.connection))]);

@@ -19,6 +19,10 @@ export const desktopTours: Record<string, TourStep[]> = {
     s('[data-testid="help-menu"]', "desktop-help"),
     s('[data-testid="open-settings"]', "desktop-settings"),
   ],
+  // Each start layout, the first time it shows.
+  "layout-hoist": [s(undefined, "layout-hoist"), s('[data-testid="status-strip"]', "layout-status"), s('[data-tour="arrange"]', "layout-switch")],
+  "layout-log": [s(undefined, "layout-log"), s('[data-panel="transfers"]', "layout-ledger"), s('[data-tour="arrange"]', "layout-switch")],
+  "layout-station": [s(undefined, "layout-station"), s('[data-tour="station-devices"]', "station-devices"), s('[data-tour="station-detail"]', "station-detail"), s('[data-tour="arrange"]', "layout-switch")],
   // Settings, the first time it opens.
   "desktop-updates": [s("#updates", "desktop-updates")],
   // Shared folders and synced folders, the first time each opens (only

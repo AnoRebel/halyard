@@ -117,17 +117,6 @@
       "viaLabel": "Connection to {name}",
       "estimate": "About {time} over {path}"
     },
-    "path": {
-      "lan": "Local network",
-      "tailscale": "Tailscale",
-      "netbird": "NetBird",
-      "manual": "Saved address",
-      "punched": "Direct",
-      "relay": "Relay",
-      "webrtc": "WebRTC",
-      "http": "HTTPS",
-      "loopback": "This device"
-    },
     "surfaces": "Features",
     "updates": {
       "current": "Halyard {version} is up to date (checked {when}).",
@@ -447,6 +436,12 @@
       "noMatch": "No recorded transfers match. Clear the search or a filter to see more.",
       "showing": "{from} to {to} of {n}",
       "anonDir": "{dir}, anonymous"
+    },
+    "station": {
+      "empty": "Station starts from your devices",
+      "emptyHint": "Pair a device and it shows here: choose it to send to it and see each way it connects.",
+      "sendTo": "Send to {name}",
+      "connections": "Connections"
     }
   }
 }

@@ -33,7 +33,7 @@ const panels = computed(() => ["send", "receive", "transfers"].map((id) => ({ id
     </section>
     <section id="workspace" class="flex flex-col gap-4">
       <h2 class="m-0 text-xl font-semibold">{{ $t("settings.workspace") }}</h2>
-      <WorkspaceSettings app="desktop" :panels="panels" />
+      <WorkspaceSettings app="desktop" :panels="panels" :layouts="['hoist', 'log', 'station']" />
     </section>
     <section id="devices" class="flex flex-col gap-4">
       <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.devices.settingsTitle") }}</h2>

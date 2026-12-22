@@ -49,10 +49,32 @@ describe("desktop Transfers panel", () => {
     const rows = w.findAll('[data-testid="session"]');
     expect(rows).toHaveLength(2);
     expect(rows[0]!.text()).toContain("report.pdf");
-    expect(rows[0]!.get('[data-testid="path"]').text()).toContain("desktop.transfers.via");
+    expect(rows[0]!.get('[data-testid="path"]').text()).toBe("lan");
+    expect(rows[0]!.get('[data-testid="mode"]').text()).toBe("encryption.e2e");
     expect(rows[0]!.find('[data-testid="cancel"]').exists()).toBe(true);
     expect(rows[1]!.find('[data-testid="cancel"]').exists()).toBe(false);
     expect(rows[0]!.find('[data-testid="anonymous"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it("gives each recipient its own route, encryption, progress and speed", async () => {
+    const two = {
+      ...paused, id: "s5", state: "running", total_bytes: 2048,
+      peers: [
+        { id: "lab", name: "lab", state: "running", bytes: 1024, chunks: 1, path: "lan", bytes_per_second: 1_000_000, eta_seconds: 3 },
+        { id: "far", name: "far", state: "completed", bytes: 2048, chunks: 2, path: "relay", average_bytes_per_second: 500_000 },
+      ],
+    };
+    core.Sessions.mockResolvedValue([two]);
+    const w = panel();
+    await flushPromises();
+    const r = w.findAll('[data-testid="recipient-row"]');
+    expect(r.map((x) => x.get('[data-testid="path"]').text())).toEqual(["lan", "relay"]);
+    expect(r.map((x) => x.get('[data-testid="mode"]').text())).toEqual(["encryption.e2e", "encryption.e2e"]);
+    expect(r[0]!.get('[data-testid="progress"]').text()).toContain('"pct":"50"');
+    expect(r[0]!.get('[data-testid="rate"]').text()).toContain("rate.running");
+    expect(r[1]!.get('[data-testid="progress"]').text()).toContain('"pct":"100"');
+    expect(r[1]!.get('[data-testid="rate"]').text()).toContain("rate.average");
     w.unmount();
   });
 

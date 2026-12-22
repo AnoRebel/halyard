@@ -12,7 +12,9 @@
     "sending": "Sending",
     "receiving": "Receiving",
     "failed": "Failed: {error}",
-    "left": "the page or panel was closed"
+    "left": "the page or panel was closed",
+    "serverUp": "Server {host}",
+    "serverDown": "Server unreachable"
   },
   "code": {
     "show": "Create a code",
@@ -221,7 +223,7 @@
     },
     "workspace-arrange": {
       "title": "Layouts",
-      "text": "Add hidden panels, switch between snapping to the grid and free placement, pick a preset, or reset to the default here."
+      "text": "Choose the start page's layout, add hidden panels, switch between snapping to the grid and free placement, pick a preset, or reset to the default here."
     },
     "desktop-transfers": {
       "title": "Your transfers",
@@ -298,6 +300,38 @@
     "desktop-plugin-list": {
       "title": "You decide what each may do",
       "text": "A new plugin stays off until you allow what it asks for, listed in plain words. One that crashes or hangs is stopped, and it can never reach more than you allowed."
+    },
+    "layout-hoist": {
+      "title": "Hoist",
+      "text": "Sending comes first here: the large panel is Send, with Receive beside it and every transfer below."
+    },
+    "layout-log": {
+      "title": "Signal log",
+      "text": "Every transfer, newest first, each with the route it took and its encryption. Send and Receive stay compact above."
+    },
+    "layout-station": {
+      "title": "Station",
+      "text": "Your devices come first. Choose one to aim the send pad at it and see how it connects."
+    },
+    "layout-status": {
+      "title": "Status",
+      "text": "What is moving right now: how many transfers, by which routes, how fast and how long is left."
+    },
+    "layout-ledger": {
+      "title": "The ledger",
+      "text": "Each recipient has its own line: its route, its encryption, its progress and its speed."
+    },
+    "station-devices": {
+      "title": "Your devices",
+      "text": "Each tile shows the quickest way to reach that device. Choose one to send to it."
+    },
+    "station-detail": {
+      "title": "How it connects",
+      "text": "Every way to reach the chosen device, with latency and speed, and its speed history."
+    },
+    "layout-switch": {
+      "title": "Change the start page",
+      "text": "Arrange → Start page switches between Panels, Hoist, Signal log and Station. Settings → Workspace has the same choice."
     }
   },
   "settings": {
@@ -414,10 +448,35 @@
     "cancelled": "Cancelled.",
     "at": "{panel}: column {col}, row {row}, {w} columns wide, {h} rows tall.",
     "atFree": "{panel}: {x} by {y} pixels from the top left, {w} by {h} pixels.",
-    "layoutLabel": "Layout",
+    "layoutLabel": "Panel placement",
     "openToLabel": "Open to",
     "openWorkspace": "The workspace",
-    "settingsHint": "Saved on this device. Opening to one panel shows it full size; Back to the workspace returns to all of them."
+    "settingsHint": "Saved on this device. Opening to one panel shows it full size; Back to the workspace returns to all of them.",
+    "start": "Start page",
+    "startHint": "How the start page is arranged. Panels is yours to arrange; the others are set arrangements.",
+    "layouts": {
+      "panels": "Panels",
+      "hoist": "Hoist",
+      "log": "Signal log",
+      "station": "Station"
+    },
+    "layoutHints": {
+      "panels": "Your own arrangement of panels",
+      "hoist": "Sending first, with Receive and Transfers beside it",
+      "log": "Every transfer, newest first, under a compact composer",
+      "station": "Your devices first: pick one, send to it, see how it connects"
+    },
+    "status": {
+      "label": "Status",
+      "connection": "Connection",
+      "running": "Running",
+      "routes": "Routes",
+      "speed": "Speed",
+      "left": "Time left",
+      "idle": "Nothing moving",
+      "none": "None"
+    },
+    "layoutChanged": "Start page: {layout}."
   },
   "rate": {
     "running": "{speed}/s, {eta} left",
@@ -441,5 +500,25 @@
     "noCamera": "No camera is available here. Type the code instead.",
     "notCode": "That QR code isn't a Halyard code.",
     "unsupported": "This browser can't read QR codes. Type the code instead."
+  },
+  "route": {
+    "lan": "Local network",
+    "tailscale": "Tailscale",
+    "netbird": "NetBird",
+    "manual": "Saved address",
+    "punched": "Direct",
+    "relay": "Relay",
+    "webrtc": "WebRTC",
+    "http": "HTTPS",
+    "loopback": "This device"
+  },
+  "encryption": {
+    "e2e": "End to end",
+    "transport": "In transit",
+    "none": "Not encrypted"
+  },
+  "transfer": {
+    "recipient": "Recipient",
+    "row": "{what}, {state}"
   }
 }

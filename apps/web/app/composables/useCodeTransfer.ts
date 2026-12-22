@@ -1,6 +1,6 @@
 import { computed, onBeforeUnmount, reactive, ref } from "vue";
 import { useI18n } from "#imports";
-import { CodeTransfer, type Stage } from "~/lib/transfer";
+import { CodeTransfer, type Recipient, type Stage } from "~/lib/transfer";
 import type { Progress } from "~/lib/session";
 import { RateMeter, type Rate } from "@halyard/ui/app/utils/rate";
 
@@ -13,6 +13,7 @@ export interface TabTransfer {
   progress: Progress | null;
   rate: Rate;
   error: string;
+  recipients: Recipient[]; // a send to several: each one's own state and progress
 }
 // This tab's transfers, newest first (module state: the web app is client-only).
 export const tabTransfers = ref<TabTransfer[]>([]);
@@ -26,6 +27,7 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
   const rate = ref<Rate>({});
   const meter = new RateMeter();
   const error = ref("");
+  const recipients = ref<Recipient[]>([]);
   const link = computed(() => (code.value ? `${location.origin}/${counterpart}#c=${code.value}` : ""));
   let t: CodeTransfer | null = null;
   const { $t } = useI18n();
@@ -38,6 +40,14 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
     progress.value = null;
     meter.reset();
     rate.value = {};
+    recipients.value = [];
+  }
+
+  /** Records one recipient's state (a send to several). */
+  function track(r: Recipient) {
+    const i = recipients.value.findIndex((x) => x.id === r.id);
+    if (i < 0) recipients.value.push(r);
+    else recipients.value[i] = r;
   }
 
   function fail(e: unknown) {
@@ -52,7 +62,7 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
   async function pair(mode: "show" | "join", joinCode = ""): Promise<CodeTransfer | null> {
     reset();
     // reactive() unwraps the refs, so the entry follows this transfer live.
-    tabTransfers.value.unshift(reactive({ id: nextId++, direction: counterpart === "receive" ? "send" : "receive", started: new Date(), stage, progress, rate, error }) as TabTransfer);
+    tabTransfers.value.unshift(reactive({ id: nextId++, direction: counterpart === "receive" ? "send" : "receive", started: new Date(), stage, progress, rate, error, recipients }) as TabTransfer);
     try {
       stage.value = "connecting";
       t = await CodeTransfer.open();
@@ -90,7 +100,7 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
     if (stage.value === "idle" || stage.value === "done" || stage.value === "error") return t?.close();
     fail(new Error(String($t("home.left"))));
   });
-  return { stage, code, link, progress, rate, error, reset, pair, fail, onProgress, done: () => t?.close() };
+  return { stage, code, link, progress, rate, error, recipients, reset, track, pair, fail, onProgress, done: () => t?.close() };
 }
 
 /** The code from a link (#c=CODE). */

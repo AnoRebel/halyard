@@ -50,15 +50,16 @@ async function check(name: string, fn: () => Promise<void>) {
 
 // A page with the tours already seen, the given look and mode, at a width.
 type Mode = "light" | "dark" | "high-contrast";
-async function open(path: string, o: { look?: string; mode?: Mode; width?: number; height?: number } = {}): Promise<Page> {
+async function open(path: string, o: { look?: string; mode?: Mode; width?: number; height?: number; layout?: string } = {}): Promise<Page> {
   const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: o.width ?? 1280, height: o.height ?? 860 }, deviceScaleFactor: 2, colorScheme: o.mode === "light" ? "light" : "dark" });
   await c.addInitScript(
-    ([look, mode]) => {
-      localStorage.setItem("halyard.tours-seen", '["welcome","send","receive","appearance"]');
+    ([look, mode, layout]) => {
+      localStorage.setItem("halyard.tours-seen", '["welcome","send","receive","appearance","layout-hoist","layout-log"]');
       if (look) localStorage.setItem("crystal-neuo:material", look);
       if (mode) localStorage.setItem("crystal-neuo:theme", mode);
+      if (layout) localStorage.setItem("halyard.workspace.v1.web", JSON.stringify({ v: 1, layout }));
     },
-    [o.look ?? "", o.mode ?? ""],
+    [o.look ?? "", o.mode ?? "", o.layout ?? ""],
   );
   const p = await c.newPage();
   const errors: string[] = [];
@@ -119,7 +120,60 @@ for (const [device, width] of Object.entries(widths)) {
   }
 }
 
-// 3. The docs' web screenshots, from the default look.
+await check("Menu sits in each page's header row, inside the content column", async () => {
+  for (const width of [360, 1280, 1920])
+    for (const path of pages) {
+      const p = await open(path, { width });
+      const r = await p.evaluate(() => {
+        const box = (q: string) => document.querySelector(q)!.getBoundingClientRect();
+        const main = document.querySelector("main")!;
+        const m = box('[data-testid="app-menu"] button');
+        const h = box("main [data-testid=arrange] button, main a[href='/']");
+        return { menu: m.top + m.height / 2, header: h.top + h.height / 2, right: m.right, edge: main.getBoundingClientRect().right - parseFloat(getComputedStyle(main).paddingRight) };
+      });
+      if (Math.abs(r.menu - r.header) > 1) throw new Error(`${path} at ${width}px: Menu centre ${r.menu}, header centre ${r.header}`);
+      if (Math.abs(r.right - r.edge) > 1) throw new Error(`${path} at ${width}px: Menu ends at ${r.right}, the content column at ${r.edge}`);
+      await p.context().close();
+    }
+});
+
+// 3. Each start layout at every width, light and dark: it shows, nothing
+// scrolls sideways, and text keeps its contrast.
+await check("switching the start page from Arrange, kept after a reload", async () => {
+  const p = await open("/");
+  await p.getByTestId("arrange").getByRole("button").click();
+  await p.getByRole("menuitem", { name: "Start page" }).click();
+  await p.getByRole("menuitemradio", { name: "Signal log" }).click();
+  await p.locator('[data-layout="log"]').waitFor();
+  await p.reload();
+  await p.locator('[data-layout="log"]').waitFor({ timeout: 5000 });
+  await p.getByTestId("arrange").getByRole("button").click();
+  await p.getByRole("menuitem", { name: "Start page" }).click();
+  await p.getByRole("menuitemradio", { name: "Panels" }).click();
+  await p.locator('[data-panel="send"] [data-testid="panel-handle"]').waitFor();
+  await p.context().close();
+});
+for (const layout of ["hoist", "log"]) {
+  for (const [device, width] of Object.entries(widths)) {
+    for (const mode of ["light", "dark"] as const) {
+      await check(`layout ${layout}, ${device} (${width}px, ${mode})`, async () => {
+        const p = await open("/", { width, mode, layout, height: device === "phone" ? 780 : 900 });
+        const shown = await p.locator('[data-testid="start-layout"]').getAttribute("data-layout");
+        if (shown !== layout) throw new Error(`shows ${shown}`);
+        for (const id of ["send", "receive", "transfers"]) if (!(await p.locator(`[data-panel="${id}"]`).isVisible())) throw new Error(`no ${id} panel`);
+        if (!(await p.getByTestId("status-strip").isVisible())) throw new Error("no status strip");
+        const sideways = await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+        if (sideways) throw new Error("scrolls sideways");
+        const r = await new AxeBuilder({ page: p }).withRules(["color-contrast"]).analyze();
+        if (r.violations.length) throw new Error(r.violations.map((v) => `${v.id} ×${v.nodes.length}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`).join("; "));
+        await p.screenshot({ path: join(shots, `layout-${layout}-${device}-${mode}.png`), fullPage: true });
+        await p.context().close();
+      });
+    }
+  }
+}
+
+// 4. The docs' web screenshots, from the default look.
 if (docs)
   await check("docs screenshots", async () => {
     const shoot = async (file: string, path: string, o: Parameters<typeof open>[1]) => {
@@ -131,6 +185,8 @@ if (docs)
     await shoot("web-home-dark.png", "/", { mode: "dark" });
     await shoot("web-phone.png", "/", { mode: "light", width: 390, height: 844 });
     await shoot("web-appearance.png", "/settings", { mode: "light" });
+    await shoot("web-layout-hoist.png", "/", { mode: "light", layout: "hoist" });
+    await shoot("web-layout-log.png", "/", { mode: "dark", layout: "log" });
   });
 
 await browser.close();

@@ -193,15 +193,21 @@ function fillRows<P extends { w: number }>(panels: P[]): P[] {
   return out;
 }
 
+/** The start page's layouts: Panels is the arrangeable workspace; the others are fixed arrangements. */
+export const START_LAYOUTS = ["panels", "hoist", "log", "station"] as const;
+export type StartLayout = (typeof START_LAYOUTS)[number];
+const isStartLayout = (l: unknown): l is StartLayout => START_LAYOUTS.includes(l as StartLayout);
+
 export interface WorkspaceState {
   v: 1;
+  layout: StartLayout;
   mode: Mode;
   grid: Item[]; // the visible panels; the rest are under Add panel
   free: Item[]; // free-canvas positions for visible panels (may be partial)
   openTo: string; // "workspace" or a panel id
 }
 
-export const defaultState = (sizes: PanelSize[]): WorkspaceState => ({ v: 1, mode: "grid", grid: preset("standard", sizes), free: [], openTo: "workspace" });
+export const defaultState = (sizes: PanelSize[]): WorkspaceState => ({ v: 1, layout: "panels", mode: "grid", grid: preset("standard", sizes), free: [], openTo: "workspace" });
 
 const Num = v.pipe(v.number(), v.finite());
 const ItemSchema = v.looseObject({ id: v.string(), x: Num, y: Num, w: Num, h: Num });
@@ -233,5 +239,5 @@ export function load(raw: string | null, sizes: PanelSize[]): WorkspaceState {
   const visible = new Set(grid.map((i) => i.id));
   const free = keep(s.free).filter((i) => visible.has(i.id));
   const openTo = s.openTo === "workspace" || (typeof s.openTo === "string" && known.has(s.openTo)) ? s.openTo : "workspace";
-  return { v: 1, mode: s.mode === "free" ? "free" : "grid", grid, free, openTo };
+  return { v: 1, layout: isStartLayout(s.layout) ? s.layout : "panels", mode: s.mode === "free" ? "free" : "grid", grid, free, openTo };
 }

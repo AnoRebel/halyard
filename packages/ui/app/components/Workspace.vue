@@ -8,20 +8,30 @@ import { useI18n } from "#imports";
 import { Button, Menu } from "@crystal-neuo/vue";
 import { useEventListener, useResizeObserver } from "@vueuse/core";
 import { ArrowLeft, LayoutGrid, Plus } from "@lucide/vue";
-import { clampFree, clampGrid, COLS, freeToGrid, gridToFree, moveTo, nudge, order, resizeTo, step, toFront, type Item } from "../utils/layout";
+import { clampFree, clampGrid, COLS, freeToGrid, gridToFree, moveTo, nudge, order, resizeTo, step, toFront, type Item, type StartLayout } from "../utils/layout";
 import { useWorkspace, type PanelDef } from "../composables/useWorkspace";
 import WorkspacePanel from "./WorkspacePanel.vue";
 
-// toolbarClass: room for what the app overlays on the toolbar row (the web app's fixed menu).
+// Slot end: after Arrange, at the right end of the toolbar (the web app's Menu); also beside Back in the full-size view.
 // show: a panel to bring into view, added back if hidden, focusing its
 // [data-reveal=focus] control if there is one (the tray's quick actions);
 // a new object asks again.
-const props = defineProps<{ app: string; panels: PanelDef[]; toolbarClass?: string; show?: { id: string; focus?: string } }>();
-// Panels are on screen and still (for tours that point at them).
-const emit = defineEmits<{ ready: [] }>();
+// layouts: the set start-page arrangements this app offers besides Panels;
+// each is drawn by the #layout slot.
+const props = defineProps<{ app: string; panels: PanelDef[]; show?: { id: string; focus?: string }; layouts?: StartLayout[] }>();
+// ready: panels are on screen and still (for tours that point at them).
+// layout: a start layout is shown (once loaded, and on every change).
+const emit = defineEmits<{ ready: []; layout: [layout: StartLayout] }>();
 const { $t } = useI18n();
 const ws = useWorkspace(props.app, () => props.panels);
 const state = ws.state;
+// A saved layout this app doesn't offer (Station in the browser) shows Panels.
+const layout = computed<StartLayout>(() => (props.layouts?.includes(state.value.layout) ? state.value.layout : "panels"));
+watch([layout, ws.loaded], ([l, ok], [before]) => {
+  if (!ok) return;
+  emit("layout", l);
+  if (before !== undefined && l !== before) announcement.value = String($t("workspace.layoutChanged", { layout: String($t(`workspace.layouts.${l}`)) }));
+});
 
 // --- geometry ---
 const GAP = 12;
@@ -265,7 +275,23 @@ function tidy() {
   ws.setMode("grid");
 }
 
-const arrange = computed(() => [
+const startItems = computed(() =>
+  props.layouts?.length
+    ? [
+        {
+          type: "submenu" as const,
+          label: String($t("workspace.start")),
+          items: (["panels", ...props.layouts] as StartLayout[]).map((l) => ({ type: "radio" as const, label: String($t(`workspace.layouts.${l}`)), checked: layout.value === l, onSelect: () => ws.setLayout(l) })),
+        },
+      ]
+    : [],
+);
+const arrange = computed(() =>
+  layout.value !== "panels"
+    ? startItems.value // the set layouts have nothing to arrange
+    : [...startItems.value, ...(startItems.value.length ? [{ separator: true as const }] : []), ...panelItems.value],
+);
+const panelItems = computed(() => [
   ...(ws.hidden.value.length
     ? [{ type: "submenu" as const, label: String($t("workspace.add")), items: ws.hidden.value.map((p) => ({ label: p.title, onSelect: () => ws.add(p.id) })) }]
     : []),
@@ -288,21 +314,30 @@ watch(
 <template>
   <section ref="root" class="flex flex-col gap-3" data-testid="workspace" :data-mode="state.mode" :data-tour="'workspace'">
     <div v-if="fullPanel" class="flex min-h-[60dvh] flex-col gap-3" data-testid="workspace-full">
-      <Button variant="ghost" size="sm" class="self-start" data-testid="back-to-workspace" @click="closeFull">
-        <ArrowLeft :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("workspace.back") }}
-      </Button>
+      <div class="flex min-h-12 items-center gap-3">
+        <Button variant="ghost" size="sm" data-testid="back-to-workspace" @click="closeFull">
+          <ArrowLeft :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("workspace.back") }}
+        </Button>
+        <div class="ml-auto"><slot name="end" /></div>
+      </div>
       <WorkspacePanel :panel="fullPanel" narrow solo class="flex-1" />
     </div>
 
     <template v-else>
-      <div class="@container flex min-h-12 items-center gap-3" :class="toolbarClass">
+      <div class="@container flex min-h-12 items-center gap-3">
         <slot name="title" />
         <div class="ml-auto flex items-center gap-2"><slot name="actions" /></div>
         <Menu :items="arrange" trigger-variant="ghost" data-testid="arrange" data-tour="arrange">
           <template #trigger><LayoutGrid :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("workspace.arrange") }}</template>
         </Menu>
+        <slot name="end" />
       </div>
 
+      <Transition name="ws-layout" mode="out-in">
+      <div v-if="layout !== 'panels'" :key="layout" data-testid="start-layout" :data-layout="layout">
+        <slot name="layout" :layout="layout" />
+      </div>
+      <div v-else key="panels">
       <div v-if="!state.grid.length" class="grid place-items-center gap-3 rounded-lg border border-dashed border-line-soft px-6 py-16 text-center" data-testid="workspace-empty">
         <p class="font-semibold">{{ $t("workspace.empty") }}</p>
         <p class="max-w-[48ch] text-sm text-muted">{{ $t("workspace.emptyHint") }}</p>
@@ -346,6 +381,8 @@ watch(
           @full="openFull(r.id)"
         />
       </div>
+      </div>
+      </Transition>
     </template>
     <p class="sr-only" aria-live="polite" data-testid="workspace-live">{{ announcement }}</p>
   </section>
@@ -378,7 +415,23 @@ watch(
   background: color-mix(in oklab, var(--color-sail) 6%, transparent);
   transition: transform var(--motion-duration-fast) var(--motion-easing-standard);
 }
+/* Switching the start layout: the old one fades out, the new one rises in. */
+.ws-layout-enter-active,
+.ws-layout-leave-active {
+  transition:
+    opacity var(--motion-duration-base) var(--motion-easing-standard),
+    transform var(--motion-duration-base) var(--motion-easing-emphasized);
+}
+.ws-layout-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.ws-layout-leave-to {
+  opacity: 0;
+}
 @media (prefers-reduced-motion: reduce) {
+  .ws-layout-enter-active,
+  .ws-layout-leave-active,
   .is-placed > .ws-item,
   .is-placed > .ws-item.is-held,
   .ws-outline {

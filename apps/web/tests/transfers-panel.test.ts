@@ -11,7 +11,7 @@ vi.mock("~/composables/useCodeTransfer", () => {
 });
 const list = () => tab.list as { value: unknown[] };
 const transfer = (id: number, stage: string, bytesPerSecond?: number) =>
-  reactive({ id, direction: "send", started: new Date(), stage, progress: { bytes: 10, total: 100 }, rate: { bytesPerSecond }, error: "" });
+  reactive({ id, direction: "send", started: new Date(), stage, progress: { bytes: 10, total: 100 }, rate: { bytesPerSecond }, error: "", recipients: [] as unknown[] });
 
 afterEach(() => vi.useRealTimers());
 
@@ -41,5 +41,23 @@ describe("web Transfers panel", () => {
     const text = (i: number) => w.findAll('[data-testid="tab-transfer"]')[i]!.get('[data-testid="progress"]').text();
     expect(text(0)).toBe('rate.progress {"done":"10 B","total":"100 B","pct":"10"}');
     expect(text(1)).toContain('"pct":"100"');
+  });
+
+  it("shows WebRTC end to end, and each recipient of a send to several", () => {
+    const several = transfer(3, "transferring");
+    several.recipients = [
+      { id: "aaaaaaaaaaaa", state: "transferring", progress: { bytes: 25, total: 100 } },
+      { id: "bbbbbbbbbbbb", state: "done", progress: { bytes: 100, total: 100 } },
+    ];
+    list().value = [several, transfer(1, "transferring")];
+    const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
+    const w = mount(TransfersPanel, { global: { config: { globalProperties: { $t } } } });
+    const rows = (i: number) => w.findAll('[data-testid="tab-transfer"]')[i]!.findAll('[data-testid="recipient-row"]');
+    expect(rows(0)).toHaveLength(2);
+    expect(rows(0).map((r) => r.get('[data-testid="path"]').text())).toEqual(["webrtc", "webrtc"]);
+    expect(rows(0).map((r) => r.get('[data-testid="mode"]').text())).toEqual(["encryption.e2e", "encryption.e2e"]);
+    expect(rows(0)[0]!.text()).toContain("aaaaaaaaa");
+    expect(rows(0)[1]!.get('[data-testid="progress"]').text()).toContain('"pct":"100"');
+    expect(rows(1)).toHaveLength(1);
   });
 });

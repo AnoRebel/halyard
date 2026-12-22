@@ -119,13 +119,18 @@ describe("layout engine", () => {
       free: [{ id: "transfers", x: 10, y: 10, w: 400, h: 300 }, { id: "receive", x: 0, y: 0, w: 200, h: 200 }],
     });
     const s = load(saved, sizes);
-    expect(s).toEqual({ v: 1, mode: "free", openTo: "workspace", grid: [{ id: "transfers", x: 0, y: 0, w: 12, h: 5 }], free: [{ id: "transfers", x: 10, y: 10, w: 400, h: 300 }] });
+    expect(s).toEqual({ v: 1, layout: "panels", mode: "free", openTo: "workspace", grid: [{ id: "transfers", x: 0, y: 0, w: 12, h: 5 }], free: [{ id: "transfers", x: 10, y: 10, w: 400, h: 300 }] });
     expect(load(JSON.stringify({ v: 1, grid: [], openTo: "send" }), sizes)).toMatchObject({ grid: [], openTo: "send", mode: "grid" });
   });
 
   it("drops saved items that aren't rectangles", () => {
     const grid = [null, 7, { id: 3, x: 0, y: 0, w: 1, h: 1 }, { id: "send", x: 0, y: 0, w: 4 }, { id: "receive", x: 0, y: 0, w: 4, h: "3" }, { id: "transfers", x: 0, y: 0, w: 12, h: 5, extra: 1 }];
     expect(load(JSON.stringify({ v: 1, grid }), sizes).grid.map((i) => i.id)).toEqual(["transfers"]);
+  });
+
+  it("keeps a known start layout and reads anything else as Panels", () => {
+    for (const layout of ["hoist", "log", "station", "panels"]) expect(load(JSON.stringify({ v: 1, layout }), sizes).layout).toBe(layout);
+    for (const layout of ["grid", 3, null, "Hoist"]) expect(load(JSON.stringify({ v: 1, layout }), sizes).layout).toBe("panels");
   });
 
   it("keeps the mode and first page saved before any layout, with the default grid", () => {

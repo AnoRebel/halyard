@@ -14,6 +14,10 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (web) Two more start pages, chosen from **Arrange → Start page** or Settings → Workspace: **Hoist** (a large Send panel, with Receive, a status strip and Transfers) and **Signal log** (every transfer, newest first, under a compact Send and Receive). **Panels** stays the default.
+- (desktop) Three more start pages, chosen from **Arrange → Start page** or Settings → Workspace: **Hoist**, **Signal log**, and **Station**, which lists your paired devices first, aims the send pad at the one you choose, and shows its connections and speed history beside it.
+- (web) Transfers show a line per recipient with its route (WebRTC) and encryption (end to end).
+- (desktop) Transfers show a line per recipient with its route (such as Local network or Relay) and encryption (End to end, In transit or Not encrypted), and its own speed and time left.
 - (web) A QR code next to each one-time code and drop link, and a **Scan** button by the code field that reads a code with the camera (the browser's own reader, or one served by the app; nothing is sent to another site).
 - (desktop) The pairing link is also shown as a QR code.
 - (cli) One-time codes, pairing links and drop links are also printed as a QR code, and codes come with a link to the server's web app; `--no-qr` prints text only, and nothing is drawn with `--json` or when the output isn't a terminal.
@@ -215,6 +219,7 @@ go under "Action required", which comes first in a version.
 - (web) A QR scan still running when the scanner is closed or reopened no longer fills in a code or turns off the new camera.
 - (web) Saving the documentation for offline use no longer announces every file to screen readers.
 
+- (web) The **Menu** button lines up with the header row on every page and sits inside the content column on wide screens (it sat higher than **Arrange**, at the window edge).
 - (server) Guessing HTTP stream IDs runs into the same per-address limit as guessing codes, and opening an HTTP relay counts against the request rate.
 - (server) Parallel range requests for one drop share its download rate instead of each getting the full `bandwidth`.
 - (server) Statistics waiting to be written are saved when the server stops, and a slow database can't make the queue grow without bound.

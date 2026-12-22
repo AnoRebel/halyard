@@ -4,7 +4,7 @@ import { computed, onMounted, ref, type Component } from "vue";
 import { useStorage } from "@vueuse/core";
 import * as v from "valibot";
 import { useCheckedStorage } from "../utils/stored";
-import { defaultState, load, pack, preset, type Item, type Mode, type PanelSize, type Preset, type WorkspaceState } from "../utils/layout";
+import { defaultState, load, pack, preset, START_LAYOUTS, type Item, type Mode, type PanelSize, type Preset, type StartLayout, type WorkspaceState } from "../utils/layout";
 
 export interface PanelDef extends PanelSize {
   title: string; // already translated
@@ -21,8 +21,9 @@ export const workspaceKey = (app: string) => `halyard.workspace.v1.${app}`;
  */
 export function useWorkspaceChoices(app: string) {
   const s = useCheckedStorage(workspaceKey(app), v.looseObject({}), {});
-  const patch = (p: Partial<Pick<WorkspaceState, "mode" | "openTo">>) => (s.value = { ...s.value, v: 1, ...p });
+  const patch = (p: Partial<Pick<WorkspaceState, "layout" | "mode" | "openTo">>) => (s.value = { ...s.value, v: 1, ...p });
   return {
+    layout: computed<StartLayout>({ get: () => (START_LAYOUTS.includes(s.value.layout as StartLayout) ? (s.value.layout as StartLayout) : "panels"), set: (layout) => patch({ layout }) }),
     mode: computed<Mode>({ get: () => (s.value.mode === "free" ? "free" : "grid"), set: (mode) => patch({ mode }) }),
     openTo: computed<string>({ get: () => (typeof s.value.openTo === "string" ? s.value.openTo : "workspace"), set: (openTo) => patch({ openTo }) }),
   };
@@ -51,9 +52,10 @@ export function useWorkspace(app: string, panels: () => PanelDef[]) {
     setGrid: (grid: Item[]) => (state.value.grid = grid),
     setFree: (free: Item[]) => (state.value.free = free),
     setMode: (mode: Mode) => (state.value.mode = mode),
+    setLayout: (layout: StartLayout) => (state.value.layout = layout),
     setOpenTo: (id: string) => (state.value.openTo = id),
     usePreset: (name: Preset) => (state.value = { ...state.value, grid: preset(name, sizes()), free: [] }),
-    reset: () => (state.value = defaultState(sizes())),
+    reset: () => (state.value = { ...defaultState(sizes()), layout: state.value.layout }), // the panels' layout, not the start page
     hide: (id: string) => {
       state.value.grid = state.value.grid.filter((i) => i.id !== id);
       state.value.free = state.value.free.filter((i) => i.id !== id);

@@ -18,5 +18,8 @@ export default defineNuxtPlugin(() => {
     s('[data-testid="browser-limits"]', "encryption"),
   ]);
   registerTour("receive", [s('[data-testid="show-code"]', "receive-code"), s('[data-testid="code-input"]', "receive-join")]);
+  // Each start layout, the first time it shows.
+  registerTour("layout-hoist", [s(undefined, "layout-hoist"), s('[data-testid="status-strip"]', "layout-status"), s('[data-tour="arrange"]', "layout-switch")]);
+  registerTour("layout-log", [s(undefined, "layout-log"), s('[data-panel="transfers"]', "layout-ledger"), s('[data-tour="arrange"]', "layout-switch")]);
   registerTour("appearance", [s('[data-tour="looks"]', "appearance-looks"), s('[data-tour="mode"]', "appearance-mode"), s('[data-tour="new-look"]', "appearance-new")]);
 });

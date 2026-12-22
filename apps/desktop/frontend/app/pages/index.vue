@@ -2,11 +2,15 @@
 // The desktop start page: the workspace. ?panel= (the tray's quick actions)
 // brings a panel forward and focuses ?focus=.
 import { Button } from "@crystal-neuo/vue";
+import { useIntervalFn } from "@vueuse/core";
+import { useRouteName } from "@halyard/ui/app/composables/useRouteName";
+import { statusItems } from "@halyard/ui/app/utils/status";
 import { ArrowLeftRight, Download, Network, Send, Settings } from "@lucide/vue";
 import type { PanelDef } from "@halyard/ui/app/composables/useWorkspace";
 import { Service as About } from "#bindings/about";
 import { Service as Sessions } from "#bindings/core";
-import { DesktopDevicesPanel, DesktopReceivePanel, DesktopSendPanel, DesktopTransfersPanel, NuxtLink } from "#components";
+import { DesktopDevicesPanel, DesktopReceivePanel, DesktopSendPanel, DesktopStation, DesktopTransfersPanel, NuxtLink } from "#components";
+import type { SessionInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 const { $t } = useI18n();
 const tour = useTour(); // the workspace tour, once its panels are placed
@@ -17,6 +21,17 @@ onMounted(async () => {
   const s = await Sessions.Status();
   engine.value = String(s.error ? $t("desktop.engine.failed", { error: s.error }) : $t(`desktop.engine.${s.mode}`));
 });
+
+// The status strip (Hoist and Signal log): what is moving now.
+// ponytail: polls Sessions() beside the Transfers panel's own poll; share one if it ever matters.
+const running = shallowRef<SessionInfo[]>([]);
+useIntervalFn(async () => (running.value = ((await Sessions.Sessions().catch(() => [])) ?? []).filter((s): s is SessionInfo => !!s && s.state === "running")), 1000, { immediateCallback: true });
+const routeName = useRouteName();
+const status = computed(() =>
+  statusItems($t, routeName, engine.value, running.value.map((s) => ({ routes: s.peers.map((p) => p.path ?? ""), bytesPerSecond: s.bytes_per_second, etaSeconds: s.eta_seconds }))),
+);
+const layouts = ["hoist", "log", "station"] as const;
+const layoutTour = (l: string) => l !== "panels" && tour(`layout-${l}`);
 
 const route = useRoute();
 const show = computed(() => (route.query.panel ? { id: String(route.query.panel), focus: String(route.query.focus ?? ""), at: route.query.at } : undefined));
@@ -31,13 +46,17 @@ const panels = computed<PanelDef[]>(() => [
 <template>
   <main class="mx-auto flex min-h-dvh max-w-6xl flex-col gap-4 px-4 pt-4 pb-8 md:px-6">
     <LinkPanel />
-    <Workspace app="desktop" :panels="panels" :show="show" @ready="tour('workspace')">
+    <Workspace app="desktop" :panels="panels" :show="show" :layouts="[...layouts]" @ready="tour('workspace')" @layout="layoutTour">
       <template #title>
         <header class="flex min-w-0 items-center gap-3 text-sail-text">
           <HalyardMark :size="28" class="shrink-0" />
           <h1 class="m-0 shrink-0 text-xl font-semibold">{{ $t("app.name") }}</h1>
           <p class="m-0 hidden truncate text-sm text-muted lg:block" data-testid="engine" :title="version ? String($t('desktop.version', { version })) : undefined">{{ engine }}</p>
         </header>
+      </template>
+      <template #layout="{ layout }">
+        <DesktopStation v-if="layout === 'station'" />
+        <StartLayout v-else :layout="layout" :panels="panels" :status="status" />
       </template>
       <template #actions>
         <SurfaceLinks />

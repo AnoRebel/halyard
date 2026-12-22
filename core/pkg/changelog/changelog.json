@@ -13,6 +13,26 @@
         {
           "type": "added",
           "component": "web",
+          "text": "Two more start pages, chosen from **Arrange → Start page** or Settings → Workspace: **Hoist** (a large Send panel, with Receive, a status strip and Transfers) and **Signal log** (every transfer, newest first, under a compact Send and Receive). **Panels** stays the default."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "Three more start pages, chosen from **Arrange → Start page** or Settings → Workspace: **Hoist**, **Signal log**, and **Station**, which lists your paired devices first, aims the send pad at the one you choose, and shows its connections and speed history beside it."
+        },
+        {
+          "type": "added",
+          "component": "web",
+          "text": "Transfers show a line per recipient with its route (WebRTC) and encryption (end to end)."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "Transfers show a line per recipient with its route (such as Local network or Relay) and encryption (End to end, In transit or Not encrypted), and its own speed and time left."
+        },
+        {
+          "type": "added",
+          "component": "web",
           "text": "A QR code next to each one-time code and drop link, and a **Scan** button by the code field that reads a code with the camera (the browser's own reader, or one served by the app; nothing is sent to another site)."
         },
         {
@@ -974,6 +994,11 @@
           "type": "fixed",
           "component": "web",
           "text": "Saving the documentation for offline use no longer announces every file to screen readers."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "The **Menu** button lines up with the header row on every page and sits inside the content column on wide screens (it sat higher than **Arrange**, at the window edge)."
         },
         {
           "type": "fixed",

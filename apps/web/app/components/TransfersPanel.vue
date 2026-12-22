@@ -1,21 +1,29 @@
 <script setup lang="ts">
-// Transfers started in this tab, newest first, with their progress.
+// Transfers started in this tab, newest first, with their progress. The
+// browser always travels by WebRTC, encrypted end to end; a send to several
+// shows each recipient.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { useI18n } from "#imports";
-import { Progress as ProgressBar } from "@crystal-neuo/vue";
-import { ArrowDownLeft, ArrowUpRight } from "@lucide/vue";
-import TransferRate from "@halyard/ui/app/components/TransferRate.vue";
-import SpeedLine from "@halyard/ui/app/components/SpeedLine.vue";
+import TransferRow, { type RowRecipient } from "@halyard/ui/app/components/TransferRow.vue";
 import { useSpeedTrails } from "@halyard/ui/app/composables/useSpeedTrails";
-import { formatBytes, tabTransfers } from "~/composables/useCodeTransfer";
+import { tabTransfers, type TabTransfer } from "~/composables/useCodeTransfer";
 import { formatTime } from "@halyard/ui/app/utils/dates";
 
 const { $t } = useI18n();
-const pct = (p: { bytes: number; total: number } | null) => (p && p.total ? Math.floor((100 * p.bytes) / p.total) : 0);
 // The browser's stages as the rate's states: moving data is "running".
-const state = (stage: string) => (stage === "transferring" || stage === "uploading" ? "running" : stage === "done" ? "completed" : stage);
+const state = (stage: string) => (stage === "transferring" || stage === "uploading" ? "running" : stage === "done" ? "completed" : stage === "error" ? "failed" : stage);
 // The last minute of each moving transfer's speed, for its line.
 const trails = useSpeedTrails(() => tabTransfers.value.filter((t) => state(t.stage) === "running").map((t) => ({ id: t.id, bytesPerSecond: t.rate.bytesPerSecond })));
+
+const stateLabel = (t: TabTransfer) => String(t.stage === "error" ? $t("home.failed", { error: t.error }) : t.stage === "idle" ? "" : $t(`stage.${t.stage}`));
+function recipients(t: TabTransfer): RowRecipient[] {
+  const each = { route: "webrtc", mode: "e2e" };
+  if ((t.recipients?.length ?? 0) > 1)
+    // Only the whole transfer's speed is measured, so recipients show no speed of their own.
+    return t.recipients.map((r) => ({ ...each, key: r.id, name: r.id.slice(0, 9), state: r.state === "done" ? "completed" : r.state === "failed" ? "failed" : "running", done: r.progress.bytes, total: r.progress.total, rate: {} }));
+  if (!t.progress || t.stage === "error") return [];
+  return [{ ...each, key: "only", state: state(t.stage), done: t.progress.bytes, total: t.progress.total, rate: t.rate }];
+}
 </script>
 
 <template>
@@ -23,23 +31,17 @@ const trails = useSpeedTrails(() => tabTransfers.value.filter((t) => state(t.sta
     <p class="font-semibold">{{ $t("home.noTransfers") }}</p>
     <p class="max-w-[44ch] text-sm text-muted">{{ $t("home.noTransfersHint") }}</p>
   </div>
-  <ul v-else class="flex flex-col gap-4">
-    <li v-for="t in tabTransfers" :key="t.id" class="flex flex-col gap-1.5" data-testid="tab-transfer" :data-stage="t.stage">
-      <div class="flex items-center gap-2 text-sm">
-        <component :is="t.direction === 'send' ? ArrowUpRight : ArrowDownLeft" :size="16" :stroke-width="1.75" class="text-muted" aria-hidden="true" />
-        <span class="font-medium">{{ $t(t.direction === "send" ? "home.sending" : "home.receiving") }}</span>
-        <span class="text-muted">{{ formatTime(t.started) }}</span>
-        <span class="ml-auto text-muted" aria-live="polite">
-          <template v-if="t.stage === 'error'">{{ $t("home.failed", { error: t.error }) }}</template>
-          <template v-else-if="t.stage !== 'idle'">{{ $t(`stage.${t.stage}`) }}</template>
-        </span>
-      </div>
-      <ProgressBar v-if="t.progress && t.stage !== 'error'" :value="t.stage === 'done' ? 100 : pct(t.progress)" :max="100" :label="String($t(`stage.${t.stage}`))" />
-      <div v-if="t.progress" class="flex gap-3 text-xs text-muted tabular-nums">
-        <span data-testid="progress">{{ $t("rate.progress", { done: formatBytes(t.progress.bytes), total: formatBytes(t.progress.total), pct: String(t.stage === "done" ? 100 : pct(t.progress)) }) }}</span>
-        <TransferRate :rate="t.rate" :state="state(t.stage)" />
-        <SpeedLine v-if="state(t.stage) === 'running'" :samples="trails[t.id] ?? []" />
-      </div>
+  <ul v-else class="m-0 flex list-none flex-col gap-4 p-0">
+    <li v-for="t in tabTransfers" :key="t.id" data-testid="tab-transfer" :data-stage="t.stage">
+      <TransferRow
+        :direction="t.direction"
+        :what="String($t(t.direction === 'send' ? 'home.sending' : 'home.receiving'))"
+        :when="formatTime(t.started)"
+        :state="state(t.stage)"
+        :state-label="stateLabel(t)"
+        :recipients="recipients(t)"
+        :samples="trails[t.id] ?? []"
+      />
     </li>
   </ul>
 </template>

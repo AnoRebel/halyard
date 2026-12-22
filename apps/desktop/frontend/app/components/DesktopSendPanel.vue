@@ -6,6 +6,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
+import { useRouteName } from "@halyard/ui/app/composables/useRouteName";
 import { Alert, Button, Dialog, SegmentedControl, Select, Textarea } from "@crystal-neuo/vue";
 import { formatClock } from "@halyard/ui/app/utils/rate";
 import { File, FolderOpen, RefreshCw, X } from "@lucide/vue";
@@ -15,7 +16,9 @@ import { useMeasureSettings } from "../composables/useMeasureSettings";
 import { usePairing } from "../composables/usePairing";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
-const { $t, $has } = useI18n();
+// aim: a device to send to (Station's selected device); the others can still be added.
+const props = defineProps<{ aim?: string }>();
+const { $t } = useI18n();
 const { latency } = useMeasureSettings(); // recipients: latency per the setting, never a speed test
 const peers = shallowRef<PeerConnections[]>([]);
 const looking = ref(true);
@@ -49,6 +52,12 @@ onMounted(() => {
 onBeforeUnmount(() => off?.());
 watch(usePairing().paired, look); // a device was just paired
 
+watch(
+  () => props.aim,
+  (id) => id && (to.value = [id]),
+  { immediate: true },
+);
+
 const add = (paths: string[]) => (files.value = [...new Set([...files.value, ...paths])]);
 async function pick() {
   add(((await Sessions.PickFiles()) ?? []).filter(Boolean));
@@ -70,7 +79,7 @@ watch(
   },
   { immediate: true },
 );
-const pathLabel = (name: string) => String($has(`desktop.path.${name}`) ? $t(`desktop.path.${name}`) : name);
+const pathLabel = useRouteName();
 const chosen = computed(() => peers.value.filter((p) => to.value.includes(p.id) && (p.connections?.length ?? 0) > 0));
 const viaOptions = (p: PeerConnections) => [
   { value: "auto", label: String($t("desktop.send.auto")) },
@@ -158,7 +167,7 @@ async function send(unencrypted = false) {
         >
           <DeviceMark :id="p.id" />
           <span class="font-medium">{{ p.name || p.id.slice(0, 9) }}</span>
-          <span v-if="p.sources?.length" class="text-xs text-muted">{{ p.sources.map((s) => $t(`desktop.path.${s}`)).join(", ") }}</span>
+          <span v-if="p.sources?.length" class="text-xs text-muted">{{ p.sources.map(pathLabel).join(", ") }}</span>
         </button>
       </div>
     </section>
