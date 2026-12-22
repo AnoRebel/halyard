@@ -5,6 +5,7 @@ import (
 	"context"
 	"log/slog"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -260,4 +261,32 @@ func TestMetricsSurviveRestart(t *testing.T) {
 	if rows, _ := st2.Stats(context.Background()); len(rows) != 0 {
 		t.Fatalf("kept with metrics and stats off: %+v", rows)
 	}
+}
+
+// Many sessions ending at once don't each start a database write.
+func TestStatsWritesBounded(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	cfg := config.Defaults(config.SelfHost)
+	cfg.Stats.Enabled = true
+	h := New(cfg, st, slog.New(slog.DiscardHandler))
+	before := runtime.NumGoroutine()
+	const n = 500
+	for range n {
+		h.countSession("relay", "e2e", "ended", 1, time.Second, false)
+	}
+	if extra := runtime.NumGoroutine() - before; extra > 5 {
+		t.Fatalf("%d goroutines for %d sessions", extra, n)
+	}
+	for i := 0; i < 500; i++ {
+		if rows, _ := st.StatTotals(context.Background()); len(rows) == 2 && rows[0].Sessions == n && rows[1].Sessions == n {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	rows, _ := st.StatTotals(context.Background())
+	t.Fatalf("not all sessions were written: %+v", rows)
 }

@@ -97,17 +97,48 @@ func (h *Hub) countSession(path, mode, result string, n int64, dur time.Duration
 		return
 	}
 	day := store.Day(h.now())
-	go func() { // never under the hub's lock: it may be held by the caller
-		ctx := context.Background()
-		if detailed { // before the total, so a reader that sees the total sees this too
-			if err := h.store.AddStat(ctx, day, path, mode, result, n); err != nil {
+	var ws []statWrite
+	if detailed { // before the total, so a reader that sees the total sees this too
+		ws = append(ws, statWrite{day, path, mode, result, n})
+	}
+	h.queueStats(append(ws, statWrite{day, "all", "", "", n})...)
+}
+
+type statWrite struct {
+	day, path, mode, result string
+	n                       int64
+}
+
+// queueStats has ws written to the database in order, by one goroutine at
+// a time (never under the hub's lock: the caller may hold it).
+func (h *Hub) queueStats(ws ...statWrite) {
+	h.statsMu.Lock()
+	h.statQ = append(h.statQ, ws...)
+	start := !h.statBusy
+	h.statBusy = true
+	h.statsMu.Unlock()
+	if start {
+		go h.writeStats()
+	}
+}
+
+func (h *Hub) writeStats() {
+	for {
+		h.statsMu.Lock()
+		q := h.statQ
+		h.statQ = nil
+		if len(q) == 0 {
+			h.statBusy = false
+			h.statsMu.Unlock()
+			return
+		}
+		h.statsMu.Unlock()
+		for _, w := range q {
+			if err := h.store.AddStat(context.Background(), w.day, w.path, w.mode, w.result, w.n); err != nil {
 				h.log.Error("recording statistics", "err", err)
 			}
 		}
-		if err := h.store.AddStat(ctx, day, "all", "", "", n); err != nil {
-			h.log.Error("recording statistics", "err", err)
-		}
-	}()
+	}
 }
 
 // metricsOn: /metrics is served, so the counters are kept in the database

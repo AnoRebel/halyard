@@ -67,6 +67,8 @@ type Hub struct {
 	plugins  *plugin.Manager // nil: no plugins
 	statsMu  sync.Mutex
 	statsSet StatsSettings // stats.go
+	statQ    []statWrite   // counters waiting to be written (under statsMu)
+	statBusy bool          // a goroutine is writing statQ (under statsMu)
 	metrics  metrics
 }
 
