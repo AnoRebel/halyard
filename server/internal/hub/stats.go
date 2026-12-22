@@ -109,17 +109,27 @@ type statWrite struct {
 	n                       int64
 }
 
-// maxStatQueue bounds the counters waiting for a slow database.
+// maxStatQueue bounds the sessions whose counters wait for a slow database.
 const maxStatQueue = 10000
 
-// queueStats has ws written to the database in order, by one goroutine at
-// a time (never under the hub's lock: the caller may hold it).
+// statTimeout bounds one counter write, so a stuck database can't hold up
+// shutting down.
+const statTimeout = 5 * time.Second
+
+// queueStats has one session's counters written to the database in order,
+// by one goroutine at a time (never under the hub's lock: the caller may
+// hold it). A session's counters are kept or dropped together.
 func (h *Hub) queueStats(ws ...statWrite) {
 	h.statsMu.Lock()
-	h.statQ = append(h.statQ, ws...)
+	if h.statDone {
+		h.statsMu.Unlock()
+		h.log.Warn("statistics dropped: the server is shutting down")
+		return
+	}
+	h.statQ = append(h.statQ, ws)
 	if over := len(h.statQ) - maxStatQueue; over > 0 { // the database can't keep up: keep the newest
 		h.statQ = h.statQ[over:]
-		h.log.Warn("statistics dropped: the database is too slow", "dropped", over)
+		h.log.Warn("statistics dropped: the database is too slow", "sessions", over)
 	}
 	start := !h.statBusy
 	if start {
@@ -144,9 +154,13 @@ func (h *Hub) writeStats() {
 			return
 		}
 		h.statsMu.Unlock()
-		for _, w := range q {
-			if err := h.store.AddStat(context.Background(), w.day, w.path, w.mode, w.result, w.n); err != nil {
-				h.log.Error("recording statistics", "err", err)
+		for _, ws := range q {
+			for _, w := range ws {
+				ctx, cancel := context.WithTimeout(context.Background(), statTimeout)
+				if err := h.store.AddStat(ctx, w.day, w.path, w.mode, w.result, w.n); err != nil {
+					h.log.Error("recording statistics", "err", err)
+				}
+				cancel()
 			}
 		}
 	}

@@ -210,6 +210,10 @@ go under "Action required", which comes first in a version.
 - (core) The plugin compile cache is emptied when a plugin is updated, approved or removed, so replaced plugins no longer take space; the plugins still installed compile once again at their next start.
 
 ### Fixed
+- (server) Statistics: a session's counters are kept or dropped together when the database falls behind, nothing is queued once the server is stopping, and a stuck database can't hold up shutting down.
+- (server) Drop downloads are charged only for bytes actually sent, and parallel requests keep sharing one rate for the whole of a long download.
+- (web) A QR scan still running when the scanner is closed or reopened no longer fills in a code or turns off the new camera.
+- (web) Saving the documentation for offline use no longer announces every file to screen readers.
 
 - (server) Guessing HTTP stream IDs runs into the same per-address limit as guessing codes, and opening an HTTP relay counts against the request rate.
 - (server) Parallel range requests for one drop share its download rate instead of each getting the full `bandwidth`.

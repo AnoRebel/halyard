@@ -8,8 +8,8 @@ Encrypted, resumable data transfer across LAN, overlays (Tailscale/NetBird) and 
 
 - `core/` — Go module: transfer engine and the `halyard` CLI/daemon (`core/cmd/halyard`).
 - `server/` — Go module: `halyard-server` (rendezvous, signaling, relay, web hosting); uses `core` via `go.work` and a `replace`.
-- `apps/docs` — documentation site; `apps/web` — browser app; `apps/desktop` — Wails desktop app (Go module, frontend in `apps/desktop/frontend`); `packages/ui` — shared Nuxt layer.
-- `brand/` — the Halyard mark; `sh brand/generate.sh` renders every icon (web, docs, desktop) from it.
+- `apps/docs` — documentation site; `apps/web` — browser app; `apps/desktop` — Wails desktop app (Go module, frontend in `apps/desktop/frontend`); `packages/ui` — shared Nuxt layer; `packages/types` — shared TypeScript types; `packages/plugin-sdk` — plugin SDK (AssemblyScript).
+- `brand/` — the Halyard mark; `sh brand/generate.sh` renders every icon (web, docs, desktop) from it. `python3 brand/banner.py` renders the README banner (Pillow, ffmpeg, fontconfig, GeistMono Nerd Font).
 
 ## Design
 

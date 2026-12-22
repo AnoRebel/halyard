@@ -130,6 +130,10 @@ func TestRelayRefusesNonE2E(t *testing.T) {
 			t.Fatalf("mode %q: %+v", mode, m)
 		}
 	}
+	write(proto.RelayOpen{Session: "s", Peer: id.ID(), Mode: "e2e"})
+	if m, ok := read().(*proto.Error); !ok || m.Code != proto.CodeBadRequest {
+		t.Fatalf("relay to itself: %+v", m)
+	}
 }
 
 // A relay nobody joins is dropped after the join timeout.

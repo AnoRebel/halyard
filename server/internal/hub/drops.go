@@ -292,7 +292,7 @@ func (h *Hub) dropGet(w http.ResponseWriter, r *http.Request) {
 		h.mu.Lock()
 		bw := h.dropBandwidthLocked(ip, d.ID)
 		h.mu.Unlock()
-		mw := &meteredWriter{ResponseWriter: w, h: h, ctx: r.Context(), ip: ip, bw: bw}
+		mw := &meteredWriter{ResponseWriter: w, h: h, ctx: r.Context(), ip: ip, drop: d.ID, bw: bw}
 		defer func() {
 			if err := mw.charge(); err != nil {
 				h.log.Warn("charging a drop download", "err", err)
@@ -322,6 +322,7 @@ type meteredWriter struct {
 	h       *Hub
 	ctx     context.Context
 	ip      string
+	drop    string
 	bw      *rate.Limiter // nil: unlimited
 	pending int           // bytes sent but not charged yet
 }
@@ -335,15 +336,16 @@ func (m *meteredWriter) Write(b []byte) (int, error) {
 				return n, err
 			}
 		}
-		if m.pending += k; m.pending >= uploadBlock {
+		w, err := m.ResponseWriter.Write(b[:k])
+		n += w
+		m.pending += w // only what was sent is charged
+		if err != nil {
+			return n, err
+		}
+		if m.pending >= uploadBlock {
 			if err := m.charge(); err != nil {
 				return n, err
 			}
-		}
-		w, err := m.ResponseWriter.Write(b[:k])
-		n += w
-		if err != nil {
-			return n, err
 		}
 		b = b[k:]
 	}
@@ -356,6 +358,11 @@ func (m *meteredWriter) charge() error {
 	m.pending = 0
 	if n == 0 {
 		return nil
+	}
+	if m.bw != nil { // a running download keeps its shared rate from expiring
+		m.h.mu.Lock()
+		m.h.dropBandwidthLocked(m.ip, m.drop)
+		m.h.mu.Unlock()
 	}
 	return m.h.chargeDay(context.WithoutCancel(m.ctx), "", m.ip, n)
 }

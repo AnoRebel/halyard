@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { flushPromises, mount } from "@vue/test-utils";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import SpeedLine from "../app/components/SpeedLine.vue";
 import { TRAIL, sampleTrails } from "../app/composables/useSpeedTrails";
 
@@ -23,7 +23,6 @@ describe("speed line", () => {
     const w = mount(SpeedLine, { props: { samples: [5, 9, 7] } });
     expect(w.get('[data-testid="speed-line"]').attributes("aria-hidden")).toBe("true");
     await flushPromises(); // the chart code loads on first use
-    await new Promise((r) => setTimeout(r, 50));
-    expect(w.findAll('[data-testid="chart-table"] tbody tr')).toHaveLength(3);
+    await vi.waitFor(() => expect(w.findAll('[data-testid="chart-table"] tbody tr')).toHaveLength(3));
   });
 });

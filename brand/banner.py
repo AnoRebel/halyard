@@ -4,7 +4,10 @@ A transfer between two devices hoists the sail: chunks cross the link, the
 connection drops, the transfer resumes over another route, and the last chunk
 raises the sail to the top.
 
-    python3 brand/banner.py   # needs Pillow, ffmpeg and a Geist Mono font
+    python3 brand/banner.py
+
+Needs Pillow, ffmpeg, and fontconfig's fc-match finding the GeistMono Nerd
+Font (https://github.com/ryanoasis/nerd-fonts); it stops if the font is missing.
 """
 
 import math
@@ -36,6 +39,8 @@ def font(style: str, size: int) -> ImageFont.FreeTypeFont:
         ["fc-match", "-f", "%{file}", f"GeistMono Nerd Font:style={style}"],
         capture_output=True, text=True, check=True,
     ).stdout
+    if "GeistMono" not in path:  # fc-match falls back to any font instead of failing
+        sys.exit(f"GeistMono Nerd Font not found (fc-match gave {path or 'nothing'})")
     return ImageFont.truetype(path, size * S)
 
 

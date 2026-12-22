@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -331,5 +332,32 @@ func TestDropRateShared(t *testing.T) {
 	}
 	if h.dropBandwidthLocked("192.0.2.2", "d1") == a || h.dropBandwidthLocked("192.0.2.1", "d2") == a {
 		t.Fatal("another address or drop shares the rate")
+	}
+}
+
+// shortWriter accepts only the first few bytes, like a client that went away.
+type shortWriter struct {
+	http.ResponseWriter
+	left int
+}
+
+func (s *shortWriter) Write(b []byte) (int, error) {
+	n := min(len(b), s.left)
+	s.left -= n
+	if n < len(b) {
+		return n, errors.New("client gone")
+	}
+	return n, nil
+}
+
+// Only bytes actually sent are charged to the downloader.
+func TestDropChargesOnlySentBytes(t *testing.T) {
+	h := New(config.Defaults(config.SelfHost), nil, slog.New(slog.DiscardHandler))
+	mw := &meteredWriter{ResponseWriter: &shortWriter{httptest.NewRecorder(), 100}, h: h, ctx: context.Background(), ip: "192.0.2.1"}
+	if _, err := mw.Write(make([]byte, uploadBlock)); err == nil {
+		t.Fatal("short write not reported")
+	}
+	if mw.pending != 100 {
+		t.Fatalf("%d bytes to charge, want 100", mw.pending)
 	}
 }

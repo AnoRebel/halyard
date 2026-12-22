@@ -11,7 +11,7 @@
     "typecheck": "nuxt typecheck",
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",
-    "bindings": "cd .. && wails3 generate bindings -ts -d frontend/bindings"
+    "bindings": "cd .. && wails3 generate bindings -clean=true -ts -d frontend/bindings"
   },
   "dependencies": {
     "@halyard/types": "workspace:*",

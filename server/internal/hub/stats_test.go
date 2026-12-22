@@ -310,4 +310,30 @@ func TestCloseWritesQueuedStats(t *testing.T) {
 	if rows, _ := st.StatTotals(context.Background()); len(rows) != 2 || rows[0].Sessions != n {
 		t.Fatalf("after Close: %+v, want %d sessions", rows, n)
 	}
+	h.countSession("relay", "e2e", "ended", 1, time.Second, false) // a relay ending after Close
+	h.statWG.Wait()
+	if rows, _ := st.StatTotals(context.Background()); rows[0].Sessions != n {
+		t.Fatalf("counted after Close: %+v", rows)
+	}
+}
+
+// A full queue drops whole sessions, never half of one.
+func TestStatQueueKeepsSessionsWhole(t *testing.T) {
+	h := New(config.Defaults(config.SelfHost), nil, slog.New(slog.DiscardHandler))
+	h.statsMu.Lock()
+	h.statBusy = true // no writer: the queue only fills
+	h.statsMu.Unlock()
+	for range maxStatQueue + 3 {
+		h.queueStats(statWrite{path: "relay"}, statWrite{path: "all"})
+	}
+	h.statsMu.Lock()
+	defer h.statsMu.Unlock()
+	if len(h.statQ) != maxStatQueue {
+		t.Fatalf("%d sessions queued", len(h.statQ))
+	}
+	for _, ws := range h.statQ {
+		if len(ws) != 2 {
+			t.Fatalf("a session lost a counter: %+v", ws)
+		}
+	}
 }

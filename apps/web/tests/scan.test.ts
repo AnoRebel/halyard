@@ -81,6 +81,33 @@ describe("scanner", () => {
     expect(second).toHaveBeenCalled();
   });
 
+  it("a scan still running when the scanner closes and reopens is ignored", async () => {
+    vi.resetModules(); // a fresh reader, not one cached by another test
+    const { default: Scanner } = await import("../app/components/QrScanner.vue");
+    const scans: ((r: { rawValue: string }[]) => void)[] = [];
+    vi.stubGlobal("BarcodeDetector", Object.assign(
+      class { detect = () => new Promise<{ rawValue: string }[]>((r) => scans.push(r)); },
+      { getSupportedFormats: () => Promise.resolve(["qr_code"]) },
+    ));
+    const stopTrack = vi.fn();
+    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: () => Promise.resolve({ getTracks: () => [{ stop: stopTrack }] }) } });
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    vi.spyOn(HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(4);
+    vi.spyOn(HTMLMediaElement.prototype, "srcObject", "set").mockImplementation(() => {});
+    const w = mount(Scanner, { props: { open: true }, attachTo: document.body });
+    await vi.waitFor(() => expect(scans).toHaveLength(1), { timeout: 2000 });
+    await w.setProps({ open: false });
+    await w.setProps({ open: true });
+    await flushPromises();
+    stopTrack.mockClear();
+    scans[0]!([{ rawValue: "17-4821-7703" }]); // the old scan finds a code
+    await flushPromises();
+    expect(w.emitted("code")).toBeUndefined();
+    expect(w.emitted("update:open")?.some(([o]) => o === false)).toBeFalsy();
+    expect(stopTrack).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
   it("stops the camera when the video can't play, or nothing can read QR codes", async () => {
     for (const fail of ["play", "detect"] as const) {
       const stopTrack = vi.fn();

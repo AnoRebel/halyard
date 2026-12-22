@@ -958,6 +958,26 @@
         {
           "type": "fixed",
           "component": "server",
+          "text": "Statistics: a session's counters are kept or dropped together when the database falls behind, nothing is queued once the server is stopping, and a stuck database can't hold up shutting down."
+        },
+        {
+          "type": "fixed",
+          "component": "server",
+          "text": "Drop downloads are charged only for bytes actually sent, and parallel requests keep sharing one rate for the whole of a long download."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "A QR scan still running when the scanner is closed or reopened no longer fills in a code or turns off the new camera."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "Saving the documentation for offline use no longer announces every file to screen readers."
+        },
+        {
+          "type": "fixed",
+          "component": "server",
           "text": "Guessing HTTP stream IDs runs into the same per-address limit as guessing codes, and opening an HTTP relay counts against the request rate."
         },
         {

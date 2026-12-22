@@ -49,8 +49,10 @@ function stop() {
 async function tick() {
   if (busy || !video.value || video.value.readyState < 2) return;
   busy = true;
+  const mine = session; // the dialog may close or reopen while the reader works
   try {
     const found = await (await qrDetector()).detect(video.value);
+    if (mine !== session) return;
     for (const r of found) {
       const code = codeFromScan(r.rawValue);
       if (code) {
@@ -61,6 +63,7 @@ async function tick() {
       error.value = String($t("scan.notCode"));
     }
   } catch {
+    if (mine !== session) return;
     stop(); // no reader here: the camera has nothing to do
     error.value = String($t("scan.unsupported"));
   } finally {

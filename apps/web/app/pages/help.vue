@@ -43,9 +43,9 @@ async function save() {
       <Button variant="secondary" class="self-start" :loading="!!saving" :disabled="!!saving || saved === null" data-testid="save-docs" @click="save">
         {{ saved ? $t("help.saveAgain") : $t("help.save") }}
       </Button>
+      <p v-if="saving" class="text-sm" data-testid="save-docs-progress">{{ $t("help.saving", { done: saving.done, total: saving.total }) }}</p>
       <p aria-live="polite" class="text-sm" data-testid="save-docs-status">
-        <template v-if="saving">{{ $t("help.saving", { done: saving.done, total: saving.total }) }}</template>
-        <template v-else-if="error">{{ $t("help.saveFailed", { error }) }}</template>
+        <template v-if="error">{{ $t("help.saveFailed", { error }) }}</template>
         <template v-else-if="saved">{{ $t("help.saved") }}</template>
       </p>
     </section>

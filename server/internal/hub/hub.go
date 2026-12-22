@@ -68,8 +68,9 @@ type Hub struct {
 	plugins  *plugin.Manager // nil: no plugins
 	statsMu  sync.Mutex
 	statsSet StatsSettings  // stats.go
-	statQ    []statWrite    // counters waiting to be written (under statsMu)
+	statQ    [][]statWrite  // each session's counters, waiting to be written (under statsMu)
 	statBusy bool           // a goroutine is writing statQ (under statsMu)
+	statDone bool           // Close has started: nothing more is queued (under statsMu)
 	statWG   sync.WaitGroup // the writing goroutine, waited for by Close
 	metrics  metrics
 }
@@ -250,6 +251,9 @@ func (h *Hub) Close() {
 		s.closeLocked()
 	}
 	h.mu.Unlock()
+	h.statsMu.Lock()
+	h.statDone = true // no writer starts after this, so Wait can't miss one
+	h.statsMu.Unlock()
 	h.statWG.Wait() // counters already queued still reach the database
 }
 
