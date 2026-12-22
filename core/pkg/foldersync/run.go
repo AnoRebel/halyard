@@ -85,20 +85,49 @@ func chunkSource(root string, ix Index) func([]byte) []byte {
 
 // Server is the answering side of a sync connection for pair p (whose
 // device opened it): the remote folder operations, rooted at p's folder,
-// plus the sync and commit messages.
+// plus the sync and commit messages. Every request reads the pair again: a
+// pair turned off or removed refuses them, and only paths its filters sync
+// can be reached.
 func (s *Store) Server(p Pair) *remotefs.Server {
 	var mu sync.Mutex
 	local := func([]byte) []byte { return nil }
+	cur, synced := p, false
+	current := func() (Pair, error) {
+		q, err := s.Get(p.ID)
+		if err != nil {
+			return Pair{}, remotefs.ErrDenied
+		}
+		if !q.Enabled {
+			return Pair{}, ErrDisabled
+		}
+		mu.Lock()
+		cur = q
+		mu.Unlock()
+		return q, nil
+	}
 	return &remotefs.Server{
 		Params: p.Chunking,
 		Roots: func() ([]remotefs.Root, error) {
-			return []remotefs.Root{{Grant: p.ID, Name: filepath.Base(p.Root), Write: true}}, nil
+			q, err := current()
+			if err != nil {
+				return nil, err
+			}
+			return []remotefs.Root{{Grant: q.ID, Name: filepath.Base(q.Root), Write: true}}, nil
 		},
 		Open: func(grant string, _ bool) (*remotefs.Dir, error) {
 			if grant != p.ID {
 				return nil, remotefs.ErrDenied
 			}
-			return remotefs.OpenDir(p.Root)
+			q, err := current()
+			if err != nil {
+				return nil, err
+			}
+			return remotefs.OpenDir(q.Root)
+		},
+		Allow: func(rel string, dir bool) bool {
+			mu.Lock()
+			defer mu.Unlock()
+			return rel == "" || cur.Wanted(rel, dir)
 		},
 		Local: func(h []byte) []byte {
 			mu.Lock()
@@ -106,18 +135,15 @@ func (s *Store) Server(p Pair) *remotefs.Server {
 			return local(h)
 		},
 		Custom: func(kind string, extra json.RawMessage) (any, error) {
-			cur, err := s.Get(p.ID)
+			cur, err := current()
 			if err != nil {
-				return nil, remotefs.ErrDenied
+				return nil, err
 			}
 			switch kind {
 			case "sync":
 				var h helloMsg
 				if json.Unmarshal(extra, &h) != nil || h.Pair != p.ID {
 					return nil, remotefs.ErrInvalid
-				}
-				if !cur.Enabled {
-					return nil, ErrDisabled
 				}
 				if !Compatible(cur.Policy, h.Policy) {
 					return nil, ErrPolicy
@@ -135,11 +161,18 @@ func (s *Store) Server(p Pair) *remotefs.Server {
 				}
 				mu.Lock()
 				local = chunkSource(cur.Root, ix)
+				synced = true
 				mu.Unlock()
 				return indexMsg{Policy: cur.Policy, Index: stripChunks(ix)}, nil
 			case "commit":
 				var c commitMsg
 				if json.Unmarshal(extra, &c) != nil || c.Base == nil {
+					return nil, remotefs.ErrInvalid
+				}
+				mu.Lock()
+				ok := synced
+				mu.Unlock()
+				if !ok { // the sync message checked the policies first
 					return nil, remotefs.ErrInvalid
 				}
 				if err := s.SaveBase(p.ID, c.Base); err != nil {

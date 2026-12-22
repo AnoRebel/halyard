@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"path"
+	"slices"
 
 	"github.com/AnoRebel/halyard/core/pkg/chunk"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
@@ -17,6 +19,10 @@ type Server struct {
 	// Open checks, for every operation, that grant may be used (for
 	// writing, if write) and opens its folder. The caller closes it.
 	Open func(grant string, write bool) (*Dir, error)
+	// Allow, if set, is asked for every path an operation names (after
+	// Open; dir tells a folder from a file): a path it refuses is denied,
+	// and listings leave it out.
+	Allow func(rel string, dir bool) bool
 	// Audit, if set, records each operation and its result.
 	Audit func(op, grant, path string, err error)
 	// Local, if set, returns a chunk this device already has (by hash).
@@ -106,11 +112,25 @@ func (s *Server) handle(st *stream, kind string, r req) error {
 		return err
 	}
 	defer d.Close()
+	if s.Allow != nil {
+		dir := kind == "list" || kind == "mkdir"
+		if kind == "stat" || kind == "remove" || kind == "rename" {
+			if e, err := d.Stat(r.Path); err == nil {
+				dir = e.Type == "dir"
+			}
+		}
+		if !s.Allow(r.Path, dir) || kind == "rename" && !s.Allow(r.To, dir) {
+			return ErrDenied
+		}
+	}
 	switch kind {
 	case "list":
 		es, err := d.List(r.Path)
 		if err != nil {
 			return err
+		}
+		if s.Allow != nil {
+			es = slices.DeleteFunc(es, func(e Entry) bool { return !s.Allow(path.Join(r.Path, e.Name), e.Type == "dir") })
 		}
 		return broken(st.w.Send("list", struct {
 			Entries []Entry `json:"entries"`

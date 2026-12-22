@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"io/fs"
 	mrand "math/rand/v2"
@@ -421,4 +422,39 @@ func syncUntil(t *testing.T, a, b *side, rnd *mrand.Rand) {
 		}
 	}
 	t.Fatal("never completed")
+}
+
+func TestServerHonoursThePairRecord(t *testing.T) {
+	_, b := newSides(t, KeepBoth, KeepBoth)
+	b.s.Update(b.p.ID, func(q *Pair) { q.Exclude = []string{"secret"} })
+	write(t, b.root, "secret/key.txt", "s")
+	write(t, b.root, "open.txt", "o")
+	ca, cb := net.Pipe()
+	go b.s.Server(b.p).Serve(cb, secure.ModeTransport, nil, []byte("x"))
+	c, _ := remotefs.NewClient(ca, secure.ModeTransport, nil, []byte("x"))
+	defer c.Close()
+	// Excluded paths can't be reached, and listings leave them out.
+	if _, err := c.Stat(b.p.ID, "secret/key.txt"); !errors.Is(err, remotefs.ErrDenied) {
+		t.Fatalf("excluded stat: %v", err)
+	}
+	if err := c.Mkdir(b.p.ID, "secret/new"); !errors.Is(err, remotefs.ErrDenied) {
+		t.Fatalf("excluded mkdir: %v", err)
+	}
+	if es, err := c.List(b.p.ID, ""); err != nil || len(es) != 1 || es[0].Name != "open.txt" {
+		t.Fatalf("list: %v %v", es, err)
+	}
+	// Turned off: nothing more, on the same connection.
+	b.s.Update(b.p.ID, func(q *Pair) { q.Enabled = false })
+	if _, err := c.Stat(b.p.ID, "open.txt"); err == nil {
+		t.Fatal("stat on a disabled pair succeeded")
+	}
+	if err := c.Remove(b.p.ID, "open.txt"); err == nil {
+		t.Fatal("remove on a disabled pair succeeded")
+	}
+	if _, err := os.Stat(filepath.Join(b.root, "open.txt")); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Call("commit", commitMsg{Base: Base{}}, nil); err == nil {
+		t.Fatal("commit on a disabled pair succeeded")
+	}
 }
