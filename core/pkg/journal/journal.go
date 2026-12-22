@@ -34,7 +34,7 @@ import (
 )
 
 // PartDir is the directory inside a destination that holds partial data.
-const PartDir = ".halyard-part"
+const PartDir = manifest.PartDir
 
 // Collision policies for an existing destination file.
 type Collision string

@@ -159,17 +159,17 @@ func (m *Manifest) Validate() error {
 			return bad("invalid chunking bounds")
 		}
 	}
-	seen := map[string]bool{}
+	seen := map[string]string{} // path -> type
 	next := 0
 	var total int64
 	for _, f := range m.Files {
 		if err := ValidPath(f.Path); err != nil {
 			return err
 		}
-		if seen[f.Path] {
+		if seen[f.Path] != "" {
 			return bad("duplicate path %q", f.Path)
 		}
-		seen[f.Path] = true
+		seen[f.Path] = f.Type
 		switch f.Type {
 		case "dir":
 			if f.ChunkCount != 0 || f.Size != 0 {
@@ -196,6 +196,13 @@ func (m *Manifest) Validate() error {
 	if next != len(m.Chunks) {
 		return bad("chunks not owned by any file")
 	}
+	for p := range seen {
+		for d := path.Dir(p); d != "."; d = path.Dir(d) {
+			if seen[d] == "file" {
+				return bad("%q is inside file %q", p, d)
+			}
+		}
+	}
 	for i, c := range m.Chunks {
 		if len(c.Hash) != 32 || c.Size <= 0 || (m.Chunking.Max > 0 && c.Size > m.Chunking.Max) {
 			return bad("invalid chunk %d", i)
@@ -220,8 +227,12 @@ func (m *Manifest) Validate() error {
 	return nil
 }
 
-// ValidPath rejects absolute, empty, non-clean, or escaping paths and
-// Windows drive/backslash forms.
+// PartDir is the folder inside a destination that holds a receiver's
+// partial data: no manifest path may be in it.
+const PartDir = ".halyard-part"
+
+// ValidPath rejects absolute, empty, non-clean, or escaping paths,
+// Windows drive/backslash forms, and paths in PartDir.
 func ValidPath(p string) error {
 	switch {
 	case p == "" || p == "." || strings.HasPrefix(p, "/") || strings.Contains(p, "\\") || strings.Contains(p, "\x00"):
@@ -235,6 +246,9 @@ func ValidPath(p string) error {
 		if seg == ".." {
 			return bad("unsafe path %q", p)
 		}
+	}
+	if first, _, _ := strings.Cut(p, "/"); first == PartDir {
+		return bad("reserved path %q", p)
 	}
 	return nil
 }
