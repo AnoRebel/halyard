@@ -13,6 +13,8 @@ import (
 	"sort"
 	"sync"
 	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/atomicfile"
 )
 
 // Grant lets one device (or whoever redeems a one-shot code) reach Root.
@@ -82,11 +84,7 @@ func (s *Store) save(gs []Grant) error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return atomicfile.Write(s.path, b)
 }
 
 // CanonicalRoot resolves dir to the absolute, symlink-free directory a grant

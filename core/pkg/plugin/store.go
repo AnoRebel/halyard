@@ -17,6 +17,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/AnoRebel/halyard/core/pkg/atomicfile"
 	"github.com/AnoRebel/halyard/core/pkg/update"
 )
 
@@ -162,11 +163,7 @@ func (s *Store) save(m map[string]record) error {
 	if err := os.MkdirAll(s.dir, 0o700); err != nil {
 		return err
 	}
-	tmp := filepath.Join(s.dir, "state.json.tmp")
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, filepath.Join(s.dir, "state.json"))
+	return atomicfile.Write(filepath.Join(s.dir, "state.json"), b)
 }
 
 func (s *Store) write(dir string, p *Package) error {

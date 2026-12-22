@@ -13,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/atomicfile"
 )
 
 // Peer is a paired device with a verified identity key.
@@ -57,11 +59,7 @@ func (s *Store) Remember(p Peer, until time.Time) error {
 	if err != nil {
 		return err
 	}
-	tmp := s.contacts + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.contacts)
+	return atomicfile.Write(s.contacts, b)
 }
 
 // loadContacts returns the contacts not yet expired.
@@ -94,11 +92,7 @@ func (s *Store) save(ps []Peer) error {
 	if err != nil {
 		return err
 	}
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return atomicfile.Write(s.path, b)
 }
 
 // List returns all peers.

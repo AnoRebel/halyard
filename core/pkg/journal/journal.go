@@ -29,6 +29,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/AnoRebel/halyard/core/pkg/atomicfile"
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
 	"github.com/AnoRebel/halyard/core/pkg/merkle"
 )
@@ -97,7 +98,7 @@ func Create(state, dest string, m *manifest.Manifest) (*Journal, error) {
 		"meta.json":       mt,
 		"chunks.bitfield": make([]byte, (len(m.Chunks)+7)/8),
 	} {
-		if err := writeAtomic(filepath.Join(dir, name), b); err != nil {
+		if err := atomicfile.Write(filepath.Join(dir, name), b); err != nil {
 			return nil, err
 		}
 	}
@@ -272,7 +273,7 @@ func (j *Journal) Checkpoint() error {
 			return err
 		}
 	}
-	return writeAtomic(filepath.Join(j.dir, "chunks.bitfield"), j.have)
+	return atomicfile.Write(filepath.Join(j.dir, "chunks.bitfield"), j.have)
 }
 
 // Close releases open files without deleting anything (pause/cancel keep
@@ -422,26 +423,6 @@ func freeName(root *os.Root, p string) string {
 			return c
 		}
 	}
-}
-
-func writeAtomic(name string, b []byte) error {
-	tmp := name + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
-	if err != nil {
-		return err
-	}
-	if _, err := f.Write(b); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Sync(); err != nil {
-		f.Close()
-		return err
-	}
-	if err := f.Close(); err != nil {
-		return err
-	}
-	return os.Rename(tmp, name)
 }
 
 func removeIfEmpty(dir string) {

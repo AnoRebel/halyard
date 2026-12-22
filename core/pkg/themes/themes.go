@@ -14,6 +14,8 @@ import (
 	"regexp"
 	"sync"
 	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/atomicfile"
 )
 
 // Limits on what a device accepts from another.
@@ -85,11 +87,7 @@ func (s *Store) load() (file, error) {
 
 func (s *Store) save(f file) error {
 	b, _ := json.Marshal(f)
-	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, s.path)
+	return atomicfile.Write(s.path, b)
 }
 
 // Get returns the settings and themes.

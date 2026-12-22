@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/AnoRebel/halyard/core/pkg/atomicfile"
 	"github.com/AnoRebel/halyard/core/pkg/chunk"
 	"github.com/AnoRebel/halyard/core/pkg/grants"
 )
@@ -116,11 +117,7 @@ func writeJSON(file string, v any) error {
 	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 		return err
 	}
-	tmp := file + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, file)
+	return atomicfile.Write(file, b)
 }
 
 // ErrNotFound: no pair with that ID.

@@ -8,6 +8,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/atomicfile"
 )
 
 // HistoryLimit is how many results are kept per paired peer and connection.
@@ -92,11 +94,7 @@ func (h *history) save() error {
 	if err != nil {
 		return err
 	}
-	tmp := h.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, h.path)
+	return atomicfile.Write(h.path, b)
 }
 
 // History returns the kept test results for the paired peer ref (a name or
