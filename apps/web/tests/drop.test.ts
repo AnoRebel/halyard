@@ -68,4 +68,12 @@ describe("link drops", () => {
     await expect(fetchDrop(link, () => {})).rejects.toThrow();
     expect(files.has("drop-down-abc")).toBe(false);
   });
+
+  it("keeps a download that stopped short, to resume it", async () => {
+    const files = fakeOpfs();
+    const start = new TextEncoder().encode("HLYDROP1");
+    vi.stubGlobal("fetch", async () => new Response(start, { status: 200, headers: { "Content-Length": String(start.length) } }));
+    await expect(fetchDrop(link, () => {})).rejects.toThrow(/incomplete/);
+    expect(files.get("drop-down-abc")?.length).toBe(start.length);
+  });
 });

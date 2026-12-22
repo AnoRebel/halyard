@@ -212,20 +212,27 @@ export async function fetchDrop(link: string, onProgress: (p: Progress) => void)
   } else {
     throw new Error(`cannot download the drop: ${res.status} ${(await res.text()).trim()}`);
   }
-  // Opened or not, the bytes are done with: a damaged copy kept here would
-  // only be resumed (and fail) again.
+  let r: Received;
   try {
-    return await openDrop(await h.getFile(), key);
-  } finally {
-    await removeOpfs(name);
+    r = await openDrop(await h.getFile(), key);
+  } catch (e) {
+    // Short of the end (the connection dropped) it resumes; anything else
+    // (damaged, wrong key, or short although the server has no more) would
+    // only fail again from these bytes: start over next time.
+    if (!(e instanceof IncompleteDrop) || res.status === 416) await removeOpfs(name);
+    throw e;
   }
+  await removeOpfs(name);
+  return r;
 }
+
+class IncompleteDrop extends Error {}
 
 /** Verifies and decrypts a complete link drop. */
 export async function openDrop(file: Blob, key: Uint8Array): Promise<Received> {
   let at = 0;
   const take = async (n: number) => {
-    if (at + n > file.size) throw new Error("the drop is incomplete or damaged");
+    if (at + n > file.size) throw new IncompleteDrop("the drop is incomplete or damaged");
     const b = new Uint8Array(await file.slice(at, at + n).arrayBuffer());
     at += n;
     return b;
