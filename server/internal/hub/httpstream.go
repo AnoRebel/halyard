@@ -18,6 +18,10 @@ const (
 	pollWait      = 25 * time.Second // a GET waits this long for frames
 	streamIdle    = 60 * time.Second // a stream with no requests this long is closed
 	streamBufSize = 4 << 20          // bytes buffered per direction
+	// streamsPerIP bounds the open streams of one client address (each can
+	// buffer 2 × streamBufSize): a control stream and its relays, for
+	// several devices behind one address.
+	streamsPerIP = 64
 )
 
 // frameConn is one device connection, WebSocket or HTTP stream.
@@ -59,6 +63,7 @@ type outFrame struct {
 type stream struct {
 	h    *Hub
 	id   string
+	ip   string // the client address that opened it
 	stop context.CancelFunc
 
 	// guarded by h.mu
@@ -155,9 +160,9 @@ func (s *stream) closeLocked() {
 }
 
 // newStream registers a stream whose server side runs serve.
-func (h *Hub) newStream(w http.ResponseWriter, serve func(ctx context.Context, s *stream)) {
+func (h *Hub) newStream(w http.ResponseWriter, ip string, serve func(ctx context.Context, s *stream)) {
 	ctx, stop := context.WithCancel(context.Background())
-	s := &stream{h: h, id: random(), stop: stop, wake: make(chan struct{}), lastSeen: h.now()}
+	s := &stream{h: h, id: random(), ip: ip, stop: stop, wake: make(chan struct{}), lastSeen: h.now()}
 	h.mu.Lock()
 	h.streams[s.id] = s
 	h.mu.Unlock()
@@ -181,20 +186,44 @@ func (h *Hub) streamOf(w http.ResponseWriter, r *http.Request) *stream {
 	return s
 }
 
+// allowStream refuses a new stream to a client address that has
+// streamsPerIP open.
+func (h *Hub) allowStream(w http.ResponseWriter, r *http.Request) bool {
+	ip := h.clientIP(r)
+	n := 0
+	h.mu.Lock()
+	// ponytail: a scan of all streams per new stream; index by IP if streams number in the many thousands
+	for _, s := range h.streams {
+		if s.ip == ip && !s.closed {
+			n++
+		}
+	}
+	h.mu.Unlock()
+	if n >= streamsPerIP {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, "too many open streams from this address", http.StatusTooManyRequests)
+		return false
+	}
+	return true
+}
+
 func (h *Hub) serveHTTPControl(w http.ResponseWriter, r *http.Request) {
-	if !h.allowConnect(w, r) {
+	if !h.allowConnect(w, r) || !h.allowStream(w, r) {
 		return
 	}
 	via := h.viaOf(r)
-	h.newStream(w, func(ctx context.Context, s *stream) { h.control(ctx, via, s) })
+	h.newStream(w, via.ip, func(ctx context.Context, s *stream) { h.control(ctx, via, s) })
 }
 
 func (h *Hub) serveHTTPRelay(w http.ResponseWriter, r *http.Request) {
+	if !h.allowStream(w, r) {
+		return
+	}
 	me, peer, ok := h.joinRelay(w, r)
 	if !ok {
 		return
 	}
-	h.newStream(w, func(ctx context.Context, s *stream) { h.splice(ctx, me, peer, s) })
+	h.newStream(w, h.clientIP(r), func(ctx context.Context, s *stream) { h.splice(ctx, me, peer, s) })
 }
 
 // streamPost accepts frames from the client (Halyard-Seq numbered).

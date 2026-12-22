@@ -287,7 +287,7 @@ func TestStreamGetSlowReader(t *testing.T) {
 	e := start(t, config.Defaults(config.SelfHost))
 	h := e.hub
 	rec := httptest.NewRecorder()
-	h.newStream(rec, func(ctx context.Context, s *stream) {
+	h.newStream(rec, "192.0.2.1", func(ctx context.Context, s *stream) {
 		s.Write(ctx, []byte("frame"))
 		<-ctx.Done()
 	})
@@ -310,4 +310,25 @@ func TestStreamGetSlowReader(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("the hub stays locked while a response is written to a slow client")
+}
+
+// One client address can't open streams without bound.
+func TestStreamsPerIP(t *testing.T) {
+	e := start(t, config.Defaults(config.SelfHost))
+	open := func() int {
+		res, err := http.Post(httpURL(e.url[:len(e.url)-len("/v1/ws")])+"/v1/http/ws", "", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	for i := range streamsPerIP {
+		if got := open(); got != http.StatusCreated {
+			t.Fatalf("stream %d: %d", i, got)
+		}
+	}
+	if got := open(); got != http.StatusTooManyRequests {
+		t.Fatalf("stream %d: %d, want 429", streamsPerIP+1, got)
+	}
 }
