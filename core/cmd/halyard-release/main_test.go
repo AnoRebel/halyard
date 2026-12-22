@@ -73,6 +73,18 @@ func TestKeygenAndManifest(t *testing.T) {
 	if ca, ok := crit.ChangelogArtifact(); !ok || ca.URL != "changelog.json" || update.Verify(pub, ca, strings.NewReader(`{"versions":[]}`)) != nil {
 		t.Fatalf("-changelog: %s", b)
 	}
+	// Published elsewhere than the manifest: every URL, the changelog's too, is
+	// under the prefix.
+	pre := "https://example.org/releases/download/v1.2.1/"
+	if err := run([]string{"manifest", "-version", "1.2.1", "-changelog", log, "-url-prefix", pre, "-out", manifest, "linux/amd64=" + lin}, nil); err != nil {
+		t.Fatal(err)
+	}
+	b, _ = os.ReadFile(manifest)
+	var abs update.Manifest
+	json.Unmarshal(b, &abs)
+	if ca, _ := abs.ChangelogArtifact(); abs.Artifacts[0].URL != pre+"halyard_linux_amd64" || ca.URL != pre+"changelog.json" {
+		t.Fatalf("-url-prefix: %s", b)
+	}
 	if err := run([]string{"manifest", "-version", "1", "-channel", "nightly", "-out", manifest, lin}, nil); err == nil {
 		t.Fatal("unknown channel accepted")
 	}

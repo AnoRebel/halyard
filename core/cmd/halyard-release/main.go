@@ -4,7 +4,7 @@
 //
 //	halyard-release keygen -out release.key        # prints the public key to pin
 //	halyard-release manifest -key release.key -version 1.2.0 -channel stable \
-//	    -out stable/latest.json linux/amd64=dist/halyard_linux_amd64 ...
+//	    [-url-prefix https://host/v1.2.0/] -out stable/latest.json linux/amd64=dist/halyard_linux_amd64 ...
 //
 // The private key comes from -key, or from HALYARD_RELEASE_KEY (its PEM
 // text, for CI secrets). It is never printed.
@@ -119,6 +119,7 @@ func manifest(args []string) error {
 	out := fs.String("out", "", "manifest file to write, e.g. stable/latest.json")
 	critical := fs.Bool("critical", false, "mark the release critical (servers warn their admins)")
 	changes := fs.String("changelog", "", "the release's changelog.json, signed and named in the manifest (publish it beside it)")
+	prefix := fs.String("url-prefix", "", "URL the files are published under, when not beside the manifest (e.g. https://host/releases/download/v1.2.0/)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -144,6 +145,7 @@ func manifest(args []string) error {
 			return err
 		}
 		a.Platform, a.Arch = "", ""
+		a.URL = *prefix + a.URL
 		m.Metadata["changelog"] = a
 	}
 	if len(m.Metadata) == 0 {
@@ -161,6 +163,7 @@ func manifest(args []string) error {
 		if err != nil {
 			return err
 		}
+		a.URL = *prefix + a.URL
 		m.Artifacts = append(m.Artifacts, a)
 	}
 	b, _ := json.MarshalIndent(m, "", "  ")
