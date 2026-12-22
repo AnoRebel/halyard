@@ -182,6 +182,36 @@ func TestDropDayQuota(t *testing.T) {
 	wantQuota(t, err, "daily")
 }
 
+// Downloads count against the downloader's address too.
+func TestDropDownloadCharged(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	e := start(t, quotaCfg(config.Quota{DayBytes: 1500}))
+	a := dial(t, ctx, e.url, newID(), "")
+	d, err := a.CreateDrop(ctx, 1000, "", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := rendezvous.UploadDrop(ctx, nil, d, bytes.NewReader(make([]byte, 1000)), 1000, nil); err != nil {
+		t.Fatal(err)
+	}
+	get := func() (int, int) {
+		res, err := http.Get(d.URL)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return res.StatusCode, len(b)
+	}
+	if code, n := get(); code != http.StatusOK || n != 1000 {
+		t.Fatalf("first download: %d, %d bytes", code, n)
+	}
+	if code, _ := get(); code != http.StatusForbidden { // 1000 up + 1000 down > 1500
+		t.Fatalf("download over the daily limit: %d", code)
+	}
+}
+
 // TestEngineDrops: a sealed drop reaches a paired device after the sender
 // has gone offline; a link drop opens on a device with no server
 // connection at all. The server only ever holds ciphertext.

@@ -38,8 +38,8 @@ advisory_channel = "stable"
 # Limits; 0 or "" means none. The demo profile's values are shown.
 [quota]
 # session_bytes = "500MB"     # per relay
-# day_bytes = "2GB"           # per device and per client address, per UTC day
-# bandwidth = "5MB"           # bytes per second, per relay side
+# day_bytes = "2GB"           # per device and per client address, per UTC day (drop downloads count for the downloader's address)
+# bandwidth = "5MB"           # bytes per second, per relay side and per drop download
 # concurrent_relays = 4       # relays open at once, per device
 # relay_ttl = "1h"            # longest a relay lives
 # requests_per_minute = 120   # per device and per client address

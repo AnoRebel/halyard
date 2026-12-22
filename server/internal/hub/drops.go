@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/time/rate"
+
 	"github.com/AnoRebel/halyard/core/pkg/proto"
 	"github.com/AnoRebel/halyard/core/pkg/units"
 	"github.com/AnoRebel/halyard/server/internal/store"
@@ -277,6 +279,20 @@ func (h *Hub) dropGet(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "this drop is still being uploaded", http.StatusConflict)
 		return
 	}
+	if q := h.Quota(); q.DayBytes > 0 || q.Bandwidth > 0 {
+		ip := h.clientIP(r)
+		if err := h.checkDay(r.Context(), "", ip); err != nil {
+			if q, ok := err.(quotaError); ok {
+				http.Error(w, q.Error(), http.StatusForbidden)
+			} else {
+				http.Error(w, "server error", http.StatusInternalServerError)
+			}
+			return
+		}
+		mw := &meteredWriter{ResponseWriter: w, h: h, ctx: r.Context(), ip: ip, bw: h.bandwidth()}
+		defer mw.charge()
+		w = mw
+	}
 	f, err := os.Open(h.dropPath(d.ID))
 	if errors.Is(err, os.ErrNotExist) {
 		h.servePluginDrop(w, r, d.ID, d.Size) // handed to the storage plugin
@@ -290,4 +306,49 @@ func (h *Hub) dropGet(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/octet-stream")
 	w.Header().Set("Cache-Control", "private, no-store")
 	http.ServeContent(w, r, "", time.Time{}, f)
+}
+
+// meteredWriter charges a drop download's bytes to the downloader's
+// address (day_bytes) and holds it to the bandwidth limit.
+type meteredWriter struct {
+	http.ResponseWriter
+	h       *Hub
+	ctx     context.Context
+	ip      string
+	bw      *rate.Limiter // nil: unlimited
+	pending int           // bytes sent but not charged yet
+}
+
+func (m *meteredWriter) Write(b []byte) (int, error) {
+	n := 0
+	for len(b) > 0 {
+		k := min(len(b), uploadBlock) // within the limiter's burst
+		if m.bw != nil {
+			if err := m.bw.WaitN(m.ctx, k); err != nil {
+				return n, err
+			}
+		}
+		if m.pending += k; m.pending >= uploadBlock {
+			if err := m.charge(); err != nil {
+				return n, err
+			}
+		}
+		w, err := m.ResponseWriter.Write(b[:k])
+		n += w
+		if err != nil {
+			return n, err
+		}
+		b = b[k:]
+	}
+	return n, nil
+}
+
+// charge adds what was sent to the day's usage, a block at a time.
+func (m *meteredWriter) charge() error {
+	n := m.pending
+	m.pending = 0
+	if n == 0 {
+		return nil
+	}
+	return m.h.chargeDay(context.WithoutCancel(m.ctx), "", m.ip, n)
 }
