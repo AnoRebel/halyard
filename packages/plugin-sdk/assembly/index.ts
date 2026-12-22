@@ -9,8 +9,13 @@
 //     return "null";
 //   });
 //
-// Build with --use abort=<entry>/halyardAbort (the host provides no env
-// imports). Params and results are JSON text; parse them with a JSON
+// The SDK is not published to npm. A package in this repository's workspace
+// depends on "@halyard/plugin-sdk": "workspace:*" and imports it as above;
+// elsewhere, import "<checkout>/packages/plugin-sdk/assembly/index" by
+// relative path. Build with the abort handler redirected into the module
+// (the host provides no env imports): --use
+// abort=~lib/@halyard/plugin-sdk/assembly/index/halyardAbort for the package
+// import, --use abort=<the same relative path>/halyardAbort for a path. Params and results are JSON text; parse them with a JSON
 // library such as json-as, or by hand for small shapes.
 
 /** A method: JSON params in, JSON result out. Call fail() to answer an error. */

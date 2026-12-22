@@ -6,7 +6,12 @@
   "private": true,
   "type": "module",
   "files": ["assembly"],
+  "exports": {
+    "./assembly": "./assembly/index.ts"
+  },
+  "types": "./assembly/index.ts",
   "scripts": {
+    "typecheck": "asc assembly/index.ts --noEmit --use abort=assembly/index/halyardAbort",
     "build:examples": "asc examples/hook/index.ts --outFile examples/hook/build/plugin.wasm --optimize --use abort=assembly/index/halyardAbort"
   },
   "devDependencies": {

@@ -16,8 +16,8 @@ jobs:
       # Go and Bun at the versions pinned in mise.toml.
       - uses: jdx/mise-action@v5
       - run: bun install --frozen-lockfile
-      - name: Build the AssemblyScript plugin example (the Go tests load it)
-        run: bun run --cwd packages/plugin-sdk build:examples
+      - name: Check the AssemblyScript plugin SDK, and build its example (the Go tests load it)
+        run: bun run --cwd packages/plugin-sdk typecheck && bun run --cwd packages/plugin-sdk build:examples
       - name: strace, for the no-telemetry test (it skips without it)
         run: command -v strace || (sudo apt-get update && sudo apt-get install -y strace)
       - name: Go vet and tests (includes man page, completion, CLI reference, and OpenAPI freshness checks)
