@@ -1059,12 +1059,12 @@
           "day_bytes": {
             "type": "integer",
             "minimum": 0,
-            "description": "Per device and per client address, per UTC day."
+            "description": "Per device and per client address, per UTC day; drop downloads count against the downloader's address."
           },
           "bandwidth_bytes_per_second": {
             "type": "integer",
             "minimum": 0,
-            "description": "Per relay side."
+            "description": "Per relay side and per drop download."
           },
           "concurrent_relays": {
             "type": "integer",
