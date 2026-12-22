@@ -16,8 +16,8 @@
   "code": {
     "show": "Create a code",
     "join": "Connect",
-    "input": "Code",
-    "placeholder": "Code from the other side, e.g. 17-4821-7703",
+    "input": "Code from the other side",
+    "placeholder": "17-4821-7703",
     "yours": "Your code",
     "hint": "Enter it on the other side in Halyard, open the link below, or run: {cmd}",
     "copy": "Copy code",

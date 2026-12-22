@@ -108,6 +108,19 @@ describe("desktop Devices panel", () => {
     expect(w.findAll('[data-testid="device"]')).toHaveLength(0);
   });
 
+  it("shows a placeholder while the list loads", async () => {
+    let answer = (_: unknown) => {};
+    core.Peers.mockImplementationOnce(() => new Promise((r) => (answer = r)));
+    const w = panel();
+    await flushPromises();
+    expect(w.find('[data-testid="devices-loading"]').exists()).toBe(true);
+    expect(w.find('[data-testid="devices-empty"]').exists()).toBe(false);
+    answer([]);
+    await flushPromises();
+    expect(w.find('[data-testid="devices-loading"]').exists()).toBe(false);
+    expect(w.find('[data-testid="devices-empty"]').exists()).toBe(true);
+  });
+
   it("says why when unpairing fails", async () => {
     core.RemovePeer.mockRejectedValue(new Error("disk full"));
     const w = panel();

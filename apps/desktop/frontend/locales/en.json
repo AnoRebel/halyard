@@ -190,7 +190,8 @@
       "speedChart": "Speed to {name} by connection",
       "latencyAxis": "Latency",
       "speedAxis": "Speed",
-      "when": "Time"
+      "when": "Time",
+      "loading": "Finding your devices and measuring each way to reach them…"
     },
     "receive": {
       "savingTo": "Saving to",

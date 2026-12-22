@@ -789,6 +789,21 @@
           "text": "`halyard help pairing|encryption|paths`, a man page, and bash/zsh/fish/PowerShell completions (`halyard completion \u003cshell\u003e`)."
         },
         {
+          "type": "added",
+          "component": "desktop",
+          "text": "A drop being received has **Stop**; what arrived is kept, so receiving the link again picks up where it stopped. Once saved, **Open folder** shows the files."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "Daemon API: `DELETE /v1/drops/receive/{id}` stops a drop receive (it then reports `canceled`); events of kind `visibility` say the device was hidden or shown."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "The device list shows a placeholder while it loads (measuring latency to an offline device takes a few seconds)."
+        },
+        {
           "type": "changed",
           "component": "desktop",
           "text": "The pointer shows what a control does: a hand on anything you can press, a grab hand on panel handles, a not-allowed sign on disabled controls and a busy pointer while something loads."
@@ -862,6 +877,16 @@
           "type": "changed",
           "component": "web",
           "text": "The interface is built on the Crystal Neuo design system: its buttons, fields, menus, dialogs, and notices, in light or dark mode following the system setting. Its looks, modes, density, and platform styles become choices in Appearance."
+        },
+        {
+          "type": "changed",
+          "component": "web",
+          "text": "The code field is labelled \"Code from the other side\" and its placeholder is just the example, so it fits in a narrow panel and on a phone."
+        },
+        {
+          "type": "changed",
+          "component": "core",
+          "text": "The plugin compile cache is emptied when a plugin is updated, approved or removed, so replaced plugins no longer take space; the plugins still installed compile once again at their next start."
         },
         {
           "type": "fixed",
@@ -962,6 +987,46 @@
           "type": "fixed",
           "component": "cli",
           "text": "`--json` printed a second object (the error) after the session result when a session did not complete; it now prints only the result, which carries the error."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "The start page's links no longer wrap onto two lines; in a narrow window they show only their icons."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "The Power preset leaves no gap when a panel is missing or too wide to fit beside the others."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "The Power preset leaves no gap when a panel is missing or too wide to fit beside the others."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "The tray shows visibility changed with the CLI or the daemon API, not only changes made in the app."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "A failed speed test or unpair says why above the device list instead of replacing the list."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "High contrast light keeps AAA contrast in dark mode too (its buttons and status colours were below it)."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "High contrast light keeps AAA contrast in dark mode too (its buttons and status colours were below it)."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "The Help page has the same header as the other pages, with the way back home."
         }
       ]
     }

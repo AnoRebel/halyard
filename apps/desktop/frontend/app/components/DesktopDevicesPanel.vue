@@ -7,7 +7,7 @@ import { onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
 import PeerHistory from "./PeerHistory.vue";
-import { Button, Dialog } from "@crystal-neuo/vue";
+import { Button, Dialog, Skeleton, SkeletonGroup } from "@crystal-neuo/vue";
 import { ChartLine, Gauge, Plus, RefreshCw, Unlink } from "@lucide/vue";
 import { Service as Sessions } from "#bindings/core";
 import { formatSpeed } from "@halyard/ui/app/utils/rate";
@@ -106,6 +106,10 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
       <p class="font-semibold">{{ $t("desktop.devices.none") }}</p>
       <p class="max-w-[44ch] text-sm text-muted">{{ $t("desktop.devices.noneHint") }}</p>
     </div>
+    <SkeletonGroup v-else-if="loading && !devices.length" :label="String($t('desktop.devices.loading'))" data-testid="devices-loading">
+      <Skeleton variant="text" :lines="2" />
+      <Skeleton variant="text" :lines="2" />
+    </SkeletonGroup>
     <ul v-else class="flex flex-col gap-4" aria-live="polite" :aria-busy="loading">
       <li v-for="p in devices" :key="p.id" class="flex flex-col gap-1.5" data-testid="device">
         <div class="flex items-center gap-2 text-sm">

@@ -5,7 +5,15 @@
 import type { BrandSpec } from "@crystal-neuo/tokens/brand";
 import { MATERIALS } from "@crystal-neuo/tokens/runtime";
 
-const HC = { canvas: "#000000", surface: "#0A0A0A", ink: "#FFFFFF" }; // Crystal Neuo's high contrast, for HC light's dark side
+// High contrast light's dark side: white on black, every colour at AAA (7:1)
+// on the darkest and the lightest surface (#000 to #1A1A1A).
+const HC = {
+  canvas: "#000000", surface: "#0A0A0A", "surface-2": "#111111", "surface-3": "#1A1A1A",
+  ink: "#FFFFFF", "ink-2": "#E6E6E6", "ink-3": "#CCCCCC", line: "#FFFFFF", "line-strong": "#FFFFFF",
+  accent: "#8AB4FF", "accent-strong": "#B3CEFF", "accent-text": "#8AB4FF", "on-accent": "#000000", focus: "#8AB4FF",
+  success: "#7EE2A8", "success-text": "#7EE2A8", warning: "#FFD166", "warning-text": "#FFD166",
+  danger: "#FF9A9A", "danger-text": "#FF9A9A", "on-state": "#000000",
+};
 
 export const BRANDS: (BrandSpec & { label: string })[] = [
   {

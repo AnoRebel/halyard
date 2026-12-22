@@ -169,6 +169,9 @@ go under "Action required", which comes first in a version.
 - (core) NetBird peer list from `netbird status --json` (NetBird cloud and self-hosted) and a `netbird` QUIC transport; not yet used by the CLI.
 - (core) Tailscale peer list from `tailscale status --json` (Tailscale cloud and Headscale) and a `tailscale` QUIC transport for tailnet addresses; not yet used by the CLI.
 - (cli) `halyard help pairing|encryption|paths`, a man page, and bash/zsh/fish/PowerShell completions (`halyard completion <shell>`).
+- (desktop) A drop being received has **Stop**; what arrived is kept, so receiving the link again picks up where it stopped. Once saved, **Open folder** shows the files.
+- (core) Daemon API: `DELETE /v1/drops/receive/{id}` stops a drop receive (it then reports `canceled`); events of kind `visibility` say the device was hidden or shown.
+- (desktop) The device list shows a placeholder while it loads (measuring latency to an offline device takes a few seconds).
 
 ### Changed
 
@@ -187,6 +190,8 @@ go under "Action required", which comes first in a version.
 - (cli) With `halyard daemon` (or the desktop app) running, `halyard send` starts its session there, so it shows in every client.
 - (server) The log names devices by their full ID, and the admin ban routes also accept the ID as `halyard pair` shows it (grouped with dashes, any case). Before, the log showed only 8 characters, too few to ban a device.
 - (web) The interface is built on the Crystal Neuo design system: its buttons, fields, menus, dialogs, and notices, in light or dark mode following the system setting. Its looks, modes, density, and platform styles become choices in Appearance.
+- (web) The code field is labelled "Code from the other side" and its placeholder is just the example, so it fits in a narrow panel and on a phone.
+- (core) The plugin compile cache is emptied when a plugin is updated, approved or removed, so replaced plugins no longer take space; the plugins still installed compile once again at their next start.
 
 ### Fixed
 
@@ -210,3 +215,11 @@ go under "Action required", which comes first in a version.
 - (core) A relayed transfer that went over a server limit kept reconnecting, through a new relay each time, and never showed the error. It now stops with the limit named.
 - (web) The changelog showed Markdown marks (`**`, backticks) in entries, and searching across them found nothing.
 - (cli) `--json` printed a second object (the error) after the session result when a session did not complete; it now prints only the result, which carries the error.
+- (desktop) The start page's links no longer wrap onto two lines; in a narrow window they show only their icons.
+- (desktop) The Power preset leaves no gap when a panel is missing or too wide to fit beside the others.
+- (web) The Power preset leaves no gap when a panel is missing or too wide to fit beside the others.
+- (desktop) The tray shows visibility changed with the CLI or the daemon API, not only changes made in the app.
+- (desktop) A failed speed test or unpair says why above the device list instead of replacing the list.
+- (desktop) High contrast light keeps AAA contrast in dark mode too (its buttons and status colours were below it).
+- (web) High contrast light keeps AAA contrast in dark mode too (its buttons and status colours were below it).
+- (web) The Help page has the same header as the other pages, with the way back home.

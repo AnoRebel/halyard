@@ -37,7 +37,7 @@ watch(() => props.initial, (c) => c && form.setFieldValue("code", c));
         <Input
           :id="inputId"
           :model-value="field.state.value"
-          class="flex-1 font-mono"
+          class="flex-1 [&_input]:font-mono"
           :label="String($t('code.input'))"
           :error="fieldError(field.state.meta)"
           inputmode="numeric"
