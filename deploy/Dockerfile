@@ -45,8 +45,10 @@ COPY server/ server/
 COPY --from=web /src/server/internal/web/site/ server/internal/web/site/
 COPY --from=web /src/server/internal/web/docs/ server/internal/web/docs/
 ARG VERSION=0.0.0-dev
+# Where releases are announced, for advisory_check (release images set it).
+ARG UPDATE_MANIFEST=
 RUN CGO_ENABLED=0 go build -C server -trimpath \
-      -ldflags "-s -w -X github.com/AnoRebel/halyard/core/pkg/version.Version=${VERSION}" \
+      -ldflags "-s -w -X github.com/AnoRebel/halyard/core/pkg/version.Version=${VERSION} -X main.updateManifest=${UPDATE_MANIFEST}" \
       -o /out/halyard-server ./cmd/halyard-server \
     && mkdir /out/data
 

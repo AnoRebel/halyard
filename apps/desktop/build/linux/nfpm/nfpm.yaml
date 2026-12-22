@@ -6,10 +6,10 @@
 name: "halyard-desktop"
 arch: ${GOARCH}
 platform: "linux"
-version: "0.1.0"
+version: "${VERSION}"
 section: "default"
 priority: "extra"
-maintainer: ${GIT_COMMITTER_NAME} <${GIT_COMMITTER_EMAIL}>
+maintainer: "Halyard Contributors <20006734+AnoRebel@users.noreply.github.com>"
 description: "Encrypted, resumable transfers between your devices."
 vendor: "Halyard Contributors"
 homepage: "https://github.com/AnoRebel/halyard"

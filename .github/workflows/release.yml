@@ -1,0 +1,365 @@
+# A release is a tag: v1.2.0 is stable, v1.3.0-beta.1 (any pre-release
+# suffix) is a beta. Run it by hand (Actions → Release → Run workflow) to
+# rehearse: everything is built, signed and verified, and kept as a workflow
+# artifact instead of being published.
+#
+# Trust: every file the apps install is listed in an update manifest signed
+# with the release key. Its public half is deploy/releases/halyard-release.key.pub
+# and is pinned into every build here; the private half is only in the
+# HALYARD_RELEASE_KEY secret. Manifests live on the rolling "updates" release
+# at fixed URLs, one per app and channel; they point into the versioned
+# release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to rehearse, without a leading v (nothing is published)"
+        required: true
+        default: "0.0.0-rehearsal"
+
+permissions:
+  contents: read
+
+env:
+  UPDATES: https://github.com/${{ github.repository }}/releases/download/updates
+  RELEASES: https://github.com/${{ github.repository }}/releases
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.pick.outputs.version }}
+      beta: ${{ steps.pick.outputs.beta }}
+      ldflags: ${{ steps.pick.outputs.ldflags }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: pick
+        env:
+          INPUT: ${{ inputs.version }}
+        run: |
+          version="${INPUT:-${GITHUB_REF_NAME#v}}"
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::$version is not a semantic version"; exit 1
+          fi
+          # A tagged release has its own section in the changelog, which the
+          # apps show before updating; a rehearsal can do without.
+          if [ "$GITHUB_EVENT_NAME" = push ] && ! grep -q "^## \[$version\]" CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has no '## [$version]' section"; exit 1
+          fi
+          beta=false
+          case $version in *-*) beta=true ;; esac
+          key=$(sed -n 2p deploy/releases/halyard-release.key.pub)
+          {
+            echo "version=$version"
+            echo "beta=$beta"
+            echo "ldflags=-s -w -X github.com/AnoRebel/halyard/core/pkg/version.Version=$version -X main.updateKey=$key -X main.releasePage=$RELEASES"
+          } >> "$GITHUB_OUTPUT"
+
+  # The web app, the documentation and the desktop interface: built once,
+  # embedded by every server and desktop build.
+  frontends:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: bun install --frozen-lockfile
+      - run: NUXT_APP_BASE_URL=/docs/ bun run build:docs
+      - run: bun run build:web
+      - run: bun --filter @halyard/desktop-frontend build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: frontends
+          path: |
+            apps/docs/.output/public
+            apps/web/.output/public
+            apps/desktop/frontend/dist
+          # .output is a hidden folder.
+          include-hidden-files: true
+          if-no-files-found: error
+
+  # The CLI and server need no cgo, so one runner builds every platform; so
+  # does the Windows desktop app.
+  cli-server-windows:
+    needs: [version, frontends]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      LDFLAGS: ${{ needs.version.outputs.ldflags }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: frontends
+          path: apps
+      - name: Embed the web app and docs
+        run: bun run embed:web && bun run embed:docs
+      - name: CLI and server
+        run: |
+          mkdir -p dist
+          for t in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64 windows/arm64; do
+            os=${t%/*} arch=${t#*/} ext=
+            [ "$os" = windows ] && ext=.exe
+            (cd core && CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -buildvcs=false \
+              -ldflags "$LDFLAGS -X main.updateManifest=$UPDATES/halyard-{{channel}}.json" \
+              -o "../dist/halyard-$VERSION-$os-$arch$ext" ./cmd/halyard)
+            (cd server && CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath -buildvcs=false \
+              -ldflags "-s -w -X github.com/AnoRebel/halyard/core/pkg/version.Version=$VERSION -X main.updateManifest=$UPDATES/halyard-{{channel}}.json" \
+              -o "../dist/halyard-server-$VERSION-$os-$arch$ext" ./cmd/halyard-server)
+          done
+      - name: Desktop app for Windows
+        working-directory: apps/desktop
+        # Pure Go, like the Wails CLI here (this runner has no GTK to link).
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          for arch in amd64 arm64; do
+            (cd build && wails3 generate syso -arch "$arch" -icon windows/icon.ico \
+              -manifest windows/wails.exe.manifest -info windows/info.json -out "../wails_windows_$arch.syso")
+            GOOS=windows GOARCH=$arch go build -tags production -trimpath -buildvcs=false \
+              -ldflags "$LDFLAGS -H windowsgui -X main.updateManifest=$UPDATES/halyard-desktop-{{channel}}.json" \
+              -o "../../dist/halyard-desktop-$VERSION-windows-$arch.exe" .
+            rm "wails_windows_$arch.syso"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-cli-server-windows
+          path: dist/*
+          if-no-files-found: error
+
+  desktop-linux:
+    needs: [version, frontends]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      LDFLAGS: ${{ needs.version.outputs.ldflags }}
+      GOARCH: ${{ matrix.arch }}
+      # The AppImage tool is itself an AppImage; runners have no FUSE.
+      APPIMAGE_EXTRACT_AND_RUN: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libwebkitgtk-6.0-dev
+      - uses: actions/download-artifact@v8
+        with:
+          name: frontends
+          path: apps
+      - run: bun run embed:docs
+      - name: Build
+        working-directory: apps/desktop
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          go build -tags production -trimpath -buildvcs=false \
+            -ldflags "$LDFLAGS -X main.updateManifest=$UPDATES/halyard-desktop-{{channel}}.json" \
+            -o bin/halyard-desktop .
+      - name: Package
+        working-directory: apps/desktop
+        # The AppImage is what updates itself; the packages are for
+        # distributions (their package manager updates them). The AppImage
+        # tool has no arm64 build, so arm64 gets the plain binary instead.
+        run: |
+          stem="../../dist/halyard-desktop-$VERSION-linux-$GOARCH"
+          mkdir -p ../../dist
+          wails3 tool package -name halyard-desktop -format deb -config ./build/linux/nfpm/nfpm.yaml -out bin
+          wails3 tool package -name halyard-desktop -format rpm -config ./build/linux/nfpm/nfpm.yaml -out bin
+          mv bin/halyard-desktop.deb "$stem.deb"
+          mv bin/halyard-desktop.rpm "$stem.rpm"
+          if [ "$GOARCH" = amd64 ]; then
+            (cd build/linux/appimage && cp ../../../bin/halyard-desktop . && cp ../../appicon.png net.anorebel.halyard.png &&
+              wails3 generate appimage -binary halyard-desktop -icon net.anorebel.halyard.png \
+                -desktopfile ../net.anorebel.halyard.desktop -outputdir ../../../bin -builddir "$PWD/build")
+            mv bin/*.AppImage "$stem.AppImage"
+          fi
+          cp bin/halyard-desktop "$stem"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-desktop-linux-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  desktop-macos:
+    needs: [version, frontends]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: amd64
+          - runner: macos-latest
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      LDFLAGS: ${{ needs.version.outputs.ldflags }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - uses: actions/download-artifact@v8
+        with:
+          name: frontends
+          path: apps
+      - run: bun run embed:docs
+      - name: Build the .app
+        working-directory: apps/desktop
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          go build -tags production -trimpath -buildvcs=false \
+            -ldflags "$LDFLAGS -X main.updateManifest=$UPDATES/halyard-desktop-{{channel}}.json" \
+            -o bin/halyard-desktop .
+          short=${VERSION%%-*}
+          plutil -replace CFBundleShortVersionString -string "$short" build/darwin/Info.plist
+          plutil -replace CFBundleVersion -string "$short" build/darwin/Info.plist
+          wails3 task darwin:create:app:bundle
+          mkdir -p ../../dist
+          # ditto keeps the bundle's symlinks and attributes, which zip doesn't.
+          ditto -c -k --keepParent bin/halyard-desktop.app "../../dist/halyard-desktop-$VERSION-darwin-${{ matrix.arch }}.app.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist-desktop-macos-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  image:
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        if: github.event_name == 'push'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: tags
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          BETA: ${{ needs.version.outputs.beta }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/halyard-server"
+          tags="$image:$VERSION"
+          [ "$BETA" = false ] && tags="$tags,$image:latest"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: deploy/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: ${{ github.event_name == 'push' }}
+          tags: ${{ steps.tags.outputs.tags }}
+          build-args: |
+            VERSION=${{ needs.version.outputs.version }}
+            UPDATE_MANIFEST=${{ env.UPDATES }}/halyard-{{channel}}.json
+          provenance: mode=max
+          sbom: true
+
+  publish:
+    needs: [version, cli-server-windows, desktop-linux, desktop-macos, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      BETA: ${{ needs.version.outputs.beta }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: Sign the update manifests
+        env:
+          HALYARD_RELEASE_KEY: ${{ secrets.HALYARD_RELEASE_KEY }}
+        run: |
+          if [ -z "$HALYARD_RELEASE_KEY" ]; then
+            echo "::error::the HALYARD_RELEASE_KEY secret is not set, so nothing can be signed"; exit 1
+          fi
+          d="$PWD/dist" v=$VERSION
+          cp core/pkg/changelog/changelog.json dist/changelog.json
+          channels="stable beta"
+          [ "$BETA" = true ] && channels=beta
+          mkdir -p manifests
+          for ch in $channels; do
+            (cd core && go run ./cmd/halyard-release manifest -version "$v" -channel "$ch" \
+              -url-prefix "$RELEASES/download/v$v/" -changelog "$d/changelog.json" \
+              -out "../manifests/halyard-$ch.json" \
+              linux/amd64="$d/halyard-$v-linux-amd64" linux/arm64="$d/halyard-$v-linux-arm64" \
+              darwin/amd64="$d/halyard-$v-darwin-amd64" darwin/arm64="$d/halyard-$v-darwin-arm64" \
+              windows/amd64="$d/halyard-$v-windows-amd64.exe" windows/arm64="$d/halyard-$v-windows-arm64.exe")
+            (cd core && go run ./cmd/halyard-release manifest -version "$v" -channel "$ch" \
+              -url-prefix "$RELEASES/download/v$v/" -changelog "$d/changelog.json" \
+              -out "../manifests/halyard-desktop-$ch.json" \
+              linux/amd64="$d/halyard-desktop-$v-linux-amd64.AppImage" linux/arm64="$d/halyard-desktop-$v-linux-arm64" \
+              darwin/amd64="$d/halyard-desktop-$v-darwin-amd64.app.zip" darwin/arm64="$d/halyard-desktop-$v-darwin-arm64.app.zip" \
+              windows/amd64="$d/halyard-desktop-$v-windows-amd64.exe" windows/arm64="$d/halyard-desktop-$v-windows-arm64.exe")
+          done
+      - name: Verify them with the committed public key
+        working-directory: apps/desktop
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          for m in ../../manifests/*.json; do
+            go run github.com/wailsapp/wails/v3/cmd/wails3 updater verify -manifest "$m" \
+              -publickey ../../deploy/releases/halyard-release.key.pub -dir ../../dist
+          done
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum -- * > SHA256SUMS && cat SHA256SUMS
+      - name: Release notes
+        run: |
+          section=$(awk -v v="$VERSION" '
+            index($0, "## [" v "]") == 1 { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }' CHANGELOG.md)
+          {
+            printf '%s\n\n' "${section:-See CHANGELOG.md.}"
+            echo "Downloads are listed in \`SHA256SUMS\`. The apps install only files signed with Halyard's release key; to check one by hand, see the documentation's Signed releases page."
+          } > notes.md
+      - uses: actions/attest-build-provenance@v4
+        if: github.event_name == 'push'
+        with:
+          subject-path: dist/*
+      - name: Publish
+        if: github.event_name == 'push'
+        run: |
+          pre=
+          [ "$BETA" = true ] && pre=--prerelease
+          gh release create "v$VERSION" $pre --verify-tag --title "Halyard $VERSION" --notes-file notes.md dist/*
+          # The rolling release that holds the manifests at fixed URLs.
+          if ! gh release view updates >/dev/null 2>&1; then
+            gh release create updates --latest=false --title "Update manifests" \
+              --notes "Where Halyard's apps look for updates. Downloads are on the versioned releases."
+          fi
+          gh release upload updates manifests/*.json --clobber
+      - uses: actions/upload-artifact@v7
+        if: github.event_name != 'push'
+        with:
+          name: release-rehearsal-${{ env.VERSION }}
+          path: |
+            dist
+            manifests
+            notes.md
+          if-no-files-found: error
