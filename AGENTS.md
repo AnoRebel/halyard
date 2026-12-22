@@ -38,8 +38,8 @@ UI work follows `.impeccable.md` (users, personality: calm, precise, trustworthy
 - Keep the core embeddable (no global state) and the wire protocol language-neutral
   (mobile apps are planned).
 - Every change that alters behavior, CLI, APIs or protocol updates the docs (and tours for UI)
-  and adds an entry under `## [Unreleased]` in `CHANGELOG.md` (format at the top of CHANGELOG.md; user
-  steps go in `### Action required`; component tags only `(cli)`, `(desktop)`, `(web)`,
+  and adds an entry under `## [Unreleased]` in `CHANGELOG.md` (format at the top of
+  `CHANGELOG.md`; user steps go in `### Action required`; component tags only `(cli)`, `(desktop)`, `(web)`,
   `(server)`, `(core)`), then regenerates `core/pkg/changelog/changelog.json`:
   `cd core && go test ./pkg/changelog -run TestRepositoryChangelog -update`.
 - Private key material is never logged.

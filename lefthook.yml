@@ -21,4 +21,3 @@ pre-push:
   jobs:
     - name: go test
       run: go test -race -timeout 300s ./core/... ./server/...
-
