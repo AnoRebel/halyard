@@ -2,6 +2,7 @@ package plugin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -86,6 +87,18 @@ func TestExampleEcho(t *testing.T) {
 	c.SetReadDeadline(time.Now().Add(8 * time.Second))
 	if _, err := io.ReadFull(c, got); err != nil || string(got) != msg {
 		t.Fatalf("echoed %d bytes, %v", len(got), err)
+	}
+	// Deadlines change while a read waits, and a passed write deadline
+	// stops a write.
+	read := make(chan error)
+	go func() { _, err := c.Read(make([]byte, 1)); read <- err }()
+	c.SetReadDeadline(time.Now().Add(200 * time.Millisecond))
+	if err := <-read; !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("read past its deadline: %v", err)
+	}
+	c.SetWriteDeadline(time.Now().Add(-time.Second))
+	if n, err := c.Write([]byte("late")); n != 0 || !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("write past its deadline: %d %v", n, err)
 	}
 	if _, err := (Transport{m.Registry}).Dial(ctx, "echo://127.0.0.1:1"); err == nil || !strings.Contains(err.Error(), "denied") {
 		t.Fatalf("dialed an address it may not: %v", err)

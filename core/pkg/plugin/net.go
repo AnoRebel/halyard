@@ -183,6 +183,7 @@ type pluginConn struct {
 	mu       sync.Mutex
 	buf      []byte
 	eof      bool
+	dl       sync.Mutex // guards rd, wd (mu is held through a whole Read)
 	rd, wd   time.Time
 	closeOne sync.Once
 }
@@ -196,7 +197,7 @@ func (c *pluginConn) Read(b []byte) (int, error) {
 		if c.eof {
 			return 0, io.EOF
 		}
-		if !c.rd.IsZero() && time.Now().After(c.rd) {
+		if rd := c.deadline(&c.rd); !rd.IsZero() && time.Now().After(rd) {
 			return 0, os.ErrDeadlineExceeded
 		}
 		var r netArgs
@@ -212,13 +213,38 @@ func (c *pluginConn) Read(b []byte) (int, error) {
 
 func (c *pluginConn) Write(b []byte) (int, error) {
 	const step = 256 << 10
+	ctx := context.Background()
+	if wd := c.deadline(&c.wd); !wd.IsZero() {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, wd)
+		defer cancel()
+	}
 	for off := 0; off < len(b); off += step {
 		end := min(off+step, len(b))
-		if err := c.p.Call(context.Background(), "send", netArgs{Conn: c.id, Data: b[off:end]}, nil); err != nil {
+		if ctx.Err() != nil {
+			return off, os.ErrDeadlineExceeded
+		}
+		if err := c.p.Call(ctx, "send", netArgs{Conn: c.id, Data: b[off:end]}, nil); err != nil {
+			if errors.Is(err, context.DeadlineExceeded) {
+				err = os.ErrDeadlineExceeded
+			}
 			return off, err
 		}
 	}
 	return len(b), nil
+}
+
+func (c *pluginConn) deadline(t *time.Time) time.Time {
+	c.dl.Lock()
+	defer c.dl.Unlock()
+	return *t
+}
+
+func (c *pluginConn) setDeadline(t *time.Time, v time.Time) error {
+	c.dl.Lock()
+	*t = v
+	c.dl.Unlock()
+	return nil
 }
 
 func (c *pluginConn) Close() error {
@@ -237,8 +263,8 @@ func (c *pluginConn) SetDeadline(t time.Time) error {
 	c.SetReadDeadline(t)
 	return c.SetWriteDeadline(t)
 }
-func (c *pluginConn) SetReadDeadline(t time.Time) error  { c.rd = t; return nil }
-func (c *pluginConn) SetWriteDeadline(t time.Time) error { c.wd = t; return nil }
+func (c *pluginConn) SetReadDeadline(t time.Time) error  { return c.setDeadline(&c.rd, t) }
+func (c *pluginConn) SetWriteDeadline(t time.Time) error { return c.setDeadline(&c.wd, t) }
 
 // Blobs: during a storage call the host lends the plugin one stream,
 // readable (blob.read: a file to store) or writable (blob.write: a stored
