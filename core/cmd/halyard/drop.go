@@ -77,7 +77,7 @@ sealed to that paired device; without it, the command prints a link to share.`,
 			a.emit(res, func(w io.Writer) {
 				if res.Link != "" {
 					fmt.Fprintf(w, "Link (anyone with it can open the drop until %s):\n%s\n", res.Expires.Local().Format(time.DateTime), res.Link)
-					showQR(a, res.Link)
+					showQR(a, w, res.Link)
 				} else {
 					fmt.Fprintf(w, "Sealed for %s: it waits on the server until %s (drop %s, %s)\n",
 						nameOf(e, res.To), res.Expires.Local().Format(time.DateTime), res.ID, units.Format(res.Size))

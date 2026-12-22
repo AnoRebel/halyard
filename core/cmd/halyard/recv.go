@@ -171,6 +171,6 @@ func showCode(a *app, c *engine.Code, other, page string) {
 	fmt.Fprintf(a.stderr, "Code: %s (valid until %s, one try)\nOn the other side: %s\n", c.Code, c.Expires.Local().Format("15:04"), other)
 	if link := webCodeLink(a.server, page, c.Code); link != "" {
 		fmt.Fprintf(a.stderr, "or in a browser: %s\n", link)
-		showQR(a, link)
+		showQR(a, a.stderr, link)
 	}
 }
