@@ -192,6 +192,6 @@ func codePeer(ctx context.Context, a *app, e *engine.Engine, code bool, join str
 		}
 		return peers.Peer{}, err
 	}
-	showCode(a, c, "halyard recv --join "+c.Code)
+	showCode(a, c, "halyard recv --join "+c.Code, "receive")
 	return e.AwaitCode(ctx, lns, c)
 }

@@ -92,7 +92,7 @@ func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
 			return err
 		}
 		o.Code = c
-		showCode(a, c, "halyard send --join "+c.Code+" FILE")
+		showCode(a, c, "halyard send --join "+c.Code+" FILE", "send")
 		go func() {
 			if _, err := c.Wait(ctx); err != nil {
 				cancel(err)
@@ -160,11 +160,17 @@ and finished files appear only after every byte is verified.`,
 
 // showCode prints a one-shot code even with --json (as a JSON line on
 // stderr then, so stdout stays one JSON document).
-func showCode(a *app, c *engine.Code, other string) {
+// showCode prints a one-time code, what the other side runs, and a QR code
+// of the web app page (page: "send" or "receive"; "" for none) that uses it.
+func showCode(a *app, c *engine.Code, other, page string) {
 	if a.jsonOut {
 		b, _ := json.Marshal(map[string]any{"code": c.Code, "expires": c.Expires})
 		fmt.Fprintf(a.stderr, "%s\n", b)
 		return
 	}
 	fmt.Fprintf(a.stderr, "Code: %s (valid until %s, one try)\nOn the other side: %s\n", c.Code, c.Expires.Local().Format("15:04"), other)
+	if link := webCodeLink(a.server, page, c.Code); link != "" {
+		fmt.Fprintf(a.stderr, "or in a browser: %s\n", link)
+		showQR(a, link)
+	}
 }

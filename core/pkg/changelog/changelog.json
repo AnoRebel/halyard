@@ -12,6 +12,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "cli",
+          "text": "One-time codes, pairing links and drop links are also printed as a QR code, and codes come with a link to the server's web app; `--no-qr` prints text only, and nothing is drawn with `--json` or when the output isn't a terminal."
+        },
+        {
+          "type": "added",
           "component": "desktop",
           "text": "`halyard://` links work with the downloaded Windows `.exe` and the Linux AppImage: the app registers itself for your user when it starts, and again after you move it."
         },

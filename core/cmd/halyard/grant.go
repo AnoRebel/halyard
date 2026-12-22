@@ -269,7 +269,7 @@ add" instead: it needs nothing running.`,
 			if err != nil {
 				return err
 			}
-			showCode(a, code, "halyard remote --join "+code.Code+" ls")
+			showCode(a, code, "halyard remote --join "+code.Code+" ls", "")
 			go func() {
 				p, err := code.Wait(ctx)
 				if err != nil {

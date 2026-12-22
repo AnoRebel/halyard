@@ -118,6 +118,7 @@ func issueTicket(ctx context.Context, a *app, e *engine.Engine, name string, ttl
 	// Shown even with --json: the user must copy it.
 	fmt.Fprintf(a.stderr, "Ticket (valid until %s, one use):\n%s\n\nOn the other device run: halyard pair <ticket>\nor open this link there: %s\n",
 		it.Expires.Local().Format("15:04"), it.Ticket, it.Link)
+	showQR(a, it.Link)
 	select {
 	case p, ok := <-it.Done:
 		if !ok {

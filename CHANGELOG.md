@@ -14,6 +14,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (cli) One-time codes, pairing links and drop links are also printed as a QR code, and codes come with a link to the server's web app; `--no-qr` prints text only, and nothing is drawn with `--json` or when the output isn't a terminal.
 - (desktop) `halyard://` links work with the downloaded Windows `.exe` and the Linux AppImage: the app registers itself for your user when it starts, and again after you move it.
 - (core) `halyard-release prepare` works out the next version from the changelog's Unreleased entries and turns Unreleased into it; the Prepare release workflow runs it, then commits, tags and starts the release.
 - (cli) Release builds for Linux, macOS and Windows on x64 and arm64, published on GitHub; `halyard update` finds new versions there.

@@ -40,6 +40,7 @@ type app struct {
 	autoResume bool
 	hidden     bool   // recv/daemon --hidden: not visible to unpaired devices
 	anonymous  bool   // --anonymous: a throwaway identity, nothing kept
+	noQR       bool   // --no-qr: print codes and links as text only
 	server     string // rendezvous URL; "" = none
 	token      string // its instance token
 	stdout     io.Writer
@@ -140,6 +141,7 @@ and verify every byte before files appear at the destination.`,
 	pf := root.PersistentFlags()
 	pf.StringVar(&a.stateDir, "state", "", "state directory (identity, peers, unfinished sessions); env HALYARD_STATE; default <user config dir>/halyard")
 	pf.BoolVar(&a.jsonOut, "json", false, "print one JSON object with the result or error")
+	pf.BoolVar(&a.noQR, "no-qr", false, "print codes and links as text only, without a QR code")
 	pf.StringVar(&a.server, "server", "", "rendezvous server for internet transfers (hole punching, WebRTC, relay), e.g. wss://halyard.example.com/v1/ws (https://halyard.example.com: plain HTTPS only, for networks that block WebSockets); env HALYARD_SERVER")
 	pf.StringVar(&a.token, "server-token", "", "instance token, if the server requires one; env HALYARD_SERVER_TOKEN")
 	pf.BoolVar(&a.autoResume, "auto-resume", false, "keep retrying an unreachable recipient until a path returns, instead of failing; env HALYARD_AUTO_RESUME=1")
