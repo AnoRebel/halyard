@@ -51,9 +51,12 @@ export function formatTick(d: When, spanMs: number, o: Opts = {}): string {
 /** The calendar day (yyyy-MM-dd) a moment falls on, for grouping by day. */
 export const dayKey = (d: When, o: Opts = {}) => fmt(d, "yyyy-MM-dd", o);
 /** A dayKey as a short label ("Dec 21"), read as that local day (not UTC midnight, which can be the day before). */
-export function formatDayKey(key: string, o: Opts = {}): string {
+export const formatDayKey = (key: string, o: Opts = {}) => fmt(localDay(key), "MMM d", o);
+/** A dayKey (a changelog's release date) in full ("Dec 21, 2026"), read as that local day. */
+export const formatDayKeyLong = (key: string, o: Opts = {}) => fmt(localDay(key), "PP", o);
+function localDay(key: string): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
-  return m ? fmt(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12), "MMM d", o) : "";
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12) : null;
 }
 
 /** The moment ms from now (or from `from`). */

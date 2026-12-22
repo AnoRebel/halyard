@@ -46,11 +46,15 @@ const css = ref("");
 const errors = ref<string[]>([]);
 const warnings = ref<string[]>([]);
 const checking = ref(false);
+let run = 0; // only the latest check reports: an older one may finish last
 const check = useDebounceFn(async () => {
+  const mine = ++run;
   try {
     const c = await compile(look.value);
+    if (mine !== run) return;
     [css.value, errors.value, warnings.value] = [c.css, [], c.warnings];
   } catch (e) {
+    if (mine !== run) return;
     errors.value = (e as { errors?: string[] }).errors ?? [String(e)];
   }
   checking.value = false;
@@ -64,10 +68,11 @@ watch(
   { deep: true, immediate: true },
 );
 
-// The preview's stylesheet: the last version that passed.
+// The preview's stylesheet: the last version that passed, only while the
+// editor is open (it can style the page's own look: closing undoes that).
 const style = document.createElement("style");
 document.head.appendChild(style);
-watch(css, (c) => (style.textContent = c), { immediate: true });
+watch([css, open], ([c, o]) => (style.textContent = o ? c : ""), { immediate: true });
 onBeforeUnmount(() => style.remove());
 
 const fontOptions = computed(() => [{ value: "", label: t("appearance.editor.fontBase") }, ...Object.keys(FONTS).map((f) => ({ value: f, label: t(`appearance.font.${f}`) }))]);

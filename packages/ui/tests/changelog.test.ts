@@ -86,6 +86,14 @@ describe("changelog modal", () => {
     document.body.innerHTML = "";
   });
 
+  it("shows release dates as dates, and its list as a named region", async () => {
+    const w = open({ mode: "full" });
+    await flushPromises();
+    expect(body().querySelector('[data-version="1.2.0"] h3')!.textContent).toContain("Mar 1, 2027");
+    expect(body().querySelector('[role="region"][aria-label="changelog.list"]')).not.toBeNull();
+    w.unmount();
+  });
+
   it("full mode: search, filters, highlights, and the result count", async () => {
     const w = open({ mode: "full" });
     await flushPromises();

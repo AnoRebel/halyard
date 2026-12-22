@@ -1,6 +1,7 @@
 // The changelog the apps show: the data generated from CHANGELOG.md
 // (core/pkg/changelog/changelog.json), filtered for the full viewer or cut
 // to the versions an update brings. Pure functions; the modal renders them.
+import * as v from "valibot";
 
 export interface Entry {
   type: string; // added, changed, deprecated, removed, fixed, security; "action" for required actions
@@ -18,6 +19,12 @@ export interface Version {
 export interface Changelog {
   versions: Version[];
 }
+
+const EntrySchema = v.looseObject({ type: v.string(), component: v.optional(v.string()), text: v.string() });
+/** A changelog.json fetched from elsewhere (a new build), checked before use. */
+export const ChangelogSchema = v.looseObject({
+  versions: v.array(v.looseObject({ version: v.string(), date: v.optional(v.string()), actions: v.optional(v.array(EntrySchema)), entries: v.array(EntrySchema) })),
+}) satisfies v.GenericSchema<unknown, Changelog>;
 
 export const TYPES = ["added", "changed", "deprecated", "removed", "fixed", "security"] as const;
 export const COMPONENTS = ["cli", "desktop", "web", "server", "core"] as const;

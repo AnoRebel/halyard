@@ -114,7 +114,7 @@ async function upload(e: Event) {
       </div>
       <div class="flex flex-wrap gap-2" data-tour="new-look">
         <Button variant="secondary" data-testid="look-new" @click="edit(duplicate('refraction', t('appearance.newLook')))">{{ t("appearance.newLook") }}</Button>
-        <label class="cn-button cn-button--secondary cn-button--size-md cursor-pointer">
+        <label class="cn-button cn-button--secondary cn-button--size-md cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sail">
           {{ t("appearance.import") }}
           <input type="file" accept="application/json,.json" class="sr-only" data-testid="look-import" @change="upload" >
         </label>

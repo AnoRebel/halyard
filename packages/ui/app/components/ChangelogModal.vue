@@ -6,6 +6,7 @@
 import { Button, Checkbox, Input, Modal, Select } from "@crystal-neuo/vue";
 import { computed, getCurrentInstance, ref, watch } from "vue";
 import { COMPONENTS, TYPES, filterChangelog, highlight, plain, updateRange, type Changelog } from "../utils/changelog";
+import { formatDayKeyLong } from "../utils/dates";
 
 const props = defineProps<{
   changelog: Changelog;
@@ -83,7 +84,7 @@ function apply() {
         <p class="text-sm" aria-live="polite" data-testid="changelog-count">{{ $t("changelog.count", { n: full.count }) }}</p>
       </form>
 
-      <div class="min-h-0 flex-1 overflow-y-auto" tabindex="0" :aria-label="String($t('changelog.list'))">
+      <div class="min-h-0 flex-1 overflow-y-auto" tabindex="0" role="region" :aria-label="String($t('changelog.list'))">
         <section v-if="mode === 'update' && update.actions.length" class="mb-4 rounded-md border-2 border-warning p-3" data-testid="changelog-actions">
           <h3 class="font-semibold">{{ $t("changelog.actionsTitle") }}</h3>
           <ul class="list-disc pl-5">
@@ -94,7 +95,7 @@ function apply() {
         </section>
         <section v-for="v in mode === 'full' ? full.versions : update.versions" :key="v.version" class="mb-4" :data-version="v.version">
           <h3 class="font-semibold">
-            {{ v.version }} <span v-if="v.date" class="text-sm font-normal text-muted">{{ v.date }}</span>
+            {{ v.version }} <span v-if="v.date" class="text-sm font-normal text-muted">{{ formatDayKeyLong(v.date) || v.date }}</span>
           </h3>
           <ul class="flex flex-col gap-1 pl-1">
             <li v-for="(e, i) in mode === 'full' ? v.actions : []" :key="`a${i}`" class="border-l-4 border-warning pl-2" data-testid="changelog-entry">

@@ -27,6 +27,16 @@ function mountEditor(label = "Sea") {
 afterEach(() => (document.body.innerHTML = ""));
 
 describe("look editor form", () => {
+  it("takes its preview off the page once closed", async () => {
+    const { w } = mountEditor();
+    await settle();
+    const previews = () => [...document.head.querySelectorAll("style")].filter((s) => s.textContent!.includes("[data-material="));
+    expect(previews()).toHaveLength(1);
+    await w.setProps({ open: false });
+    expect(previews()).toHaveLength(0);
+    w.unmount();
+  });
+
   it("explains a missing or long name under the field and doesn't save", async () => {
     const { w, q, name, type } = mountEditor();
     await settle();
