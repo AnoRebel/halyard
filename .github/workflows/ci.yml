@@ -22,6 +22,8 @@ jobs:
         run: command -v strace || (sudo apt-get update && sudo apt-get install -y strace)
       - name: Go vet and tests (includes man page, completion, CLI reference, and OpenAPI freshness checks)
         run: HALYARD_REQUIRE_STRACE=1 bun run vet:go && HALYARD_REQUIRE_STRACE=1 bun run test:go
+      - name: Server module on its own (the Docker image builds it without go.work)
+        run: cd server && GOWORK=off go mod tidy -diff && GOWORK=off go build ./...
       - name: Docs build, offline check (loads every page, fails on any external request)
         run: |
           NUXT_APP_BASE_URL=/docs/ bun run build:docs
