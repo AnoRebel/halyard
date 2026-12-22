@@ -84,6 +84,7 @@ func TestRejectsBadManifests(t *testing.T) {
 		"range ovfl": func(m *Manifest) { m.Files[3].ChunkCount = 5 },
 		"type":       func(m *Manifest) { m.Files[1].Type = "symlink" },
 		"part dir":   func(m *Manifest) { m.Files[2].Path = ".halyard-part/x/empty" },
+		"PART DIR":   func(m *Manifest) { m.Files[2].Path = ".HALYARD-Part/x/empty" },
 		"in a file":  func(m *Manifest) { m.Files[0].Path = "b.bin/d" },
 	}
 	for name, mutate := range cases {

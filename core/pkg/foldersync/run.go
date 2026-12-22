@@ -94,7 +94,7 @@ func (s *Store) Server(p Pair) *remotefs.Server {
 	cur, synced := p, false
 	current := func() (Pair, error) {
 		q, err := s.Get(p.ID)
-		if err != nil {
+		if err != nil || q.Peer != p.Peer { // removed, or added again for another device
 			return Pair{}, remotefs.ErrDenied
 		}
 		if !q.Enabled {

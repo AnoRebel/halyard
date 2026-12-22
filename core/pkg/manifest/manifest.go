@@ -247,7 +247,7 @@ func ValidPath(p string) error {
 			return bad("unsafe path %q", p)
 		}
 	}
-	if first, _, _ := strings.Cut(p, "/"); first == PartDir {
+	if first, _, _ := strings.Cut(p, "/"); strings.EqualFold(first, PartDir) { // case-insensitive file systems too
 		return bad("reserved path %q", p)
 	}
 	return nil

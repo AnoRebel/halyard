@@ -289,8 +289,15 @@ func (h *Hub) dropGet(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		}
-		mw := &meteredWriter{ResponseWriter: w, h: h, ctx: r.Context(), ip: ip, bw: h.bandwidth()}
-		defer mw.charge()
+		h.mu.Lock()
+		bw := h.dropBandwidthLocked(ip, d.ID)
+		h.mu.Unlock()
+		mw := &meteredWriter{ResponseWriter: w, h: h, ctx: r.Context(), ip: ip, bw: bw}
+		defer func() {
+			if err := mw.charge(); err != nil {
+				h.log.Warn("charging a drop download", "err", err)
+			}
+		}()
 		w = mw
 	}
 	f, err := os.Open(h.dropPath(d.ID))

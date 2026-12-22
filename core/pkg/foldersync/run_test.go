@@ -457,4 +457,9 @@ func TestServerHonoursThePairRecord(t *testing.T) {
 	if err := c.Call("commit", commitMsg{Base: Base{}}, nil); err == nil {
 		t.Fatal("commit on a disabled pair succeeded")
 	}
+	// The same pair ID, now for another device: this connection gets nothing.
+	b.s.Update(b.p.ID, func(q *Pair) { q.Enabled, q.Peer = true, "another-device" })
+	if _, err := c.Stat(b.p.ID, "open.txt"); !errors.Is(err, remotefs.ErrDenied) {
+		t.Fatalf("stat after the pair moved to another device: %v", err)
+	}
 }

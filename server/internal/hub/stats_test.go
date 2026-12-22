@@ -290,3 +290,24 @@ func TestStatsWritesBounded(t *testing.T) {
 	rows, _ := st.StatTotals(context.Background())
 	t.Fatalf("not all sessions were written: %+v", rows)
 }
+
+// TestCloseWritesQueuedStats: counters queued when the server stops still
+// reach the database.
+func TestCloseWritesQueuedStats(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	cfg := config.Defaults(config.SelfHost)
+	cfg.Stats.Enabled = true
+	h := New(cfg, st, slog.New(slog.DiscardHandler))
+	const n = 200
+	for range n {
+		h.countSession("relay", "e2e", "ended", 1, time.Second, false)
+	}
+	h.Close()
+	if rows, _ := st.StatTotals(context.Background()); len(rows) != 2 || rows[0].Sessions != n {
+		t.Fatalf("after Close: %+v, want %d sessions", rows, n)
+	}
+}

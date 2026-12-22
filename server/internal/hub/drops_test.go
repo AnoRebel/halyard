@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -313,5 +314,22 @@ func TestDropUploadSyncFails(t *testing.T) {
 	res.Body.Close()
 	if res.StatusCode != http.StatusInternalServerError || res.Header.Get("Upload-Offset") != "0" {
 		t.Fatalf("%s, Upload-Offset %q", res.Status, res.Header.Get("Upload-Offset"))
+	}
+}
+
+// TestDropRateShared: every request one address makes for a drop shares one
+// rate, so parallel range requests don't multiply the bandwidth.
+func TestDropRateShared(t *testing.T) {
+	cfg := config.Defaults(config.SelfHost)
+	cfg.Quota.Bandwidth = 1 << 20
+	h := New(cfg, nil, slog.New(slog.DiscardHandler))
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	a, b := h.dropBandwidthLocked("192.0.2.1", "d1"), h.dropBandwidthLocked("192.0.2.1", "d1")
+	if a == nil || a != b {
+		t.Fatal("two requests for one drop got different rates")
+	}
+	if h.dropBandwidthLocked("192.0.2.2", "d1") == a || h.dropBandwidthLocked("192.0.2.1", "d2") == a {
+		t.Fatal("another address or drop shares the rate")
 	}
 }

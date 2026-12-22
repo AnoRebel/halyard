@@ -332,3 +332,25 @@ func TestStreamsPerIP(t *testing.T) {
 		t.Fatalf("stream %d: %d, want 429", streamsPerIP+1, got)
 	}
 }
+
+// TestUnknownStreamsThrottled: guessing stream IDs runs into the same per-IP
+// limit as guessing codes.
+func TestUnknownStreamsThrottled(t *testing.T) {
+	e := start(t, config.Defaults(config.SelfHost))
+	get := func() int {
+		res, err := http.Get(httpURL(e.url[:len(e.url)-len("/v1/ws")]) + "/v1/http/s/nope")
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	for i := range redeemMissesPerMinute {
+		if got := get(); got != http.StatusNotFound {
+			t.Fatalf("lookup %d: %d, want 404", i, got)
+		}
+	}
+	if got := get(); got != http.StatusTooManyRequests {
+		t.Fatalf("lookup %d: %d, want 429", redeemMissesPerMinute+1, got)
+	}
+}

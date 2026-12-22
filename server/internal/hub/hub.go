@@ -56,7 +56,8 @@ type Hub struct {
 	relays  map[string]*relaySide // by join token
 	streams map[string]*stream    // HTTP-only mode, by ID
 	ips     map[string]*ipLimit   // request rate per client IP
-	misses  map[string]*ipLimit   // failed ticket redemptions per client IP
+	misses  map[string]*ipLimit   // failed ticket redemptions and stream lookups per client IP
+	dropBW  map[string]*ipLimit   // drop download rate per client IP and drop, shared by its requests
 
 	dropMu    sync.Mutex      // drop storage check + reservation
 	uploading map[string]bool // drop IDs with a PATCH running (under mu)
@@ -66,9 +67,10 @@ type Hub struct {
 
 	plugins  *plugin.Manager // nil: no plugins
 	statsMu  sync.Mutex
-	statsSet StatsSettings // stats.go
-	statQ    []statWrite   // counters waiting to be written (under statsMu)
-	statBusy bool          // a goroutine is writing statQ (under statsMu)
+	statsSet StatsSettings  // stats.go
+	statQ    []statWrite    // counters waiting to be written (under statsMu)
+	statBusy bool           // a goroutine is writing statQ (under statsMu)
+	statWG   sync.WaitGroup // the writing goroutine, waited for by Close
 	metrics  metrics
 }
 
@@ -116,7 +118,7 @@ type ticket struct {
 // New returns a hub.
 func New(cfg config.Config, st *store.Store, log *slog.Logger) *Hub {
 	h := &Hub{cfg: cfg, store: st, log: log, now: time.Now,
-		devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}, streams: map[string]*stream{}, ips: map[string]*ipLimit{}, misses: map[string]*ipLimit{}, uploading: map[string]bool{}}
+		devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}, streams: map[string]*stream{}, ips: map[string]*ipLimit{}, misses: map[string]*ipLimit{}, dropBW: map[string]*ipLimit{}, uploading: map[string]bool{}}
 	h.quota.Store(&cfg.Quota)
 	h.statsSet = StatsSettings{Enabled: cfg.Stats.Enabled, IncludeAnonymous: cfg.Stats.IncludeAnonymous}
 	h.retention.Store(int64(cfg.UsageRetentionDays))
@@ -137,6 +139,7 @@ func (h *Hub) SetQuota(q config.Quota) {
 	h.quota.Store(&q)
 	h.mu.Lock()
 	h.ips = map[string]*ipLimit{}
+	h.dropBW = map[string]*ipLimit{}
 	for _, d := range h.devices {
 		d.limit = perMinute(q.RequestsPerMinute)
 	}
@@ -228,7 +231,7 @@ func (h *Hub) Expire() {
 		}
 	}
 	h.expireStreamsLocked(now)
-	for _, m := range []map[string]*ipLimit{h.ips, h.misses} {
+	for _, m := range []map[string]*ipLimit{h.ips, h.misses, h.dropBW} {
 		for ip, l := range m {
 			if now.Sub(l.used) > ipIdle {
 				delete(m, ip)
@@ -240,13 +243,14 @@ func (h *Hub) Expire() {
 // Close disconnects every device.
 func (h *Hub) Close() {
 	h.mu.Lock()
-	defer h.mu.Unlock()
 	for _, d := range h.devices {
 		d.conn.Close("server shutting down")
 	}
 	for _, s := range h.streams {
 		s.closeLocked()
 	}
+	h.mu.Unlock()
+	h.statWG.Wait() // counters already queued still reach the database
 }
 
 func random() string {
@@ -461,18 +465,12 @@ func (h *Hub) handle(ctx context.Context, d *device, m proto.Message) proto.Mess
 	case *proto.TicketRedeem:
 		h.mu.Lock()
 		defer h.mu.Unlock()
-		miss := h.misses[d.via.ip]
-		if miss != nil && miss.lim.Tokens() < 1 {
+		if h.tooManyMissesLocked(d.via.ip) {
 			return errMsg(proto.CodeRateLimited, "too many unknown tickets or codes; try again in a minute")
 		}
 		t, ok := h.tickets[m.Ticket]
 		if !ok || h.now().After(t.expires) {
-			if miss == nil {
-				miss = &ipLimit{lim: perMinute(redeemMissesPerMinute)}
-				h.misses[d.via.ip] = miss
-			}
-			miss.used = h.now()
-			miss.lim.Allow()
+			h.missLocked(d.via.ip)
 			return errMsg(proto.CodeNotFound, "unknown or expired ticket")
 		}
 		return h.peerLocked(t.device)

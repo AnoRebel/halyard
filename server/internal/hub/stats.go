@@ -109,13 +109,23 @@ type statWrite struct {
 	n                       int64
 }
 
+// maxStatQueue bounds the counters waiting for a slow database.
+const maxStatQueue = 10000
+
 // queueStats has ws written to the database in order, by one goroutine at
 // a time (never under the hub's lock: the caller may hold it).
 func (h *Hub) queueStats(ws ...statWrite) {
 	h.statsMu.Lock()
 	h.statQ = append(h.statQ, ws...)
+	if over := len(h.statQ) - maxStatQueue; over > 0 { // the database can't keep up: keep the newest
+		h.statQ = h.statQ[over:]
+		h.log.Warn("statistics dropped: the database is too slow", "dropped", over)
+	}
 	start := !h.statBusy
-	h.statBusy = true
+	if start {
+		h.statBusy = true
+		h.statWG.Add(1)
+	}
 	h.statsMu.Unlock()
 	if start {
 		go h.writeStats()
@@ -123,6 +133,7 @@ func (h *Hub) queueStats(ws ...statWrite) {
 }
 
 func (h *Hub) writeStats() {
+	defer h.statWG.Done()
 	for {
 		h.statsMu.Lock()
 		q := h.statQ

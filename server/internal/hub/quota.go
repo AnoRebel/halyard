@@ -22,6 +22,41 @@ import (
 // ipIdle is how long an unused per-IP rate limiter is kept.
 const ipIdle = 10 * time.Minute
 
+// tooManyMissesLocked: ip has used up its unknown ticket, code or stream
+// lookups for now (redeemMissesPerMinute), so it can't find them by trying.
+func (h *Hub) tooManyMissesLocked(ip string) bool {
+	m := h.misses[ip]
+	return m != nil && m.lim.Tokens() < 1
+}
+
+// missLocked counts one unknown lookup by ip.
+func (h *Hub) missLocked(ip string) {
+	m := h.misses[ip]
+	if m == nil {
+		m = &ipLimit{lim: perMinute(redeemMissesPerMinute)}
+		h.misses[ip] = m
+	}
+	m.used = h.now()
+	m.lim.Allow()
+}
+
+// dropBandwidthLocked is the rate shared by every request ip makes for drop
+// id, so parallel range requests don't each get the full bandwidth.
+func (h *Hub) dropBandwidthLocked(ip, id string) *rate.Limiter {
+	k := ip + "\x00" + id
+	l := h.dropBW[k]
+	if l == nil {
+		bw := h.bandwidth()
+		if bw == nil {
+			return nil
+		}
+		l = &ipLimit{lim: bw}
+		h.dropBW[k] = l
+	}
+	l.used = h.now()
+	return l.lim
+}
+
 type ipLimit struct {
 	lim  *rate.Limiter
 	used time.Time

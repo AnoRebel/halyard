@@ -200,8 +200,17 @@ func (c *pluginConn) Read(b []byte) (int, error) {
 		if rd := c.deadline(&c.rd); !rd.IsZero() && time.Now().After(rd) {
 			return 0, os.ErrDeadlineExceeded
 		}
+		ctx, cancel := context.Background(), context.CancelFunc(func() {})
+		if rd := c.deadline(&c.rd); !rd.IsZero() {
+			ctx, cancel = context.WithDeadline(ctx, rd) // a stalled plugin can't outlast the read deadline
+		}
 		var r netArgs
-		if err := c.p.Call(context.Background(), "recv", netArgs{Conn: c.id, Max: len(b), WaitMS: int(pollWait / time.Millisecond)}, &r); err != nil {
+		err := c.p.Call(ctx, "recv", netArgs{Conn: c.id, Max: len(b), WaitMS: int(pollWait / time.Millisecond)}, &r)
+		cancel()
+		if errors.Is(err, context.DeadlineExceeded) {
+			return 0, os.ErrDeadlineExceeded
+		}
+		if err != nil {
 			return 0, err
 		}
 		c.buf, c.eof = r.Data, r.EOF

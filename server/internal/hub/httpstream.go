@@ -177,8 +177,15 @@ func (h *Hub) newStream(w http.ResponseWriter, ip string, serve func(ctx context
 func (h *Hub) streamOf(w http.ResponseWriter, r *http.Request) *stream {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	ip := h.clientIP(r)
+	if h.tooManyMissesLocked(ip) {
+		w.Header().Set("Retry-After", "60")
+		http.Error(w, "too many unknown streams; try again in a minute", http.StatusTooManyRequests)
+		return nil
+	}
 	s := h.streams[r.PathValue("id")]
 	if s == nil {
+		h.missLocked(ip)
 		http.Error(w, "unknown stream", http.StatusNotFound)
 		return nil
 	}
@@ -216,7 +223,7 @@ func (h *Hub) serveHTTPControl(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Hub) serveHTTPRelay(w http.ResponseWriter, r *http.Request) {
-	if !h.allowStream(w, r) {
+	if !h.allowConnect(w, r) || !h.allowStream(w, r) {
 		return
 	}
 	me, peer, ok := h.joinRelay(w, r)
