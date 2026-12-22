@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="brand/banner.gif" width="800" alt="Halyard sends a file from a laptop to a desktop in chunks. The connection drops, the transfer resumes over Tailscale, and the sail rises to the top as the last chunk arrives.">
+</p>
+
 # Halyard
 
 Encrypted, resumable transfers between your devices: across a room, across
