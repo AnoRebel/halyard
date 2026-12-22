@@ -41,3 +41,12 @@ jobs:
           bun run embed:docs
           HALYARD_REQUIRE_DOCS=1 bun run test:desktop
           cd apps/desktop && go vet ./...
+      - name: Desktop bindings match the Go services
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          bun run --cwd apps/desktop/frontend bindings
+          git add -N apps/desktop/frontend/bindings
+          git diff --exit-code --stat -- apps/desktop/frontend/bindings || {
+            echo "::error::apps/desktop/frontend/bindings is stale: run bun run --cwd apps/desktop/frontend bindings and commit the result"
+            exit 1
+          }
