@@ -29,6 +29,8 @@
     "@crystal-neuo/vue": "^4.12.2",
     "@vueuse/core": "catalog:libs",
     "valibot": "catalog:libs",
+    "barcode-detector": "catalog:libs",
+    "zxing-wasm": "catalog:libs",
     "@tanstack/vue-form": "catalog:libs"
   },
   "devDependencies": {

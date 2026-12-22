@@ -104,6 +104,7 @@ function discard() {
     </div>
     <Card v-if="dropLink" size="sm" variant="raised">
       <p class="break-all">{{ $t("drop.link") }}: <a :href="dropLink" class="underline" data-testid="drop-link">{{ dropLink }}</a></p>
+      <QrCode :value="dropLink" :label="String($t('drop.qr'))" class="mt-3" />
     </Card>
     <CodeStatus v-bind="{ stage: t.stage.value, code: t.code.value, link: t.link.value, progress: t.progress.value, error: t.error.value }" other="halyard recv --join CODE" />
     <ul v-if="recipients.length" class="flex flex-col gap-1 text-sm" aria-live="polite">

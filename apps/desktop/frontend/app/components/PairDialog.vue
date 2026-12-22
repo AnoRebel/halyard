@@ -117,6 +117,7 @@ async function copy() {
         </template>
         <template v-else>
           <p class="m-0 break-all font-mono text-xs select-all" data-testid="pair-link">{{ link }}</p>
+          <QrCode :value="link" :label="String($t('code.qr'))" class="self-center" />
           <div class="flex flex-wrap items-center gap-3">
             <Button variant="secondary" size="sm" data-testid="pair-copy" @click="copy">{{ $t(copied ? "desktop.pair.copied" : "desktop.pair.copy") }}</Button>
             <span class="text-sm text-muted" aria-live="polite" data-testid="pair-waiting">{{ $t("desktop.pair.waiting", { time: until }) }}</span>

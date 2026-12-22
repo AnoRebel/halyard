@@ -24,7 +24,8 @@
     "copy": "Copy code",
     "copied": "Copied",
     "waiting": "Waiting for the other side. The code works once and for 10 minutes.",
-    "bad": "That isn't a code: codes look like 17-4821-7703 (separate several with spaces)."
+    "bad": "That isn't a code: codes look like 17-4821-7703 (separate several with spaces).",
+    "qr": "QR code of the link"
   },
   "stage": {
     "connecting": "Connecting to the server…",
@@ -60,7 +61,8 @@
     "link": "Share this link",
     "resume": "Finish the unfinished upload",
     "discard": "Discard it",
-    "pending": "An upload you started has not finished."
+    "pending": "An upload you started has not finished.",
+    "qr": "QR code of the drop link"
   },
   "notice": {
     "unreachable": "Can't reach the Halyard server. The browser needs it to find the other side and cannot transfer over the local network alone. Try again later, or use the CLI or desktop app, which can.",
@@ -430,5 +432,14 @@
     "next": "Next page",
     "last": "Last page",
     "page": "Page {n}"
+  },
+  "scan": {
+    "button": "Scan",
+    "title": "Scan a code",
+    "hint": "Point the camera at the QR code on the other screen.",
+    "denied": "Camera access was refused. Type the code instead, or allow the camera in the browser's site settings.",
+    "noCamera": "No camera is available here. Type the code instead.",
+    "notCode": "That QR code isn't a Halyard code.",
+    "unsupported": "This browser can't read QR codes. Type the code instead."
   }
 }

@@ -12,6 +12,16 @@
       "entries": [
         {
           "type": "added",
+          "component": "web",
+          "text": "A QR code next to each one-time code and drop link, and a **Scan** button by the code field that reads a code with the camera (the browser's own reader, or one served by the app; nothing is sent to another site)."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "The pairing link is also shown as a QR code."
+        },
+        {
+          "type": "added",
           "component": "cli",
           "text": "One-time codes, pairing links and drop links are also printed as a QR code, and codes come with a link to the server's web app; `--no-qr` prints text only, and nothing is drawn with `--json` or when the output isn't a terminal."
         },

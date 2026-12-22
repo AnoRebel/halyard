@@ -14,6 +14,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (web) A QR code next to each one-time code and drop link, and a **Scan** button by the code field that reads a code with the camera (the browser's own reader, or one served by the app; nothing is sent to another site).
+- (desktop) The pairing link is also shown as a QR code.
 - (cli) One-time codes, pairing links and drop links are also printed as a QR code, and codes come with a link to the server's web app; `--no-qr` prints text only, and nothing is drawn with `--json` or when the output isn't a terminal.
 - (desktop) `halyard://` links work with the downloaded Windows `.exe` and the Linux AppImage: the app registers itself for your user when it starts, and again after you move it.
 - (core) `halyard-release prepare` works out the next version from the changelog's Unreleased entries and turns Unreleased into it; the Prepare release workflow runs it, then commits, tags and starts the release.

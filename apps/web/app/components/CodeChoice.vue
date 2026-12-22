@@ -1,12 +1,13 @@
 <script setup lang="ts">
 // Create a code, or connect with the other side's. Imports are explicit (not
 // Nuxt auto-imports) so Vitest can mount it.
-import { useId, watch } from "vue";
+import { ref, useId, watch } from "vue";
 import { useI18n } from "#imports";
 import { Button, Input } from "@crystal-neuo/vue";
 import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
 import { fieldError, submitWith } from "@halyard/ui/app/utils/forms";
+import QrScanner from "./QrScanner.vue";
 
 const props = defineProps<{ disabled?: boolean; initial?: string }>();
 const emit = defineEmits<{ show: []; join: [code: string] }>();
@@ -27,6 +28,12 @@ const form = useForm({
 });
 const submit = submitWith(form);
 watch(() => props.initial, (c) => c && form.setFieldValue("code", c));
+const scanning = ref(false);
+const canScan = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
+function scanned(code: string) {
+  const now = form.getFieldValue("code").trim();
+  form.setFieldValue("code", now && !now.split(/[\s,]+/).includes(code) ? `${now} ${code}` : code);
+}
 </script>
 
 <template>
@@ -52,6 +59,8 @@ watch(() => props.initial, (c) => c && form.setFieldValue("code", c));
       <form.Subscribe v-slot="{ canSubmit, isSubmitting, values }">
         <Button variant="secondary" type="submit" :loading="isSubmitting" :disabled="disabled || !canSubmit || !values.code.trim()" data-testid="join">{{ $t("code.join") }}</Button>
       </form.Subscribe>
+      <Button v-if="canScan" variant="ghost" type="button" :disabled="disabled" data-testid="scan" @click="scanning = true">{{ $t("scan.button") }}</Button>
     </form>
+    <QrScanner v-if="canScan" v-model:open="scanning" @code="scanned" />
   </div>
 </template>

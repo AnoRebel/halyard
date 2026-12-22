@@ -1,0 +1,72 @@
+<script setup lang="ts">
+// Scan a code with the camera. The camera runs only while the dialog is
+// open; a code found closes it. Imports are explicit so Vitest can mount it.
+import { nextTick, onBeforeUnmount, ref, watch } from "vue";
+import { useI18n } from "#imports";
+import { Alert, Modal } from "@crystal-neuo/vue";
+import { useIntervalFn } from "@vueuse/core";
+import { codeFromScan, qrDetector } from "~/lib/scan";
+
+const open = defineModel<boolean>("open", { required: true });
+const emit = defineEmits<{ code: [code: string] }>();
+const { $t } = useI18n();
+const video = ref<HTMLVideoElement>();
+const error = ref("");
+let stream: MediaStream | null = null;
+let busy = false;
+const { pause, resume } = useIntervalFn(tick, 300, { immediate: false });
+
+async function start() {
+  error.value = "";
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" }, audio: false });
+    if (!open.value || !video.value) return stop();
+    video.value.srcObject = stream;
+    await video.value.play();
+    resume();
+  } catch (e) {
+    error.value = String($t(e instanceof DOMException && e.name === "NotAllowedError" ? "scan.denied" : "scan.noCamera"));
+  }
+}
+
+function stop() {
+  pause();
+  stream?.getTracks().forEach((t) => t.stop());
+  stream = null;
+}
+
+async function tick() {
+  if (busy || !video.value || video.value.readyState < 2) return;
+  busy = true;
+  try {
+    const found = await (await qrDetector()).detect(video.value);
+    for (const r of found) {
+      const code = codeFromScan(r.rawValue);
+      if (code) {
+        emit("code", code);
+        open.value = false;
+        return;
+      }
+      error.value = String($t("scan.notCode"));
+    }
+  } catch {
+    error.value = String($t("scan.unsupported"));
+    pause();
+  } finally {
+    busy = false;
+  }
+}
+
+watch(open, (o) => (o ? nextTick(start) : stop()), { immediate: true });
+onBeforeUnmount(stop);
+</script>
+
+<template>
+  <Modal v-model:open="open" :title="String($t('scan.title'))" data-testid="scanner">
+    <div class="flex flex-col gap-3">
+      <video ref="video" class="aspect-square w-full rounded-md bg-black object-cover" playsinline muted aria-hidden="true" />
+      <p class="text-sm text-muted">{{ $t("scan.hint") }}</p>
+      <Alert v-if="error" variant="warning" live data-testid="scan-error">{{ error }}</Alert>
+    </div>
+  </Modal>
+</template>

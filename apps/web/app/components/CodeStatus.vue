@@ -20,6 +20,7 @@ const announce = computed(() => (props.stage === "waiting" ? $t("code.waiting") 
       <CodeHoist :code="code" class="mt-3 mb-4" />
       <p class="mt-2 text-sm">{{ $t("code.hint", { cmd: other.replace("CODE", code) }) }}</p>
       <p class="mt-1 break-all text-sm"><a :href="link" target="_blank" rel="noopener" class="underline">{{ link }}</a></p>
+      <QrCode v-if="link" :value="link" :label="String($t('code.qr'))" class="mt-3" />
       <Button variant="secondary" size="sm" class="mt-2" @click="copy">{{ copied ? $t("code.copied") : $t("code.copy") }}</Button>
       <p class="mt-2 text-sm text-muted">{{ $t("code.waiting") }}</p>
     </Card>
