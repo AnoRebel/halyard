@@ -1,7 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { nextTick } from "vue";
 import * as v from "valibot";
-import { readStored, useCheckedStorage, writeStored } from "../app/utils/stored";
+import { readStored, removeStored, useCheckedStorage, writeStored } from "../app/utils/stored";
 
 const Schema = v.object({ on: v.boolean(), n: v.number() });
 const fallback = { on: true, n: 1 };
@@ -41,5 +41,18 @@ describe("stored values", () => {
     s.value = { on: false, n: 3 };
     await nextTick();
     expect(JSON.parse(localStorage.getItem("r")!)).toEqual({ on: false, n: 3 });
+  });
+  it("treats blocked or full storage as empty instead of throwing", () => {
+    const blocked = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+    vi.stubGlobal("localStorage", { getItem: blocked, setItem: blocked, removeItem: blocked });
+    try {
+      expect(readStored("k", Schema, fallback)).toEqual(fallback);
+      expect(writeStored("k", fallback)).toBe(false);
+      expect(removeStored("k")).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -21,10 +21,35 @@ export function parseStored<S extends v.GenericSchema>(schema: S, raw: string | 
   return structuredClone(fallback);
 }
 
-export const readStored = <S extends v.GenericSchema>(key: string, schema: S, fallback: Out<S>): Out<S> =>
-  parseStored(schema, globalThis.localStorage?.getItem(key) ?? null, fallback);
+// Storage can be blocked (privacy settings) or full: reads then see nothing,
+// writes and removals report false instead of throwing.
+function getRaw(key: string): string | null {
+  try {
+    return globalThis.localStorage?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
 
-export const writeStored = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value));
+export const readStored = <S extends v.GenericSchema>(key: string, schema: S, fallback: Out<S>): Out<S> => parseStored(schema, getRaw(key), fallback);
+
+export function writeStored(key: string, value: unknown): boolean {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function removeStored(key: string): boolean {
+  try {
+    localStorage.removeItem(key);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function useCheckedStorage<S extends v.GenericSchema>(key: MaybeRefOrGetter<string>, schema: S, fallback: Out<S>, opts: UseStorageOptions<Out<S>> = {}) {
   // One object for the default and the first read of a missing value: a
