@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
+	"crypto/x509"
 	"encoding/base64"
 	"errors"
 	"testing"
@@ -76,5 +77,26 @@ func TestPickAndKey(t *testing.T) {
 	}
 	if _, err := ParsePublicKey("c2hvcnQ="); err == nil {
 		t.Fatal("short key accepted")
+	}
+}
+
+// The release key as `wails3 updater genkey` writes it is accepted whole or
+// as its base64 body, and both mean the same key as the raw form.
+func TestParsePublicKeyForms(t *testing.T) {
+	pub, _, _ := ed25519.GenerateKey(nil)
+	der, _ := x509.MarshalPKIXPublicKey(pub)
+	body := base64.StdEncoding.EncodeToString(der)
+	pemText := "-----BEGIN PUBLIC KEY-----\n" + body + "\n-----END PUBLIC KEY-----\n"
+	for _, s := range []string{base64.StdEncoding.EncodeToString(pub), body, pemText} {
+		k, err := ParsePublicKey(s)
+		if err != nil || !k.Equal(pub) {
+			t.Errorf("%.20q: %v", s, err)
+		}
+	}
+	rsa := "MFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAL7p2V9wK9Mm9yGJ1u1n2s4xQGmQyEN0fLqf2sF1ZcTjJmD0Z2l3oQ1nHqG8B4i6cRrj1oQe9Bqk7nqL7mY5H0sCAwEAAQ=="
+	for _, s := range []string{"", "not base64", base64.StdEncoding.EncodeToString(pub[:31]), rsa} {
+		if _, err := ParsePublicKey(s); err == nil {
+			t.Errorf("%.20q accepted", s)
+		}
 	}
 }

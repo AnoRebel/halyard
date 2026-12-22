@@ -9,7 +9,9 @@ import (
 	"crypto/ed25519"
 	"crypto/sha256"
 	"crypto/subtle"
+	"crypto/x509"
 	"encoding/base64"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -114,11 +116,26 @@ func (m *Manifest) Pick(goos, goarch string) (Artifact, bool) {
 	return Artifact{}, false
 }
 
-// ParsePublicKey reads a pinned key: base64 of the raw 32 bytes.
+// ParsePublicKey reads a pinned key: base64 of the raw 32 bytes, or the
+// key as `wails3 updater genkey` writes it (a PEM public key, or just its
+// base64 body, which fits in -ldflags).
 func ParsePublicKey(s string) (ed25519.PublicKey, error) {
-	b, err := base64.StdEncoding.DecodeString(strings.TrimSpace(s))
-	if err != nil || len(b) != ed25519.PublicKeySize {
-		return nil, errors.New("update: a public key is base64 of 32 bytes")
+	bad := errors.New("update: a public key is base64 of 32 bytes, or an Ed25519 PEM public key")
+	s = strings.TrimSpace(s)
+	var b []byte
+	if blk, _ := pem.Decode([]byte(s)); blk != nil {
+		b = blk.Bytes
+	} else if d, err := base64.StdEncoding.DecodeString(s); err == nil {
+		b = d
+	} else {
+		return nil, bad
 	}
-	return ed25519.PublicKey(b), nil
+	if len(b) == ed25519.PublicKeySize {
+		return ed25519.PublicKey(b), nil
+	}
+	k, err := x509.ParsePKIXPublicKey(b)
+	if pub, ok := k.(ed25519.PublicKey); err == nil && ok {
+		return pub, nil
+	}
+	return nil, bad
 }
