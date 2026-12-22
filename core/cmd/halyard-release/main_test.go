@@ -89,3 +89,24 @@ func TestKeygenAndManifest(t *testing.T) {
 		t.Fatal("unknown channel accepted")
 	}
 }
+
+func TestPrepare(t *testing.T) {
+	p := filepath.Join(t.TempDir(), "CHANGELOG.md")
+	os.WriteFile(p, []byte("# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- f\n\n## [0.1.0] - 2026-01-01\n\n### Added\n\n- a\n"), 0o644)
+	var out bytes.Buffer
+	if err := run([]string{"prepare", "-changelog", p, "-date", "2026-12-22"}, &out); err != nil || out.String() != "0.1.1\n" {
+		t.Fatalf("prepare: %q %v", out.String(), err)
+	}
+	b, _ := os.ReadFile(p)
+	if !strings.Contains(string(b), "## [Unreleased]\n\n## [0.1.1] - 2026-12-22\n\n### Fixed") {
+		t.Fatalf("changelog:\n%s", b)
+	}
+	// Nothing new to release, and an older -version, are refused.
+	if run([]string{"prepare", "-changelog", p}, &out) == nil {
+		t.Fatal("released an empty Unreleased")
+	}
+	os.WriteFile(p, []byte("# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- f\n\n## [0.1.0] - 2026-01-01\n"), 0o644)
+	if run([]string{"prepare", "-changelog", p, "-version", "0.1.0"}, &out) == nil {
+		t.Fatal("accepted a version that isn't newer")
+	}
+}

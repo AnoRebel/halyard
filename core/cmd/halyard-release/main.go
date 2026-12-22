@@ -5,6 +5,10 @@
 //	halyard-release keygen -out release.key        # prints the public key to pin
 //	halyard-release manifest -key release.key -version 1.2.0 -channel stable \
 //	    [-url-prefix https://host/v1.2.0/] -out stable/latest.json linux/amd64=dist/halyard_linux_amd64 ...
+//	halyard-release prepare [-bump auto|patch|minor|major] [-beta] [-version X.Y.Z] [-changelog CHANGELOG.md]
+//
+// prepare picks the next version from the Unreleased entries (or takes
+// -version), renames Unreleased to it with today's date, and prints it.
 //
 // The private key comes from -key, or from HALYARD_RELEASE_KEY (its PEM
 // text, for CI secrets). It is never printed.
@@ -26,6 +30,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AnoRebel/halyard/core/pkg/changelog"
 	"github.com/AnoRebel/halyard/core/pkg/update"
 )
 
@@ -38,15 +43,58 @@ func main() {
 
 func run(args []string, stdout io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: halyard-release keygen|manifest [flags]")
+		return errors.New("usage: halyard-release keygen|manifest|prepare [flags]")
 	}
 	switch args[0] {
 	case "keygen":
 		return keygen(args[1:], stdout)
 	case "manifest":
 		return manifest(args[1:])
+	case "prepare":
+		return prepare(args[1:], stdout)
 	}
-	return fmt.Errorf("unknown command %q (keygen or manifest)", args[0])
+	return fmt.Errorf("unknown command %q (keygen, manifest or prepare)", args[0])
+}
+
+func prepare(args []string, stdout io.Writer) error {
+	fs := flag.NewFlagSet("prepare", flag.ContinueOnError)
+	bump := fs.String("bump", "auto", "auto, patch, minor or major")
+	beta := fs.Bool("beta", false, "make it the next -beta.N of that version")
+	version := fs.String("version", "", "use this version instead of working one out")
+	path := fs.String("changelog", "CHANGELOG.md", "the changelog to update")
+	date := fs.String("date", time.Now().UTC().Format("2006-01-02"), "release date")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	src, err := os.ReadFile(*path)
+	if err != nil {
+		return err
+	}
+	c, err := changelog.Parse(string(src))
+	if err != nil {
+		return err
+	}
+	next, err := c.Next(*bump, *beta)
+	if err != nil {
+		return err
+	}
+	if *version != "" {
+		next = strings.TrimPrefix(*version, "v")
+		for _, v := range c.Versions {
+			if v.Version != "Unreleased" && changelog.Compare(next, v.Version) <= 0 {
+				return fmt.Errorf("version %s is not newer than %s", next, v.Version)
+			}
+		}
+	}
+	out, err := changelog.Release(string(src), next, *date)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(*path, []byte(out), 0o644); err != nil {
+		return err
+	}
+	fmt.Fprintln(stdout, next)
+	return nil
 }
 
 func keygen(args []string, stdout io.Writer) error {

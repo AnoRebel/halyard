@@ -1,0 +1,69 @@
+# One click to release: Actions → Prepare release → Run workflow (on main).
+# It works out the next version from CHANGELOG.md's Unreleased entries
+# (halyard-release prepare), turns Unreleased into that version, regenerates
+# changelog.json, commits to main, and pushes the tag, which starts the
+# Release workflow.
+#
+# main only takes reviewed pull requests; this job pushes with a deploy key
+# that main's ruleset lets through. The key is the RELEASE_DEPLOY_KEY secret
+# of the "release" environment, which only runs for main.
+name: Prepare release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump (auto reads the changelog)"
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+      beta:
+        description: "Release a beta (X.Y.Z-beta.N)"
+        type: boolean
+        default: false
+      version:
+        description: "Exact version instead (optional, without a leading v)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+          fetch-depth: 0
+      - uses: jdx/mise-action@v5
+      - name: Version, changelog, commit and tag
+        env:
+          BUMP: ${{ inputs.bump }}
+          BETA: ${{ inputs.beta }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          args=(-bump "$BUMP" -changelog ../CHANGELOG.md)
+          if [ "$BETA" = true ]; then args+=(-beta); fi
+          if [ -n "$VERSION" ]; then args+=(-version "$VERSION"); fi
+          version=$(cd core && go run ./cmd/halyard-release prepare "${args[@]}")
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "::error::tag v$version already exists"; exit 1
+          fi
+          (cd core && go test ./pkg/changelog -run TestRepositoryChangelog -update)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "chore: release v$version"
+          git tag -a "v$version" -m "Halyard $version"
+          git push --atomic origin HEAD:main "v$version"
+          echo "Released **v$version**: the Release workflow is building it." >> "$GITHUB_STEP_SUMMARY"
+      - name: Bring dev along
+        run: |
+          if ! git push origin HEAD:dev; then
+            echo "::notice::dev has commits main doesn't; merge main into dev"
+          fi

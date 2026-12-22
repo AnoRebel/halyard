@@ -5,6 +5,11 @@
       "entries": [
         {
           "type": "added",
+          "component": "core",
+          "text": "`halyard-release prepare` works out the next version from the changelog's Unreleased entries and turns Unreleased into it; the Prepare release workflow runs it, then commits, tags and starts the release."
+        },
+        {
+          "type": "added",
           "component": "cli",
           "text": "Release builds for Linux, macOS and Windows on x64 and arm64, published on GitHub; `halyard update` finds new versions there."
         },
