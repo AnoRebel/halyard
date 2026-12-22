@@ -2,6 +2,7 @@ package rendezvous
 
 import (
 	"bytes"
+	"fmt"
 	"testing"
 )
 
@@ -26,5 +27,29 @@ func TestFingerprintBinding(t *testing.T) {
 	}
 	if _, err := fingerprintBinding(sdpA, "v=0\r\n"); err == nil {
 		t.Fatal("SDP without fingerprint accepted")
+	}
+}
+
+func TestOffersAnsweredAtOnceAreBounded(t *testing.T) {
+	w := NewWebRTC(nil)
+	for range maxAnswersPer {
+		if !w.admit("spammer") {
+			t.Fatal("dropped an offer under the limit")
+		}
+	}
+	if w.admit("spammer") {
+		t.Fatal("one device went over its limit")
+	}
+	for i := range maxAnswers - maxAnswersPer {
+		if !w.admit(fmt.Sprint("dev", i)) {
+			t.Fatalf("dropped offer %d under the limit", i)
+		}
+	}
+	if w.admit("one more") {
+		t.Fatal("went over the limit")
+	}
+	w.answered("spammer")
+	if !w.admit("one more") {
+		t.Fatal("a finished answer didn't free its place")
 	}
 }

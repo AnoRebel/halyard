@@ -46,6 +46,41 @@ type WebRTCTransport struct {
 	mu      sync.Mutex
 	waiting map[string]sdpWaiter // by signaling session
 	ln      *dcListener
+	answers map[string]int // offers being answered, by sender
+}
+
+// At most maxAnswers offers are answered at once, maxAnswersPer from one
+// device; offers beyond that are dropped (the sender's dial times out).
+const (
+	maxAnswers    = 16
+	maxAnswersPer = 4
+)
+
+// admit counts an offer from a device in; false if it must be dropped.
+func (w *WebRTCTransport) admit(from string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	total := 0
+	for _, n := range w.answers {
+		total += n
+	}
+	if total >= maxAnswers || w.answers[from] >= maxAnswersPer {
+		return false
+	}
+	if w.answers == nil {
+		w.answers = map[string]int{}
+	}
+	w.answers[from]++
+	return true
+}
+
+// answered counts an offer from a device out again.
+func (w *WebRTCTransport) answered(from string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.answers[from]--; w.answers[from] <= 0 {
+		delete(w.answers, from)
+	}
 }
 
 type sdpWaiter struct {
@@ -89,8 +124,11 @@ func (w *WebRTCTransport) start() {
 				w.mu.Lock()
 				ln := w.ln
 				w.mu.Unlock()
-				if ln != nil {
-					go w.answer(ln, s.From, d)
+				if ln != nil && w.admit(s.From) {
+					go func() {
+						defer w.answered(s.From)
+						w.answer(ln, s.From, d)
+					}()
 				}
 			}
 		}()
