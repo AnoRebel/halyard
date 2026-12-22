@@ -60,16 +60,23 @@ type Event struct {
 type Bus struct {
 	mu   sync.Mutex
 	subs map[chan Event]struct{}
+	// Handle, when set, sees every event before subscribers do, on the
+	// emitting goroutine: what it records is in place when Emit returns.
+	// It must not emit on this bus.
+	Handle func(Event)
 }
 
-// Emit delivers e to every subscriber without blocking; a subscriber whose
-// buffer is full misses the event.
+// Emit hands e to Handle, then delivers it to every subscriber without
+// blocking; a subscriber whose buffer is full misses the event.
 func (b *Bus) Emit(e Event) {
 	if b == nil {
 		return
 	}
 	if e.Time.IsZero() {
 		e.Time = time.Now()
+	}
+	if b.Handle != nil {
+		b.Handle(e)
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()

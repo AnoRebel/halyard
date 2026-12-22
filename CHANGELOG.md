@@ -200,6 +200,8 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (cli) After a fast transfer, `halyard recv` could print the summary without the average speed.
+- (core) A session's state, its speed included, is up to date the moment a transfer reports progress; the daemon API could briefly show a finished transfer without its average speed.
 - (desktop) The tray and Settings showed the same time in different formats (15:17 and 03:17 PM); both follow Time format now.
 - (core) A transfer being received reports its size and encryption mode while it runs, not only once done, so the desktop app shows its size, progress and time left (it showed 0 B).
 - (core) A received folder's session lists only its files: folders no longer count as files, so "6 files" for a folder of 5 now says 5, and `halyard recv` no longer prints a "saved" line for each folder.

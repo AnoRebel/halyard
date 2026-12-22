@@ -239,37 +239,37 @@ func (s *session) peer(id string) *PeerState {
 	return &s.info.Peers[len(s.info.Peers)-1]
 }
 
-// track folds the raw event stream into session state, adds speed and ETA,
-// and passes each event on to Events subscribers.
-func (e *Engine) track(ch <-chan events.Event) {
-	for ev := range ch {
-		e.mu.Lock()
-		if s := e.sessions[ev.Session]; s != nil && ev.Peer != "" {
-			p := s.peer(ev.Peer)
-			p.Bytes, p.Chunks = max(p.Bytes, ev.Bytes), max(p.Chunks, ev.Chunks)
-			switch ev.Kind {
-			case events.Completed:
-				p.State = StateCompleted
-			case events.Failed:
-				p.State, p.Error = StateFailed, ev.Error
-			case events.Declined:
-				p.State = StateDeclined
-			case events.Paused:
-				p.State = StatePaused
-			}
-			switch p.State {
-			case StateRunning:
-				s.measureRate(p, ev.Time)
-			case StateCompleted:
-				s.finishRate(p, ev.Time)
-			default:
-				s.stopRate(p)
-			}
-			ev.BytesPerSecond, ev.AverageBytesPerSecond, ev.ETASeconds = p.BytesPerSecond, p.AverageBytesPerSecond, p.ETASeconds
+// track folds one raw event into session state, adds speed and ETA, and
+// passes it on to Events subscribers. It runs as the raw bus's Handle, on
+// the goroutine that emitted the event, so a session's state (its average
+// speed included) is complete before the code that emitted moves on.
+func (e *Engine) track(ev events.Event) {
+	e.mu.Lock()
+	if s := e.sessions[ev.Session]; s != nil && ev.Peer != "" {
+		p := s.peer(ev.Peer)
+		p.Bytes, p.Chunks = max(p.Bytes, ev.Bytes), max(p.Chunks, ev.Chunks)
+		switch ev.Kind {
+		case events.Completed:
+			p.State = StateCompleted
+		case events.Failed:
+			p.State, p.Error = StateFailed, ev.Error
+		case events.Declined:
+			p.State = StateDeclined
+		case events.Paused:
+			p.State = StatePaused
 		}
-		e.mu.Unlock()
-		e.events.Emit(ev)
+		switch p.State {
+		case StateRunning:
+			s.measureRate(p, ev.Time)
+		case StateCompleted:
+			s.finishRate(p, ev.Time)
+		default:
+			s.stopRate(p)
+		}
+		ev.BytesPerSecond, ev.AverageBytesPerSecond, ev.ETASeconds = p.BytesPerSecond, p.AverageBytesPerSecond, p.ETASeconds
 	}
+	e.mu.Unlock()
+	e.events.Emit(ev)
 }
 
 // measureRate records p's progress at now and updates its speed and ETA,

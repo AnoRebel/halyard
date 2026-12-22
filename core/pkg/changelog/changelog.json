@@ -915,6 +915,16 @@
         },
         {
           "type": "fixed",
+          "component": "cli",
+          "text": "After a fast transfer, `halyard recv` could print the summary without the average speed."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "A session's state, its speed included, is up to date the moment a transfer reports progress; the daemon API could briefly show a finished transfer without its average speed."
+        },
+        {
+          "type": "fixed",
           "component": "desktop",
           "text": "The tray and Settings showed the same time in different formats (15:17 and 03:17 PM); both follow Time format now."
         },

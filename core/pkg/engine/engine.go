@@ -89,7 +89,6 @@ type Engine struct {
 	hist      *history   // kept test results (measurements.json)
 	raw       events.Bus // what sessions emit; track folds it into state
 	events    events.Bus // raw events with speed and ETA added, for Events
-	stopSub   func()
 	mu        sync.Mutex
 	sessions  map[string]*session
 	requests  map[string]*pending // received transfers waiting for an answer (receiving.go)
@@ -182,9 +181,7 @@ func New(cfg Config) (*Engine, error) {
 		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}, requests: map[string]*pending{}, tickets: map[string]*issued{}, rdvUp: make(chan struct{}), visCh: make(chan struct{}), lock: lock}
 	ok = true
 	e.closers = append(e.closers, func() error { cfg.Plugins.Stop(context.Background()); return nil })
-	ch, stop := e.raw.Subscribe(4096)
-	e.stopSub = stop
-	go e.track(ch)
+	e.raw.Handle = e.track
 	return e, nil
 }
 
@@ -199,7 +196,6 @@ func (e *Engine) Close() error {
 	}
 	closers := e.closers
 	e.mu.Unlock()
-	e.stopSub()
 	for _, c := range closers {
 		c()
 	}

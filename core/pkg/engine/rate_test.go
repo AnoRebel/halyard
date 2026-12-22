@@ -100,3 +100,21 @@ func TestTrackSpeed(t *testing.T) {
 		t.Fatalf("completed: %+v", ev)
 	}
 }
+
+// A transfer's events update its session as they're emitted: the moment
+// the completing Emit returns, the session has its average speed. (Tracked
+// on a goroutine, a fast transfer could finish and be reported before its
+// events were seen, with no speed.)
+func TestTrackedOnEmit(t *testing.T) {
+	e := &Engine{sessions: map[string]*session{}}
+	e.raw.Handle = e.track
+	e.sessions["s"] = &session{info: SessionInfo{ID: "s", TotalBytes: 300}}
+	t0 := time.Now()
+	for i, k := range []string{events.Started, events.Progress, events.Progress, events.Completed} {
+		e.raw.Emit(events.Event{Kind: k, Session: "s", Peer: "p", Bytes: int64(i * 100), Time: t0.Add(time.Duration(i) * 10 * time.Millisecond)})
+	}
+	p := e.sessions["s"].info.Peers[0]
+	if p.State != StateCompleted || p.Bytes != 300 || p.AverageBytesPerSecond <= 0 {
+		t.Fatalf("after the last Emit: %+v", p)
+	}
+}
