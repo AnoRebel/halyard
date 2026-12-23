@@ -18,7 +18,9 @@ const startTour = () => tour("welcome", { replay: route.query.tour === "1" });
 // Station needs paired devices, which the browser doesn't have.
 const layouts = ["hoist", "log"] as const;
 // Each start layout's tour, the first time it shows.
-const layoutTour = (l: string) => l !== "panels" && tour(`layout-${l}`);
+// A layout's tour runs only while that layout is still shown.
+let shown = "";
+const layoutTour = (l: string) => (shown = l) !== "panels" && tour(`layout-${l}`, { when: () => shown === l });
 
 const { reachable } = useServerInfo();
 const routeName = useRouteName();

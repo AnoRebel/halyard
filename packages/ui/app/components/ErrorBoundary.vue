@@ -9,7 +9,7 @@ import { Button } from "@crystal-neuo/vue";
 import { RotateCcw } from "@lucide/vue";
 import ErrorNotice from "./ErrorNotice.vue";
 
-const props = defineProps<{ where: string; page?: string }>();
+const props = defineProps<{ where: string; page?: string; reset?: string }>(); // reset: a new value (the route's full path) clears a failure
 const { $t } = useI18n();
 const error = shallowRef<unknown>(null);
 const run = ref(0); // a new key mounts the content afresh
@@ -26,7 +26,7 @@ function retry() {
 }
 // Going to another page leaves the old page's failure behind.
 watch(
-  () => props.page,
+  () => [props.page, props.reset],
   () => error.value && retry(),
 );
 </script>

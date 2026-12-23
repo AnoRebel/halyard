@@ -41,16 +41,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # Nothing is built from a commit CI hasn't passed. A prepared release's
-      # commit is new, so its CI run is waited for (up to 45 minutes).
+      # commit is new, so its CI run is waited for (up to 45 minutes); a
+      # commit that never ran CI on main fails after 5.
       - name: CI passed on this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for _ in $(seq 90); do
+          for i in $(seq 90); do
             run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --event push --branch main --limit 1 --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"')
             case $run in
               "completed success") exit 0 ;;
               completed*) echo "::error::CI failed on $GITHUB_SHA"; exit 1 ;;
+              "null null") [ "$i" -ge 10 ] && { echo "::error::No CI run on main for $GITHUB_SHA"; exit 1; } ;;
             esac
             sleep 30
           done

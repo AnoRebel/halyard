@@ -11,7 +11,7 @@ import { TriangleAlert } from "@lucide/vue";
 import { useReport } from "../composables/useReport";
 import { issueUrl, reportText } from "../utils/report";
 
-const props = defineProps<{ error: unknown; where: string; page?: string; title: string; text: string }>();
+const props = withDefaults(defineProps<{ error: unknown; where: string; page?: string; title: string; text: string; focus?: boolean }>(), { focus: true });
 const { $t } = useI18n();
 const ctx = useReport();
 const showing = ref(false);
@@ -21,7 +21,7 @@ const previewId = useId();
 const root = useTemplateRef<HTMLElement>("root");
 onMounted(() => {
   const active = document.activeElement;
-  if (!active || active === document.body) root.value?.focus({ preventScroll: true });
+  if (props.focus && (!active || active === document.body)) root.value?.focus({ preventScroll: true });
 });
 const report = computed(() => ({ app: ctx.app, version: ctx.version.value, where: props.where, page: props.page, error: props.error }));
 const body = computed(() => reportText(report.value));

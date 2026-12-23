@@ -53,7 +53,7 @@ const browser = await chromium.launch({ executablePath: process.env.HALYARD_CHRO
 const newContext = browser.newContext.bind(browser);
 browser.newContext = async (o) => {
   const c = await newContext(o);
-  await c.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
+  await c.addInitScript(() => localStorage.getItem("halyard.tours-seen") ?? localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
   return c;
 };
 let failures = 0;

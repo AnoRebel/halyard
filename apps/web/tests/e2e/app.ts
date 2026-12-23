@@ -49,7 +49,7 @@ for (let i = 0; !(await fetch(origin + "/healthz").then((r) => r.ok, () => false
 const browser = await chromium.launch({ executablePath: process.env.HALYARD_CHROMIUM || undefined });
 const fresh = await browser.newContext(); // a first visit: tours run
 const ctx = await browser.newContext();
-await ctx.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
+await ctx.addInitScript(() => localStorage.getItem("halyard.tours-seen") ?? localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
 const page = await ctx.newPage();
 let failures = 0;
 // A pointer click at the element's centre, as a person makes it (Playwright's
@@ -153,7 +153,7 @@ await check("Help works offline, and saved documentation opens offline", async (
 
 await check("workspace: drag, keyboard move, hide and add, saved per device, one column when narrow", async () => {
   const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
-  await c.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
+  await c.addInitScript(() => localStorage.getItem("halyard.tours-seen") ?? localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
   const p = await c.newPage();
   await p.goto(origin + "/");
   const panel = (id: string) => p.locator(`[data-panel="${id}"]`);
@@ -256,7 +256,7 @@ await check("workspace: drag, keyboard move, hide and add, saved per device, one
 
 await check("workspace: presets from the Arrange menu's Presets submenu", async () => {
   const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
-  await c.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
+  await c.addInitScript(() => localStorage.getItem("halyard.tours-seen") ?? localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
   const p = await c.newPage();
   await p.goto(origin + "/");
   await p.locator(".ws-canvas.is-placed").waitFor();
@@ -277,7 +277,7 @@ await check("workspace: presets from the Arrange menu's Presets submenu", async 
 // axe-core (MPL-2.0) is a test-only dependency, never shipped (workspace design).
 await check("workspace: no WCAG 2.2 A/AA violations, in the grid, with a panel picked up, and one column", async () => {
   const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
-  await c.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
+  await c.addInitScript(() => localStorage.getItem("halyard.tours-seen") ?? localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
   const p = await c.newPage();
   await p.goto(origin + "/");
   await p.locator(".ws-canvas.is-placed").waitFor();
@@ -305,7 +305,7 @@ await check("workspace: no WCAG 2.2 A/AA violations, in the grid, with a panel p
 
 await check("Settings: open to one panel full size, and free placement, kept per device", async () => {
   const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
-  await c.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive","appearance"]'));
+  await c.addInitScript(() => localStorage.getItem("halyard.tours-seen") ?? localStorage.setItem("halyard.tours-seen", '["welcome","send","receive","appearance"]'));
   const p = await c.newPage();
   await p.goto(origin + "/settings");
   await p.getByLabel("Open to").selectOption("send");
@@ -350,7 +350,7 @@ await check("a chosen look, mode, and text size apply from the first paint after
 
 await check("Appearance: pick a look and mode, make, export, delete, and import a look", async () => {
   const c2 = await browser.newContext({ serviceWorkers: "block" });
-  await c2.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
+  await c2.addInitScript(() => localStorage.getItem("halyard.tours-seen") ?? localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
   const p = await c2.newPage();
   await p.goto(origin + "/");
   await menuButton(p).click();

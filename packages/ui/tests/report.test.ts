@@ -58,6 +58,48 @@ describe("problem reports", () => {
     for (const [text, secret] of cases) expect(redact(text), text).not.toContain(secret);
   });
 
+  it("removes the forms the fourth review found", () => {
+    const long = "Ada " + "x".repeat(600);
+    const cases: [string, string][] = [
+      [`named "${long}"`, "xxxxxxxxxx"],
+      ['named "Ada \\"Lovelace\\""', "Lovelace"],
+      ["named &quot;Ada&quot;", "Ada"],
+      ["named 'Ada\nlaptop'", "laptop"],
+      ["device 'Ada' not found", "Ada"],
+      ["device 'my-laptop' gone", "my-laptop"],
+      ["wrong 'mysecretpassword'", "mysecretpassword"],
+      ["open C:\\Program Files (x86)\\Halyard\\x.log", "x86"],
+      ["read /home/ada/My Documents (copy)/tax.pdf", "tax.pdf"],
+      ["read /home/ada/Ada's/tax.pdf", "tax.pdf"],
+      ["read ./notes/ada.txt", "ada.txt"],
+      ["read notes/ada/tax.pdf", "tax.pdf"],
+      ["share //nas/family/photos", "family"],
+      ["peer ::ffff:192.0.2.1 gone", "ffff"],
+      ["peer 2001:db8::192.0.2.1 gone", "2001"],
+      ["dial foo.ai", "foo"],
+      ["dial box.gg", "box"],
+      ["dial relay.example.sh", "relay"],
+      ["dial my_host.local", "my_host"],
+      ["dial tcp: lookup myserver: no such host", "myserver"],
+      ["key AbCdEfGh12345678", "AbCdEfGh12345678"],
+      ["key ab+cd/ef=12gh34ij56kl78", "ab+cd"],
+      ["API_KEY=secretvalue", "secretvalue"],
+      ["password: hunter2", "hunter2"],
+      ["eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.c2ln==", "c2ln"],
+    ];
+    for (const [text, secret] of cases) expect(redact(text), text).not.toContain(secret);
+  });
+
+  it("keeps only the file name of a frame, whatever came before it", () => {
+    const e = new Error("x");
+    e.stack = ["Error: x", "    at fn (src/pages/send.vue:1:2)", "    at g (/home/ada/app/entry.js:3:4)", "    at h (C:\\Users\\ada\\app\\x.js:5:6)"].join("\n");
+    const { body } = reportText({ app: "web", version: "0.1.0", where: "Send", error: e });
+    expect(body).toContain("send.vue:1:2");
+    expect(body).toContain("entry.js:3:4");
+    expect(body).toContain("x.js:5:6");
+    expect(body).not.toMatch(/ada|src\/pages/);
+  });
+
   it("keeps code words and bundle positions a fix needs", () => {
     expect(redact("Cannot read properties of undefined (reading 'length')")).toContain("'length'");
     expect(redact("state.peers.map is not a function")).toBe("state.peers.map is not a function");

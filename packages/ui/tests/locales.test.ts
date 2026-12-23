@@ -39,7 +39,12 @@ describe("locale parity", () => {
       );
     const keys = (dirs: string[]) => {
       const used = new Set<string>();
-      for (const f of dirs.flatMap(walk)) for (const m of readFileSync(f, "utf8").matchAll(/\$t\(\s*["'`]([a-zA-Z0-9_.]+)["'`]/g)) used.add(m[1]!);
+      for (const f of dirs.flatMap(walk)) {
+        const src = readFileSync(f, "utf8");
+        for (const m of src.matchAll(/\$t\(\s*["'`]([a-zA-Z0-9_.]+)["'`]/g)) used.add(m[1]!);
+        // $t(`desktop.send.mode.${m}`): at least the group it picks from exists.
+        for (const m of src.matchAll(/\$t\(\s*`([a-zA-Z0-9_.]+)\.\$\{/g)) used.add(m[1]!);
+      }
       return [...used];
     };
     const has = (k: string, ...dicts: Messages[]) => dicts.some((d) => k.split(".").reduce<unknown>((o, p) => (o as Messages | undefined)?.[p], d) !== undefined);

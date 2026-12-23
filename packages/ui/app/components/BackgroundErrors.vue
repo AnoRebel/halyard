@@ -16,7 +16,7 @@ useEventListener(window, "unhandledrejection", (e: PromiseRejectionEvent) => (er
 
 <template>
   <div v-if="error" class="fixed right-4 bottom-4 z-50 w-[min(28rem,calc(100vw-2rem))] shadow-lg" data-testid="background-error">
-    <ErrorNotice :error="error" :where="String($t('errors.background'))" :title="String($t('errors.unexpected'))" :text="String($t('errors.backgroundText'))">
+    <ErrorNotice :focus="false" :error="error" :where="String($t('errors.background'))" :title="String($t('errors.unexpected'))" :text="String($t('errors.backgroundText'))">
       <Button variant="primary" size="sm" data-testid="error-dismiss" @click="error = null">{{ $t("errors.dismiss") }}</Button>
     </ErrorNotice>
   </div>

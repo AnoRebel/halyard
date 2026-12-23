@@ -44,6 +44,24 @@ describe("error boundaries", () => {
     expect(w.get('[data-testid="error-report"]').attributes("aria-controls")).toBeTruthy();
   });
 
+  it("a new route of the same kind clears the failure too; a background notice leaves focus alone", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const path = ref("/d/a");
+    const w = mount(defineComponent({ render: () => h(ErrorBoundary, { where: "Page", page: "d-id", reset: path.value }, () => h(Flaky)) }), { global: { provide } });
+    await flushPromises();
+    failing = false;
+    path.value = "/d/b";
+    await flushPromises();
+    expect(w.get('[data-testid="flaky"]').text()).toBe("works");
+    const bg = mount(BackgroundErrors, { attachTo: document.body, global: { provide } });
+    (document.activeElement as HTMLElement | null)?.blur();
+    window.dispatchEvent(new ErrorEvent("error", { error: new Error("late") }));
+    await flushPromises();
+    expect(bg.find('[data-testid="background-error"]').exists()).toBe(true);
+    expect(document.activeElement).toBe(document.body);
+    bg.unmount();
+  });
+
   it("going to another page clears the old page's failure", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const page = ref("send");

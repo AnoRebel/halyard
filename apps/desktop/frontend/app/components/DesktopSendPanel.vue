@@ -216,5 +216,6 @@ async function send(unencrypted = false) {
 .send-peer[aria-pressed="true"] { border-color: var(--accent-primary-base); box-shadow: inset 0 0 0 1px var(--accent-primary-base); }
 .send-peer:focus-visible { outline: 2px solid var(--accent-primary-base); outline-offset: 2px; }
 .send-peer:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) { .send-drop, .send-peer { transition: none; } .send-peer:active { transform: none; } }
 .send-skeleton { background: var(--surface-raised-3, var(--border-subtle)); opacity: .6; }
 </style>

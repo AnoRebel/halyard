@@ -31,6 +31,20 @@ describe("tours", () => {
     localStorage.clear();
   });
 
+  it("a waiting tour whose moment passed doesn't run; the highlighted control isn't usable mid-tour", () => {
+    localStorage.clear();
+    registerTour("fourth", [{ title: "t.fourth", text: "t.fourth.text" }]);
+    let still = true;
+    const first = startTour("welcome", t)!;
+    expect(first.getConfig().disableActiveInteraction).toBe(true);
+    startTour("fourth", t, { when: () => still });
+    still = false; // e.g. the layout it explains was switched away
+    first.destroy();
+    expect(document.querySelector(".driver-popover")).toBeNull();
+    expect(tourSeen("fourth")).toBe(false);
+    localStorage.clear();
+  });
+
   it("runs one tour at a time: another waits for it", () => {
     localStorage.clear();
     registerTour("second", [{ title: "t.second", text: "t.second.text" }]);

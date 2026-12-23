@@ -39,11 +39,12 @@ export const presentSteps = (steps: TourStep[], root: ParentNode = document) => 
  * Returns the running tour, or null when there is nothing to show yet
  * (nothing new, or it waits for the tour that is running).
  */
-export function startTour(capability: string, t: (key: string, params?: Record<string, unknown>) => string, opts: { replay?: boolean } = {}): Driver | null {
+export function startTour(capability: string, t: (key: string, params?: Record<string, unknown>) => string, opts: { replay?: boolean; when?: () => boolean } = {}): Driver | null {
   if (running) {
     waiting.push(() => startTour(capability, t, opts));
     return null;
   }
+  if (opts.when && !opts.when()) return null; // waited, and its moment has passed
   const steps = presentSteps(tours.get(capability) ?? []);
   if (!steps.length || (!opts.replay && tourSeen(capability))) return null;
   const d = driver({
@@ -51,6 +52,7 @@ export function startTour(capability: string, t: (key: string, params?: Record<s
     animate: (motion ??= effectScope(true).run(usePreferredReducedMotion)!).value !== "reduce",
     smoothScroll: false,
     allowKeyboardControl: true, // arrows move, Escape closes
+    disableActiveInteraction: true, // the highlighted control explains, it isn't used mid-tour
     showProgress: true,
     progressText: t("tour.progress", { current: "{{current}}", total: "{{total}}" }),
     nextBtnText: t("tour.next"),
