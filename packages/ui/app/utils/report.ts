@@ -17,31 +17,37 @@ export interface Report {
 // A single-quoted name stays only where JavaScript errors name code that
 // way ("reading 'length'"): a fix needs it. Other quoted text is replaced.
 const codeName = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
-const tlds = "com|net|org|io|dev|co|me|xyz|cloud|info|biz|eu|uk|de|fr|nl|ch|se|no|jp|in|ru|us|ca|au|ai|gg|sh|so|to|tv|ly|cc|tech|online|site|store|tools|space|website|onion|local|lan|home|internal|localdomain|arpa|test|example";
+// Endings that make a dotted word a host name. File endings (.sh, .so) and
+// code words (.map, .length) are left out on purpose.
+const tlds = "com|net|org|io|dev|app|co|me|xyz|cloud|info|biz|eu|uk|de|fr|nl|ch|se|no|jp|in|ru|us|ca|au|ai|gg|to|tv|ly|cc|tech|online|site|store|tools|space|website|network|club|mobi|pro|top|live|life|world|digital|systems|zone|host|onion|local|localhost|lan|home|internal|localdomain|invalid|arpa|test|example";
 const hex = "[0-9a-f]{1,4}";
 const ipv4 = String.raw`(?:\d{1,3}\.){3}\d{1,3}`;
+const zone = String.raw`(?:%[\w.]+)?`;
 const code = "(?:[mc]?js|ts|vue|css|map|json|wasm|html|go)";
+// A path ends at a quote, a bracket that closes it, the line's end, or ": "
+// (where an error usually gives its reason).
+const pathRest = String.raw`[^\n"\x60<>|]*?(?=: |[\n"\x60<>|]|$)`;
+const secretKey = String.raw`[\w-]*(?<![A-Za-z])(?:key|token|secret|passw(?:or)?d|passphrase|credentials?|pwd|auth|authorization|cookie|session)(?![A-Za-z])[\w-]*`;
 
 const rules: [RegExp, string | ((m: string, ...g: string[]) => string)][] = [
   [/halyard1:[\w.~+/=-]+/g, "<ticket>"],
   [/halyard:\/\/\S+/g, "<link>"],
-  [/\bBearer\s+\S+/gi, "Bearer <token>"],
-  [/\beyJ[\w-]*\.[\w-]*\.[\w-]*=*/g, "<token>"],
-  // key=value and key: value where the key says it is secret.
-  [/\b([\w-]*(?:key|token|secret|passw(?:or)?d|pwd|auth\w*|cookie|session)[\w-]*)(\s*[=:]\s*)(?!<)[^\s,;]+/gi, "$1$2<secret>"],
+  [/\b(Bearer|Basic|Digest)\s+\S+/gi, "$1 <token>"],
+  [/\beyJ[\w-]*(?:\.[\w-]*){2,4}=*/g, "<token>"],
+  // key=value and key: value where the key says it is secret, quoted or not.
+  [new RegExp(String.raw`(["']?)\b(${secretKey})\1(\s*[=:]\s*)(?!<)(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s,;}]+)`, "gi"), "$1$2$1$3<secret>"],
   [/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "<email>"],
   [/\b(?:https?|wss?|file):\/\/\S+/gi, "<url>"],
   [/\[[0-9a-f:.]+(?:%[\w.]+)?\](?::\d+)?/gi, "<ip>"],
-  [new RegExp(String.raw`(?<![\w:])(?:[0-9a-f]{0,4}:){2,6}${ipv4}\b`, "gi"), "<ip>"],
+  [new RegExp(String.raw`(?<![\w:])(?:[0-9a-f]{0,4}:){2,6}${ipv4}${zone}\b`, "gi"), "<ip>"],
   [new RegExp(String.raw`\b${ipv4}(?::\d+)?\b`, "g"), "<ip>"],
-  [new RegExp(String.raw`(?<![\w:])(?:(?:${hex}:){3,7}${hex}|(?:${hex}(?::${hex})*)?::(?:${hex}(?::${hex})*)?)(?:%[\w.]+)?(?![\w:])`, "gi"), "<ip>"],
-  // A path runs to the next double quote, backtick or line end: spaces,
-  // brackets and apostrophes in folder names don't end it.
-  [/(?:\b[A-Za-z]:[\\/]|\\\\|(?<![:\w/])\/\/(?=[\w.-]+\/))[^\n"`<>|]*/g, "<path>"],
-  [/(?:~|(?<![\w.:/<>])\/[\w.-]+)\/[^\n"`<>|]*/g, "<path>"],
+  [new RegExp(String.raw`(?<![\w:])(?:(?:${hex}:){3,7}${hex}|(?:${hex}(?::${hex})*)?::(?:${hex}(?::${hex})*)?)${zone}(?![\w:])`, "gi"), "<ip>"],
+  [new RegExp(String.raw`(?:\b[A-Za-z]:[\\/]|\\\\|(?<![\w\\])\\(?=[\w.-]+\\)|(?<![:\w/])\/\/(?=[\w.-]+\/))${pathRest}`, "g"), "<path>"],
+  [new RegExp(String.raw`(?:~[\w.-]*|(?<![\w.:<>])\/+[\w.-]+(?: [\w.-]+)*)\/${pathRest}`, "g"), "<path>"],
   [/(?<![\w<.])\.{1,2}[\\/][^\s"`<>|]+/g, "<path>"],
   [/\b[\w.-]+(?:[\\/][\w.-]+)+\.[a-z0-9]{1,8}\b/gi, "<path>"],
-  [/\b(lookup|resolve|resolving)\s+(?!<)[\w.-]+/gi, "$1 <host>"],
+  [/\b[\w.-]+(?:\/[\w.-]+){2,}/g, "<path>"],
+  [/\b(lookup|resolve|resolving|dial|connect(?:ing)?(?: to)?|ping|host)\s+(?!(?:tcp|udp|quic|ip[46]?|to|failed|error|is|was|not|unreachable|refused)\b)(?!<)[\w.-]+/gi, "$1 <host>"],
   [new RegExp(String.raw`\b(?:[\w-]+\.)+(?:${tlds})\b(?::\d+)?`, "gi"), "<host>"],
   // A host with a port, but not a bundle file's position (entry.js:12).
   [new RegExp(String.raw`\b(?:[\w-]+\.)+(?!${code}\b)[a-z][\w-]*:\d+\b`, "gi"), "<host>"],
@@ -49,29 +55,47 @@ const rules: [RegExp, string | ((m: string, ...g: string[]) => string)][] = [
   [/\b[a-z2-7]{4}(?:-[a-z2-7]{4}){3,}\b/g, "<device>"],
   [/\b[a-z2-7]{24,}\b/g, "<device>"],
   [/\b[A-Za-z0-9+/_-]{32,}={0,2}/g, "<token>"],
-  [/(?<![\w+/=-])(?=[\w+/=-]*\d)(?=[\w+/=-]*[A-Za-z])[\w+/=-]{16,}/g, "<token>"],
+  [/(?<![\w+/=~-])(?=[\w+/=~-]*\d)(?=[\w+/=~-]*[A-Za-z])[\w+/=~-]{16,}/g, "<token>"],
   [/"(?:[^"\\]|\\.)*"/g, '"<text>"'],
   [/&quot;[\s\S]*?&quot;/g, "&quot;<text>&quot;"],
-  [/[\u201c\u201e][^\u201d]*\u201d/g, "\u201c<text>\u201d"],
+  [/&#34;[\s\S]*?&#34;/g, "&#34;<text>&#34;"],
+  [/&#39;[\s\S]*?&#39;/g, "&#39;<text>&#39;"],
+  [/\u201e[^\u201c\u201d]*[\u201c\u201d]/g, "\u201e<text>\u201c"],
+  [/\u201c[^\u201d]*\u201d/g, "\u201c<text>\u201d"],
   [/[\u2018\u201a][^\u2019]*\u2019/g, "\u2018<text>\u2019"],
-  [/`[^`]*`/g, "`<text>`"],
-  [/(\b(?:reading|setting|property|module|export|method|function)\s+)?'([^']*)'/g, (m, pre, inner) => (pre && codeName.test(inner) ? m : `${pre ?? ""}'<text>'`)],
+  [/\u00ab[^\u00bb]*\u00bb/g, "\u00ab<text>\u00bb"],
+  [/\u2039[^\u203a]*\u203a/g, "\u2039<text>\u203a"],
+  [/`(?:[^`\\]|\\.)*`/g, "`<text>`"],
+  [/(\b(?:reading|setting|property)\s+)?'((?:[^'\\]|\\.)*)'/g, (m, pre, inner) => (pre && codeName.test(inner) ? m : `${pre ?? ""}'<text>'`)],
+  // What follows an apostrophe inside a single-quoted name ('Ada's laptop').
+  [/'<text>'[^'\n]{1,80}'/g, "'<text>'"],
 ];
 
-/** Removes anything private from text meant for a public issue. */
+/**
+ * Replaces what it recognises as private (addresses, hosts, links, codes,
+ * keys, paths, quoted text) in text meant for a public issue. It can't
+ * recognise everything: the person reads the report before posting it.
+ */
 export function redact(text: string): string {
   return rules.reduce((t, [re, to]) => t.replace(re, to as string), text);
 }
 
-// Stack frames keep only the bundle file and position (no host, no folders),
-// then the rest of the frame is redacted like any text.
+// A stack frame keeps its function and the file name and position of its
+// location; the folders, host or address before the file name are dropped,
+// spaces and brackets in them included.
+function frame(line: string): string {
+  const l = line.trim();
+  const at = /:\d+:\d+\)?$/.exec(l);
+  if (!at) return redact(l);
+  const loc = l.endsWith(")") ? l.indexOf(" (") + 2 : Math.max(l.indexOf("@") + 1, /^at\s+/.test(l) ? l.indexOf(" ") + 1 : 0);
+  if (loc <= 1 && !l.startsWith("at ") && !l.includes("@")) return redact(l);
+  const where = l.slice(loc, at.index);
+  const file = where.slice(Math.max(where.lastIndexOf("/"), where.lastIndexOf("\\")) + 1);
+  return `${redact(l.slice(0, loc))}${redact(file)}${l.slice(at.index)}`;
+}
+
 function frames(stack: string): string {
-  return stack
-    .split("\n")
-    .slice(1, 16)
-    // Any URL or folder before a file's position is dropped: only the file name stays.
-    .map((l) => redact(l.trim().replace(/[^\s(]*[\\/]([^\\/\s()]+:\d+:\d+)/g, "$1")))
-    .join("\n");
+  return stack.split("\n").slice(1, 16).map(frame).join("\n");
 }
 
 const field = (e: unknown, k: "name" | "message" | "stack") => (e && typeof e === "object" && k in e ? String((e as Record<string, unknown>)[k] ?? "") : k === "message" ? String(e) : "");

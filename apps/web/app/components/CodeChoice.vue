@@ -1,17 +1,18 @@
 <script setup lang="ts">
 // Create a code, or connect with the other side's. Imports are explicit (not
 // Nuxt auto-imports) so Vitest can mount it.
-import { ref, useId, watch } from "vue";
+import { onMounted, ref, useId, watch } from "vue";
 import { useI18n } from "#imports";
 import { Button, Input } from "@crystal-neuo/vue";
 import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
 import { fieldError, submitWith } from "@halyard/ui/app/utils/forms";
 import QrScanner from "./QrScanner.vue";
-import { isCode } from "~/lib/scan";
+import { isCode, keepReaderOffline } from "~/lib/scan";
 
 const props = defineProps<{ disabled?: boolean; initial?: string }>();
 const emit = defineEmits<{ show: []; join: [code: string] }>();
+onMounted(() => void keepReaderOffline()); // scanning offline later, on browsers without a QR reader
 const { $t } = useI18n();
 const inputId = useId(); // two of these can share a page (the workspace)
 

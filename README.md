@@ -57,7 +57,7 @@ for the rendezvous, relay and web app.
 
 From each project's public documentation, as of December 2026; "No" means not
 offered, or not in its documentation. Halyard is new (0.1.0 is its first release), and it
-has no phone apps so far. [More on where the others fit better](apps/docs/content/1.user-guide/19.compared.md).
+has no phone apps so far. The [comparison page](apps/docs/content/1.user-guide/19.compared.md) cites a source for each tool's less obvious cells and says where the others fit better.
 
 | | Halyard | LocalSend | croc | magic-wormhole | PairDrop | Syncthing | Taildrop |
 | --- | --- | --- | --- | --- | --- | --- | --- |

@@ -261,7 +261,9 @@ watch(ws.loaded, async (ok) => {
   if (!ok) return;
   if (state.value.openTo !== "workspace") full.value = state.value.openTo;
   await nextTick();
-  if (!canvas.value) emit("ready"); // empty workspace or one panel full size: nothing to place
+  // Empty workspace or one panel full size: nothing to place. A start page
+  // other than Panels has its own tour; the panels' tour waits for Panels.
+  if (!canvas.value && layout.value === "panels") emit("ready");
 });
 
 watch(

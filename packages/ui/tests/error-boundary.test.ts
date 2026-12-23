@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, h, ref } from "vue";
 import BackgroundErrors from "../app/components/BackgroundErrors.vue";
 import ErrorBoundary from "../app/components/ErrorBoundary.vue";
+import FatalError from "../app/components/FatalError.vue";
 import { reportKey } from "../app/composables/useReport";
 
 let failing = true;
@@ -30,6 +31,15 @@ function page() {
 }
 
 describe("error boundaries", () => {
+  it("the fatal page offers Reload and the start page, and its report names the version", async () => {
+    const w = mount(FatalError, { props: { error: new Error("boot failed") }, global: { provide } });
+    expect(w.find('[data-testid="error-reload"]').exists()).toBe(true);
+    await w.get('[data-testid="error-home"]').trigger("click");
+    expect(w.emitted("home")).toHaveLength(1);
+    await w.get('[data-testid="error-report"]').trigger("click");
+    expect(w.get('[data-testid="error-report-text"]').text()).toContain("web 0.1.0");
+  });
+
   it("catches a failing event handler (a rejected promise) too, and takes keyboard focus", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const Clicky = defineComponent({ render: () => h("button", { "data-testid": "clicky", onClick: () => Promise.reject(new Error("click failed")) }, "go") });

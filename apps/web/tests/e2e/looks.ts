@@ -164,7 +164,7 @@ for (const layout of ["hoist", "log"]) {
         if (!(await p.getByTestId("status-strip").isVisible())) throw new Error("no status strip");
         const sideways = await p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
         if (sideways) throw new Error("scrolls sideways");
-        const r = await new AxeBuilder({ page: p }).withRules(["color-contrast"]).analyze();
+        const r = await new AxeBuilder({ page: p }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
         if (r.violations.length) throw new Error(r.violations.map((v) => `${v.id} ×${v.nodes.length}: ${v.nodes.slice(0, 3).map((n) => n.target.join(" ")).join(", ")}`).join("; "));
         await p.screenshot({ path: join(shots, `layout-${layout}-${device}-${mode}.png`), fullPage: true });
         await p.context().close();

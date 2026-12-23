@@ -90,6 +90,55 @@ describe("problem reports", () => {
     for (const [text, secret] of cases) expect(redact(text), text).not.toContain(secret);
   });
 
+  it("removes the forms the fifth review found", () => {
+    const cases: [string, string][] = [
+      ['{"token":"abc123"}', "abc123"],
+      ['password="hunter 2"', "hunter"],
+      ["Authorization: Basic dXNlcjpwYXNz", "dXNlcjpwYXNz"],
+      ["passphrase=correcthorse", "correcthorse"],
+      ["eyJhbGciOiJSU0EifQ.aaa.bbb.ccc.ddd", "ddd"],
+      ["key ab~cd~ef12gh34ij56", "ab~cd"],
+      ["named &#34;Ada&#34;", "Ada"],
+      ["named &#39;Ada&#39;", "Ada"],
+      ["named \u201eAda\u201c", "Ada"],
+      ["named \u00abAda\u00bb", "Ada"],
+      ["named 'Ada \\'Lovelace\\''", "Lovelace"],
+      ["named 'Ada's laptop'", "laptop"],
+      ["named `Ada \\` laptop`", "laptop"],
+      ["reading 'Ada laptop'", "Ada"],
+      ["dial relay.example.app", "relay"],
+      ["dial box.invalid", "box"],
+      ["dial myhost.localhost", "myhost"],
+      ["dial myserver", "myserver"],
+      ["connect nas", "nas"],
+      ["no host myserver", "myserver"],
+      ["open \\Users\\ada\\x", "ada"],
+      ["open ~ada/notes", "ada"],
+      ["open ///foo/ada/x", "ada"],
+      ["open /My Documents/ada.txt", "Documents"],
+      ["open notes/ada/files", "ada"],
+      ["peer ::ffff:192.0.2.1%eth0", "eth0"],
+    ];
+    for (const [text, secret] of cases) expect(redact(text), text).not.toContain(secret);
+  });
+
+  it("keeps the reason after a path and ordinary words that look like keys or hosts", () => {
+    expect(redact("open /home/ada/x: permission denied")).toBe("open <path>: permission denied");
+    expect(redact("run build.sh and libssl.so")).toBe("run build.sh and libssl.so");
+    expect(redact("keyboard: none, author: x, secretary: y")).toBe("keyboard: none, author: x, secretary: y");
+    expect(redact("dial tcp: i/o timeout")).toBe("dial tcp: i/o timeout");
+  });
+
+  it("keeps a frame's file name when its folders have spaces and brackets", () => {
+    const e = new Error("x");
+    e.stack = ["Error: x", "    at fn (C:\\Program Files (x86)\\App\\x.js:1:2)", "    at g (src/foo (1).js:3:4)", "    h@https://h.example/_nuxt/entry.js:5:6"].join("\n");
+    const { body } = reportText({ app: "web", version: "0.1.0", where: "Send", error: e });
+    expect(body).toContain("at fn (x.js:1:2)");
+    expect(body).toContain("at g (foo (1).js:3:4)");
+    expect(body).toContain("h@entry.js:5:6");
+    expect(body).not.toMatch(/Program Files|src\/|h\.example/);
+  });
+
   it("keeps only the file name of a frame, whatever came before it", () => {
     const e = new Error("x");
     e.stack = ["Error: x", "    at fn (src/pages/send.vue:1:2)", "    at g (/home/ada/app/entry.js:3:4)", "    at h (C:\\Users\\ada\\app\\x.js:5:6)"].join("\n");

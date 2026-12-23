@@ -13,12 +13,12 @@
         {
           "type": "added",
           "component": "web",
-          "text": "A part of the app that fails (a panel, a start page, a section of Settings or a page) is replaced by a notice with **Try again**, while the rest keeps working. **Report the problem** shows the report first, with private details replaced (addresses, host names, emails, links, codes, device IDs, keys and tokens, paths and quoted text), and opens it as a GitHub issue only when you choose to, for you to check and submit."
+          "text": "A part of the app that fails (a panel, a start page, a section of Settings or a page) is replaced by a notice with **Try again**, while the rest keeps working. **Report the problem** shows the report first, with what it recognises as private replaced (addresses, host names, links, emails, codes, pairing tickets, device IDs, keys, tokens and secrets, paths and quoted text), and opens it as a GitHub issue only when you choose to, for you to check and submit."
         },
         {
           "type": "added",
           "component": "desktop",
-          "text": "A part of the app that fails (a panel, a start page, a section of Settings or a page) is replaced by a notice with **Try again**, while the rest keeps working. **Report the problem** shows the report first, with private details replaced (addresses, host names, emails, links, codes, device IDs, keys and tokens, paths and quoted text), and opens it as a GitHub issue only when you choose to, for you to check and submit."
+          "text": "A part of the app that fails (a panel, a start page, a section of Settings or a page) is replaced by a notice with **Try again**, while the rest keeps working. **Report the problem** shows the report first, with what it recognises as private replaced (addresses, host names, links, emails, codes, pairing tickets, device IDs, keys, tokens and secrets, paths and quoted text), and opens it as a GitHub issue only when you choose to, for you to check and submit."
         },
         {
           "type": "added",

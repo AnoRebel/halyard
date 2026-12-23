@@ -69,6 +69,16 @@ describe("start layouts", () => {
   });
 });
 
+describe("tours on a start page", () => {
+  it("a start page other than Panels doesn't start the panels' tour", async () => {
+    localStorage.setItem(workspaceKey("t"), JSON.stringify({ v: 1, layout: "hoist" }));
+    const w = workspace(["hoist", "log"]);
+    await flushPromises();
+    expect(w.emitted("ready")).toBeUndefined();
+    expect(w.emitted("layout")?.at(-1)).toEqual(["hoist"]);
+  });
+});
+
 describe("quick actions on a start page", () => {
   it("opens a panel the layout doesn't show (Receive on Station) full size", async () => {
     localStorage.setItem(workspaceKey("t"), JSON.stringify({ v: 1, layout: "station" }));

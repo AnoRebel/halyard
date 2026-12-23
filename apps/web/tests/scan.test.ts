@@ -2,7 +2,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import QrScanner from "../app/components/QrScanner.vue";
-import { codeFromScan } from "../app/lib/scan";
+import { codeFromScan, keepReaderOffline } from "../app/lib/scan";
 
 afterEach(() => {
   document.body.innerHTML = "";
@@ -20,6 +20,21 @@ describe("scanned text", () => {
     for (const bad of ["---------", "12345678", "1234-5678-90123", "https://h.example/send#c=junk"]) expect(codeFromScan(bad), bad).toBe("");
     expect(codeFromScan("123-456-789")).toBe("123-456-789");
     expect(codeFromScan("1234-5678-9012")).toBe("1234-5678-9012");
+  });
+});
+
+describe("offline reader", () => {
+  it("is fetched ahead only where the browser has no QR reader of its own", async () => {
+    const fetchSpy = vi.fn(() => Promise.resolve(new Response("")));
+    vi.stubGlobal("fetch", fetchSpy);
+    vi.stubGlobal("BarcodeDetector", undefined);
+    await keepReaderOffline();
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
+    expect(String((fetchSpy.mock.calls[0] as unknown[])[0])).toMatch(/\.wasm/);
+    fetchSpy.mockClear();
+    vi.stubGlobal("BarcodeDetector", { getSupportedFormats: () => Promise.resolve(["qr_code"]) });
+    await keepReaderOffline();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
 

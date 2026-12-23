@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v7
       # Nothing is built from a commit CI hasn't passed. A prepared release's
       # commit is new, so its CI run is waited for (up to 45 minutes); a
-      # commit that never ran CI on main fails after 5.
+      # commit with no CI run on main after about 5 minutes fails.
       - name: CI passed on this commit
         env:
           GH_TOKEN: ${{ github.token }}
