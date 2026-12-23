@@ -8,6 +8,8 @@ go under "Action required", which comes first in a version.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-23
+
 ### Action required
 
 - (server) A `metrics_listen` reachable from other machines now needs `metrics_token`: until one is set, or the address is moved to `127.0.0.1`, the server refuses to start.
