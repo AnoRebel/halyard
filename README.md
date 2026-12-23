@@ -2,6 +2,14 @@
   <img src="brand/banner.gif" width="800" alt="Halyard sends a file from a laptop to a desktop in chunks. The connection drops, the transfer resumes over Tailscale, and the sail rises to the top as the last chunk arrives.">
 </p>
 
+<p align="center">
+  <a href="https://github.com/AnoRebel/halyard/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/AnoRebel/halyard/ci.yml?branch=main&label=CI"></a>
+  <a href="https://github.com/AnoRebel/halyard/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/AnoRebel/halyard?sort=semver"></a>
+  <a href="https://github.com/AnoRebel/halyard/pkgs/container/halyard%2Fhalyard-server"><img alt="Server image on ghcr.io" src="https://img.shields.io/badge/image-ghcr.io-blue?logo=docker&logoColor=white"></a>
+  <a href="core/go.mod"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/AnoRebel/halyard?filename=core%2Fgo.mod"></a>
+  <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/AnoRebel/halyard"></a>
+</p>
+
 # Halyard
 
 Encrypted, resumable transfers between your devices: across a room, across
