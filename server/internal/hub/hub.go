@@ -171,14 +171,15 @@ func (h *Hub) Prune(ctx context.Context) error {
 // Kick disconnects a device and ends its relays, telling it why.
 func (h *Hub) Kick(id, reason string) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
-	if d := h.devices[id]; d != nil {
-		d.conn.Close(reason)
-	}
+	d := h.devices[id]
 	for k, r := range h.relays {
 		if r.dev == id {
 			h.dropRelayLocked(k, r, reason)
 		}
+	}
+	h.mu.Unlock()
+	if d != nil {
+		d.conn.Close(reason) // outside h.mu: an HTTP stream's Close takes it
 	}
 }
 
@@ -250,13 +251,18 @@ func (h *Hub) Expire() {
 // Close disconnects every device.
 func (h *Hub) Close() {
 	h.mu.Lock()
+	conns := make([]frameConn, 0, len(h.devices))
 	for _, d := range h.devices {
-		d.conn.Close("server shutting down")
+		conns = append(conns, d.conn)
 	}
 	for _, s := range h.streams {
 		s.closeLocked()
 	}
 	h.mu.Unlock()
+	// Outside h.mu: a device connected over HTTP is a stream, whose Close takes h.mu.
+	for _, c := range conns {
+		c.Close("server shutting down")
+	}
 	h.statsMu.Lock()
 	h.statDone = true // no writer starts after this, so Wait can't miss one
 	h.statsMu.Unlock()
@@ -430,11 +436,12 @@ func (h *Hub) authenticate(ctx context.Context, v via, c frameConn) (*device, er
 	}
 	d := &device{id: id, key: a.Key, conn: c, via: v, limit: perMinute(h.Quota().RequestsPerMinute), anon: a.Anonymous}
 	h.mu.Lock()
-	if old := h.devices[id]; old != nil { // the same device reconnected
-		old.conn.Close("replaced by a new connection")
-	}
+	old := h.devices[id] // the same device reconnected
 	h.devices[id] = d
 	h.mu.Unlock()
+	if old != nil {
+		old.conn.Close("replaced by a new connection") // outside h.mu, as in Kick
+	}
 	h.log.Info("device connected", "device", logID)
 	return d, send(ctx, c, proto.Welcome{DeviceID: id, STUN: v.stun}, "")
 }

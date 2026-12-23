@@ -354,3 +354,57 @@ func TestUnknownStreamsThrottled(t *testing.T) {
 		t.Fatalf("lookup %d: %d, want 429", redeemMissesPerMinute+1, got)
 	}
 }
+
+// Shutting down with a device still connected over HTTP must not hang:
+// closing that device's stream takes the hub's lock.
+func TestCloseWithHTTPOnlyDevice(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	e := start(t, config.Defaults(config.SelfHost))
+	a, err := rendezvous.DialWith(ctx, httpURL(e.url), newID(), "", rendezvous.Options{HTTPClient: &http.Client{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer a.Close()
+	if _, err := a.Register(ctx, []string{"lan:192.0.2.1:1"}); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan struct{})
+	go func() { e.hub.Close(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		panic("Close hung with an HTTP-only device connected") // t.Fatal would hang again in cleanup
+	}
+}
+
+// Kicking or replacing a device connected over HTTP must not hang either.
+func TestKickAndReplaceHTTPOnlyDevice(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	e := start(t, config.Defaults(config.SelfHost))
+	id := newID()
+	connect := func() *rendezvous.Client {
+		c, err := rendezvous.DialWith(ctx, httpURL(e.url), id, "", rendezvous.Options{HTTPClient: &http.Client{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { c.Close() })
+		if _, err := c.Register(ctx, []string{"lan:192.0.2.1:1"}); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	within := func(what string, f func()) {
+		done := make(chan struct{})
+		go func() { f(); close(done) }()
+		select {
+		case <-done:
+		case <-time.After(5 * time.Second):
+			panic(what + " hung with an HTTP-only device") // t.Fatal would hang again in cleanup
+		}
+	}
+	a := connect()
+	within("reconnect", func() { connect() })
+	within("Kick", func() { e.hub.Kick(a.DeviceID(), "test") })
+}
