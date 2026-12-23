@@ -1,6 +1,6 @@
 // The app shell: the first-run tour and its replay, Help and the docs
-// offline (server-and-web-app 6.2), the changelog offline, and the update
-// prompt for a newly deployed build (5.3). Serves a copy of the web build and
+// offline, the changelog offline, and the update
+// prompt for a newly deployed build. Serves a copy of the web build and
 // the docs build from halyard-server; "deploys" a new version by changing
 // build.json, changelog.json, and sw.js in place.
 // Needs bin/halyard-server, the web build, and the docs build with

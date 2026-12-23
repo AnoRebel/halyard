@@ -14,6 +14,8 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
+- (web) A part of the app that fails (a panel, a start page, a section of Settings or a page) is replaced by a notice with **Try again**, while the rest keeps working. **Report the problem** shows a report with private details removed (addresses, codes, keys, links, paths and names) and opens it as a GitHub issue for you to check and submit.
+- (desktop) A part of the app that fails (a panel, a start page, a section of Settings or a page) is replaced by a notice with **Try again**, while the rest keeps working. **Report the problem** shows a report with private details removed (addresses, codes, keys, links, paths and names) and opens it as a GitHub issue for you to check and submit.
 - (web) Two more start pages, chosen from **Arrange → Start page** or Settings → Workspace: **Hoist** (a large Send panel, with Receive, a status strip and Transfers) and **Signal log** (every transfer, newest first, under a compact Send and Receive). **Panels** stays the default.
 - (desktop) Three more start pages, chosen from **Arrange → Start page** or Settings → Workspace: **Hoist**, **Signal log**, and **Station**, which lists your paired devices first, aims the send pad at the one you choose, and shows its connections and speed history beside it.
 - (web) Transfers show a line per recipient with its route (WebRTC) and encryption (end to end).
@@ -214,6 +216,20 @@ go under "Action required", which comes first in a version.
 - (core) The plugin compile cache is emptied when a plugin is updated, approved or removed, so replaced plugins no longer take space; the plugins still installed compile once again at their next start.
 
 ### Fixed
+- (desktop) The tray's Receive and Devices open their panel full size on a start page that doesn't show it, such as Station; before, they did nothing there.
+- (desktop) Station keeps its devices on screen when measuring latency fails, and says why.
+- (desktop) In a send to several devices, a recipient that failed or declined says so on its own line; Settings → Workspace can open the Devices panel first.
+- (web) In a send to several codes, a recipient that failed says why on its own line, and a failed transfer still shows how it travelled.
+- (web) The tour for switching start pages no longer mentions Station, which the web app doesn't have.
+- (web) The scanner keeps working after it is closed and reopened while a scan is still running.
+- (web) Reopening the look editor for the same look starts it fresh.
+- (desktop) Reopening the look editor for the same look starts it fresh.
+- (desktop) A tour asked for while another runs waits for it, and a start page's tour starts once the page is shown.
+- (web) A tour asked for while another runs waits for it, and a start page's tour starts once the page is shown.
+- (desktop) Routes are named for hole-punched, drop and plugin transfers too.
+- (cli) A code's web link is right for a server address ending in `/v1/ws/`.
+- (server) Shutting down waits at most 30 seconds for statistics to be written, and logs once when later ones are dropped.
+- (server) Drop download bytes the database failed to record are charged again when the download ends.
 - (server) Statistics: a session's counters are kept or dropped together when the database falls behind, nothing is queued once the server is stopping, and a stuck database can't hold up shutting down.
 - (server) Drop downloads are charged only for bytes actually sent, and parallel requests keep sharing one rate for the whole of a long download.
 - (web) A QR scan still running when the scanner is closed or reopened no longer fills in a code or turns off the new camera.

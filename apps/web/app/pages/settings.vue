@@ -13,11 +13,15 @@ onMounted(() => useTour()("appearance"));
     <h1 class="text-2xl font-semibold">{{ $t("settings.title") }}</h1>
     <section id="appearance" class="flex flex-col gap-4">
       <h2 class="text-xl font-semibold">{{ $t("settings.appearance") }}</h2>
-      <AppearanceSettings />
+      <ErrorBoundary :where="String($t('settings.appearance'))">
+        <AppearanceSettings />
+      </ErrorBoundary>
     </section>
     <section id="workspace" class="flex flex-col gap-4">
       <h2 class="text-xl font-semibold">{{ $t("settings.workspace") }}</h2>
-      <WorkspaceSettings app="web" :panels="panels" :layouts="['hoist', 'log']" />
+      <ErrorBoundary :where="String($t('settings.workspace'))">
+        <WorkspaceSettings app="web" :panels="panels" :layouts="['hoist', 'log']" />
+      </ErrorBoundary>
     </section>
   </main>
 </template>

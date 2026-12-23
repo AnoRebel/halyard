@@ -71,7 +71,11 @@ type Hub struct {
 	statQ    [][]statWrite  // each session's counters, waiting to be written (under statsMu)
 	statBusy bool           // a goroutine is writing statQ (under statsMu)
 	statDone bool           // Close has started: nothing more is queued (under statsMu)
+	statWarn bool           // the "shutting down" drop was logged once (under statsMu)
 	statWG   sync.WaitGroup // the writing goroutine, waited for by Close
+	statCtx  context.Context
+	statStop context.CancelFunc // Close gave up on the database: the writer stops
+	addStat  func(ctx context.Context, day, path, mode, result string, n int64) error
 	metrics  metrics
 }
 
@@ -121,6 +125,8 @@ func New(cfg config.Config, st *store.Store, log *slog.Logger) *Hub {
 	h := &Hub{cfg: cfg, store: st, log: log, now: time.Now,
 		devices: map[string]*device{}, tickets: map[string]ticket{}, relays: map[string]*relaySide{}, streams: map[string]*stream{}, ips: map[string]*ipLimit{}, misses: map[string]*ipLimit{}, dropBW: map[string]*ipLimit{}, uploading: map[string]bool{}}
 	h.quota.Store(&cfg.Quota)
+	h.statCtx, h.statStop = context.WithCancel(context.Background())
+	h.addStat = st.AddStat
 	h.statsSet = StatsSettings{Enabled: cfg.Stats.Enabled, IncludeAnonymous: cfg.Stats.IncludeAnonymous}
 	h.retention.Store(int64(cfg.UsageRetentionDays))
 	if h.metricsOn() {
@@ -254,7 +260,22 @@ func (h *Hub) Close() {
 	h.statsMu.Lock()
 	h.statDone = true // no writer starts after this, so Wait can't miss one
 	h.statsMu.Unlock()
-	h.statWG.Wait() // counters already queued still reach the database
+	// Counters already queued still reach the database, unless it is so slow
+	// that shutting down would hang: then the rest is dropped.
+	done := make(chan struct{})
+	go func() { h.statWG.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(statFlushTimeout):
+		h.statStop()
+		h.statsMu.Lock()
+		n := len(h.statQ)
+		h.statQ = nil
+		h.statsMu.Unlock()
+		h.log.Warn("statistics dropped: the database didn't finish in time", "sessions", n)
+		<-done // the writer stops at its next write
+	}
+	h.statStop()
 }
 
 func random() string {

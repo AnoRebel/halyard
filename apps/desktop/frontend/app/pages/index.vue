@@ -31,7 +31,8 @@ const status = computed(() =>
   statusItems($t, routeName, engine.value, running.value.map((s) => ({ routes: s.peers.map((p) => p.path ?? ""), bytesPerSecond: s.bytes_per_second, etaSeconds: s.eta_seconds }))),
 );
 const layouts = ["hoist", "log", "station"] as const;
-const layoutTour = (l: string) => l !== "panels" && tour(`layout-${l}`);
+// Station starts its own tour once its devices are listed.
+const layoutTour = (l: string) => l !== "panels" && l !== "station" && tour(`layout-${l}`);
 
 const route = useRoute();
 const show = computed(() => (route.query.panel ? { id: String(route.query.panel), focus: String(route.query.focus ?? ""), at: route.query.at } : undefined));
@@ -55,7 +56,7 @@ const panels = computed<PanelDef[]>(() => [
         </header>
       </template>
       <template #layout="{ layout }">
-        <DesktopStation v-if="layout === 'station'" />
+        <DesktopStation v-if="layout === 'station'" @ready="tour('layout-station')" />
         <StartLayout v-else :layout="layout" :panels="panels" :status="status" />
       </template>
       <template #actions>

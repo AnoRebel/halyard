@@ -82,6 +82,9 @@ const recipients = (s: SessionInfo): RowRecipient[] =>
       state,
       done: p.bytes,
       total: total(s),
+      // In a send to several, a recipient whose state differs says so.
+      label: !one && p.state !== s.state ? String($t(`desktop.transfers.state.${p.state}`)) : undefined,
+      detail: p.error,
       rate: one
         ? rate(s)
         : state === "completed"

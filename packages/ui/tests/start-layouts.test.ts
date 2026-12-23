@@ -16,12 +16,12 @@ const panels = ["send", "receive", "transfers"].map((id) => ({ id, title: id, ic
 const status = [{ key: "running", label: "Running", value: "2" }];
 const global = { config: { globalProperties: { $t: (k: string) => k } as never } };
 
-function workspace(layouts: ("hoist" | "log" | "station")[]) {
+function workspace(layouts: ("hoist" | "log" | "station")[], show?: { id: string }, realTransition = false, onLayout?: (l: string) => void) {
   return mount(Workspace, {
-    props: { app: "t", panels, layouts },
+    props: { app: "t", panels, layouts, show, onLayout },
     slots: { layout: (p: { layout: string }) => h("div", { "data-testid": "slot" }, p.layout) },
     attachTo: document.body,
-    global,
+    global: realTransition ? { ...global, stubs: { transition: false } } : global,
   });
 }
 
@@ -66,6 +66,31 @@ describe("start layouts", () => {
     await flushPromises();
     expect(JSON.parse(localStorage.getItem(workspaceKey("t"))!).layout).toBe("hoist");
     expect(w.get('[data-testid="workspace-live"]').text()).toContain("workspace.layoutChanged");
+  });
+});
+
+describe("quick actions on a start page", () => {
+  it("opens a panel the layout doesn't show (Receive on Station) full size", async () => {
+    localStorage.setItem(workspaceKey("t"), JSON.stringify({ v: 1, layout: "station" }));
+    const w = workspace(["hoist", "log", "station"], { id: "receive" });
+    await flushPromises();
+    expect(w.get('[data-testid="workspace-full"] [data-panel="receive"]').text()).toContain("receive");
+  });
+
+  it("names the new layout only once it is drawn (after its switch animation)", async () => {
+    const drawn: [string, boolean][] = [];
+    const w = workspace(["hoist", "log"], undefined, true, (l) => drawn.push([l, !!document.querySelector(`[data-layout="${l}"]`)]));
+    await flushPromises();
+    await w.get('[data-testid="arrange"] button').trigger("click");
+    await flushPromises();
+    const item = (label: string) => [...document.querySelectorAll<HTMLElement>("[role=menuitem],[role=menuitemradio]")].find((e) => e.textContent?.includes(label));
+    item("workspace.start")!.click();
+    await flushPromises();
+    item("workspace.layouts.log")!.click();
+    await flushPromises();
+    await new Promise((r) => setTimeout(r, 400)); // the switch animation
+    await flushPromises();
+    expect(drawn.filter(([l]) => l === "log")).toEqual([["log", true]]); // once, with the layout on the page
   });
 });
 

@@ -6,7 +6,8 @@ import { NuxtLink } from "#components";
 
 const { $t } = useI18n();
 const tour = useTour();
-const panels = computed(() => ["send", "receive", "transfers"].map((id) => ({ id, title: String($t(`home.${id}`)) })));
+// The same panels as the start page, so any of them can open first.
+const panels = computed(() => [...["send", "receive", "transfers"].map((id) => ({ id, title: String($t(`home.${id}`)) })), { id: "devices", title: String($t("desktop.devices.title")) }]);
 </script>
 
 <template>
@@ -17,37 +18,53 @@ const panels = computed(() => ["send", "receive", "transfers"].map((id) => ({ id
     <h1 class="m-0 text-2xl font-semibold">{{ $t("settings.title") }}</h1>
     <section id="startup" class="flex flex-col gap-4">
       <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.startupTitle") }}</h2>
-      <StartupSettings />
+      <ErrorBoundary :where="String($t('desktop.startupTitle'))">
+        <StartupSettings />
+      </ErrorBoundary>
     </section>
     <section id="receiving" class="flex flex-col gap-4">
       <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.receive.settingsTitle") }}</h2>
-      <ReceiveSettings />
+      <ErrorBoundary :where="String($t('desktop.receive.settingsTitle'))">
+        <ReceiveSettings />
+      </ErrorBoundary>
     </section>
     <section id="visibility" class="flex flex-col gap-4">
       <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.visibility.title") }}</h2>
-      <VisibilitySettings />
+      <ErrorBoundary :where="String($t('desktop.visibility.title'))">
+        <VisibilitySettings />
+      </ErrorBoundary>
     </section>
     <section id="server" class="flex flex-col gap-4">
       <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.server.title") }}</h2>
-      <ServerSettings />
+      <ErrorBoundary :where="String($t('desktop.server.title'))">
+        <ServerSettings />
+      </ErrorBoundary>
     </section>
     <section id="workspace" class="flex flex-col gap-4">
       <h2 class="m-0 text-xl font-semibold">{{ $t("settings.workspace") }}</h2>
-      <WorkspaceSettings app="desktop" :panels="panels" :layouts="['hoist', 'log', 'station']" />
+      <ErrorBoundary :where="String($t('settings.workspace'))">
+        <WorkspaceSettings app="desktop" :panels="panels" :layouts="['hoist', 'log', 'station']" />
+      </ErrorBoundary>
     </section>
     <section id="devices" class="flex flex-col gap-4">
       <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.devices.settingsTitle") }}</h2>
-      <MeasureSettings />
+      <ErrorBoundary :where="String($t('desktop.devices.settingsTitle'))">
+        <MeasureSettings />
+      </ErrorBoundary>
     </section>
     <section id="appearance" class="flex flex-col gap-4">
       <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.appearance") }}</h2>
-      <AppearanceSettings />
-      <ThemeSyncSettings />
+      <ErrorBoundary :where="String($t('desktop.appearance'))">
+        <AppearanceSettings />
+        <ThemeSyncSettings />
+      </ErrorBoundary>
     </section>
     <section id="updates" class="flex flex-col gap-4">
       <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.updatesTitle") }}</h2>
-      <UpdateSettings @ready="tour('desktop-updates')" />
-      <ChangelogButton />
+      <ErrorBoundary :where="String($t('desktop.updatesTitle'))">
+        <UpdateSettings @ready="tour('desktop-updates')" />
+        <ChangelogButton />
+      </ErrorBoundary>
     </section>
     <ShellDialogs />
   </main>

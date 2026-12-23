@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // One panel of the workspace: a header to drag it by (and a handle button for
 // the keyboard), its menu, its content, and a corner to resize it.
+import ErrorBoundary from "./ErrorBoundary.vue";
 import { computed, useId } from "vue";
 import { useI18n } from "#imports";
 import { Menu } from "@crystal-neuo/vue";
@@ -77,7 +78,7 @@ function fromHeader(e: PointerEvent) {
       </Menu>
     </header>
     <div class="min-h-0 flex-1 overflow-auto p-4">
-      <component :is="panel.component" />
+      <ErrorBoundary :where="panel.title"><component :is="panel.component" /></ErrorBoundary>
     </div>
     <div v-if="!narrow" class="ws-resize" aria-hidden="true" data-testid="panel-resize" @pointerdown.stop="(e) => emit('resize', e)" />
   </article>

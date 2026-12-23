@@ -337,3 +337,49 @@ func TestStatQueueKeepsSessionsWhole(t *testing.T) {
 		}
 	}
 }
+
+// A full queue keeps the newest sessions, dropping the oldest.
+func TestStatQueueKeepsNewest(t *testing.T) {
+	h := New(config.Defaults(config.SelfHost), nil, slog.New(slog.DiscardHandler))
+	h.statsMu.Lock()
+	h.statBusy = true
+	h.statsMu.Unlock()
+	for i := range maxStatQueue + 3 {
+		h.queueStats(statWrite{path: "relay", n: int64(i)})
+	}
+	h.statsMu.Lock()
+	defer h.statsMu.Unlock()
+	if first, last := h.statQ[0][0].n, h.statQ[len(h.statQ)-1][0].n; first != 3 || last != maxStatQueue+2 {
+		t.Fatalf("kept %d..%d, want 3..%d", first, last, maxStatQueue+2)
+	}
+}
+
+// A database that never answers can't hold up shutting down; the drop after
+// Close is logged once, not once per session.
+func TestCloseBoundedOnStuckDatabase(t *testing.T) {
+	old := statFlushTimeout
+	statFlushTimeout = 200 * time.Millisecond
+	defer func() { statFlushTimeout = old }()
+	var logs bytes.Buffer
+	cfg := config.Defaults(config.SelfHost)
+	cfg.Stats.Enabled = true
+	h := New(cfg, nil, slog.New(slog.NewTextHandler(&logs, nil)))
+	h.addStat = func(ctx context.Context, _, _, _, _ string, _ int64) error { <-ctx.Done(); return ctx.Err() }
+	for range 50 {
+		h.countSession("relay", "e2e", "ended", 1, time.Second, false)
+	}
+	start := time.Now()
+	h.Close()
+	if took := time.Since(start); took > 2*time.Second {
+		t.Fatalf("Close took %v", took)
+	}
+	if !strings.Contains(logs.String(), "didn't finish in time") {
+		t.Fatalf("no drop logged: %s", logs.String())
+	}
+	for range 5 {
+		h.countSession("relay", "e2e", "ended", 1, time.Second, false)
+	}
+	if n := strings.Count(logs.String(), "server is shutting down"); n != 1 {
+		t.Fatalf("shutdown drop logged %d times", n)
+	}
+}

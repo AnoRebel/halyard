@@ -20,6 +20,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/proto"
 	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
 	"github.com/AnoRebel/halyard/server/internal/config"
+	"github.com/AnoRebel/halyard/server/internal/store"
 )
 
 // cutPatch makes the first PATCH fail halfway through its body, as a
@@ -359,5 +360,24 @@ func TestDropChargesOnlySentBytes(t *testing.T) {
 	}
 	if mw.pending != 100 {
 		t.Fatalf("%d bytes to charge, want 100", mw.pending)
+	}
+}
+
+// Bytes the database failed to record are charged again at the end, not lost.
+func TestDropChargeKeptOnDatabaseError(t *testing.T) {
+	st, err := store.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Close() // every write now fails
+	cfg := config.Defaults(config.SelfHost)
+	cfg.Quota.DayBytes = 1 << 30
+	h := New(cfg, st, slog.New(slog.DiscardHandler))
+	mw := &meteredWriter{ResponseWriter: httptest.NewRecorder(), h: h, ctx: context.Background(), ip: "192.0.2.1"}
+	if _, err := mw.Write(make([]byte, uploadBlock)); err == nil {
+		t.Fatal("database error not reported")
+	}
+	if mw.pending != uploadBlock {
+		t.Fatalf("%d bytes left to charge, want %d", mw.pending, uploadBlock)
 	}
 }

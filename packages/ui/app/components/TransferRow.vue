@@ -23,6 +23,8 @@ export interface RowRecipient {
   done: number;
   total: number;
   rate: Rate;
+  label?: string; // its own state, when it differs from the transfer's (one failed in a send to several)
+  detail?: string; // more about that state, as a tooltip
 }
 
 defineProps<{
@@ -60,6 +62,7 @@ const shows = (r: RowRecipient) => r.total > 0 && r.state !== "failed" && r.stat
           <span v-if="r.name" class="font-medium text-fg">{{ r.name }}</span>
           <span v-if="r.route" class="transfer-chip" data-testid="path">{{ routeName(r.route) }}</span>
           <span v-if="r.mode" class="transfer-chip" :class="{ 'is-plain': r.mode === 'none' }" data-testid="mode">{{ $t(`encryption.${r.mode}`) }}</span>
+          <span v-if="r.label" class="font-medium" :class="r.state === 'failed' || r.state === 'declined' ? 'text-danger' : 'text-fg'" :title="r.detail" data-testid="recipient-state">{{ r.label }}</span>
           <TransferRate class="ml-auto" :rate="r.rate" :state="r.state" />
         </div>
         <template v-if="shows(r)">

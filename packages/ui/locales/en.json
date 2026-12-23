@@ -332,6 +332,10 @@
     "layout-switch": {
       "title": "Change the start page",
       "text": "Arrange → Start page switches between Panels, Hoist, Signal log and Station. Settings → Workspace has the same choice."
+    },
+    "layout-switch-web": {
+      "title": "Change the start page",
+      "text": "Arrange → Start page switches between Panels, Hoist and Signal log. Settings → Workspace has the same choice."
     }
   },
   "settings": {
@@ -510,7 +514,10 @@
     "relay": "Relay",
     "webrtc": "WebRTC",
     "http": "HTTPS",
-    "loopback": "This device"
+    "loopback": "This device",
+    "quic": "Direct",
+    "drop": "Drop",
+    "plugin": "Plugin"
   },
   "encryption": {
     "e2e": "End to end",
@@ -520,5 +527,25 @@
   "transfer": {
     "recipient": "Recipient",
     "row": "{what}, {state}"
+  },
+  "errors": {
+    "title": "{where} stopped working",
+    "text": "The rest of Halyard keeps running. Try again; if it keeps failing, report it so it can be fixed.",
+    "retry": "Try again",
+    "report": "Report the problem",
+    "reportHint": "This is everything the report contains. Addresses, codes, keys, links, paths and names were removed, and you can still edit it on GitHub before posting.",
+    "openIssue": "Open an issue on GitHub",
+    "copy": "Copy the report",
+    "copied": "Copied",
+    "page": "This page",
+    "startPage": "The start page",
+    "unexpected": "Something went wrong in the background.",
+    "dismiss": "Dismiss",
+    "fatalTitle": "Halyard couldn't start this page",
+    "fatalText": "Your transfers, devices and settings are unaffected. Reload, go back to the start page, or report the problem.",
+    "reload": "Reload",
+    "home": "Go to the start page",
+    "background": "Background task",
+    "backgroundText": "Halyard is still running. If something no longer works, reload; if it happens again, report it."
   }
 }

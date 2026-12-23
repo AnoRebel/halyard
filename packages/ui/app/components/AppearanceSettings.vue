@@ -37,10 +37,11 @@ const platform = computed({ get: () => state.value.platform, set: (v) => (setPla
 const clockExample = computed(() => t("appearance.clockExample", { time: formatTime(new Date()) }));
 const textSize = computed({ get: () => String(state.value.textSize), set: (v: string) => (setTextSize(Number(v)), refresh()) });
 
-const editing = ref<{ draft: Omit<CustomLook, "css">; readonly: boolean; source: string } | null>(null);
+const editing = ref<{ draft: Omit<CustomLook, "css">; readonly: boolean; source: string; n: number } | null>(null);
 const editorOpen = ref(false);
+let opened = 0; // each opening mounts a fresh editor: nothing left over from the last one
 function edit(draft: Omit<CustomLook, "css">, readonly = false, source = draft.id) {
-  editing.value = { draft, readonly, source };
+  editing.value = { draft, readonly, source, n: ++opened };
   editorOpen.value = true;
 }
 const labelOf = (id: string) => looks.value.find((l) => l.id === id)?.label ?? id;
@@ -140,6 +141,6 @@ async function upload(e: Event) {
       <Select v-model="textSize" :label="t('appearance.textSizeLabel')" :options="TEXT_SIZES.map((s) => ({ value: String(s), label: `${s}%` }))" data-testid="text-size" />
     </div>
 
-    <LookEditor v-if="editing" :key="editing.draft.id" v-model:open="editorOpen" :draft="editing.draft" :readonly="editing.readonly" @save="saved" @duplicate="copyOf(editing.source)" />
+    <LookEditor v-if="editing" :key="editing.n" v-model:open="editorOpen" :draft="editing.draft" :readonly="editing.readonly" @save="saved" @duplicate="copyOf(editing.source)" />
   </div>
 </template>

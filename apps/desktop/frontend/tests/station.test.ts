@@ -51,6 +51,19 @@ describe("Station", () => {
     w.unmount();
   });
 
+  it("a failed latency check keeps the devices on screen and says so; ready comes once", async () => {
+    core.Peers.mockImplementation(async (measure: boolean) => {
+      if (measure) throw new Error("probe timed out");
+      return [lab, far];
+    });
+    const w = station();
+    await flushPromises();
+    expect(w.findAll('[data-testid="device-tile"]')).toHaveLength(2);
+    expect(w.get('[data-testid="measure-error"]').text()).toContain("probe timed out");
+    expect(w.emitted("ready")).toHaveLength(1);
+    w.unmount();
+  });
+
   it("without paired devices, explains pairing and opens it", async () => {
     core.Peers.mockResolvedValue([]);
     const w = station();

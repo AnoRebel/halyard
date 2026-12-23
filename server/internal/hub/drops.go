@@ -364,5 +364,9 @@ func (m *meteredWriter) charge() error {
 		m.h.dropBandwidthLocked(m.ip, m.drop)
 		m.h.mu.Unlock()
 	}
-	return m.h.chargeDay(context.WithoutCancel(m.ctx), "", m.ip, n)
+	err := m.h.chargeDay(context.WithoutCancel(m.ctx), "", m.ip, n)
+	if _, over := err.(quotaError); err != nil && !over {
+		m.pending += n // not recorded (the database failed): the final charge tries again
+	}
+	return err
 }

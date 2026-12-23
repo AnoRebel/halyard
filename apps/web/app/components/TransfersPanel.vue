@@ -20,8 +20,19 @@ function recipients(t: TabTransfer): RowRecipient[] {
   const each = { route: "webrtc", mode: "e2e" };
   if ((t.recipients?.length ?? 0) > 1)
     // Only the whole transfer's speed is measured, so recipients show no speed of their own.
-    return t.recipients.map((r) => ({ ...each, key: r.id, name: r.id.slice(0, 9), state: r.state === "done" ? "completed" : r.state === "failed" ? "failed" : "running", done: r.progress.bytes, total: r.progress.total, rate: {} }));
-  if (!t.progress || t.stage === "error") return [];
+    return t.recipients.map((r) => ({
+      ...each,
+      key: r.id,
+      name: r.id.slice(0, 9),
+      state: r.state === "done" ? "completed" : r.state === "failed" ? "failed" : "running",
+      label: r.state === "failed" ? String($t("home.failed", { error: r.error ?? "" })) : undefined,
+      done: r.progress.bytes,
+      total: r.progress.total,
+      rate: {},
+    }));
+  // A failed transfer still says how it travelled; its reason is the transfer's own state.
+  if (t.stage === "error") return [{ ...each, key: "only", state: "failed", done: 0, total: 0, rate: {} }];
+  if (!t.progress) return [];
   return [{ ...each, key: "only", state: state(t.stage), done: t.progress.bytes, total: t.progress.total, rate: t.rate }];
 }
 </script>

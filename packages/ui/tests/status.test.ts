@@ -9,6 +9,11 @@ describe("route names", () => {
     expect(name("carrier-pigeon")).toBe("carrier-pigeon");
     expect(name(undefined)).toBe("");
   });
+
+  it("names every route the engine reports, including hole-punched (quic), drops and plugins", async () => {
+    const { route } = (await import("../locales/en.json")).default as { route: Record<string, string> };
+    for (const r of ["lan", "tailscale", "netbird", "manual", "punched", "quic", "relay", "webrtc", "http", "loopback", "drop", "plugin"]) expect(route[r], r).toBeTruthy();
+  });
 });
 
 describe("status strip", () => {

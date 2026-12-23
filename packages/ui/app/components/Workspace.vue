@@ -3,6 +3,7 @@
 // moved and resized by pointer or keyboard (utils/layout does the maths),
 // saved per device (useWorkspace). Narrow screens get one column.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
+import ErrorBoundary from "./ErrorBoundary.vue";
 import { computed, nextTick, ref, useTemplateRef, watch } from "vue";
 import { useI18n } from "#imports";
 import { Button, Menu } from "@crystal-neuo/vue";
@@ -27,11 +28,22 @@ const ws = useWorkspace(props.app, () => props.panels);
 const state = ws.state;
 // A saved layout this app doesn't offer (Station in the browser) shows Panels.
 const layout = computed<StartLayout>(() => (props.layouts?.includes(state.value.layout) ? state.value.layout : "panels"));
-watch([layout, ws.loaded], ([l, ok], [before]) => {
-  if (!ok) return;
-  emit("layout", l);
-  if (before !== undefined && l !== before) announcement.value = String($t("workspace.layoutChanged", { layout: String($t(`workspace.layouts.${l}`)) }));
-});
+// layout: emitted once the layout is on screen (first drawn, or a switch's
+// animation done), so its tour finds what it points at.
+watch(
+  [layout, ws.loaded],
+  ([l, ok], [before, wasLoaded]) => {
+    if (!ok) return;
+    if (!wasLoaded) emit("layout", l);
+    else if (l !== before) {
+      picked.value = null; // a lifted or dragged panel doesn't survive into another layout
+      drag.value = null;
+      announcement.value = String($t("workspace.layoutChanged", { layout: String($t(`workspace.layouts.${l}`)) }));
+    }
+  },
+  { flush: "post" },
+);
+const entered = () => emit("layout", layout.value);
 
 // --- geometry ---
 const GAP = 12;
@@ -259,7 +271,13 @@ watch(
     ws.add(want.id);
     if (full.value && full.value !== want.id) full.value = null;
     await nextTick();
-    const el = document.querySelector<HTMLElement>(`[data-panel="${CSS.escape(want.id)}"]`);
+    const find = () => document.querySelector<HTMLElement>(`[data-panel="${CSS.escape(want.id)}"]`);
+    let el = find();
+    if (!el && layout.value !== "panels") {
+      full.value = want.id; // a start page without that panel (Station has no Receive): open it full size
+      await nextTick();
+      el = find();
+    }
     el?.scrollIntoView({ block: "nearest" });
     const t = want.focus ? el?.querySelector<HTMLElement>(`[data-reveal="${CSS.escape(want.focus)}"]`) : null;
     const control = "button, input, textarea, select";
@@ -333,9 +351,9 @@ watch(
         <slot name="end" />
       </div>
 
-      <Transition name="ws-layout" mode="out-in">
+      <Transition name="ws-layout" mode="out-in" @after-enter="entered">
       <div v-if="layout !== 'panels'" :key="layout" data-testid="start-layout" :data-layout="layout">
-        <slot name="layout" :layout="layout" />
+        <ErrorBoundary :where="String($t('errors.startPage'))"><slot name="layout" :layout="layout" /></ErrorBoundary>
       </div>
       <div v-else key="panels">
       <div v-if="!state.grid.length" class="grid place-items-center gap-3 rounded-lg border border-dashed border-line-soft px-6 py-16 text-center" data-testid="workspace-empty">

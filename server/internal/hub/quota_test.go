@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"net"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -189,5 +190,26 @@ func TestSelfHostUnlimited(t *testing.T) {
 	ca, cb, _, _ := relayPair(t, ctx, e)
 	if _, err := pump(ca, cb, 32<<20); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Opening HTTP relays counts against the request rate like any other request.
+func TestHTTPRelayOpenRateLimited(t *testing.T) {
+	e := start(t, quotaCfg(config.Quota{RequestsPerMinute: 5}))
+	base := strings.Replace(e.url, "ws://", "http://", 1)
+	base = strings.TrimSuffix(base, "/v1/ws")
+	limited := 0
+	for range 12 {
+		resp, err := http.Post(base+"/v1/http/relay", "application/json", strings.NewReader("{}"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode == http.StatusTooManyRequests {
+			limited++
+		}
+	}
+	if limited < 6 {
+		t.Fatalf("only %d of 12 relay openings limited at 5 a minute", limited)
 	}
 }

@@ -21,6 +21,9 @@ const tours = new Map<string, TourStep[]>();
 // page's scope would stop following the setting when that page unmounts.
 let motion: ReturnType<typeof usePreferredReducedMotion> | undefined;
 const SEEN = "halyard.tours-seen";
+// One tour at a time: one asked for while another runs waits for it.
+let running: Driver | null = null;
+const waiting: (() => void)[] = [];
 
 export const registerTour = (capability: string, steps: TourStep[]) => void tours.set(capability, steps);
 
@@ -33,9 +36,14 @@ export const presentSteps = (steps: TourStep[], root: ParentNode = document) => 
 
 /**
  * Starts capability's tour unless it ran before (replay: true runs it again).
- * Returns the running tour, or null when there is nothing to show.
+ * Returns the running tour, or null when there is nothing to show yet
+ * (nothing new, or it waits for the tour that is running).
  */
 export function startTour(capability: string, t: (key: string, params?: Record<string, unknown>) => string, opts: { replay?: boolean } = {}): Driver | null {
+  if (running) {
+    waiting.push(() => startTour(capability, t, opts));
+    return null;
+  }
   const steps = presentSteps(tours.get(capability) ?? []);
   if (!steps.length || (!opts.replay && tourSeen(capability))) return null;
   const d = driver({
@@ -49,8 +57,13 @@ export function startTour(capability: string, t: (key: string, params?: Record<s
     prevBtnText: t("tour.back"),
     doneBtnText: t("tour.done"),
     closeBtnLabel: t("tour.close"),
-    onDestroyed: () => markSeen(capability),
+    onDestroyed: () => {
+      markSeen(capability);
+      running = null;
+      waiting.shift()?.();
+    },
   });
+  running = d;
   d.drive();
   return d;
 }

@@ -4,13 +4,14 @@
 // connections (route, latency, speed) and its speed history. Transfers sit
 // below. Without paired devices it explains pairing instead.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
-import { computed, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
 import { Button, Skeleton, SkeletonGroup } from "@crystal-neuo/vue";
 import { ArrowLeftRight, Plus, Send } from "@lucide/vue";
 import { useRouteName } from "@halyard/ui/app/composables/useRouteName";
 import { formatSpeed } from "@halyard/ui/app/utils/rate";
 import { Service as Sessions } from "#bindings/core";
+import ErrorBoundary from "@halyard/ui/app/components/ErrorBoundary.vue";
 import DesktopSendPanel from "./DesktopSendPanel.vue";
 import DesktopTransfersPanel from "./DesktopTransfersPanel.vue";
 import DeviceTile from "./DeviceTile.vue";
@@ -26,6 +27,10 @@ const pairing = usePairing();
 const devices = shallowRef<PeerConnections[]>([]);
 const loading = ref(true);
 const error = ref("");
+const measureError = ref("");
+// ready: the devices are on screen (once), for Station's tour.
+const emit = defineEmits<{ ready: [] }>();
+let announced = false;
 const picked = ref("");
 
 // The tiles show at once; latency (probing an offline device can take a
@@ -35,17 +40,31 @@ const list = async (measure: boolean) => {
   // Aim at a reachable device first.
   if (!devices.value.some((d) => d.id === picked.value)) picked.value = (devices.value.find((d) => d.connections?.length) ?? devices.value[0])?.id ?? "";
 };
+const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
+// Only failing to list devices replaces the page; a failed latency check
+// keeps the devices on screen and says so.
 async function load() {
   loading.value = true;
   try {
     await list(false);
     error.value = "";
-    loading.value = false;
-    if (latency.value) await list(true);
   } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
+    error.value = message(e);
+    return;
   } finally {
     loading.value = false;
+  }
+  await nextTick();
+  if (!announced) {
+    announced = true;
+    emit("ready");
+  }
+  if (!latency.value) return;
+  try {
+    await list(true);
+    measureError.value = "";
+  } catch (e) {
+    measureError.value = message(e);
   }
 }
 onMounted(load);
@@ -72,6 +91,7 @@ const name = (p: PeerConnections) => p.name || p.id.slice(0, 9);
     <div v-else class="grid gap-3 lg:grid-cols-12">
       <nav class="flex flex-col gap-2 lg:col-span-3" :aria-label="String($t('desktop.devices.title'))" data-tour="station-devices">
         <DeviceTile v-for="p in devices" :key="p.id" :peer="p" :selected="p.id === picked" @select="picked = p.id" />
+        <p v-if="measureError" class="m-0 text-xs text-muted" data-testid="measure-error">{{ $t("desktop.station.measureFailed", { error: measureError }) }}</p>
         <Button variant="ghost" size="sm" class="self-start" data-testid="pair-open" @click="pairing.show('show')">
           <Plus :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.pair.open") }}
         </Button>
@@ -82,7 +102,7 @@ const name = (p: PeerConnections) => p.name || p.id.slice(0, 9);
           <Send :size="16" :stroke-width="1.75" class="text-muted" aria-hidden="true" />
           <h2 class="m-0 truncate text-[0.9375rem] font-semibold">{{ $t("desktop.station.sendTo", { name: device ? name(device) : "" }) }}</h2>
         </header>
-        <div class="p-4"><DesktopSendPanel :aim="picked" /></div>
+        <div class="p-4"><ErrorBoundary :where="String($t('home.send'))"><DesktopSendPanel :aim="picked" /></ErrorBoundary></div>
       </section>
 
       <section v-if="device" class="station-card flex min-w-0 flex-col gap-3 p-4 lg:col-span-4" data-testid="station-detail" data-tour="station-detail" :aria-label="name(device)">
@@ -96,7 +116,7 @@ const name = (p: PeerConnections) => p.name || p.id.slice(0, 9);
             <span v-if="!c!.measurement" class="text-muted">{{ $t("desktop.devices.notMeasured") }}</span>
           </li>
         </ul>
-        <PeerHistory :key="device.id" :peer="device.id" :name="name(device)" />
+        <ErrorBoundary :where="String($t('desktop.devices.history'))"><PeerHistory :key="device.id" :peer="device.id" :name="name(device)" /></ErrorBoundary>
       </section>
     </div>
 
@@ -105,7 +125,7 @@ const name = (p: PeerConnections) => p.name || p.id.slice(0, 9);
         <ArrowLeftRight :size="16" :stroke-width="1.75" class="text-muted" aria-hidden="true" />
         <h2 class="m-0 text-[0.9375rem] font-semibold">{{ $t("home.transfers") }}</h2>
       </header>
-      <div class="min-h-40 p-4"><DesktopTransfersPanel /></div>
+      <div class="min-h-40 p-4"><ErrorBoundary :where="String($t('home.transfers'))"><DesktopTransfersPanel /></ErrorBoundary></div>
     </section>
   </div>
 </template>

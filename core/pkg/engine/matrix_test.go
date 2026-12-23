@@ -16,7 +16,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/transport"
 )
 
-// End-to-end matrix (discovery-and-transports 7.1). Besides the cases here:
+// End-to-end matrix of discovery and transports. Besides the cases here:
 // relay only: TestRelayOnly; overlay (fake tailscale CLI, send by source):
 // cmd/halyard TestPeersAndSendBySource; path cut and restored (re-dial and
 // resume): TestCutPathResumes; ordered fallback: TestPathSelection.

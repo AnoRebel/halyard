@@ -85,6 +85,6 @@ func webCodeLink(server, page, code string) string {
 	default:
 		return ""
 	}
-	base := strings.TrimSuffix(strings.TrimSuffix(u.Path, "/v1/ws"), "/") // a server under a sub-path keeps it
+	base := strings.TrimSuffix(strings.TrimSuffix(strings.TrimSuffix(u.Path, "/"), "/v1/ws"), "/") // a server under a sub-path keeps it
 	return (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: base + "/" + page, Fragment: "c=" + code}).String()
 }

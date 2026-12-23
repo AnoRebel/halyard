@@ -47,7 +47,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           for _ in $(seq 90); do
-            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --event push --limit 1 --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"')
+            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" --event push --branch main --limit 1 --json status,conclusion --jq '.[0] | "\(.status) \(.conclusion)"')
             case $run in
               "completed success") exit 0 ;;
               completed*) echo "::error::CI failed on $GITHUB_SHA"; exit 1 ;;

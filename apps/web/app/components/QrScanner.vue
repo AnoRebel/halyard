@@ -14,7 +14,7 @@ const video = ref<HTMLVideoElement>();
 const error = ref("");
 let stream: MediaStream | null = null;
 let session = 0; // each opening; a camera that arrives for an older one is stopped at once
-let busy = false;
+let busy = -1; // the opening whose scan is running: a scan that never ends blocks only its own
 const { pause, resume } = useIntervalFn(tick, 300, { immediate: false });
 
 async function start() {
@@ -47,9 +47,8 @@ function stop() {
 }
 
 async function tick() {
-  if (busy || !video.value || video.value.readyState < 2) return;
-  busy = true;
-  const mine = session; // the dialog may close or reopen while the reader works
+  if (busy === session || !video.value || video.value.readyState < 2) return;
+  const mine = (busy = session); // the dialog may close or reopen while the reader works
   try {
     const found = await (await qrDetector()).detect(video.value);
     if (mine !== session) return;
@@ -67,7 +66,7 @@ async function tick() {
     stop(); // no reader here: the camera has nothing to do
     error.value = String($t("scan.unsupported"));
   } finally {
-    busy = false;
+    if (busy === mine) busy = -1;
   }
 }
 

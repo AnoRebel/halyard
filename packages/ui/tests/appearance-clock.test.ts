@@ -3,6 +3,8 @@ import { nextTick } from "vue";
 import { mount } from "@vue/test-utils";
 import AppearanceSettings from "../app/components/AppearanceSettings.vue";
 import { clockSetting, resolveClock } from "../app/utils/dates";
+import { saveLook } from "../app/utils/appearance";
+import { duplicate } from "../app/utils/custom-looks";
 
 const t = (k: string, p?: Record<string, string>) => (p ? `${k} ${Object.values(p).join(" ")}` : k);
 const mountIt = () => mount(AppearanceSettings, { global: { config: { globalProperties: { $t: t } as never }, stubs: { LookEditor: true } } });
@@ -27,5 +29,21 @@ describe("Appearance → Time format", () => {
     expect(w.get('[data-testid="clock-example"]').text()).toMatch(/ \d{2}:\d{2}$/);
     await nextTick();
     expect(JSON.parse(localStorage.getItem("halyard.clock")!)).toBe("24h");
+  });
+});
+
+describe("Appearance → looks", () => {
+  it("each opening of the look editor starts fresh, even for the same look", async () => {
+    // A saved custom look: opening it edits that look itself (same id each time).
+    saveLook({ ...duplicate("refraction", "Mine"), css: "" });
+    const w = mountIt();
+    const first = w.get('[data-testid^="look-view-custom-"]');
+    await first.trigger("click");
+    const a = w.findComponent({ name: "LookEditor" }).vm;
+    w.findComponent({ name: "LookEditor" }).vm.$emit("update:open", false); // closed without saving
+    await nextTick();
+    await first.trigger("click");
+    const b = w.findComponent({ name: "LookEditor" }).vm;
+    expect(b).not.toBe(a);
   });
 });

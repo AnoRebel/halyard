@@ -15,4 +15,14 @@ describe("QR code", () => {
     expect(drawn).toEqual(want);
     expect(w.get("svg").attributes("aria-label")).toBe("QR code of the link");
   });
+
+  it("keeps a four-module white border, dark on light whatever the theme", () => {
+    const value = "17-4821-7703";
+    const w = mount(QrCode, { props: { value, label: "code" } });
+    const n = encode(value, { ecc: "L", border: 0 }).size;
+    expect(w.get("svg").attributes("viewBox")).toBe(`-4 -4 ${n + 8} ${n + 8}`);
+    const bg = w.get("rect");
+    expect([bg.attributes("x"), bg.attributes("y"), bg.attributes("width"), bg.attributes("fill")]).toEqual(["-4", "-4", String(n + 8), "#fff"]);
+    expect(w.get("path").attributes("fill")).toBe("#111");
+  });
 });

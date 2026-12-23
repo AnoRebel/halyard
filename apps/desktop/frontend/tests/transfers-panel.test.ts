@@ -78,6 +78,25 @@ describe("desktop Transfers panel", () => {
     w.unmount();
   });
 
+  it("a recipient that failed while the others run says so on its own line", async () => {
+    const mixed = {
+      ...paused, id: "s6", state: "running", total_bytes: 2048,
+      peers: [
+        { id: "lab", name: "lab", state: "running", bytes: 1024, chunks: 1, path: "lan" },
+        { id: "far", name: "far", state: "failed", bytes: 0, chunks: 0, path: "relay", error: "unreachable" },
+      ],
+    };
+    core.Sessions.mockResolvedValue([mixed]);
+    const w = panel();
+    await flushPromises();
+    const r = w.findAll('[data-testid="recipient-row"]');
+    expect(r[0]!.find('[data-testid="recipient-state"]').exists()).toBe(false); // same as the transfer
+    expect(r[1]!.get('[data-testid="recipient-state"]').text()).toBe("desktop.transfers.state.failed");
+    expect(r[1]!.get('[data-testid="recipient-state"]').attributes("title")).toBe("unreachable");
+    expect(r[1]!.find('[data-testid="progress"]').exists()).toBe(false);
+    w.unmount();
+  });
+
   it("marks transfers done with a throwaway identity", async () => {
     core.Sessions.mockResolvedValue([{ ...paused, anonymous: true }, done]);
     const w = panel();

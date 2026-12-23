@@ -108,6 +108,26 @@ describe("scanner", () => {
     w.unmount();
   });
 
+  it("a scan that never finishes doesn't stop the scanner working after it reopens", async () => {
+    vi.resetModules();
+    const { default: Scanner } = await import("../app/components/QrScanner.vue");
+    let calls = 0;
+    vi.stubGlobal("BarcodeDetector", Object.assign(
+      class { detect = () => (++calls === 1 ? new Promise<{ rawValue: string }[]>(() => {}) : Promise.resolve([{ rawValue: "17-4821-7703" }])); },
+      { getSupportedFormats: () => Promise.resolve(["qr_code"]) },
+    ));
+    vi.stubGlobal("navigator", { mediaDevices: { getUserMedia: () => Promise.resolve({ getTracks: () => [{ stop() {} }] }) } });
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    vi.spyOn(HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(4);
+    vi.spyOn(HTMLMediaElement.prototype, "srcObject", "set").mockImplementation(() => {});
+    const w = mount(Scanner, { props: { open: true }, attachTo: document.body });
+    await vi.waitFor(() => expect(calls).toBe(1), { timeout: 2000 });
+    await w.setProps({ open: false });
+    await w.setProps({ open: true });
+    await vi.waitFor(() => expect(w.emitted("code")?.[0]).toEqual(["17-4821-7703"]), { timeout: 2000 });
+    w.unmount();
+  });
+
   it("stops the camera when the video can't play, or nothing can read QR codes", async () => {
     for (const fail of ["play", "detect"] as const) {
       const stopTrack = vi.fn();
@@ -119,8 +139,12 @@ describe("scanner", () => {
       vi.spyOn(HTMLMediaElement.prototype, "play").mockImplementation(() => (fail === "play" ? Promise.reject(new Error("blocked")) : Promise.resolve()));
       vi.spyOn(HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(4);
       vi.spyOn(HTMLMediaElement.prototype, "srcObject", "set").mockImplementation(() => {});
-      const w = mount(QrScanner, { props: { open: true }, attachTo: document.body });
+      vi.resetModules(); // a fresh reader: the failing one above, not one cached by another test
+      const { default: Scanner } = await import("../app/components/QrScanner.vue");
+      const w = mount(Scanner, { props: { open: true }, attachTo: document.body });
       await vi.waitFor(() => expect(stopTrack, fail).toHaveBeenCalled(), { timeout: 2000 });
+      if (fail === "detect") await vi.waitFor(() => expect(document.body.querySelector('[data-testid="scan-error"]')?.textContent).toBe("scan.unsupported"));
+      expect(w.emitted("code"), fail).toBeUndefined();
       w.unmount();
       vi.restoreAllMocks();
     }

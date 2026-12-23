@@ -49,6 +49,7 @@ func TestWebCodeLink(t *testing.T) {
 		{"wss://h.example/v1/ws", "", ""},
 		{"wss://h.example/halyard/v1/ws", "send", "https://h.example/halyard/send#c=1-2-3"},
 		{"https://h.example/halyard/", "send", "https://h.example/halyard/send#c=1-2-3"},
+		{"wss://h.example/v1/ws/", "send", "https://h.example/send#c=1-2-3"},
 	} {
 		if got := webCodeLink(tc.server, tc.page, "1-2-3"); got != tc.want {
 			t.Errorf("%s %s: %q, want %q", tc.server, tc.page, got, tc.want)

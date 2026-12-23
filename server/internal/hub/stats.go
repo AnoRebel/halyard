@@ -116,14 +116,21 @@ const maxStatQueue = 10000
 // shutting down.
 const statTimeout = 5 * time.Second
 
+// statFlushTimeout bounds how long Close waits for queued counters in all.
+var statFlushTimeout = 30 * time.Second
+
 // queueStats has one session's counters written to the database in order,
 // by one goroutine at a time (never under the hub's lock: the caller may
 // hold it). A session's counters are kept or dropped together.
 func (h *Hub) queueStats(ws ...statWrite) {
 	h.statsMu.Lock()
 	if h.statDone {
+		warn := !h.statWarn
+		h.statWarn = true
 		h.statsMu.Unlock()
-		h.log.Warn("statistics dropped: the server is shutting down")
+		if warn { // once: every session ending during shutdown would repeat it
+			h.log.Warn("statistics dropped: the server is shutting down")
+		}
 		return
 	}
 	h.statQ = append(h.statQ, ws)
@@ -155,9 +162,16 @@ func (h *Hub) writeStats() {
 		}
 		h.statsMu.Unlock()
 		for _, ws := range q {
+			if h.statCtx.Err() != nil { // Close gave up waiting
+				h.statsMu.Lock()
+				h.statBusy = false
+				h.statQ = nil
+				h.statsMu.Unlock()
+				return
+			}
 			for _, w := range ws {
-				ctx, cancel := context.WithTimeout(context.Background(), statTimeout)
-				if err := h.store.AddStat(ctx, w.day, w.path, w.mode, w.result, w.n); err != nil {
+				ctx, cancel := context.WithTimeout(h.statCtx, statTimeout)
+				if err := h.addStat(ctx, w.day, w.path, w.mode, w.result, w.n); err != nil {
 					h.log.Error("recording statistics", "err", err)
 				}
 				cancel()

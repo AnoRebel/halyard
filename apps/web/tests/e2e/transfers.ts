@@ -1,5 +1,5 @@
 // Browser ↔ Go one-shot code transfers through a real halyard-server, over
-// WebRTC. Covers server-and-web-app 4.3 and discovery-and-transports 5.2.
+// WebRTC, both directions; codes for several, drops, wrong codes and limits.
 // Needs bin/halyard and bin/halyard-server (bun run build:cli build:server)
 // and the web build (bun run build:web).
 // Usage: bun tests/e2e/code-transfer.ts

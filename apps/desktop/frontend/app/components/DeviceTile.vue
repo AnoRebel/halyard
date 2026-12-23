@@ -55,4 +55,12 @@ const best = computed(() => {
 .device-tile:active {
   transform: translateY(1px);
 }
+@media (prefers-reduced-motion: reduce) {
+  .device-tile {
+    transition: none;
+  }
+  .device-tile:active {
+    transform: none;
+  }
+}
 </style>

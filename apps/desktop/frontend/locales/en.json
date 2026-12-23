@@ -441,7 +441,8 @@
       "empty": "Station starts from your devices",
       "emptyHint": "Pair a device and it shows here: choose it to send to it and see each way it connects.",
       "sendTo": "Send to {name}",
-      "connections": "Connections"
+      "connections": "Connections",
+      "measureFailed": "Couldn't measure latency: {error}"
     }
   }
 }

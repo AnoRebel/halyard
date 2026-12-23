@@ -23,6 +23,6 @@ describe("speed line", () => {
     const w = mount(SpeedLine, { props: { samples: [5, 9, 7] } });
     expect(w.get('[data-testid="speed-line"]').attributes("aria-hidden")).toBe("true");
     await flushPromises(); // the chart code loads on first use
-    await vi.waitFor(() => expect(w.findAll('[data-testid="chart-table"] tbody tr')).toHaveLength(3));
+    await vi.waitFor(() => expect(w.findAll('[data-testid="chart-table"] tbody tr')).toHaveLength(3), { timeout: 10_000 }); // a cold load can be slow in CI
   });
 });
