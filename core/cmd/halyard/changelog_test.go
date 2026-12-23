@@ -26,8 +26,14 @@ func TestChangelogCommand(t *testing.T) {
 		return c
 	}
 	all := parse()
-	if len(all.Versions) == 0 || all.Versions[0].Version != "Unreleased" {
-		t.Fatalf("%+v", all.Versions)
+	// Newest first: Unreleased while it has entries, otherwise the latest release.
+	if len(all.Versions) == 0 {
+		t.Fatal("no versions")
+	}
+	for i := 1; i < len(all.Versions); i++ {
+		if changelog.Compare(all.Versions[i-1].Version, all.Versions[i].Version) <= 0 {
+			t.Fatalf("not newest first: %s before %s", all.Versions[i-1].Version, all.Versions[i].Version)
+		}
 	}
 	each := func(c changelog.Changelog, ok func(changelog.Version, changelog.Entry) bool) bool {
 		n := 0
@@ -52,7 +58,7 @@ func TestChangelogCommand(t *testing.T) {
 	}) {
 		t.Fatal("--search")
 	}
-	if c := parse("--until", "0.0.1"); len(c.Versions) != 0 { // Unreleased is newer
+	if c := parse("--until", "0.0.1"); len(c.Versions) != 0 { // every version is newer
 		t.Fatal("--until", c.Versions)
 	}
 	if c := parse("--since", "0.0.1"); len(c.Versions) != len(all.Versions) {
