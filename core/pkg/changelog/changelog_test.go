@@ -116,7 +116,8 @@ func TestRepositoryChangelog(t *testing.T) {
 	if got, _ := os.ReadFile("changelog.json"); !bytes.Equal(got, want) {
 		t.Fatal("changelog.json is stale; run: go test ./pkg/changelog -run TestRepositoryChangelog -update")
 	}
-	if len(Embedded().Versions) != len(c.Versions) {
+	// While regenerating, the binary still embeds the old file: the next run checks it.
+	if !*update && len(Embedded().Versions) != len(c.Versions) {
 		t.Fatal("embedded changelog differs")
 	}
 }
