@@ -19,6 +19,18 @@ beforeAll(() => {
 afterEach(() => document.querySelectorAll(".driver-popover, .driver-overlay").forEach((e) => e.remove()));
 
 describe("tours", () => {
+  it("a waiting tour with nothing to show doesn't hold up the ones after it", () => {
+    localStorage.clear();
+    registerTour("third", [{ title: "t.third", text: "t.third.text" }]);
+    const first = startTour("welcome", t)!;
+    startTour("only-missing", t); // waits, then has no step on the page
+    startTour("third", t);
+    first.destroy();
+    expect(document.querySelector(".driver-popover")?.textContent).toContain("t.third");
+    document.querySelector<HTMLElement>(".driver-popover-close-btn")?.click();
+    localStorage.clear();
+  });
+
   it("runs one tour at a time: another waits for it", () => {
     localStorage.clear();
     registerTour("second", [{ title: "t.second", text: "t.second.text" }]);

@@ -116,7 +116,7 @@ async function toggle(s: SessionInfo) {
         :what="what(s)"
         :state="s.state"
         :state-label="String($t(`desktop.transfers.state.${s.state}`))"
-        :recipients="s.state === 'failed' || s.state === 'declined' ? recipients(s).map((r) => ({ ...r, total: 0 })) : recipients(s)"
+        :recipients="recipients(s)"
         :samples="trails[s.id] ?? []"
       >
         <template #meta>

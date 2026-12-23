@@ -60,7 +60,9 @@ export function startTour(capability: string, t: (key: string, params?: Record<s
     onDestroyed: () => {
       markSeen(capability);
       running = null;
-      waiting.shift()?.();
+      // The next waiting tour that has something to show (one already seen,
+      // or whose page is gone, is skipped).
+      while (waiting.length && !running) waiting.shift()!();
     },
   });
   running = d;

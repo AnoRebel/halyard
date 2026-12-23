@@ -3,7 +3,7 @@
 // an event handler), only this part is replaced by a notice; the rest of the
 // app keeps working. Try again mounts it afresh.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
-import { onErrorCaptured, ref, shallowRef } from "vue";
+import { onErrorCaptured, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
 import { Button } from "@crystal-neuo/vue";
 import { RotateCcw } from "@lucide/vue";
@@ -24,6 +24,11 @@ function retry() {
   error.value = null;
   run.value++;
 }
+// Going to another page leaves the old page's failure behind.
+watch(
+  () => props.page,
+  () => error.value && retry(),
+);
 </script>
 
 <template>

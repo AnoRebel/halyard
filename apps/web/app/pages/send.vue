@@ -9,7 +9,7 @@ onMounted(() => useTour()("send"));
       <AppMenu />
     </div>
     <h1 class="text-2xl font-semibold">{{ $t("send.title") }}</h1>
-    <SendPanel />
+    <ErrorBoundary :where="String($t('home.send'))"><SendPanel /></ErrorBoundary>
     <ServerNotice />
   </main>
 </template>

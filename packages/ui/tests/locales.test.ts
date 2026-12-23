@@ -33,14 +33,19 @@ describe("locale parity", () => {
 
   it("every key used in the apps exists in en.json", () => {
     const root = join(import.meta.dirname, "../../..");
-    const used = new Set<string>();
     const walk = (d: string): string[] =>
       readdirSync(d, { withFileTypes: true }).flatMap((e) =>
         e.name === "node_modules" || e.name.startsWith(".") ? [] : e.isDirectory() ? walk(join(d, e.name)) : /\.(vue|ts)$/.test(e.name) ? [join(d, e.name)] : [],
       );
-    for (const f of [...walk(join(root, "apps/web/app")), ...walk(join(root, "packages/ui/app"))])
-      for (const m of readFileSync(f, "utf8").matchAll(/\$t\(\s*["'`]([a-zA-Z0-9_.]+)["'`]/g)) used.add(m[1]!);
-    const has = (k: string) => k.split(".").reduce<unknown>((o, p) => (o as Messages | undefined)?.[p], en) !== undefined;
-    expect([...used].filter((k) => !has(k))).toEqual([]);
+    const keys = (dirs: string[]) => {
+      const used = new Set<string>();
+      for (const f of dirs.flatMap(walk)) for (const m of readFileSync(f, "utf8").matchAll(/\$t\(\s*["'`]([a-zA-Z0-9_.]+)["'`]/g)) used.add(m[1]!);
+      return [...used];
+    };
+    const has = (k: string, ...dicts: Messages[]) => dicts.some((d) => k.split(".").reduce<unknown>((o, p) => (o as Messages | undefined)?.[p], d) !== undefined);
+    expect(keys([join(root, "apps/web/app"), join(root, "packages/ui/app")]).filter((k) => !has(k, en))).toEqual([]);
+    // The desktop app has its own messages on top of the shared ones.
+    const desktop = JSON.parse(readFileSync(join(root, "apps/desktop/frontend/locales/en.json"), "utf8")) as Messages;
+    expect(keys([join(root, "apps/desktop/frontend/app")]).filter((k) => !has(k, en, desktop))).toEqual([]);
   });
 });

@@ -533,7 +533,7 @@
     "text": "The rest of Halyard keeps running. Try again; if it keeps failing, report it so it can be fixed.",
     "retry": "Try again",
     "report": "Report the problem",
-    "reportHint": "This is everything the report contains. Addresses, codes, keys, links, paths and names were removed, and you can still edit it on GitHub before posting.",
+    "reportHint": "This is everything the report contains. Addresses, host names, codes, keys, links, full paths and quoted names were removed. Read it before posting: you can still edit it on GitHub.",
     "openIssue": "Open an issue on GitHub",
     "copy": "Copy the report",
     "copied": "Copied",
@@ -546,6 +546,7 @@
     "reload": "Reload",
     "home": "Go to the start page",
     "background": "Background task",
-    "backgroundText": "Halyard is still running. If something no longer works, reload; if it happens again, report it."
+    "backgroundText": "Halyard is still running. If something no longer works, reload; if it happens again, report it.",
+    "reportLabel": "The report"
   }
 }

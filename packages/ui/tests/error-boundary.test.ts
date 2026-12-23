@@ -30,6 +30,33 @@ function page() {
 }
 
 describe("error boundaries", () => {
+  it("catches a failing event handler (a rejected promise) too, and takes keyboard focus", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const Clicky = defineComponent({ render: () => h("button", { "data-testid": "clicky", onClick: () => Promise.reject(new Error("click failed")) }, "go") });
+    const w = mount(defineComponent({ render: () => [h(ErrorBoundary, { where: "B" }, () => h(Clicky)), h(Fine)] }), { attachTo: document.body, global: { provide } });
+    const button = w.get<HTMLButtonElement>('[data-testid="clicky"]');
+    button.element.focus();
+    await button.trigger("click");
+    await flushPromises();
+    expect(w.get('[role="alert"]').text()).toContain('{"where":"B"}');
+    expect(w.find('[data-testid="fine"]').exists()).toBe(true);
+    expect(document.activeElement?.getAttribute("tabindex")).toBe("-1"); // the notice, not the page
+    expect(w.get('[data-testid="error-report"]').attributes("aria-controls")).toBeTruthy();
+  });
+
+  it("going to another page clears the old page's failure", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const page = ref("send");
+    const w = mount(defineComponent({ render: () => h(ErrorBoundary, { where: "Page", page: page.value }, () => h(Flaky)) }), { global: { provide } });
+    await flushPromises();
+    expect(w.find('[data-testid="error-boundary"]').exists()).toBe(true);
+    failing = false;
+    page.value = "receive";
+    await flushPromises();
+    expect(w.find('[data-testid="error-boundary"]').exists()).toBe(false);
+    expect(w.get('[data-testid="flaky"]').text()).toBe("works");
+  });
+
   it("keeps a failure to its own part: the rest of the page still works", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const w = page();

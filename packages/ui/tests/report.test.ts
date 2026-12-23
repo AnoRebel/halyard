@@ -29,6 +29,50 @@ describe("problem reports", () => {
     expect(out).toContain("<path>");
   });
 
+  it("removes the forms that slipped through before: short IPv6, C:/ and spaced paths, other quotes, tokens, hosts", () => {
+    const cases: [string, string][] = [
+      ["connect ::1 refused", "::1"],
+      ["dial fe80::1%eth0 failed", "fe80::1"],
+      ["no route to 2001:db8::1", "2001:db8::1"],
+      ["listen [::1]:8080", "8080"],
+      ["peer [fd7a:115c:a1e0::b240]:443 gone", "fd7a"],
+      ["open C:/Users/ada/notes.txt", "ada"],
+      ["open file:///C:/Users/ada/x", "ada"],
+      ["open C:\\Users\\Ada Lovelace\\Desktop\\a.pdf", "Lovelace"],
+      ["read /home/ada/My Documents/tax.pdf", "Documents"],
+      ["read /opt/halyard/state/peers.json", "halyard/state"],
+      ["share \\\\nas\\family photos\\2026", "photos"],
+      ["named \u201cAda\u2019s laptop\u201d", "Ada"],
+      ["named \u2018Ada laptop\u2019", "Ada"],
+      ["named 'Ada laptop'", "Ada"],
+      ["named `Ada laptop`", "Ada"],
+      ['named "Ada\nlaptop"', "Ada"],
+      ["token eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.sig", "eyJ"],
+      ["Authorization: Bearer abc123", "abc123"],
+      ["key ab12cd34ef56gh78ij90", "ab12cd34ef56gh78ij90"],
+      ["lookup myserver.tail1234.ts.net failed", "tail1234"],
+      ["dial relay.example.com:443", "relay"],
+      ["dial nas.lan", "nas"],
+      ["dial build-box.corp:7000", "build-box"],
+    ];
+    for (const [text, secret] of cases) expect(redact(text), text).not.toContain(secret);
+  });
+
+  it("keeps code words and bundle positions a fix needs", () => {
+    expect(redact("Cannot read properties of undefined (reading 'length')")).toContain("'length'");
+    expect(redact("state.peers.map is not a function")).toBe("state.peers.map is not a function");
+    expect(redact("at entry.C9.js:1:2000")).toBe("at entry.C9.js:1:2000");
+    expect(redact("at 12:34:56")).toBe("at 12:34:56");
+  });
+
+  it("redacts and shortens the error's name too", () => {
+    const e = Object.assign(new Error("x"), { name: "Failed for ada@example.org " + "y".repeat(200) });
+    const { title, body } = reportText({ app: "web", version: "0.1.0", where: "Send", error: e });
+    expect(title + body).not.toContain("ada@example.org");
+    expect(title.length).toBeLessThanOrEqual(120);
+    expect(body).not.toContain("y".repeat(61));
+  });
+
   it("keeps what a fix needs: the error, where, the version, the bundle frames", () => {
     const e = new TypeError("Cannot read properties of undefined (reading 'length')");
     e.stack = [
