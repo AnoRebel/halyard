@@ -47,6 +47,27 @@ describe("workspace", () => {
     expect(w.emitted("ready")).toHaveLength(1);
   });
 
+  it("starts the panels' tour when someone who began on another start page switches to Panels", async () => {
+    localStorage.setItem(workspaceKey("t"), JSON.stringify({ v: 1, layout: "hoist" }));
+    resize = null;
+    const w = mount(Workspace, {
+      props: { app: "t", panels, layouts: ["hoist"] },
+      slots: { layout: () => h("div", "hoist") },
+      attachTo: document.body,
+      global: { config: { globalProperties: { $t: (k: string) => k } as never } },
+    });
+    await frames();
+    expect(w.emitted("ready")).toBeUndefined();
+    await w.get('[data-testid="arrange"]').trigger("click");
+    await flushPromises();
+    [...document.querySelectorAll<HTMLElement>("[role=menuitemradio]")].find((e) => e.textContent?.includes("workspace.layouts.panels"))!.click();
+    await new Promise((r) => setTimeout(r, 400)); // the switch animation
+    await flushPromises();
+    resize!();
+    await frames();
+    expect(w.emitted("ready")).toHaveLength(1);
+  });
+
   it("puts panels in the page in the order they are on screen", async () => {
     localStorage.setItem(workspaceKey("t"), JSON.stringify({ v: 1, mode: "grid", openTo: "workspace", free: [], grid: [{ id: "send", x: 6, y: 0, w: 6, h: 4 }, { id: "receive", x: 0, y: 0, w: 6, h: 4 }] }));
     const { w } = await mountIt();

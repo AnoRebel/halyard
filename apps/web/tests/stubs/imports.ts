@@ -5,3 +5,6 @@ export const useI18n = () => ({
   $has: () => false,
 });
 export const useRouter = () => ({ resolve: () => ({ matched: [] }), push: async () => {} });
+// Tests replace $pwa with the state they need.
+export const nuxtApp: { $pwa?: unknown } = {};
+export const useNuxtApp = () => nuxtApp;

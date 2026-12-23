@@ -27,7 +27,12 @@ const code = "(?:[mc]?js|ts|vue|css|map|json|wasm|html|go)";
 // A path ends at a quote, a bracket that closes it, the line's end, or ": "
 // (where an error usually gives its reason).
 const pathRest = String.raw`[^\n"\x60<>|]*?(?=: |[\n"\x60<>|]|$)`;
-const secretKey = String.raw`[\w-]*(?<![A-Za-z])(?:key|token|secret|passw(?:or)?d|passphrase|credentials?|pwd|auth|authorization|cookie|session)(?![A-Za-z])[\w-]*`;
+// A name that says it is secret: the word on its own (api_key, API_KEY) or
+// as a capitalised part of a longer name (accessToken, X-Api-Key), but not
+// inside an ordinary word (keyboard, author, monkey). Case matters here.
+const secretWords = ["key", "token", "secret", "passw(?:or)?d", "passphrase", "credentials?", "pwd", "auth", "authorization", "cookie", "session"];
+const cap = (w: string) => w[0]!.toUpperCase() + w.slice(1);
+const secretKey = String.raw`[\w-]*(?:(?<![A-Za-z])(?:${secretWords.join("|")})(?![a-z])|(?<![A-Za-z])(?:${secretWords.map((w) => w.toUpperCase()).join("|")})(?![A-Z])|(?:${secretWords.map(cap).join("|")})(?![a-z]))[\w-]*`;
 
 const rules: [RegExp, string | ((m: string, ...g: string[]) => string)][] = [
   [/halyard1:[\w.~+/=-]+/g, "<ticket>"],
@@ -35,7 +40,7 @@ const rules: [RegExp, string | ((m: string, ...g: string[]) => string)][] = [
   [/\b(Bearer|Basic|Digest)\s+\S+/gi, "$1 <token>"],
   [/\beyJ[\w-]*(?:\.[\w-]*){2,4}=*/g, "<token>"],
   // key=value and key: value where the key says it is secret, quoted or not.
-  [new RegExp(String.raw`(["']?)\b(${secretKey})\1(\s*[=:]\s*)(?!<)(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s,;}]+)`, "gi"), "$1$2$1$3<secret>"],
+  [new RegExp(String.raw`(["']?)\b(${secretKey})\1(\s*[=:]\s*)(?!<)(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s,;}]+)`, "g"), "$1$2$1$3<secret>"],
   [/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "<email>"],
   [/\b(?:https?|wss?|file):\/\/\S+/gi, "<url>"],
   [/\[[0-9a-f:.]+(?:%[\w.]+)?\](?::\d+)?/gi, "<ip>"],

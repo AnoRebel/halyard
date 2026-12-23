@@ -25,15 +25,19 @@ export function qrDetector(): Promise<Detector> {
 }
 
 /**
- * Where the browser has no QR reader of its own, fetch the fallback reader
- * now, while online, so the service worker keeps it and scanning also works
- * offline later. Nothing happens where the browser reads QR codes itself.
+ * Where the browser has no QR reader of its own, store the fallback reader
+ * now, while online, in the cache the service worker reads it from, so
+ * scanning also works offline later (even if the service worker didn't
+ * control this first visit). Nothing happens where the browser reads QR
+ * codes itself.
  */
 export async function keepReaderOffline(): Promise<void> {
   const native = (globalThis as { BarcodeDetector?: { getSupportedFormats(): Promise<string[]> } }).BarcodeDetector;
   if (native && (await native.getSupportedFormats().catch(() => [] as string[])).includes("qr_code")) return;
   if (!navigator.onLine) return;
-  await fetch(wasmUrl).catch(() => {});
+  if (!("caches" in globalThis)) return;
+  const cache = await caches.open("halyard-wasm").catch(() => null);
+  if (cache && !(await cache.match(wasmUrl))) await cache.add(wasmUrl).catch(() => {});
 }
 
 /** The code in scanned text: a link with #c=CODE, or the code itself; "" if neither is a code. */

@@ -118,6 +118,11 @@ describe("problem reports", () => {
       ["open /My Documents/ada.txt", "Documents"],
       ["open notes/ada/files", "ada"],
       ["peer ::ffff:192.0.2.1%eth0", "eth0"],
+      ["accessToken=abc123", "abc123"],
+      ['{"clientSecret":"s3cr3t"}', "s3cr3t"],
+      ["X-Api-Key: zzz999", "zzz999"],
+      ["API_KEY=qqq111", "qqq111"],
+      ["Authorization: Basic dXNlcjpwYXNz", "dXNlcjpwYXNz"],
     ];
     for (const [text, secret] of cases) expect(redact(text), text).not.toContain(secret);
   });

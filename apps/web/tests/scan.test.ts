@@ -24,17 +24,18 @@ describe("scanned text", () => {
 });
 
 describe("offline reader", () => {
-  it("is fetched ahead only where the browser has no QR reader of its own", async () => {
-    const fetchSpy = vi.fn(() => Promise.resolve(new Response("")));
-    vi.stubGlobal("fetch", fetchSpy);
+  it("is stored ahead in the reader cache only where the browser has no QR reader of its own", async () => {
+    const add = vi.fn(() => Promise.resolve());
+    const open = vi.fn(() => Promise.resolve({ match: () => Promise.resolve(undefined), add }));
+    vi.stubGlobal("caches", { open });
     vi.stubGlobal("BarcodeDetector", undefined);
     await keepReaderOffline();
-    expect(fetchSpy).toHaveBeenCalledTimes(1);
-    expect(String((fetchSpy.mock.calls[0] as unknown[])[0])).toMatch(/\.wasm/);
-    fetchSpy.mockClear();
+    expect(open).toHaveBeenCalledWith("halyard-wasm");
+    expect(String((add.mock.calls[0] as unknown[])[0])).toMatch(/\.wasm/);
+    add.mockClear();
     vi.stubGlobal("BarcodeDetector", { getSupportedFormats: () => Promise.resolve(["qr_code"]) });
     await keepReaderOffline();
-    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(add).not.toHaveBeenCalled();
   });
 });
 

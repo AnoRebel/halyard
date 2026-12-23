@@ -1,7 +1,12 @@
 <script setup lang="ts">
 // A new build is waiting (the service worker found it): show what it changes,
 // read from the new build itself, and apply it only when the user agrees.
+// Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
+import { ref, watch } from "vue";
+import { useI18n, useNuxtApp } from "#imports";
 import { Button } from "@crystal-neuo/vue";
+import ChangelogModal from "@halyard/ui/app/components/ChangelogModal.vue";
+import { fetchBuildVersion, loadBuildVersion, useBuildVersion } from "~/composables/useBuildVersion";
 import { ChangelogSchema, type Changelog } from "@halyard/ui/app/utils/changelog";
 import * as v from "valibot";
 
