@@ -28,7 +28,9 @@ func TestWebRTCTransfer(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { c.Close() })
-		e.Transports().Add(rendezvous.NewWebRTC(c), DialTimeout)
+		// More than DialTimeout: under the race detector on a loaded machine,
+		// ICE alone can take longer than the 10 seconds a real dial gets.
+		e.Transports().Add(rendezvous.NewWebRTC(c), 30*time.Second)
 	}
 	ln, err := b.Listen(ctx, rendezvous.TransportWebRTC+":")
 	if err != nil {
