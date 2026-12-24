@@ -96,6 +96,7 @@ type Engine struct {
 	mu        sync.Mutex
 	sessions  map[string]*session
 	requests  map[string]*pending // received transfers waiting for an answer (receiving.go)
+	canceled  map[string]bool     // receives canceled here, refused when the sender reconnects
 	tickets   map[string]*issued  // pairing tickets this device issued, by token (ticket.go)
 	closers   []func() error      // rendezvous connection, UDP socket
 	rdv       *rendezvous.Client  // set by UseRendezvous; read through rendezvous()

@@ -17,7 +17,6 @@ import (
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/events"
-	"github.com/AnoRebel/halyard/core/pkg/units"
 )
 
 // Notice is one notification; Session lets its action open that transfer.
@@ -55,7 +54,7 @@ func Decide(ev events.Event, s engine.SessionInfo) (Notice, bool) {
 		if s.State != engine.StateAsking {
 			return Notice{}, false // already answered
 		}
-		return Notice{Session: s.ID, Title: Names(s.Peers) + " wants to send you " + units.Format(s.TotalBytes),
+		return Notice{Session: s.ID, Title: Names(s.Peers) + " wants to send you " + Size(s.TotalBytes),
 			Body: "Open Halyard to accept or decline.", Actions: []Action{{DoAccept, "Accept"}, {DoDecline, "Decline"}}}, true
 	case events.Completed, events.Failed, events.Declined:
 	default:
@@ -81,7 +80,7 @@ func Decide(ev events.Event, s engine.SessionInfo) (Notice, bool) {
 		n.Body = "Open Halyard to see why." // the session's error is worded for the CLI
 	case s.State == engine.StateCompleted:
 		n.Title = "Sent to " + who
-		n.Body = units.Format(s.TotalBytes)
+		n.Body = Size(s.TotalBytes)
 		if s.Text != nil {
 			n.Body = firstLine(s.Text.Data, "Text")
 		}
@@ -139,9 +138,24 @@ func what(s engine.SessionInfo) string {
 		return firstLine(s.Text.Data, "Text")
 	}
 	if len(s.Paths) == 1 {
-		return fmt.Sprintf("%s (%s)", base(s.Paths[0]), units.Format(s.TotalBytes))
+		return fmt.Sprintf("%s (%s)", base(s.Paths[0]), Size(s.TotalBytes))
 	}
-	return fmt.Sprintf("%d files (%s)", len(s.Paths), units.Format(s.TotalBytes))
+	return fmt.Sprintf("%d files (%s)", len(s.Paths), Size(s.TotalBytes))
+}
+
+// Size is n as the window shows it: 314.6 MB.
+func Size(n int64) string {
+	v, unit := float64(n), "B"
+	for _, u := range []string{"KB", "MB", "GB", "TB"} {
+		if v < 1000 {
+			break
+		}
+		v, unit = v/1000, u
+	}
+	if unit == "B" {
+		return fmt.Sprintf("%d B", n)
+	}
+	return fmt.Sprintf("%.1f %s", v, unit)
 }
 
 func base(p string) string {

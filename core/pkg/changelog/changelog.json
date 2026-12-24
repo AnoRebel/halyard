@@ -65,6 +65,16 @@
         },
         {
           "type": "fixed",
+          "component": "core",
+          "text": "Cancelling a transfer on the device that receives it stops the sender too. The sender used to reconnect and start again from the beginning."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "Notifications show sizes in the same units as the window."
+        },
+        {
+          "type": "fixed",
           "component": "desktop",
           "text": "Menus, popups, cards and other raised parts have their shadows back in most looks."
         },

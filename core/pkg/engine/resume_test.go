@@ -175,6 +175,39 @@ func TestAutoResumeWhenPathReturns(t *testing.T) {
 	}
 }
 
+// Cancelling a running receive ends it on both sides: the sender, which
+// reconnects by itself, must not start it again from the beginning.
+func TestCancelReceiveStopsSender(t *testing.T) {
+	a, b := newEngine(t), newEngine(t)
+	pair(t, a, b)
+	src, _ := randomFile(t, 32<<20)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	ln, _ := b.Listen(ctx, "")
+	dest := t.TempDir()
+	evs, stop := b.events.Subscribe(256)
+	defer stop()
+	go b.Receive(ctx, ln, ReceiveOptions{Dest: dest})
+	info, err := a.Send(ctx, SendRequest{Paths: []string{src}, To: []Target{{Peer: "b", Addr: ln.Addr().String()}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ev := range evs {
+		if ev.Kind == events.Progress {
+			break
+		}
+	}
+	if err := b.Cancel(info.ID); err != nil {
+		t.Fatal(err)
+	}
+	if final, err := a.Wait(ctx, info.ID); err != nil || final.State != StateDeclined {
+		t.Fatalf("sender: %+v %v", final, err)
+	}
+	if entries, _ := os.ReadDir(dest); len(entries) != 0 {
+		t.Fatalf("left behind: %v", entries)
+	}
+}
+
 // Cancel stops a session for good: a paused send loses its outbox and a
 // partial receive its journal and part files, on both sides.
 func TestCancelDeletesSavedState(t *testing.T) {

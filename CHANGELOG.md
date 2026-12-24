@@ -28,6 +28,8 @@ go under "Action required", which comes first in a version.
 ### Fixed
 
 - (core) Sending to a device that paired by opening this one's link works without naming a connection. Halyard now looks for the device on the network when it has no saved address; before, it tried only this device.
+- (core) Cancelling a transfer on the device that receives it stops the sender too. The sender used to reconnect and start again from the beginning.
+- (desktop) Notifications show sizes in the same units as the window.
 - (desktop) Menus, popups, cards and other raised parts have their shadows back in most looks.
 - (web) Menus, popups, cards and other raised parts have their shadows back in most looks.
 - (desktop) On small screens the filters in **What's new** fold away, so the list of changes gets the room.

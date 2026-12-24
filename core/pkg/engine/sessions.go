@@ -592,11 +592,18 @@ func (e *Engine) Pause(sid string) error {
 
 // Cancel stops a session if it runs in this process and deletes its saved
 // state: an outgoing session's outbox, or an incoming one's journal and
-// partial data. It cannot be resumed afterwards; the other side sees the
-// connection end, and its own resume is refused as an unknown session.
+// partial data. It cannot be resumed afterwards: a sender that reconnects
+// is told the transfer was declined.
+//
+// ponytail: remembered until the engine closes; a sender that comes back
+// after that starts the transfer again from the beginning.
 func (e *Engine) Cancel(sid string) error {
 	e.mu.Lock()
 	s := e.sessions[sid]
+	if e.canceled == nil {
+		e.canceled = map[string]bool{}
+	}
+	e.canceled[sid] = true // before the connection ends: the sender is back within a second
 	e.mu.Unlock()
 	found := s != nil
 	if found && s.info.State == StateRunning {
@@ -884,7 +891,11 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 			// Known now: show the size (progress, time left) while it runs, not only once done.
 			e.mu.Lock()
 			sess.info.Mode, sess.info.TotalBytes = m.Mode, m.TotalSize
+			canceled := e.canceled[m.SessionID]
 			e.mu.Unlock()
+			if canceled {
+				return false
+			}
 			if m.Mode == string(secure.ModeNone) && !o.AllowNone {
 				return false
 			}

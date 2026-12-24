@@ -398,10 +398,10 @@ func Summary(list []engine.SessionInfo) Live {
 	case running > 0:
 		var parts []string
 		if total > 0 {
-			parts = append(parts, size(done)+" of "+size(total))
+			parts = append(parts, notify.Size(done)+" of "+notify.Size(total))
 		}
 		if speed > 0 {
-			parts = append(parts, size(int64(speed))+"/s")
+			parts = append(parts, notify.Size(int64(speed))+"/s")
 		}
 		if eta > 0 {
 			parts = append(parts, timeLeft(eta))
@@ -435,21 +435,6 @@ func label(n int, verb string) string {
 		return verb + " all"
 	}
 	return verb
-}
-
-// size is n as the window shows it: 314.6 MB.
-func size(n int64) string {
-	v, unit := float64(n), "B"
-	for _, u := range []string{"KB", "MB", "GB", "TB"} {
-		if v < 1000 {
-			break
-		}
-		v, unit = v/1000, u
-	}
-	if unit == "B" {
-		return fmt.Sprintf("%d B", n)
-	}
-	return fmt.Sprintf("%.1f %s", v, unit)
 }
 
 func timeLeft(seconds int64) string {
