@@ -269,8 +269,14 @@ func TestSendNeedsUnencryptedConfirmation(t *testing.T) {
 	if _, err := s.Send(ctx, in); err == nil || errors.Is(err, errUnconfirmed) {
 		t.Fatalf("confirmed: %v", err)
 	}
-	if peers, err := s.Peers(ctx, true, false); err != nil || len(peers) != 0 {
-		t.Fatalf("peers %v %v", peers, err)
+	peers, err := s.Peers(ctx, true, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range peers { // others on this network may run Halyard
+		if p.Paired {
+			t.Fatalf("paired with %v", p)
+		}
 	}
 }
 
