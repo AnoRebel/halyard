@@ -38,7 +38,7 @@ tasks:
         esac
         bin="$ndk/toolchains/llvm/prebuilt/$host/bin"
         export GOOS=android GOARCH={{.ARCH}} CGO_ENABLED=1
-        export CC="$bin/$triple{{.MIN_SDK}}-clang" CXX="$bin/$triple{{.MIN_SDK}}-clang++"
+        export CC="$bin/${triple}{{.MIN_SDK}}-clang" CXX="$bin/${triple}{{.MIN_SDK}}-clang++"
         # -checklinkname=0: Go's own way to list network interfaces fails on
         # Android, and the library that replaces it (wlynxg/anet) reaches into
         # package net to do so.

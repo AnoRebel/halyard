@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Installs the app on the connected emulator or phone and checks that it
+# starts, and takes a link, text and a file from other apps.
+#   smoke.sh APK [folder for screenshots and logs]
+set -euo pipefail
+apk=$1 out=${2:-smoke}
+app=net.anorebel.halyard
+main=$app/$app.HalyardActivity
+mkdir -p "$out"
+
+finish() {
+  code=$?
+  adb exec-out screencap -p > "$out/last.png" || true
+  adb logcat -d > "$out/logcat.txt" || true
+  if [ $code -ne 0 ]; then
+    echo "--- on screen"; cat "$out/screen.xml" 2>/dev/null | tr '>' '>\n' | grep -oE '(text|content-desc)="[^"]+"' | sort -u | head -60
+    echo "--- log"; grep -E "AndroidRuntime|Halyard|Wails|GoLog|panic|SIG|DEBUG" "$out/logcat.txt" | tail -60
+  fi
+  exit $code
+}
+trap finish EXIT
+
+running() { adb shell pidof $app > /dev/null || { echo "FAIL: Halyard is not running ($1)"; exit 1; }; }
+
+# sees TEXT WHAT: waits until TEXT is on screen.
+sees() {
+  for _ in $(seq 30); do
+    adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+    adb exec-out cat /sdcard/screen.xml > "$out/screen.xml" 2>/dev/null || true
+    if grep -qF "$1" "$out/screen.xml"; then
+      echo "ok   $2"
+      adb exec-out screencap -p > "$out/${2// /-}.png"
+      return
+    fi
+    running "$2"
+    sleep 2
+  done
+  echo "FAIL $2: \"$1\" did not appear"
+  exit 1
+}
+
+adb logcat -c
+adb install -r "$apk"
+adb shell am start -W -n $main
+sees "Transfers" "starts"
+pid=$(adb shell pidof $app)
+
+adb shell "am start -W -a android.intent.action.VIEW -d 'halyard://receive?c=17-4821-7703\&s=https://halyard.example.com' $app"
+sees "17-4821-7703" "opens a link"
+
+adb shell "am start -W -n $main -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'hoist-the-sail'"
+sees "hoist-the-sail" "takes shared text"
+
+# A picture-like document of the shell's, shared the way other apps do it.
+name=smoke-file.txt
+adb shell "echo hello > /sdcard/Download/$name"
+adb shell "content call --uri content://media --method scan_volume --arg external_primary" > /dev/null
+id=$(adb shell "content query --uri content://media/external/file --projection _id:_display_name" | tr -d '\r' | sed -n "s/.*_id=\([0-9]*\), _display_name=$name.*/\1/p" | tail -1)
+[ -n "$id" ] || { echo "FAIL: the test file is not in the media store"; exit 1; }
+adb shell "am start -W -n $main -a android.intent.action.SEND -t text/plain --eu android.intent.extra.STREAM content://media/external/file/$id --grant-read-uri-permission"
+sees "$name" "takes a shared file"
+
+# Back leaves the app running, and it comes back as it was.
+adb shell input keyevent KEYCODE_HOME
+adb shell am start -W -n $main
+sees "Transfers" "comes back"
+[ "$(adb shell pidof $app)" = "$pid" ] || { echo "FAIL: Halyard restarted during the test"; exit 1; }
+
+if adb logcat -d | grep -E "FATAL EXCEPTION|^panic:|Fatal signal"; then
+  echo "FAIL: a crash in the log"
+  exit 1
+fi
+echo "All checks passed"

@@ -1,7 +1,8 @@
 name: Android
 
-# Builds the Android app (apps/desktop/build/android), for its artifact: an
-# APK signed with a throwaway debug key, to try on a phone. Not released.
+# Builds the Android app (apps/desktop/build/android) and tries it on an
+# emulator. Its artifacts: an APK signed with a throwaway debug key, to try on
+# a phone, and the emulator's screenshots. Not released.
 on:
   push:
     branches: [main, dev]
@@ -30,15 +31,53 @@ jobs:
         run: NUXT_APP_BASE_URL=/docs/ bun run build:docs && bun run embed:docs
       - name: Frontend
         run: bun run --cwd apps/desktop/frontend build
-      - name: Go library and APK
+      - name: Go library and APK, for phones and for the emulator
         run: |
           go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
           cd apps/desktop
-          wails3 task android:library
-          wails3 task android:apk
+          for arch in arm64 amd64; do
+            rm -rf build/android/app/src/main/jniLibs
+            wails3 task android:library ARCH=$arch
+            wails3 task android:apk
+            mv bin/halyard-android.apk bin/halyard-android-$arch.apk
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: halyard-android-arm64
-          path: apps/desktop/bin/halyard-android.apk
+          path: apps/desktop/bin/halyard-android-arm64.apk
           if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: emulator-apk
+          path: apps/desktop/bin/halyard-android-amd64.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  emulator:
+    needs: apk
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: emulator-apk
+      - name: Hardware acceleration for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install it, start it, and share to it
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35 # older images come with a web view too old for the interface, which phones update
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          script: apps/desktop/build/android/smoke.sh halyard-android-amd64.apk smoke
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: emulator-screenshots
+          path: smoke
           retention-days: 14
