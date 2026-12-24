@@ -11,6 +11,8 @@ export {
     PeerState,
     ReceiveSettings,
     Request,
+    SessionFile,
     SessionInfo,
+    TransferLimits,
     Visibility
 } from "./models.js";

@@ -19,6 +19,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/stats"
 	"github.com/AnoRebel/halyard/core/pkg/themes"
 	"github.com/AnoRebel/halyard/core/pkg/transfer"
+	"github.com/AnoRebel/halyard/core/pkg/zipview"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -164,7 +165,8 @@ type SendInput struct {
 	To    []string `json:"to"`
 	Mode  string   `json:"mode"` // e2e (default) | transport | none
 	// Unencrypted must be set to send with mode none: the window asks first.
-	Unencrypted bool `json:"unencrypted"`
+	Unencrypted bool   `json:"unencrypted"`
+	Priority    string `json:"priority,omitempty"` // high | normal (default) | low
 	// Via names the connection to use for a recipient (peer ID → connection
 	// name, as Peers lists them); a recipient not in it is reached automatically.
 	Via map[string]string `json:"via,omitempty"`
@@ -180,7 +182,7 @@ func (s *Service) Send(ctx context.Context, in SendInput) (engine.SessionInfo, e
 	if in.Mode == "none" && !in.Unencrypted {
 		return engine.SessionInfo{}, errUnconfirmed
 	}
-	req := engine.SendRequest{Paths: in.Paths, Text: in.Text, Mode: in.Mode}
+	req := engine.SendRequest{Paths: in.Paths, Text: in.Text, Mode: in.Mode, Priority: in.Priority}
 	for _, p := range in.To {
 		req.To = append(req.To, engine.Target{Peer: p, Via: in.Via[p]})
 	}
@@ -242,6 +244,71 @@ func (s *Service) Answer(ctx context.Context, session string, accept bool) error
 		return err
 	}
 	return s.core.Client.Answer(ctx, session, accept)
+}
+
+// AnswerChoice accepts only some files of one.
+func (s *Service) AnswerChoice(ctx context.Context, session string, c transfer.Choice) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	return s.core.Client.AnswerChoice(ctx, session, c)
+}
+
+// Files lists the files of a waiting, unfinished or partial received transfer.
+func (s *Service) Files(ctx context.Context, session string) ([]engine.SessionFile, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	return s.core.Client.Files(ctx, session)
+}
+
+// LookInside lists the files in a ZIP file of one.
+func (s *Service) LookInside(ctx context.Context, session string, file int) ([]zipview.Entry, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	return s.core.Client.LookInside(ctx, session, file)
+}
+
+// FetchMore gets more files of a partial transfer from its sender.
+func (s *Service) FetchMore(ctx context.Context, session string, c transfer.Choice) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	return s.core.Client.FetchMore(ctx, session, c)
+}
+
+// SetPriority changes a session's priority ("" keeps it), or with top makes a
+// waiting one the next of its priority.
+func (s *Service) SetPriority(ctx context.Context, id, priority string, top bool) (engine.SessionInfo, error) {
+	if err := s.ready(); err != nil {
+		return engine.SessionInfo{}, err
+	}
+	return s.core.Client.SetPriority(ctx, id, priority, top)
+}
+
+// Forget takes a finished session off the list, or all of them with "".
+func (s *Service) Forget(ctx context.Context, id string) error {
+	if err := s.ready(); err != nil {
+		return err
+	}
+	return s.core.Client.Forget(ctx, id)
+}
+
+// TransferLimits says how many transfers run at once.
+func (s *Service) TransferLimits(ctx context.Context) (engine.TransferLimits, error) {
+	if err := s.ready(); err != nil {
+		return engine.TransferLimits{}, err
+	}
+	return s.core.Client.TransferLimits(ctx)
+}
+
+// SetTransferLimits changes them; 0 is no limit.
+func (s *Service) SetTransferLimits(ctx context.Context, l engine.TransferLimits) (engine.TransferLimits, error) {
+	if err := s.ready(); err != nil {
+		return engine.TransferLimits{}, err
+	}
+	return s.core.Client.SetTransferLimits(ctx, l)
 }
 
 // IssueTicket creates a one-time pairing ticket for this device, valid for

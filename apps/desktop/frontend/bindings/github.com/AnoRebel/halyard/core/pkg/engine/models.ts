@@ -430,6 +430,47 @@ export class Request {
 }
 
 /**
+ * SessionFile is one file of a received transfer.
+ */
+export class SessionFile {
+    /**
+     * in transfer.Choice
+     */
+    "index": number;
+    "path": string;
+    "size": number;
+    "saved"?: boolean;
+
+    /**
+     * LookInside may list its contents
+     */
+    "zip"?: boolean;
+
+    /** Creates a new SessionFile instance. */
+    constructor($$source: Partial<SessionFile> = {}) {
+        if (!("index" in $$source)) {
+            this["index"] = 0;
+        }
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("size" in $$source)) {
+            this["size"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new SessionFile instance from a string or object.
+     */
+    static createFrom($$source: any = {}): SessionFile {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new SessionFile($$parsedSource as Partial<SessionFile>);
+    }
+}
+
+/**
  * SessionInfo describes a session for status output and APIs.
  */
 export class SessionInfo {
@@ -481,6 +522,13 @@ export class SessionInfo {
      */
     "interrupted"?: boolean;
 
+    /**
+     * Left counts the files left out of a received transfer (StatePartial);
+     * CanFetch: FetchMore can still get them.
+     */
+    "left"?: number;
+    "can_fetch"?: boolean;
+
     /** Creates a new SessionInfo instance. */
     constructor($$source: Partial<SessionInfo> = {}) {
         if (!("id" in $$source)) {
@@ -527,6 +575,35 @@ export class SessionInfo {
             $$parsedSource["names"] = $$createField14_0($$parsedSource["names"]);
         }
         return new SessionInfo($$parsedSource as Partial<SessionInfo>);
+    }
+}
+
+/**
+ * TransferLimits is how many transfers run at once; the rest wait their
+ * turn (StateQueued). 0 means no limit. Text doesn't count.
+ */
+export class TransferLimits {
+    "sends": number;
+    "receives": number;
+
+    /** Creates a new TransferLimits instance. */
+    constructor($$source: Partial<TransferLimits> = {}) {
+        if (!("sends" in $$source)) {
+            this["sends"] = 0;
+        }
+        if (!("receives" in $$source)) {
+            this["receives"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new TransferLimits instance from a string or object.
+     */
+    static createFrom($$source: any = {}): TransferLimits {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new TransferLimits($$parsedSource as Partial<TransferLimits>);
     }
 }
 

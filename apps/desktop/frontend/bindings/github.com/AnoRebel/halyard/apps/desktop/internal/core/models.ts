@@ -54,6 +54,11 @@ export class SendInput {
     "unencrypted": boolean;
 
     /**
+     * high | normal (default) | low
+     */
+    "priority"?: string;
+
+    /**
      * Via names the connection to use for a recipient (peer ID → connection
      * name, as Peers lists them); a recipient not in it is reached automatically.
      */
@@ -86,7 +91,7 @@ export class SendInput {
     static createFrom($$source: any = {}): SendInput {
         const $$createField0_0 = $$createType0;
         const $$createField2_0 = $$createType0;
-        const $$createField5_0 = $$createType1;
+        const $$createField6_0 = $$createType1;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("paths" in $$parsedSource) {
             $$parsedSource["paths"] = $$createField0_0($$parsedSource["paths"]);
@@ -95,7 +100,7 @@ export class SendInput {
             $$parsedSource["to"] = $$createField2_0($$parsedSource["to"]);
         }
         if ("via" in $$parsedSource) {
-            $$parsedSource["via"] = $$createField5_0($$parsedSource["via"]);
+            $$parsedSource["via"] = $$createField6_0($$parsedSource["via"]);
         }
         return new SendInput($$parsedSource as Partial<SendInput>);
     }
