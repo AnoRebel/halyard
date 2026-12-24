@@ -4,6 +4,7 @@
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { ref, watch } from "vue";
 import { useI18n } from "#imports";
+import { useProblem } from "@halyard/ui/app/composables/useProblem";
 import { Button, Modal } from "@crystal-neuo/vue";
 import HalyardMark from "@halyard/ui/app/components/HalyardMark.vue";
 import { Service as About } from "#bindings/about";
@@ -13,6 +14,7 @@ import { openURL } from "../utils/platform";
 
 const open = defineModel<boolean>("open", { required: true });
 const { $t } = useI18n();
+const problem = useProblem();
 const changelog = useChangelogOpen();
 const version = ref("");
 const engine = ref("");
@@ -22,7 +24,7 @@ watch(
     if (!o) return;
     version.value = await About.Version().catch(() => "");
     const s = await Sessions.Status().catch(() => null);
-    engine.value = s ? String(s.error ? $t("desktop.engine.failed", { error: s.error }) : $t(`desktop.engine.${s.mode}`)) : "";
+    engine.value = s ? String(s.error ? $t("desktop.engine.failed", { error: problem(s.error) }) : $t(`desktop.engine.${s.mode}`)) : "";
   },
   { immediate: true },
 );

@@ -1,7 +1,7 @@
 {
   "app": {
     "name": "Halyard",
-    "tagline": "Encrypted, resumable transfers between your devices and browsers."
+    "tagline": "Send files and text between your devices and browsers, privately."
   },
   "home": {
     "send": "Send",
@@ -13,25 +13,27 @@
     "receiving": "Receiving",
     "failed": "Failed: {error}",
     "left": "the page or panel was closed",
-    "serverUp": "Server {host}",
-    "serverDown": "Server unreachable"
+    "serverUp": "Connected to {host}",
+    "serverDown": "Can't reach the server",
+    "failedShort": "Failed"
   },
   "code": {
     "show": "Create a code",
     "join": "Connect",
-    "input": "Code from the other side",
+    "input": "Code from the other device",
     "placeholder": "17-4821-7703",
     "yours": "Your code",
-    "hint": "Enter it on the other side in Halyard, open the link below, or run: {cmd}",
+    "hint": "Enter it on the other device in Halyard, or open this link there:",
     "copy": "Copy code",
     "copied": "Copied",
-    "waiting": "Waiting for the other side. The code works once and for 10 minutes.",
-    "bad": "That isn't a code: codes look like 17-4821-7703 (separate several with spaces).",
-    "qr": "QR code of the link"
+    "waiting": "Waiting for the other device. The code works once, and for 10 minutes.",
+    "bad": "That doesn't look like a code. Codes look like 17-4821-7703. Put a space between several.",
+    "qr": "QR code of the link",
+    "hintTip": "From a terminal, run: {cmd}"
   },
   "stage": {
     "connecting": "Connecting to the server…",
-    "waiting": "Waiting for the other side…",
+    "waiting": "Waiting for the other device…",
     "exchanging": "Checking the code…",
     "preparing": "Preparing files…",
     "transferring": "Transferring…",
@@ -43,7 +45,7 @@
     "files": "Files",
     "chosen": "{n} file(s), {size}",
     "text": "Or text",
-    "several": "To send to several recipients at once, enter each of their codes, separated by spaces."
+    "several": "Sending to several people? Enter each person's code, with a space between them."
   },
   "receive": {
     "title": "Receive",
@@ -51,33 +53,35 @@
     "text": "Received text"
   },
   "common": {
-    "encrypted": "End-to-end encrypted: the server only passes on ciphertext. Received files stay in this tab's memory until you download them."
+    "encrypted": "Private: only you and the person you send to can open this. Received files stay in this tab until you download them.",
+    "encryptedTip": "Everything is encrypted in your browser before it leaves (end-to-end encryption, AES-256-GCM). The server only passes on data it can't read. Received files are held in this tab's memory, so closing the tab before downloading loses them."
   },
   "drop": {
-    "title": "Download a drop",
+    "title": "Download shared files",
     "downloading": "Downloading and checking…",
     "retry": "Try again",
-    "note": "The key is in the part of the link after #, which never reaches the server. The server holds only ciphertext and deletes it when it expires. An interrupted download continues where it stopped when you open the link again.",
+    "note": "Only people with the whole link can open these files. If the download stops, open the link again to continue.",
     "create": "Create a link instead",
-    "createHint": "For someone who is not online now: the encrypted files wait on the server until they expire.",
+    "createHint": "For someone who isn't online now. Your files wait, encrypted, until they download them or the link expires.",
     "link": "Share this link",
-    "resume": "Finish the unfinished upload",
+    "resume": "Finish that upload",
     "discard": "Discard it",
-    "pending": "An upload you started has not finished.",
-    "qr": "QR code of the drop link"
+    "pending": "An upload you started hasn't finished.",
+    "qr": "QR code of the link",
+    "noteTip": "The files are encrypted. The key is the part of the link after #, which your browser never sends to the server. The server deletes the files when the link expires."
   },
   "notice": {
-    "unreachable": "Can't reach the Halyard server. The browser needs it to find the other side and cannot transfer over the local network alone. Try again later, or use the CLI or desktop app, which can.",
-    "demo": "This is a demo server with limits:",
-    "session": "up to {size} per transfer through the relay",
+    "unreachable": "Can't reach the Halyard server, which this page needs to find the other device. Check your internet connection and try again, or use the desktop app: it can send over your own network without a server.",
+    "demo": "This is a public trial server, with limits:",
+    "session": "up to {size} per transfer that passes through the server",
     "day": "up to {size} per day",
-    "dropTtl": "links (drops) are deleted after {hours} hours",
-    "selfHost": "Running your own server removes them.",
-    "limitsTitle": "What the browser can and can't do",
-    "encryption": "Encryption: always end-to-end (AES-256-GCM); on top of that the connection itself is always encrypted (WebRTC DTLS or HTTPS). Unencrypted mode is not available in the browser.",
-    "noLan": "It finds the other side through this server: it cannot discover devices on your local network or transfer without the server.",
-    "memory": "Received files stay in this tab's memory until you download them, so very large transfers are better received with the CLI or desktop app.",
-    "anonymous": "No account and no saved identity: each visit uses a new, temporary identity."
+    "dropTtl": "shared links stop working after {hours} hours",
+    "selfHost": "Your own server has no such limits.",
+    "limitsTitle": "What this page can and can't do",
+    "encryption": "Always private: files are encrypted before they leave your browser, and only the other person can open them (end-to-end encryption, AES-256-GCM).",
+    "noLan": "It needs this server to find the other device. The desktop app can also send directly over your own Wi-Fi or network.",
+    "memory": "Received files stay in this tab until you download them. For very large files, the desktop app works better.",
+    "anonymous": "No account needed, and nothing about you is saved: each visit starts fresh."
   },
   "recipient": {
     "transferring": "sending",
@@ -85,7 +89,7 @@
     "failed": "failed"
   },
   "changelog": {
-    "title": "Changelog",
+    "title": "What's new",
     "description": "Every change in every version. Works offline.",
     "updateTitle": "Update from {current} to {next}",
     "updateDescription": "What changes when you update. Steps you need to take are listed first.",
@@ -115,16 +119,16 @@
       "action": "Action required"
     },
     "component": {
-      "cli": "CLI",
+      "cli": "Command line",
       "desktop": "Desktop",
       "web": "Web",
       "server": "Server",
-      "core": "Core"
+      "core": "All apps"
     }
   },
   "menu": {
     "open": "Menu",
-    "changelog": "Changelog",
+    "changelog": "What's new",
     "docs": "Documentation",
     "version": "Version {version}",
     "help": "Help"
@@ -145,20 +149,20 @@
     "title": "Help",
     "docs": "Documentation",
     "codes": "Codes and links",
-    "drops": "Link drops",
-    "encryption": "Encryption",
+    "drops": "Sharing with a link",
+    "encryption": "Privacy and encryption",
     "all": "All documentation",
-    "offline": "Pages you read are kept for offline use. To keep all of them (about 13 MB), save the documentation.",
-    "save": "Save the documentation for offline use",
-    "saveAgain": "Update the saved documentation",
+    "offline": "Pages you have opened also work offline. You can save all of them (about 13 MB).",
+    "save": "Save all pages for offline use",
+    "saveAgain": "Update the saved pages",
     "saving": "Saving… {done} of {total}",
-    "saved": "The documentation is saved and works offline.",
-    "saveFailed": "Could not save the documentation: {error}"
+    "saved": "The pages are saved and work offline.",
+    "saveFailed": "Couldn't save the pages"
   },
   "tours": {
     "welcome": {
       "title": "Welcome to Halyard",
-      "text": "Send files and text between browsers and devices, encrypted from end to end. This short tour shows the basics; you can replay it from Help."
+      "text": "Send files and text between browsers and devices, privately: only you and the other person can open them. This short tour shows the basics. You can take it again from Help."
     },
     "home-send": {
       "title": "Send",
@@ -170,11 +174,11 @@
     },
     "limits": {
       "title": "What the browser can do",
-      "text": "In the browser every transfer is end-to-end encrypted, and the server is needed to find the other side. The CLI and desktop app can do more, such as local-network transfers."
+      "text": "Everything you send from here is private, and the server only helps the two sides find each other. The desktop app can do more, such as sending directly over your own Wi-Fi."
     },
     "menu": {
       "title": "Menu",
-      "text": "Settings, help, this tour, the changelog, and the documentation are here."
+      "text": "Settings, help, this tour, what's new and the documentation are here."
     },
     "send-what": {
       "title": "What to send",
@@ -190,11 +194,11 @@
     },
     "link": {
       "title": "Or create a link",
-      "text": "A link drop uploads the files, encrypted, so the recipient can download them later even when you are gone. The key is in the link, so share it like a password."
+      "text": "A link lets someone download the files later, even when you're gone. Anyone with the link can open them, so share it like a password."
     },
     "encryption": {
       "title": "Encryption",
-      "text": "Browser transfers are always end-to-end encrypted. Devices can also choose transport-only encryption on networks they trust; the documentation explains the modes."
+      "text": "What you send from the browser can only be opened by the person you send it to."
     },
     "receive-code": {
       "title": "Show a code",
@@ -206,7 +210,7 @@
     },
     "appearance-looks": {
       "title": "Looks",
-      "text": "Pick how Halyard looks. Each look is a Crystal Neuo material or one built on it; Details shows its colours."
+      "text": "Pick how Halyard looks. Details shows a look's colours."
     },
     "appearance-mode": {
       "title": "Mode",
@@ -226,47 +230,50 @@
     },
     "desktop-transfers": {
       "title": "Your transfers",
-      "text": "Everything this device sends or receives shows here, including transfers started with the halyard command: the path each one took (local network, Tailscale, relay…), its speed and time left. Pause, resume or cancel them here or from the tray."
+      "text": "Everything this device sends or receives shows here, with how it travels (over your network, or through the server), its speed and the time left. Pause, resume or cancel it here or from the tray icon."
     },
     "desktop-settings": {
       "title": "Settings",
-      "text": "Everything else is here: how Halyard starts and looks, receiving, connections, shared and synced folders, plugins, statistics and updates."
+      "text": "How Halyard starts and looks, receiving, connections, shared and synced folders, plugins, statistics and updates."
     },
     "desktop-settings-nav": {
       "title": "Settings by section",
-      "text": "Shared folders, Synced folders, Plugins and Statistics are here too, when the running Halyard has them."
+      "text": "Pick a section to see its settings."
     },
     "desktop-drop": {
       "title": "Send files",
       "text": "Drop files or folders anywhere on the window, or choose them. You can send text instead."
     },
     "desktop-encryption": {
-      "title": "Encryption",
-      "text": "End to end is the default: only the two devices can read what you send, even through a relay. In transit uses only the connection's own encryption, and None none at all; neither goes through a relay, and None asks you to confirm first."
+      "title": "Privacy",
+      "text": "End to end is already chosen, and right for almost everyone: only the two devices can open what you send. The other choices are for networks you fully trust, and Halyard asks before it sends anything unprotected."
+    },
+    "android-drop": {
+      "text": "Choose files here, or share them to Halyard from another app. You can send text instead."
     },
     "desktop-receive": {
       "title": "Receiving",
-      "text": "While Halyard runs, even in the tray, paired devices can send to you. Files go to the folder shown here. Transfers through a one-shot code, or all of them if you ask for that in Settings, wait here for you to accept."
+      "text": "While Halyard runs, even with its window closed, your paired devices can send to you. Files go to the folder shown here. Transfers that use a one-time code wait here for you to accept."
     },
     "desktop-tray": {
-      "title": "The tray",
+      "title": "The tray icon",
       "text": "Halyard's tray icon shows transfers in progress, pauses or resumes them all, silences notifications, and can keep Halyard running when you close the window."
     },
     "desktop-help": {
       "title": "Help",
-      "text": "This documentation, the changelog, and this tour again. They work offline."
+      "text": "The documentation, what's new, and this tour again. They work offline."
     },
     "desktop-updates": {
       "title": "Updates",
-      "text": "How often Halyard looks for a new version, and on which channel. Nothing installs until you choose, and you see what changes first."
+      "text": "How often Halyard looks for a new version. Nothing installs until you say so, and you see what changes first."
     },
     "desktop-devices": {
       "title": "Devices and connections",
-      "text": "Each paired device with every way to reach it and how quick it is. Pair a device shows a link for another device to open, or takes one from it. Test speed measures one connection, and History charts how each has done lately; when sending, pick a connection and see about how long it will take. Unpair stops trusting a device you no longer use."
+      "text": "Your paired devices, and how each can be reached. Pair a device adds one. Test speed shows how fast a connection is, so Halyard can tell you about how long a transfer will take. Unpair a device you no longer use."
     },
     "desktop-grant-add": {
       "title": "Share a folder",
-      "text": "Pick a paired device and a folder. It can reach that folder and nothing outside it, read-only unless you allow changes, for as long as you choose."
+      "text": "Pick a paired device and a folder. That device can open this folder and nothing else. It can't change anything unless you allow it."
     },
     "desktop-grant-list": {
       "title": "Who can reach what",
@@ -274,19 +281,19 @@
     },
     "desktop-sync-add": {
       "title": "Sync a folder",
-      "text": "Pick a paired device and a folder, then add the same pair on the other device with the pair ID shown here. Choose what happens when both change the same file."
+      "text": "Pick a paired device and a folder. Then do the same on the other device, entering the folder ID shown here, so the two know they belong together."
     },
     "desktop-sync-list": {
       "title": "Your synced folders",
-      "text": "Each folder syncs by itself while Halyard runs. Preview shows what a sync would do without changing anything; Sync now runs it at once."
+      "text": "Folders sync by themselves while Halyard runs. Preview shows what would change without changing anything. Sync now does it at once."
     },
     "desktop-plugin-install": {
       "title": "Install a plugin",
-      "text": "Plugins come as a signed folder. Halyard checks the signature and remembers the publisher, so an update from anyone else is refused."
+      "text": "Plugins add features. Halyard checks who made each one, and only accepts updates from the same maker."
     },
     "desktop-anonymous": {
       "title": "Receive without saying who you are",
-      "text": "Anonymously, Halyard uses a throwaway identity for this one transfer, so the sender and the server don't learn which device you are. Only the files are kept."
+      "text": "Halyard uses a temporary identity for this one transfer, so the sender and the server don't learn which device you are."
     },
     "desktop-stats-settings": {
       "title": "Off until you turn it on",
@@ -294,15 +301,15 @@
     },
     "desktop-stats-totals": {
       "title": "Numbers, never names",
-      "text": "Each finished transfer adds its size, time, path and result. Clear them whenever you like."
+      "text": "Each finished transfer adds its size, how long it took, how it travelled and whether it worked. Clear them whenever you like."
     },
     "desktop-stats-charts": {
       "title": "By day and by result",
-      "text": "How much you sent and received each day, and how many transfers finished or failed. Screen readers get the same numbers as a table."
+      "text": "How much you sent and received each day, and how many transfers worked or failed."
     },
     "desktop-plugin-list": {
       "title": "You decide what each may do",
-      "text": "A new plugin stays off until you allow what it asks for, listed in plain words. One that crashes or hangs is stopped, and it can never reach more than you allowed."
+      "text": "A new plugin stays off until you allow what it asks for. It can never do more than you allowed, and one that misbehaves is stopped."
     },
     "layout-hoist": {
       "title": "Hoist",
@@ -310,7 +317,7 @@
     },
     "layout-log": {
       "title": "Signal log",
-      "text": "Every transfer, newest first, each with the route it took and its encryption. Send and Receive stay compact above."
+      "text": "Every transfer, newest first, with how it travelled and how it was protected. Send and Receive stay small above."
     },
     "layout-station": {
       "title": "Station",
@@ -318,11 +325,11 @@
     },
     "layout-status": {
       "title": "Status",
-      "text": "What is moving right now: how many transfers, by which routes, how fast and how long is left."
+      "text": "What is moving right now: how many transfers, how they travel, how fast, and how long is left."
     },
     "layout-ledger": {
-      "title": "The ledger",
-      "text": "Each recipient has its own line: its route, its encryption, its progress and its speed."
+      "title": "One line each",
+      "text": "Everyone you send to has their own line, with its progress and speed."
     },
     "station-devices": {
       "title": "Your devices",
@@ -330,7 +337,7 @@
     },
     "station-detail": {
       "title": "How it connects",
-      "text": "Every way to reach the chosen device, with latency and speed, and its speed history."
+      "text": "The ways to reach the chosen device, and how fast each one is."
     },
     "layout-switch": {
       "title": "Change the start page",
@@ -359,13 +366,13 @@
     "newLook": "New look",
     "copyOf": "{name} copy",
     "import": "Import a look",
-    "importFailed": "Could not import: {reason}",
+    "importFailed": "Couldn't import this look",
     "close": "Close",
     "cancel": "Cancel",
     "save": "Save",
     "modeLabel": "Mode",
-    "densityLabel": "Density",
-    "platformLabel": "Platform style",
+    "densityLabel": "Spacing",
+    "platformLabel": "Button and control style",
     "textSizeLabel": "Text size",
     "clockLabel": "Time format",
     "clockExample": "Times look like {time}",
@@ -416,15 +423,15 @@
     "editor": {
       "title": "Edit look",
       "name": "Name",
-      "base": "Material",
+      "base": "Starting style",
       "sample": "Secondary text sample",
       "button": "Button",
       "colours": "Colours in {mode} mode",
       "radius": "Corner radius",
       "font": "Type face",
-      "fontBase": "The material's own",
-      "errors": "Below WCAG AA: fix these to save",
-      "warnings": "Below AAA ({n}), allowed",
+      "fontBase": "The starting style's own",
+      "errors": "Some text would be too hard to read. Fix these to save:",
+      "warnings": "Could be easier to read ({n}), but allowed",
       "badName": "Give the look a name of up to 60 characters."
     }
   },
@@ -461,7 +468,7 @@
     "openWorkspace": "The workspace",
     "settingsHint": "Saved on this device. Opening to one panel shows it full size; Back to the workspace returns to all of them.",
     "start": "Start page",
-    "startHint": "How the start page is arranged. Panels is yours to arrange; the others are set arrangements.",
+    "startHint": "How the start page is arranged. You can rearrange Panels yourself; the others are ready-made.",
     "layouts": {
       "panels": "Panels",
       "hoist": "Hoist",
@@ -471,14 +478,14 @@
     "layoutHints": {
       "panels": "Your own arrangement of panels",
       "hoist": "Sending first, with Receive and Transfers beside it",
-      "log": "Every transfer, newest first, under a compact composer",
+      "log": "Every transfer, newest first, below a small send box",
       "station": "Your devices first: pick one, send to it, see how it connects"
     },
     "status": {
       "label": "Status",
       "connection": "Connection",
       "running": "Running",
-      "routes": "Routes",
+      "routes": "Travelling by",
       "speed": "Speed",
       "left": "Time left",
       "idle": "Nothing moving",
@@ -504,28 +511,28 @@
     "button": "Scan",
     "title": "Scan a code",
     "hint": "Point the camera at the QR code on the other screen.",
-    "denied": "Camera access was refused. Type the code instead, or allow the camera in the browser's site settings.",
+    "denied": "Halyard can't use the camera. Type the code instead, or allow the camera in your browser's settings for this site.",
     "noCamera": "No camera is available here. Type the code instead.",
     "notCode": "That QR code isn't a Halyard code.",
     "unsupported": "This browser can't read QR codes. Type the code instead."
   },
   "route": {
-    "lan": "Local network",
+    "lan": "Same network",
     "tailscale": "Tailscale",
     "netbird": "NetBird",
     "manual": "Saved address",
     "punched": "Direct",
-    "relay": "Relay",
-    "webrtc": "WebRTC",
-    "http": "HTTPS",
+    "relay": "Through the server",
+    "webrtc": "Browser connection",
+    "http": "Through the server (web)",
     "loopback": "This device",
     "quic": "Direct",
-    "drop": "Drop",
+    "drop": "Shared link",
     "plugin": "Plugin"
   },
   "encryption": {
     "e2e": "End to end",
-    "transport": "In transit",
+    "transport": "Connection only",
     "none": "Not encrypted"
   },
   "transfer": {
@@ -537,8 +544,8 @@
     "text": "The rest of Halyard keeps running. Try again; if it keeps failing, report it so it can be fixed.",
     "retry": "Try again",
     "report": "Report the problem",
-    "reportHint": "This is everything the report contains. Addresses, host names, codes, keys, links, full paths and quoted names were removed. Read it before posting: you can still edit it on GitHub.",
-    "openIssue": "Open an issue on GitHub",
+    "reportHint": "This is everything the report contains. Private details such as addresses, names, codes, keys, links and file locations were removed. Read it before posting: you can still edit it on GitHub.",
+    "openIssue": "Post it on GitHub",
     "copy": "Copy the report",
     "copied": "Copied",
     "page": "This page",
@@ -549,8 +556,42 @@
     "fatalText": "Your transfers, devices and settings are unaffected. Reload, go back to the start page, or report the problem.",
     "reload": "Reload",
     "home": "Go to the start page",
-    "background": "Background task",
+    "background": "In the background",
     "backgroundText": "Halyard is still running. If something no longer works, reload; if it happens again, report it.",
-    "reportLabel": "The report"
+    "reportLabel": "The report",
+    "details": "Details",
+    "about": "More about: {what}"
+  },
+  "problem": {
+    "space": "There isn't enough free space on this device. Free some up, then try again.",
+    "updateUnsafe": "This update didn't pass Halyard's safety check, so it wasn't installed. Try again later, or get the new version from the release page.",
+    "codeFormat": "That doesn't look like a code. Codes look like 17-4821-7703.",
+    "code": "That code didn't work. A code works once, and for 10 minutes. Ask for a new one.",
+    "linkGone": "This link has expired, or its files were already removed. Ask for a new one.",
+    "linkBroken": "This link isn't complete. Copy the whole link and try again.",
+    "linkOther": "These files were sent to one particular device, and only that device can open them.",
+    "linkBad": "That isn't a working Halyard link. Copy the whole link from the other device and try again.",
+    "uploadGone": "That upload can't be continued. Send the files again.",
+    "noStorage": "This browser doesn't let Halyard store files, which private windows often block. Try a normal window.",
+    "noServer": "This needs a Halyard server. Add one in Settings, under Connections.",
+    "serverRefused": "The server didn't let this device in. Check the server password in Settings, under Connections.",
+    "tooMany": "That was too much at once, or a limit was reached. Wait a little, then try again.",
+    "server": "Can't reach the Halyard server. Check your internet connection and the server address, then try again.",
+    "declined": "The other device declined.",
+    "changed": "A file changed while it was being sent. Send it again.",
+    "syncPolicy": "The two devices have different choices for files changed on both. Set them to match, then sync again.",
+    "syncMissing": "The other device hasn't added this folder yet. Add it there with the folder ID shown here.",
+    "syncOff": "Syncing this folder is turned off on the other device.",
+    "shareEnded": "This folder is no longer shared with you. Ask the other device to share it again.",
+    "version": "The two devices have versions of Halyard that don't work together. Update Halyard on both.",
+    "unencrypted": "The two devices don't agree on how to protect this transfer. Send it with End to end.",
+    "busy": "Halyard couldn't start this. It may already be running, or another program is in the way. Restart Halyard and try again.",
+    "denied": "Halyard isn't allowed to use that file or folder. Choose another one, or change its permissions.",
+    "missing": "That file or folder isn't there any more. Choose it again.",
+    "identity": "Halyard couldn't confirm that this is the right device, so it stopped to be safe. Pair the devices again, or use a new code.",
+    "damaged": "What arrived didn't pass Halyard's safety check, so it wasn't kept. Try again.",
+    "unreachable": "Can't reach the other device. Check that it's on, connected, and has Halyard open, then try again.",
+    "lost": "The connection was lost. Check that both devices are online, then try again.",
+    "unknown": "Something went wrong. Try again. If it keeps happening, Details can help whoever looks into it."
   }
 }

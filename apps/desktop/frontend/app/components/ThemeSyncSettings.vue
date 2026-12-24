@@ -4,6 +4,7 @@
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { onMounted, ref } from "vue";
 import { useI18n } from "#imports";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import { Checkbox } from "@crystal-neuo/vue";
 import { Service as Core } from "#bindings/core";
 import { pull } from "../utils/theme-sync";
@@ -49,6 +50,6 @@ async function save(next: { sync?: boolean; active?: boolean }) {
     <Checkbox :checked="sync" :disabled="saving" :label="String($t('desktop.themeSync.sync'))" data-testid="theme-sync-on" @update:checked="(v: boolean) => save({ sync: v })" />
     <Checkbox :checked="active" :disabled="saving || !sync" :label="String($t('desktop.themeSync.active'))" data-testid="theme-sync-active" @update:checked="(v: boolean) => save({ active: v })" />
     <p class="m-0 text-sm text-muted">{{ $t("desktop.themeSync.hint") }}</p>
-    <p v-if="error" class="m-0 text-sm text-danger" role="alert">{{ error }}</p>
+    <ErrorMessage v-if="error" :error="error" />
   </div>
 </template>

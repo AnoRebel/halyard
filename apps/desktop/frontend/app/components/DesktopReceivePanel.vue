@@ -7,6 +7,7 @@
 import { onMounted, ref, shallowRef } from "vue";
 import { useIntervalFn } from "@vueuse/core";
 import { useI18n } from "#imports";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
 import { Button } from "@crystal-neuo/vue";
 import { Service as Sessions } from "#bindings/core";
@@ -62,8 +63,8 @@ function what(r: Request) {
 <template>
   <div class="flex h-full flex-col gap-3">
     <ReceiveFolder />
-    <p v-if="notReceiving" class="m-0 text-sm text-danger" role="alert" data-testid="not-receiving">{{ $t("desktop.receive.notReceiving", { error: notReceiving }) }}</p>
-    <p v-if="error || answerError" class="m-0 text-sm text-danger" role="alert">{{ error || answerError }}</p>
+    <ErrorMessage v-if="notReceiving" :title="String($t('desktop.receive.notReceiving'))" :error="notReceiving" data-testid="not-receiving" />
+    <ErrorMessage v-if="error || answerError" :error="error || answerError" />
     <div v-if="!requests.length" class="grid flex-1 place-content-center gap-1 text-center" data-testid="receive-idle">
       <p class="font-semibold">{{ $t("desktop.receive.ready") }}</p>
       <p class="max-w-[44ch] text-sm text-muted">{{ $t("desktop.receive.readyHint") }}</p>

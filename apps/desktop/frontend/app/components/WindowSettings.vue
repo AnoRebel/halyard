@@ -6,7 +6,8 @@
 import { computed, onMounted, ref } from "vue";
 import { useDebounceFn } from "@vueuse/core";
 import { useI18n } from "#imports";
-import { Alert, Button, Checkbox, Slider } from "@crystal-neuo/vue";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
+import { Button, Checkbox, Slider } from "@crystal-neuo/vue";
 import { Shell } from "#bindings/shell";
 import { READABLE_OPACITY, showOpacity } from "../utils/canvas";
 
@@ -85,6 +86,6 @@ function setOpacity(percent: number) {
       <p class="m-0 text-sm" role="status" data-testid="window-opacity-low">{{ opacity && opacity < READABLE_OPACITY ? $t("desktop.window.opacityLow", { percent: READABLE_OPACITY }) : "" }}</p>
     </div>
     <p class="m-0 text-sm" role="status" data-testid="translucent-pending">{{ pending ? $t("desktop.window.restart") : "" }}</p>
-    <Alert v-if="error" variant="danger" live data-testid="window-error">{{ error }}</Alert>
+    <ErrorMessage v-if="error" :error="error" data-testid="window-error" />
   </div>
 </template>

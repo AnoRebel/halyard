@@ -59,7 +59,7 @@ describe("Station", () => {
     const w = station();
     await flushPromises();
     expect(w.findAll('[data-testid="device-tile"]')).toHaveLength(2);
-    expect(w.get('[data-testid="measure-error"]').text()).toContain("probe timed out");
+    expect(w.get('[data-testid="measure-error"]').text()).toContain("problem.lost");
     expect(w.emitted("ready")).toHaveLength(1);
     w.unmount();
   });

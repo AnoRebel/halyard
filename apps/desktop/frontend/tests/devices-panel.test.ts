@@ -36,7 +36,7 @@ describe("desktop Devices panel", () => {
     expect(core.Peers).toHaveBeenCalledWith(true, false);
     expect(w.findAll('[data-testid="device"]')).toHaveLength(1);
     expect(conn(w, "lan").get('[data-testid="latency"]').text()).toContain('"ms":"1.2"');
-    expect(conn(w, "tailscale").get('[data-testid="conn-error"]').attributes("title")).toBe("timeout");
+    expect(conn(w, "tailscale").get('[data-testid="conn-error"]').attributes("title")).toBe("problem.lost");
     expect(conn(w, "relay").text()).toContain("desktop.devices.notMeasured");
   });
 
@@ -54,7 +54,7 @@ describe("desktop Devices panel", () => {
   it("tests all of a device's connections; a refusal shows on its connection", async () => {
     core.TestPeer.mockResolvedValue([
       { connection: "lan", measurement: { path: "lan", latencyMs: 1, bytesPerSecond: 90_000_000, at: "" } },
-      { connection: "tailscale", error: "try again in 20s" },
+      { connection: "tailscale", error: "the peer allows one speed test every 30s: try again in 20s" },
     ]);
     const w = panel();
     await flushPromises();
@@ -62,17 +62,17 @@ describe("desktop Devices panel", () => {
     await flushPromises();
     expect(core.TestPeer).toHaveBeenCalledWith("lab1", "");
     expect(conn(w, "lan").get('[data-testid="speed"]').text()).toContain("90.0 MB");
-    expect(conn(w, "tailscale").get('[data-testid="conn-error"]').attributes("title")).toBe("try again in 20s");
+    expect(conn(w, "tailscale").get('[data-testid="conn-error"]').attributes("title")).toBe("problem.tooMany");
   });
 
   it("a refused test keeps the earlier result and says why", async () => {
-    core.TestPeer.mockResolvedValue([{ connection: "lan", error: "try again in 20s" }]);
+    core.TestPeer.mockResolvedValue([{ connection: "lan", error: "the peer allows one speed test every 30s: try again in 20s" }]);
     const w = panel();
     await flushPromises();
     await conn(w, "lan").get('[data-testid="test-one"]').trigger("click");
     await flushPromises();
     expect(conn(w, "lan").get('[data-testid="latency"]').text()).toContain('"ms":"1.2"');
-    expect(conn(w, "lan").get('[data-testid="conn-error"]').text()).toBe("try again in 20s");
+    expect(conn(w, "lan").get('[data-testid="conn-error"]').text()).toBe("problem.tooMany");
   });
 
   it("lists with the user's settings, kept on this device", async () => {
@@ -128,7 +128,7 @@ describe("desktop Devices panel", () => {
     await w.get('[data-testid="unpair"]').trigger("click");
     w.getComponent({ name: "Dialog" }).vm.$emit("confirm");
     await flushPromises();
-    expect(w.get('[data-testid="devices-failed"]').text()).toBe("disk full");
+    expect(w.get('[data-testid="devices-failed"]').text()).toContain("problem.space");
     expect(w.find('[data-testid="unpair"]').exists()).toBe(true); // the list stays
   });
 

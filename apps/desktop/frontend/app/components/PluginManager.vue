@@ -6,7 +6,9 @@
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { onMounted, ref, shallowRef } from "vue";
 import { useI18n } from "#imports";
-import { Alert, Badge, Button, Checkbox, Dialog } from "@crystal-neuo/vue";
+import InfoTip from "@halyard/ui/app/components/InfoTip.vue";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
+import { Badge, Button, Checkbox, Dialog } from "@crystal-neuo/vue";
 import { FolderOpen } from "@lucide/vue";
 import { Service as Core } from "#bindings/core";
 import type { Info } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/plugin/models";
@@ -91,11 +93,14 @@ const asks = (p: Info) => p.pending ?? [];
 <template>
   <p v-if="offered === false" class="m-0 text-sm text-muted" data-testid="plugins-unavailable">{{ $t("desktop.plugins.unavailable") }}</p>
   <div v-else-if="offered" class="flex flex-col gap-6" data-testid="plugin-manager">
-    <Alert v-if="error" variant="danger" role="alert">{{ error }}</Alert>
+    <ErrorMessage v-if="error" :error="error" />
 
     <section class="flex flex-col gap-3" data-tour="plugin-install" :aria-label="String($t('desktop.plugins.installTitle'))">
       <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.plugins.installTitle") }}</h3>
-      <p class="m-0 max-w-prose text-sm text-muted">{{ $t("desktop.plugins.installText") }}</p>
+      <div class="m-0 max-w-prose text-sm text-muted">
+        {{ $t("desktop.plugins.installText") }}
+        <InfoTip :about="String($t('desktop.plugins.installTitle'))" :text="String($t('desktop.plugins.installTip'))" />
+      </div>
       <Button variant="secondary" size="sm" class="self-start" :loading="doing === 'install'" :disabled="busy" data-testid="plugin-install" @click="install">
         <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.plugins.install") }}
       </Button>
@@ -113,7 +118,7 @@ const asks = (p: Info) => p.pending ?? [];
           </div>
           <p v-if="p.description" class="m-0 text-sm">{{ p.description }}</p>
           <span class="text-xs text-muted" :title="p.publisher">{{ $t("desktop.plugins.publisher", { fingerprint: p.fingerprint }) }}</span>
-          <Alert v-if="p.error && !p.enabled" variant="danger" :data-testid="`plugin-error-${p.name}`">{{ $t("desktop.plugins.stopped", { error: p.error }) }}</Alert>
+          <ErrorMessage v-if="p.error && !p.enabled" :error="p.error" :text="String($t('desktop.plugins.stopped'))" :data-testid="`plugin-error-${p.name}`" />
           <div v-if="p.approved?.length" class="flex flex-col gap-1">
             <span class="text-xs font-medium">{{ $t("desktop.plugins.allowed") }}</span>
             <ul class="m-0 flex list-disc flex-col gap-0.5 pl-5 text-sm">
@@ -150,7 +155,7 @@ const asks = (p: Info) => p.pending ?? [];
         <ul class="m-0 flex list-disc flex-col gap-1 pl-5 text-sm">
           <li v-for="c in asks(approving)" :key="c" :title="c">{{ describe(c) }}</li>
         </ul>
-        <span class="text-xs text-muted">{{ $t("desktop.plugins.publisher", { fingerprint: approving.fingerprint }) }}</span>
+        <span class="flex items-center gap-1 text-xs text-muted">{{ $t("desktop.plugins.publisher", { fingerprint: approving.fingerprint }) }}<InfoTip :about="String($t('desktop.plugins.publisher', { fingerprint: approving.fingerprint }))" :text="String($t('desktop.plugins.publisherTip'))" /></span>
       </div>
     </Dialog>
     <Dialog

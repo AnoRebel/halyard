@@ -62,6 +62,6 @@ describe("peer history", () => {
     await w.setProps({ refresh: 1 });
     await flushPromises();
     expect(core.PeerHistory).toHaveBeenCalledTimes(2);
-    expect(w.get('[role="alert"]').text()).toBe("not paired");
+    expect(w.get('[role="alert"]').text()).toContain("not paired");
   });
 });

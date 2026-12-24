@@ -230,7 +230,7 @@ await check("self-host server: no demo limits, honest browser limits", async () 
   const p = await page("/");
   await p.getByTestId("browser-limits").click();
   const enc = await p.getByTestId("encryption").textContent();
-  if (!/always end-to-end/.test(enc ?? "") || !/Unencrypted mode is not available/.test(enc ?? "")) throw new Error("encryption copy: " + enc);
+  if (!/Always private/.test(enc ?? "") || !/end-to-end encryption/.test(enc ?? "")) throw new Error("encryption copy: " + enc);
   if (await p.getByTestId("demo-limits").count()) throw new Error("demo limits shown on a self-hosted server");
   if (await p.getByTestId("server-unreachable").count()) throw new Error("server reported unreachable");
   await p.context().close();
@@ -246,7 +246,7 @@ await check("demo server: limits shown", async () => {
   const p = await (await browser.newContext()).newPage();
   await p.goto(`http://127.0.0.1:${dport}/send`);
   const text = await p.getByTestId("demo-limits").textContent({ timeout: 10000 });
-  if (!/demo server/.test(text ?? "") || !/per transfer/.test(text ?? "")) throw new Error("demo copy: " + text);
+  if (!/public trial server/.test(text ?? "") || !/per transfer/.test(text ?? "")) throw new Error("demo copy: " + text);
   await p.context().close();
 });
 
@@ -257,7 +257,7 @@ await check("unreachable server explained, no LAN-only mode", async () => {
   const p = await ctx.newPage();
   await p.goto(origin + "/receive");
   const banner = await p.getByTestId("server-unreachable").textContent({ timeout: 10000 });
-  if (!/cannot transfer over the local network alone/.test(banner ?? "")) throw new Error("banner: " + banner);
+  if (!/Can't reach the Halyard server/.test(banner ?? "")) throw new Error("banner: " + banner);
   await p.getByTestId("show-code").click();
   const err = await p.getByTestId("error").textContent({ timeout: 10000 });
   if (!/cannot reach the Halyard server/.test(err ?? "")) throw new Error("error: " + err);

@@ -24,7 +24,7 @@ keychain.)
    act on it. Do not disturb for 1 hour silences the next notification.
    Under Visibility, "Hide from devices that aren't paired" makes
    `halyard peers --wait 3s` on another device stop listing this one.
-   "Visible for 10 minutes" lists it again, and Settings → Receiving shows
+   "Let them find it for 10 minutes" lists it again, and Settings → Receiving shows
    the same state.
    Choosing the transfer opens Transfers with it highlighted. **About Halyard**
    opens the About dialog, and **Check for updates…** opens Settings → Updates

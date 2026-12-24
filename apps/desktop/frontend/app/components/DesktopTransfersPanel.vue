@@ -6,6 +6,8 @@
 import { nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
 import { useIntervalFn, useTimeoutFn } from "@vueuse/core";
 import { useI18n } from "#imports";
+import { useProblem } from "@halyard/ui/app/composables/useProblem";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import TransferRow, { type RowRecipient } from "@halyard/ui/app/components/TransferRow.vue";
 import { useSpeedTrails } from "@halyard/ui/app/composables/useSpeedTrails";
 import { useBusy } from "@halyard/ui/app/composables/useBusy";
@@ -18,6 +20,7 @@ import { useShellRequests } from "../composables/useShellRequests";
 import type { SessionInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 const { $t } = useI18n();
+const problem = useProblem();
 const list = shallowRef<SessionInfo[]>([]);
 const error = ref("");
 async function refresh() {
@@ -105,7 +108,7 @@ const recipients = (s: SessionInfo): RowRecipient[] =>
       total: total(s),
       // In a send to several, a recipient whose state differs says so.
       label: !one && p.state !== s.state ? String($t(`desktop.transfers.state.${p.state}`)) : undefined,
-      detail: p.error,
+      detail: p.error ? problem(p.error) : undefined,
       rate: one
         ? rate(s)
         : state === "completed"
@@ -125,7 +128,7 @@ async function toggle(s: SessionInfo) {
 </script>
 
 <template>
-  <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
+  <ErrorMessage v-if="error" :error="error" />
   <div v-else-if="!list.length" class="grid h-full place-content-center gap-1 text-center" data-testid="transfers-empty">
     <p class="font-semibold">{{ $t("desktop.transfers.none") }}</p>
     <p class="max-w-[44ch] text-sm text-muted">{{ $t("desktop.transfers.noneHint") }}</p>
@@ -153,8 +156,7 @@ async function toggle(s: SessionInfo) {
             <span class="sr-only">{{ $t("desktop.transfers.cancel") }}</span>
           </Button>
         </template>
-        <!-- The core's error is worded for the CLI ("run halyard resume …"): shown as a tooltip only. -->
-        <p v-if="s.state === 'failed'" class="m-0 text-xs text-muted" :title="s.error">{{ $t("desktop.transfers.failedHint") }}</p>
+        <ErrorMessage v-if="s.state === 'failed'" plain :error="s.error ?? ''" :text="`${s.error ? problem(s.error) + ' ' : ''}${$t('desktop.transfers.failedHint')}`" />
       </TransferRow>
     </li>
   </ul>

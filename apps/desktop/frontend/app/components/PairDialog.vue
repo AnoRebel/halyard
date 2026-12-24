@@ -4,9 +4,11 @@
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "#imports";
+import InfoTip from "@halyard/ui/app/components/InfoTip.vue";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import { formatTime } from "@halyard/ui/app/utils/dates";
 import QrCode from "@halyard/ui/app/components/QrCode.vue";
-import { Alert, Button, Input, Modal, SegmentedControl, Textarea } from "@crystal-neuo/vue";
+import { Button, Input, Modal, SegmentedControl, Textarea } from "@crystal-neuo/vue";
 import { CancelError, Clipboard } from "@wailsio/runtime";
 import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
@@ -111,7 +113,10 @@ async function copy() {
     <div v-else class="flex flex-col gap-4">
       <SegmentedControl v-model="mode" :label="String($t('desktop.pair.modeLabel'))" :options="modes" size="sm" data-testid="pair-mode" />
       <template v-if="mode === 'show'">
-        <p class="m-0 text-sm text-muted">{{ $t("desktop.pair.showHint") }}</p>
+        <div class="m-0 text-sm text-muted">
+          {{ $t("desktop.pair.showHint") }}
+          <InfoTip :about="String($t('desktop.pair.show'))" :text="String($t('desktop.pair.showTip'))" />
+        </div>
         <template v-if="!link">
           <Input v-model="name" :label="String($t('desktop.pair.name'))" data-testid="pair-name" />
           <Button class="self-start" :loading="busy" :disabled="busy" data-testid="pair-create" @click="create">{{ $t("desktop.pair.create") }}</Button>
@@ -126,7 +131,10 @@ async function copy() {
         </template>
       </template>
       <template v-else>
-        <p class="m-0 text-sm text-muted">{{ $t("desktop.pair.useHint") }}</p>
+        <div class="m-0 text-sm text-muted">
+          {{ $t("desktop.pair.useHint") }}
+          <InfoTip :about="String($t('desktop.pair.use'))" :text="String($t('desktop.pair.useTip'))" />
+        </div>
         <form class="flex flex-col gap-4" novalidate data-testid="pair-join-form" @submit="submitJoin">
           <join.Field v-slot="{ field }" name="ticket" :validators="{ onChange: Ticket }">
             <Textarea
@@ -155,7 +163,7 @@ async function copy() {
           </join.Subscribe>
         </form>
       </template>
-      <Alert v-if="error" variant="danger" live data-testid="pair-error">{{ error }}</Alert>
+      <ErrorMessage v-if="error" :error="error" data-testid="pair-error" />
     </div>
   </Modal>
 </template>

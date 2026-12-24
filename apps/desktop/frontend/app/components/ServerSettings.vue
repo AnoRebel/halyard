@@ -4,7 +4,9 @@
 // otherwise the saved one applies after a restart.
 import { computed, onMounted, ref } from "vue";
 import { useI18n } from "#imports";
-import { Alert, Button, Input } from "@crystal-neuo/vue";
+import InfoTip from "@halyard/ui/app/components/InfoTip.vue";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
+import { Button, Input } from "@crystal-neuo/vue";
 import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
 import { fieldError, submitWith } from "@halyard/ui/app/utils/forms";
@@ -96,9 +98,10 @@ const status = computed(() => {
     <form.Subscribe v-slot="{ canSubmit, isSubmitting }">
       <Button class="self-start" type="submit" :loading="isSubmitting" :disabled="!canSubmit" data-testid="server-save">{{ $t("desktop.server.save") }}</Button>
     </form.Subscribe>
-    <p v-if="status" class="m-0 text-sm text-muted" aria-live="polite" data-testid="server-status">{{ status }}</p>
-    <Alert v-if="error || view?.error" variant="danger" live data-testid="server-error">
-      {{ $t("desktop.server.failed", { error: error || view?.error || "" }) }}
-    </Alert>
+    <div class="flex items-start gap-1">
+      <p v-if="status" class="m-0 text-sm text-muted" aria-live="polite" data-testid="server-status">{{ status }}</p>
+      <InfoTip :about="String($t('desktop.server.title'))" :text="String($t('desktop.server.tip'))" />
+    </div>
+    <ErrorMessage v-if="error || view?.error" :title="String($t('desktop.server.failed'))" :error="error || view?.error || ''" data-testid="server-error" />
   </form>
 </template>

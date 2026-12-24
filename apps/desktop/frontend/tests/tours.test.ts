@@ -1,7 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { presentSteps, registerTour, startTour } from "@halyard/ui/app/utils/tour";
-import { desktopTours } from "../app/utils/tours";
+import { desktopTours, forPhone } from "../app/utils/tours";
 
 import DesktopSendPanel from "../app/components/DesktopSendPanel.vue";
 import DesktopDevicesPanel from "../app/components/DesktopDevicesPanel.vue";
@@ -24,6 +24,14 @@ afterEach(() => {
 });
 
 describe("desktop tours", () => {
+  it("leave out the tray and dropping files on a phone", () => {
+    const texts = forPhone(desktopTours.workspace!).map((step) => step.text);
+    expect(texts).toContain("tours.android-drop.text");
+    expect(texts).not.toContain("tours.desktop-drop.text");
+    expect(texts).not.toContain("tours.desktop-tray.text");
+    expect(texts).toHaveLength(desktopTours.workspace!.length - 1);
+  });
+
   it("point at the real Send panel and Help menu", async () => {
     mount(DesktopSendPanel, { attachTo: document.body, global });
     mount(HelpMenu, { attachTo: document.body, global });

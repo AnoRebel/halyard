@@ -11,8 +11,10 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useClipboard, useTimeoutFn } from "@vueuse/core";
 import { useI18n } from "#imports";
+import InfoTip from "@halyard/ui/app/components/InfoTip.vue";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import { startTour } from "@halyard/ui/app/utils/tour";
-import { Alert, Button, Card, Checkbox, Progress as ProgressBar } from "@crystal-neuo/vue";
+import { Button, Card, Checkbox, Progress as ProgressBar } from "@crystal-neuo/vue";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import type { DropReceive } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
 import { Events } from "@wailsio/runtime";
@@ -138,9 +140,7 @@ onBeforeUnmount(() => off?.());
 
 <template>
   <Card v-if="opened" size="sm" data-testid="link-panel">
-    <Alert v-if="opened.error" variant="danger" live data-testid="link-error">
-      {{ $t("desktop.link.error", { error: opened.error }) }}
-    </Alert>
+    <ErrorMessage v-if="opened.error" :title="String($t('desktop.link.error'))" :error="opened.error" data-testid="link-error" />
     <template v-else-if="opened.link">
       <p class="font-semibold" data-testid="link-ask">
         <template v-if="opened.link.kind === 'pair'">{{ $t("desktop.link.pair") }}</template>
@@ -158,7 +158,10 @@ onBeforeUnmount(() => off?.());
           data-testid="link-anonymous"
           @update:checked="(on: boolean) => (anonymous = on)"
         />
-        <p v-if="anonymous" class="m-0 text-sm text-muted" data-testid="link-anonymous-hint">{{ $t("desktop.link.anonymousHint") }}</p>
+        <div v-if="anonymous" class="m-0 text-sm text-muted" data-testid="link-anonymous-hint">
+          {{ $t("desktop.link.anonymousHint") }}
+          <InfoTip :about="String($t('desktop.link.anonymous'))" :text="String($t('desktop.link.anonymousTip'))" />
+        </div>
       </div>
       <template v-if="drop && !drop.done">
         <ProgressBar
@@ -189,7 +192,7 @@ onBeforeUnmount(() => off?.());
         </div>
       </template>
       <p v-if="joined" class="m-0 text-sm" aria-live="polite" data-testid="link-joined">{{ $t("desktop.link.joined", { name: joined }) }}</p>
-      <Alert v-if="failed" variant="danger" live data-testid="link-failed">{{ failed }}</Alert>
+      <ErrorMessage v-if="failed" :error="failed" data-testid="link-failed" />
       <p v-if="saved" class="m-0 text-sm" aria-live="polite" data-testid="link-saved">
         {{ $t("desktop.link.serverSaved", { host: host(opened.link.server) }) }}
       </p>

@@ -112,7 +112,7 @@ func appMenu(openChangelog func(), docs *help.Service) *application.Menu {
 	if docs.Available() {
 		h.Add("Halyard Help").OnClick(func(*application.Context) { docs.Open() })
 	}
-	h.Add("Changelog").OnClick(func(*application.Context) { openChangelog() })
+	h.Add("What's new").OnClick(func(*application.Context) { openChangelog() })
 	return m
 }
 
@@ -198,7 +198,7 @@ func main() {
 	app = application.New(application.Options{
 		Name: "Halyard",
 		// Shown by the About item in macOS' own menu.
-		Description: "Encrypted, resumable transfers between your devices.\nVersion " + version.Version,
+		Description: "Send files and text between your devices, privately.\nVersion " + version.Version,
 		Assets:      application.AssetOptions{Handler: help.Assets(application.AssetFileServerFS(assets), docs)},
 		Services:    services,
 		// Sessions stay resumable; an attached daemon keeps running.

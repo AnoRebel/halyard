@@ -5,6 +5,9 @@
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
+import InfoTip from "@halyard/ui/app/components/InfoTip.vue";
+import { useProblem } from "@halyard/ui/app/composables/useProblem";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
 import PeerHistory from "./PeerHistory.vue";
 import { useRouteName } from "@halyard/ui/app/composables/useRouteName";
@@ -17,6 +20,7 @@ import { usePairing } from "../composables/usePairing";
 import type { Connection, PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 const { $t } = useI18n();
+const problem = useProblem();
 const { latency, speed } = useMeasureSettings();
 const pairing = usePairing();
 const devices = shallowRef<PeerConnections[]>([]);
@@ -93,6 +97,7 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
   <div class="flex h-full flex-col gap-3">
     <div class="flex items-center gap-2">
       <p class="m-0 min-w-0 text-sm text-muted">{{ $t("desktop.devices.hint") }}</p>
+      <InfoTip :about="String($t('desktop.devices.test'))" :text="String($t('desktop.devices.speedTip'))" />
       <Button class="ml-auto shrink-0 whitespace-nowrap" variant="secondary" size="sm" data-testid="pair-open" @click="pairing.show('show')">
         <Plus :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.pair.open") }}
       </Button>
@@ -101,8 +106,8 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
         <span class="sr-only">{{ $t("desktop.devices.refresh") }}</span>
       </Button>
     </div>
-    <p v-if="failed && !error" class="m-0 text-sm text-danger" role="alert" data-testid="devices-failed">{{ failed }}</p>
-    <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
+    <ErrorMessage v-if="failed && !error" :error="failed" data-testid="devices-failed" />
+    <ErrorMessage v-if="error" :error="error" />
     <div v-else-if="!devices.length && !loading" class="grid flex-1 place-content-center gap-1 text-center" data-testid="devices-empty">
       <p class="font-semibold">{{ $t("desktop.devices.none") }}</p>
       <p class="max-w-[44ch] text-sm text-muted">{{ $t("desktop.devices.noneHint") }}</p>
@@ -144,7 +149,7 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
               <span v-if="c!.measurement.bytesPerSecond" class="tabular-nums" data-testid="speed">{{ $t("desktop.devices.speed", { speed: formatSpeed(c!.measurement.bytesPerSecond) }) }}</span>
             </template>
             <!-- A refusal after an earlier result (one speed test per 30 s) keeps that result and says why. -->
-            <span v-if="c!.error" :class="['min-w-0 truncate', c!.measurement ? 'text-muted' : 'text-danger']" :title="c!.error" data-testid="conn-error">{{ c!.measurement ? c!.error : $t("desktop.devices.unreachable") }}</span>
+            <span v-if="c!.error" :class="['min-w-0 truncate', c!.measurement ? 'text-muted' : 'text-danger']" :title="problem(c!.error)" data-testid="conn-error">{{ c!.measurement ? problem(c!.error) : $t("desktop.devices.unreachable") }}</span>
             <span v-else-if="!c!.measurement" class="text-muted">{{ $t("desktop.devices.notMeasured") }}</span>
             <Button class="ml-auto" variant="ghost" size="sm" :disabled="!!testing" data-testid="test-one" @click="test(p, c!.name)">
               {{ $t(busy(p, c) ? "desktop.devices.testing" : "desktop.devices.test") }}

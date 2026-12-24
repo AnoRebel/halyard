@@ -13,13 +13,14 @@ import { DesktopDevicesPanel, DesktopReceivePanel, DesktopSendPanel, DesktopStat
 import type { SessionInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 const { $t } = useI18n();
+const problem = useProblem();
 const tour = useTour(); // the workspace tour, once its panels are placed
 const version = ref("");
 const engine = ref("");
 onMounted(async () => {
   version.value = await About.Version();
   const s = await Sessions.Status();
-  engine.value = String(s.error ? $t("desktop.engine.failed", { error: s.error }) : $t(`desktop.engine.${s.mode}`));
+  engine.value = String(s.error ? $t("desktop.engine.failed", { error: problem(s.error) }) : $t(`desktop.engine.${s.mode}`));
 });
 
 // The status strip (Hoist and Signal log): what is moving now.
@@ -53,7 +54,7 @@ const panels = computed<PanelDef[]>(() => [
       <template #title>
         <header class="flex min-w-0 items-center gap-3 text-sail-text">
           <HalyardMark :size="28" class="shrink-0" />
-          <h1 class="m-0 shrink-0 text-xl font-semibold">{{ $t("app.name") }}</h1>
+          <h1 class="sr-only m-0 shrink-0 text-xl font-semibold sm:not-sr-only">{{ $t("app.name") }}</h1>
           <p class="m-0 hidden truncate text-sm text-muted lg:block" data-testid="engine" :title="version ? String($t('desktop.version', { version })) : undefined">{{ engine }}</p>
         </header>
       </template>
@@ -64,7 +65,7 @@ const panels = computed<PanelDef[]>(() => [
       <template #actions>
         <HelpMenu @tour="tour('workspace', { replay: true })" />
         <Button href="/settings" :link-as="NuxtLink" variant="ghost" data-testid="open-settings">
-          <Settings :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("settings.title") }}
+          <Settings :size="16" :stroke-width="1.75" aria-hidden="true" /><span class="sr-only sm:not-sr-only">{{ $t("settings.title") }}</span>
         </Button>
       </template>
     </Workspace>

@@ -107,7 +107,7 @@ func TestBuildMenu(t *testing.T) {
 
 func TestTooltip(t *testing.T) {
 	one := []Transfer{{Label: "a.iso → laptop", Percent: 42}, {Label: "b → x", Paused: true}}
-	if got := Tooltip("linux", nil); got != "Encrypted, resumable transfers" {
+	if got := Tooltip("linux", nil); got != "Private file transfers" {
 		t.Fatal(got)
 	}
 	if got := Tooltip("linux", one); got != "a.iso → laptop · 42%" {

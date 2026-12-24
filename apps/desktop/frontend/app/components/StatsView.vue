@@ -7,10 +7,11 @@
 import { useRouteName } from "@halyard/ui/app/composables/useRouteName";
 import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import { dayKey, formatDateTime, formatDayKey } from "@halyard/ui/app/utils/dates";
 import ChartFrame from "@halyard/ui/app/components/ChartFrame.vue";
 import type { ChartSpec } from "@halyard/ui/app/utils/charts";
-import { Alert, Button, Checkbox, Dialog, Input, Pagination, Select, Table } from "@crystal-neuo/vue";
+import { Button, Checkbox, Dialog, Input, Pagination, Select, Table } from "@crystal-neuo/vue";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import { Service as Core } from "#bindings/core";
 import type { Stats } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
@@ -150,7 +151,7 @@ const seconds = (ms: number) => (ms < 1000 ? "<1 s" : `${Math.round(ms / 1000)} 
 <template>
   <p v-if="offered === false" class="m-0 text-sm text-muted" data-testid="stats-unavailable">{{ $t("desktop.stats.unavailable") }}</p>
   <div v-else-if="offered && data" class="flex flex-col gap-6" data-testid="stats-view">
-    <Alert v-if="error" variant="danger" role="alert">{{ error }}</Alert>
+    <ErrorMessage v-if="error" :error="error" />
 
     <section class="flex flex-col gap-3" data-tour="stats-settings" :aria-label="String($t('desktop.stats.keepTitle'))">
       <p class="m-0 max-w-prose text-sm text-muted">{{ $t("desktop.stats.what") }}</p>

@@ -10,7 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
-- (desktop) Settings → Appearance → **Translucent window** lets a little of what is behind Halyard show through its background, from the next start. **Blur what is behind** asks the system to blur it (on Linux, where the compositor supports it) and **Background opacity** sets how much shows. Off by default; high contrast and the system's reduced transparency setting keep the background solid.
+- (desktop) Settings → Appearance → **See-through window** lets a little of what is behind Halyard show through its background, from the next start. **Blur what is behind** asks the system to blur it (on Linux, where the compositor supports it) and **Background opacity** sets how much shows. Off by default; high contrast and the system's reduced transparency setting keep the background solid.
 - (desktop) **About Halyard**, in the tray and the Help menu, shows the version and license, with links to the changelog and the source code. The tray's item used to open the start page only.
 - (desktop) An experimental Android app can be built from the source code. It isn't released, and hasn't been tested on a phone yet.
 - (core) Programs that embed the engine can send from sources that aren't files on disk, such as Android documents, with `engine.Config.OpenSource`.
@@ -20,6 +20,8 @@ go under "Action required", which comes first in a version.
 - (desktop) Settings shows one section at a time, with a list to pick from. **Shared folders**, **Synced folders**, **Plugins** and **Statistics** moved there from the top of the start page.
 - (web) Settings shows one section at a time, and the menu item that opens it is now called **Settings**.
 - (desktop) The documentation (**Help → Documentation**) opens on a page that links to each guide, has a tab per guide, and lists pages in reading order.
+- (desktop) Plainer wording throughout. Errors say what happened and what you can do, with the technical message under **Details**, and an **i** icon beside a setting explains it. Some names changed: **Changelog** is **What's new**, *Relay* is *Through the server*, *In transit* is *Connection only*, a synced folder's *pair ID* is its *folder ID*, and the server's *instance token* is its password.
+- (web) Plainer wording throughout. Errors say what happened and what you can do, with the technical message under **Details**. **Changelog** in the menu is now **What's new**.
 - (server) The documentation at `/docs` has the same new first page, tabs and page order.
 
 ### Fixed

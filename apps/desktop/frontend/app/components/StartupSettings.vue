@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Closing the window, opening at login, and starting in the tray.
-import { Alert, Checkbox, Select } from "@crystal-neuo/vue";
+import { Checkbox, Select } from "@crystal-neuo/vue";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import { Shell } from "#bindings/shell";
 
 const { t } = useI18n();
@@ -52,6 +53,6 @@ const options = computed(() => ["ask", "tray", "quit"].map((v) => ({ value: v, l
       data-testid="start-in-tray"
       @update:checked="(on) => run(async () => { await Shell.SetStartInTray(on); inTray = on; })"
     />
-    <Alert v-if="error" variant="danger" live data-testid="startup-error">{{ error }}</Alert>
+    <ErrorMessage v-if="error" :error="error" data-testid="startup-error" />
   </div>
 </template>

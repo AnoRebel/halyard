@@ -5,8 +5,9 @@
 // first shows the update's verified changes, required actions first.
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "#imports";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import { formatDateTime } from "@halyard/ui/app/utils/dates";
-import { Alert, Button, Checkbox, Select } from "@crystal-neuo/vue";
+import { Button, Checkbox, Select } from "@crystal-neuo/vue";
 import { openURL } from "../utils/platform";
 import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
@@ -149,9 +150,7 @@ const channels = computed(() => CHANNELS.map((v) => ({ value: v, label: String($
       <template v-else>{{ $t("desktop.updates.notChecked", { version: state.current }) }}</template>
     </p>
 
-    <p v-if="step === 'manual'" class="m-0 text-sm text-muted" data-testid="not-self">
-      {{ $t("desktop.updates.manual", { reason: state.notSelf ?? "" }) }}
-    </p>
+    <ErrorMessage v-if="step === 'manual'" plain class="text-sm" :error="state.notSelf ?? ''" :text="String($t('desktop.updates.manual'))" data-testid="not-self" />
 
     <div v-if="step !== 'unavailable'" class="flex flex-wrap gap-2">
       <template v-if="step === 'ready'">
@@ -185,10 +184,10 @@ const channels = computed(() => CHANNELS.map((v) => ({ value: v, label: String($
       </Button>
     </div>
 
-    <Alert v-if="problem" variant="danger" live data-testid="update-problem">{{ problem }}</Alert>
+    <ErrorMessage v-if="problem" :error="problem" data-testid="update-problem" />
 
     <div v-if="step === 'ready' && changes && !changes.verified" class="flex flex-col items-start gap-2" data-testid="unverified">
-      <Alert variant="warning" live>{{ $t("desktop.updates.unverified", { reason: changes.problem ?? "" }) }}</Alert>
+      <ErrorMessage variant="warning" :error="changes.problem ?? ''" :text="String($t('desktop.updates.unverified'))" />
       <Button variant="secondary" :disabled="!!busy" data-testid="install-anyway" @click="install">{{ $t("desktop.updates.installAnyway") }}</Button>
     </div>
     <ChangelogModal

@@ -2,7 +2,8 @@
 // Settings → Appearance, shared by the web and desktop apps: the look (with
 // previews), mode, density, platform style, and text size; custom looks
 // (duplicate, create, edit, delete, import, export).
-import { Alert, Button, SegmentedControl, Select } from "@crystal-neuo/vue";
+import { Button, SegmentedControl, Select } from "@crystal-neuo/vue";
+import ErrorMessage from "./ErrorMessage.vue";
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watchEffect } from "vue";
 import { DENSITIES, MODES, PLATFORMS, TEXT_SIZES, deleteLook, readAppearance, saveLook, setDensityPref, setLook, setMode, setPlatformPref, setTextSize } from "../utils/appearance";
 import { customLooks, duplicate, exportLook, importLook, isCustom, type CustomLook } from "../utils/custom-looks";
@@ -82,7 +83,7 @@ async function upload(e: Event) {
     saveLook(await importLook(await file.text(), customs.value));
     refresh();
   } catch (err) {
-    importError.value = t("appearance.importFailed", { reason: err instanceof Error ? err.message : String(err) });
+    importError.value = err instanceof Error ? err.message : String(err);
   }
 }
 </script>
@@ -120,7 +121,7 @@ async function upload(e: Event) {
           <input type="file" accept="application/json,.json" class="sr-only" data-testid="look-import" @change="upload" >
         </label>
       </div>
-      <Alert v-if="importError" variant="danger" live data-testid="look-import-error">{{ importError }}</Alert>
+      <ErrorMessage v-if="importError" :error="importError" :text="t('appearance.importFailed')" data-testid="look-import-error" />
     </fieldset>
 
     <div class="flex flex-col gap-2" data-tour="mode">

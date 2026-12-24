@@ -48,7 +48,7 @@ async function save() {
       </Button>
       <p v-if="saving" class="text-sm" data-testid="save-docs-progress">{{ $t("help.saving", { done: saving.done, total: saving.total }) }}</p>
       <p aria-live="polite" class="text-sm" data-testid="save-docs-status">
-        <template v-if="error">{{ $t("help.saveFailed", { error }) }}</template>
+        <ErrorMessage v-if="error" plain :error="error" :text="String($t('help.saveFailed'))" />
         <template v-else-if="saved">{{ $t("help.saved") }}</template>
       </p>
     </section>

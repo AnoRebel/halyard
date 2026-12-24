@@ -44,7 +44,7 @@ describe("receive links", () => {
     expect((box.element as HTMLInputElement).checked).toBe(false);
     expect(w.find('[data-testid="link-anonymous-hint"]').exists()).toBe(false);
     await box.setValue(true);
-    expect(w.get('[data-testid="link-anonymous-hint"]').text()).toBe("desktop.link.anonymousHint");
+    expect(w.get('[data-testid="link-anonymous-hint"]').text()).toContain("desktop.link.anonymousHint");
     await click(w, "link-receive");
     expect(core.JoinCode).toHaveBeenCalledWith("ab-1234-5678", true);
     expect(w.find('[data-testid="link-anonymous"]').exists()).toBe(false);

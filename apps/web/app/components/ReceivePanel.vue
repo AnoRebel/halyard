@@ -55,6 +55,9 @@ onBeforeUnmount(revoke);
       <h2 class="font-semibold">{{ $t("receive.text") }}</h2>
       <pre class="rounded-md border border-line bg-surface p-3 whitespace-pre-wrap" data-testid="received-text">{{ got.text.data }}</pre>
     </section>
-    <p class="text-sm text-muted">{{ $t("common.encrypted") }}</p>
+    <div class="text-sm text-muted">
+      {{ $t("common.encrypted") }}
+      <InfoTip :about="String($t('help.encryption'))" :text="String($t('common.encryptedTip'))" />
+    </div>
   </div>
 </template>

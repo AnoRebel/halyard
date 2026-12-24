@@ -53,8 +53,8 @@ fi
 sees "Transfers" "starts"
 pid=$(adb shell pidof $app)
 
-adb shell "am start -W -a android.intent.action.VIEW -d 'halyard://receive?c=17-4821-7703\&s=https://halyard.example.com' $app"
-sees "17-4821-7703" "opens a link"
+adb shell "am start -W -a android.intent.action.VIEW -d 'halyard://receive?c=17-4821-7703&s=https://halyard.example.com' $app"
+sees "17-4821-7703 from halyard.example.com" "opens a link"
 
 adb shell "am start -W -n $main -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'hoist-the-sail'"
 sees "hoist-the-sail" "takes shared text"
@@ -65,7 +65,8 @@ adb shell "echo hello > /sdcard/Download/$name"
 adb shell "content call --uri content://media --method scan_volume --arg external_primary" > /dev/null
 id=$(adb shell "content query --uri content://media/external/file --projection _id:_display_name" | tr -d '\r' | sed -n "s/.*_id=\([0-9]*\), _display_name=$name.*/\1/p" | tail -1)
 [ -n "$id" ] || { echo "FAIL: the test file is not in the media store"; exit 1; }
-adb shell "am start -W -n $main -a android.intent.action.SEND -t text/plain --eu android.intent.extra.STREAM content://media/external/file/$id --grant-read-uri-permission"
+# -d too: am grants reading only for the data, where a real share grants the extra.
+adb shell "am start -W -n $main -a android.intent.action.SEND -d content://media/external/file/$id -t text/plain --eu android.intent.extra.STREAM content://media/external/file/$id --grant-read-uri-permission"
 sees "$name" "takes a shared file"
 
 # Back leaves the app running, and it comes back as it was.

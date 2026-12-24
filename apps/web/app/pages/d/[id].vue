@@ -2,7 +2,7 @@
 import { formatBytes } from "~/composables/useCodeTransfer";
 import { fetchDrop } from "~/lib/drop";
 import type { Progress, Received } from "~/lib/session";
-import { Alert, Button, Progress as ProgressBar } from "@crystal-neuo/vue";
+import { Button, Progress as ProgressBar } from "@crystal-neuo/vue";
 
 const { $t } = useI18n();
 const got = ref<Received | null>(null);
@@ -42,7 +42,7 @@ const pct = computed(() => (progress.value?.total ? Math.floor((100 * progress.v
         <ProgressBar v-if="progress" :value="pct" :max="100" :label="String($t('drop.downloading'))" />
         <p v-if="progress" class="text-sm text-muted" data-testid="progress">{{ formatBytes(progress.bytes) }} / {{ formatBytes(progress.total) }}</p>
       </template>
-      <Alert v-if="error" variant="danger" live data-testid="error">{{ error }}</Alert>
+      <ErrorMessage v-if="error" :error="error" data-testid="error" />
       <Button v-if="error && !busy" variant="secondary" class="self-start" @click="open">{{ $t("drop.retry") }}</Button>
     </section>
     <section v-if="got?.files.length" class="flex flex-col gap-2" :data-compressed="got.compressed">
@@ -55,6 +55,9 @@ const pct = computed(() => (progress.value?.total ? Math.floor((100 * progress.v
       <h2 class="font-semibold">{{ $t("receive.text") }}</h2>
       <pre class="rounded-md border border-line bg-surface p-3 whitespace-pre-wrap" data-testid="received-text">{{ got.text.data }}</pre>
     </section>
-    <p class="text-sm text-muted">{{ $t("drop.note") }}</p>
+    <div class="text-sm text-muted">
+      {{ $t("drop.note") }}
+      <InfoTip :about="String($t('help.drops'))" :text="String($t('drop.noteTip'))" />
+    </div>
   </main>
 </template>

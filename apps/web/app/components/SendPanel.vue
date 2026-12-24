@@ -108,6 +108,9 @@ function discard() {
         ({{ formatBytes(r.progress.bytes) }} / {{ formatBytes(r.progress.total) }})<span v-if="r.error">: {{ r.error }}</span>
       </li>
     </ul>
-    <p class="text-sm text-muted">{{ $t("common.encrypted") }}</p>
+    <div class="text-sm text-muted">
+      {{ $t("common.encrypted") }}
+      <InfoTip :about="String($t('help.encryption'))" :text="String($t('common.encryptedTip'))" />
+    </div>
   </div>
 </template>

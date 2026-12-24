@@ -117,7 +117,7 @@ await check("the changelog opens offline from the menu, searchable, keyboard-clo
   await menu.click();
   const shown = (await version(page).textContent()) ?? "";
   if (!/1\.0\.0/.test(shown)) throw new Error("version shown: " + shown);
-  await page.getByRole("menuitem", { name: "Changelog" }).click();
+  await page.getByRole("menuitem", { name: "What's new" }).click();
   await page.getByTestId("changelog-search").fill("browser");
   // The viewer shows the changelog built into the app (the repository's).
   const count = Number(/^(\d+) result/.exec((await page.getByTestId("changelog-count").textContent()) ?? "")?.[1]);
@@ -144,7 +144,7 @@ await check("Help works offline, and saved documentation opens offline", async (
     await page.goto(origin + "/help");
     await page.getByTestId("replay-tour").waitFor();
     await page.goto(origin + "/docs/user-guide/codes");
-    await page.getByText("One-shot codes").first().waitFor({ timeout: 10000 });
+    await page.getByText("One-time codes").first().waitFor({ timeout: 10000 });
   } finally {
     await ctx.setOffline(false);
   }

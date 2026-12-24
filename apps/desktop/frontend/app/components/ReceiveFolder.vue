@@ -3,6 +3,7 @@
 // dialog; on Android it is always Download/Halyard). Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { onMounted } from "vue";
 import { useI18n } from "#imports";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import { Button } from "@crystal-neuo/vue";
 import { Folder } from "@lucide/vue";
 import { useReceiveSettings } from "../composables/useReceiveSettings";
@@ -25,6 +26,6 @@ onMounted(load);
       <Button v-if="!onAndroid()" class="ml-auto shrink-0" variant="ghost" size="sm" :loading="busy === 'change'" :disabled="!!busy" data-testid="receive-change" @click="run('change', choose)">{{ $t("desktop.receive.change") }}</Button>
       <Button v-if="reset && !onAndroid()" class="shrink-0" variant="ghost" size="sm" :loading="busy === 'default'" :disabled="!!busy" data-testid="receive-default" @click="run('default', useDefault)">{{ $t("desktop.receive.useDefault") }}</Button>
     </div>
-    <p v-if="error" class="m-0 text-sm text-danger" role="alert">{{ error }}</p>
+    <ErrorMessage v-if="error" :error="error" />
   </div>
 </template>

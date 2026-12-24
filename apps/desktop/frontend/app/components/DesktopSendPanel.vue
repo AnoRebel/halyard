@@ -5,9 +5,11 @@
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
+import InfoTip from "@halyard/ui/app/components/InfoTip.vue";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
 import { useRouteName } from "@halyard/ui/app/composables/useRouteName";
-import { Alert, Button, Dialog, SegmentedControl, Select, Textarea } from "@crystal-neuo/vue";
+import { Button, Dialog, SegmentedControl, Select, Textarea } from "@crystal-neuo/vue";
 import { formatClock } from "@halyard/ui/app/utils/rate";
 import { File, FolderOpen, RefreshCw, X } from "@lucide/vue";
 import { Events } from "@wailsio/runtime";
@@ -114,8 +116,9 @@ function estimate(p: PeerConnections) {
 
 const what = computed(() => (files.value.length ? "files" : text.value.trim() ? "text" : ""));
 const ready = computed(() => !!what.value && to.value.length > 0 && !busy.value);
+// While the devices load, one chosen earlier has no name yet: just "Send".
 const label = computed(() =>
-  to.value.length === 1 ? $t("desktop.send.to", { name: nameOf(to.value[0]!) }) : to.value.length ? $t("desktop.send.toMany", { n: to.value.length }) : $t("desktop.send.send"),
+  to.value.length === 1 && looking.value && !peers.value.length ? $t("desktop.send.send") : to.value.length === 1 ? $t("desktop.send.to", { name: nameOf(to.value[0]!) }) : to.value.length ? $t("desktop.send.toMany", { n: to.value.length }) : $t("desktop.send.send"),
 );
 const modes = computed(() => ["e2e", "transport", "none"].map((value) => ({ value, label: String($t(`desktop.send.mode.${value}`)) })));
 
@@ -202,13 +205,16 @@ async function send(unencrypted = false) {
     </div>
 
     <SegmentedControl v-model="mode" :label="String($t('desktop.send.modeLabel'))" :options="modes" size="sm" data-tour="encryption" />
-    <p class="m-0 -mt-2 text-xs text-muted">{{ $t(`desktop.send.modeHint.${mode}`) }}</p>
+    <div class="m-0 text-xs text-muted -mt-2">
+      {{ $t(`desktop.send.modeHint.${mode}`) }}
+      <InfoTip :about="String($t(`desktop.send.mode.${mode}`))" :text="String($t(`desktop.send.modeTip.${mode}`))" />
+    </div>
 
     <div class="flex items-center gap-3">
       <Button :loading="busy" :disabled="!ready" data-testid="send" @click="send()">{{ label }}</Button>
       <p v-if="sent" class="m-0 text-sm text-muted" role="status">{{ sent }}</p>
     </div>
-    <Alert v-if="error" variant="danger" live>{{ error }}</Alert>
+    <ErrorMessage v-if="error" :error="error" />
 
     <Dialog
       v-model:open="confirm"

@@ -6,7 +6,7 @@
         {
           "type": "added",
           "component": "desktop",
-          "text": "Settings → Appearance → **Translucent window** lets a little of what is behind Halyard show through its background, from the next start. **Blur what is behind** asks the system to blur it (on Linux, where the compositor supports it) and **Background opacity** sets how much shows. Off by default; high contrast and the system's reduced transparency setting keep the background solid."
+          "text": "Settings → Appearance → **See-through window** lets a little of what is behind Halyard show through its background, from the next start. **Blur what is behind** asks the system to blur it (on Linux, where the compositor supports it) and **Background opacity** sets how much shows. Off by default; high contrast and the system's reduced transparency setting keep the background solid."
         },
         {
           "type": "added",
@@ -37,6 +37,16 @@
           "type": "changed",
           "component": "desktop",
           "text": "The documentation (**Help → Documentation**) opens on a page that links to each guide, has a tab per guide, and lists pages in reading order."
+        },
+        {
+          "type": "changed",
+          "component": "desktop",
+          "text": "Plainer wording throughout. Errors say what happened and what you can do, with the technical message under **Details**, and an **i** icon beside a setting explains it. Some names changed: **Changelog** is **What's new**, *Relay* is *Through the server*, *In transit* is *Connection only*, a synced folder's *pair ID* is its *folder ID*, and the server's *instance token* is its password."
+        },
+        {
+          "type": "changed",
+          "component": "web",
+          "text": "Plainer wording throughout. Errors say what happened and what you can do, with the technical message under **Details**. **Changelog** in the menu is now **What's new**."
         },
         {
           "type": "changed",

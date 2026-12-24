@@ -92,7 +92,7 @@ describe("desktop Transfers panel", () => {
     const r = w.findAll('[data-testid="recipient-row"]');
     expect(r[0]!.find('[data-testid="recipient-state"]').exists()).toBe(false); // same as the transfer
     expect(r[1]!.get('[data-testid="recipient-state"]').text()).toBe("desktop.transfers.state.failed");
-    expect(r[1]!.get('[data-testid="recipient-state"]').attributes("title")).toBe("unreachable");
+    expect(r[1]!.get('[data-testid="recipient-state"]').attributes("title")).toBe("problem.unreachable");
     expect(r[1]!.find('[data-testid="progress"]').exists()).toBe(false);
     w.unmount();
   });

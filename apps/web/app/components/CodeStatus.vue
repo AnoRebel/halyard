@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Alert, Button, Card, Progress as ProgressBar } from "@crystal-neuo/vue";
+import { Button, Card, Progress as ProgressBar } from "@crystal-neuo/vue";
 import type { Progress } from "~/lib/session";
 import { formatBytes } from "~/composables/useCodeTransfer";
 import QrCode from "@halyard/ui/app/components/QrCode.vue";
@@ -19,7 +19,10 @@ const announce = computed(() => (props.stage === "waiting" ? $t("code.waiting") 
     <Card v-if="code && stage === 'waiting'" variant="raised">
       <p class="text-sm text-muted">{{ $t("code.yours") }}</p>
       <CodeHoist :code="code" class="mt-3 mb-4" />
-      <p class="mt-2 text-sm">{{ $t("code.hint", { cmd: other.replace("CODE", code) }) }}</p>
+      <div class="text-sm mt-2">
+        {{ $t("code.hint") }}
+        <InfoTip :about="String($t('code.yours'))" :text="String($t('code.hintTip', { cmd: other.replace('CODE', code) }))" />
+      </div>
       <p class="mt-1 break-all text-sm"><a :href="link" target="_blank" rel="noopener" class="underline">{{ link }}</a></p>
       <QrCode v-if="link" :value="link" :label="String($t('code.qr'))" class="mt-3" />
       <Button variant="secondary" size="sm" class="mt-2" @click="copy">{{ copied ? $t("code.copied") : $t("code.copy") }}</Button>
@@ -28,6 +31,6 @@ const announce = computed(() => (props.stage === "waiting" ? $t("code.waiting") 
     <p v-if="stage !== 'idle' && stage !== 'error' && stage !== 'waiting'" data-testid="status">{{ $t(`stage.${stage}`) }}</p>
     <ProgressBar v-if="progress && (stage === 'transferring' || stage === 'preparing')" :value="pct" :max="100" :label="String($t(`stage.${stage}`))" />
     <p v-if="progress && stage === 'transferring'" class="text-sm text-muted">{{ formatBytes(progress.bytes) }} / {{ formatBytes(progress.total) }}</p>
-    <Alert v-if="error" variant="danger" live data-testid="error">{{ error }}</Alert>
+    <ErrorMessage v-if="error" :error="error" data-testid="error" />
   </section>
 </template>

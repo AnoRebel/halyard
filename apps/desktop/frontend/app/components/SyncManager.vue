@@ -6,6 +6,9 @@
 import { computed, onMounted, ref, shallowRef } from "vue";
 import { useClipboard } from "@vueuse/core";
 import { useI18n } from "#imports";
+import InfoTip from "@halyard/ui/app/components/InfoTip.vue";
+import { useProblem } from "@halyard/ui/app/composables/useProblem";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import { formatDateTime } from "@halyard/ui/app/utils/dates";
 import { Alert, Badge, Button, Checkbox, Dialog, Input, Select } from "@crystal-neuo/vue";
 import { FolderOpen } from "@lucide/vue";
@@ -20,6 +23,7 @@ import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard
 import type { Result } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/foldersync/models";
 
 const { $t } = useI18n();
+const problem = useProblem();
 const emit = defineEmits<{ ready: [] }>(); // shown and loaded: the page may start its tour
 const POLICIES = ["keep-both", "newest", "prefer-local", "prefer-remote"] as const;
 const offered = ref<boolean | null>(null);
@@ -123,7 +127,7 @@ function lastLine(r?: Result | null) {
   if (!r) return String($t("desktop.sync.never"));
   const at = formatDateTime(r.at);
   if (r.paused) return String($t("desktop.sync.waiting", { at }));
-  if (r.error) return String($t("desktop.sync.failed", { at, error: r.error }));
+  if (r.error) return String($t("desktop.sync.failed", { at, error: problem(r.error) }));
   if (r.file_errors?.length) return String($t("desktop.sync.left", { at, n: r.file_errors.length }));
   return String($t("desktop.sync.ok", { at }));
 }
@@ -144,7 +148,7 @@ const { copy } = useClipboard({ legacy: true });
 <template>
   <p v-if="offered === false" class="m-0 text-sm text-muted" data-testid="sync-unavailable">{{ $t("desktop.sync.unavailable") }}</p>
   <div v-else-if="offered" class="flex flex-col gap-6" data-testid="sync-manager">
-    <Alert v-if="error" variant="danger" role="alert">{{ error }}</Alert>
+    <ErrorMessage v-if="error" :error="error" />
 
     <section class="flex flex-col gap-3" data-tour="sync-add" :aria-label="String($t('desktop.sync.addTitle'))">
       <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.sync.addTitle") }}</h3>
@@ -167,7 +171,9 @@ const { copy } = useClipboard({ legacy: true });
           <p class="m-0 text-xs text-muted">{{ $t(`desktop.sync.policyHint.${field.state.value}`) }}</p>
         </form.Field>
         <form.Field v-slot="{ field }" name="join" :validators="{ onChange: JoinId }">
-          <Input
+          <div class="flex items-end gap-1">
+            <Input
+            class="flex-1"
             :model-value="field.state.value"
             size="sm"
             :label="String($t('desktop.sync.join'))"
@@ -176,6 +182,8 @@ const { copy } = useClipboard({ legacy: true });
             @update:model-value="field.handleChange"
             @blur="field.handleBlur"
           />
+            <InfoTip :about="String($t('desktop.sync.join'))" :text="String($t('desktop.sync.joinTip'))" />
+          </div>
         </form.Field>
         <form.Subscribe v-slot="{ canSubmit, isSubmitting, values }">
           <Button class="self-start" type="submit" :loading="isSubmitting" :disabled="!canSubmit || !!busy || !values.folder || !values.peer" data-testid="sync-add">{{ $t("desktop.sync.add") }}</Button>

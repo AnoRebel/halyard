@@ -179,7 +179,7 @@ func Tooltip(goos string, ts []Transfer) string {
 			running = append(running, transferLine(t))
 		}
 	}
-	line := "Encrypted, resumable transfers"
+	line := "Private file transfers"
 	switch len(running) {
 	case 0:
 	case 1:

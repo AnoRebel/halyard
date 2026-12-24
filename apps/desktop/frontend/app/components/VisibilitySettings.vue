@@ -7,6 +7,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useTimeoutFn } from "@vueuse/core";
 import { useI18n } from "#imports";
+import InfoTip from "@halyard/ui/app/components/InfoTip.vue";
 import { formatTime, msUntil } from "@halyard/ui/app/utils/dates";
 import { Button, Checkbox } from "@crystal-neuo/vue";
 import { Events } from "@wailsio/runtime";
@@ -65,7 +66,10 @@ async function showFor(minutes: number) {
 <template>
   <div class="flex flex-col gap-3" data-testid="visibility-settings">
     <Checkbox :checked="!hidden" :disabled="!!busy" :label="String($t('desktop.visibility.visible'))" data-testid="visible" @update:checked="setVisible" />
-    <p class="m-0 text-sm text-muted">{{ $t("desktop.visibility.hint") }}</p>
+    <div class="m-0 text-sm text-muted">
+      {{ $t("desktop.visibility.hint") }}
+      <InfoTip :about="String($t('desktop.visibility.visible'))" :text="String($t('desktop.visibility.tip'))" />
+    </div>
     <div v-if="hidden" class="flex flex-wrap items-center gap-3">
       <template v-if="vis?.visible && until">
         <span class="text-sm" aria-live="polite" data-testid="visible-until">{{ $t("desktop.visibility.until", { time: until }) }}</span>

@@ -64,7 +64,7 @@ describe("web Transfers panel", () => {
   it("a failed recipient says why; a failed transfer still shows how it travelled", () => {
     const several = transfer(4, "transferring");
     several.recipients = [
-      { id: "aaaaaaaaaaaa", state: "failed", error: "closed", progress: { bytes: 0, total: 100 } },
+      { id: "aaaaaaaaaaaa", state: "failed", error: "the connection closed", progress: { bytes: 0, total: 100 } },
       { id: "bbbbbbbbbbbb", state: "transferring", progress: { bytes: 50, total: 100 } },
     ];
     const failed = Object.assign(transfer(5, "error"), { error: "timed out" });
@@ -72,7 +72,7 @@ describe("web Transfers panel", () => {
     const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
     const w = mount(TransfersPanel, { global: { config: { globalProperties: { $t } } } });
     const rows = (i: number) => w.findAll('[data-testid="tab-transfer"]')[i]!.findAll('[data-testid="recipient-row"]');
-    expect(rows(0)[0]!.get('[data-testid="recipient-state"]').text()).toBe('home.failed {"error":"closed"}');
+    expect(rows(0)[0]!.get('[data-testid="recipient-state"]').text()).toBe('home.failed {"error":"problem.lost"}');
     expect(rows(0)[1]!.find('[data-testid="recipient-state"]').exists()).toBe(false);
     expect(rows(1)).toHaveLength(1);
     expect(rows(1)[0]!.get('[data-testid="path"]').text()).toBe("webrtc");

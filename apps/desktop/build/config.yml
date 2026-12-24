@@ -8,7 +8,7 @@ info:
   companyName: "Halyard Contributors"
   productName: "Halyard"
   productIdentifier: "net.anorebel.halyard"
-  description: "Encrypted, resumable transfers between your devices."
+  description: "Send files and text between your devices, privately."
   copyright: "© 2026 Halyard Contributors"
   comments: "Apache-2.0"
   version: "0.1.0"

@@ -6,6 +6,8 @@
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
+import { useProblem } from "@halyard/ui/app/composables/useProblem";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import { Button, Skeleton, SkeletonGroup } from "@crystal-neuo/vue";
 import { ArrowLeftRight, Plus, Send } from "@lucide/vue";
 import { useRouteName } from "@halyard/ui/app/composables/useRouteName";
@@ -21,6 +23,7 @@ import { usePairing } from "../composables/usePairing";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 const { $t } = useI18n();
+const problem = useProblem();
 const routeName = useRouteName();
 const { latency } = useMeasureSettings();
 const pairing = usePairing();
@@ -76,7 +79,7 @@ const name = (p: PeerConnections) => p.name || p.id.slice(0, 9);
 
 <template>
   <div class="flex flex-col gap-3" data-testid="layout-station">
-    <p v-if="error" class="text-sm text-danger" role="alert">{{ error }}</p>
+    <ErrorMessage v-if="error" :error="error" />
     <SkeletonGroup v-else-if="loading && !devices.length" :label="String($t('desktop.devices.loading'))">
       <Skeleton variant="text" :lines="3" />
     </SkeletonGroup>
@@ -91,7 +94,7 @@ const name = (p: PeerConnections) => p.name || p.id.slice(0, 9);
     <div v-else class="grid gap-3 lg:grid-cols-12">
       <nav class="flex flex-col gap-2 lg:col-span-3" :aria-label="String($t('desktop.devices.title'))" data-tour="station-devices">
         <DeviceTile v-for="p in devices" :key="p.id" :peer="p" :selected="p.id === picked" @select="picked = p.id" />
-        <p v-if="measureError" class="m-0 text-xs text-muted" data-testid="measure-error">{{ $t("desktop.station.measureFailed", { error: measureError }) }}</p>
+        <p v-if="measureError" class="m-0 text-xs text-muted" data-testid="measure-error">{{ $t("desktop.station.measureFailed", { error: problem(measureError) }) }}</p>
         <Button variant="ghost" size="sm" class="self-start" data-testid="pair-open" @click="pairing.show('show')">
           <Plus :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.pair.open") }}
         </Button>

@@ -418,7 +418,7 @@ public class WailsBridge {
     public void setClipboardText(String text) {
         try {
             ClipboardManager cm = (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(ClipData.newPlainText("wails", text));
+            cm.setPrimaryClip(ClipData.newPlainText("Halyard", text));
         } catch (Exception e) {
             Log.e(TAG, "setClipboardText failed", e);
         }
@@ -1288,7 +1288,7 @@ public class WailsBridge {
     public void startForegroundService(final String json) {
         mainHandler.post(() -> {
             try {
-                String title = "Wails", text = "Running in the background";
+                String title = "Halyard", text = "Running in the background";
                 try {
                     JSONObject o = new JSONObject(json);
                     title = o.optString("title", title);

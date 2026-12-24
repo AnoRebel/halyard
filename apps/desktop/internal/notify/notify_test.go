@@ -58,7 +58,7 @@ func TestDecide(t *testing.T) {
 			engine.SessionInfo{State: engine.StateRunning, Direction: "receive", Peers: []engine.PeerState{peer("desk", "running")}}, "", ""},
 		{"receive failed", events.Event{Kind: events.Failed},
 			engine.SessionInfo{State: engine.StateFailed, Direction: "receive", Peers: []engine.PeerState{{ID: "abcdefghijkl", State: "failed"}}},
-			"Receiving from abcdefgh stopped", "It can be resumed."},
+			"Receiving from abcdefgh stopped", "Open Halyard to see why."},
 	}
 	for _, c := range cases {
 		n, ok := Decide(c.ev, c.s)

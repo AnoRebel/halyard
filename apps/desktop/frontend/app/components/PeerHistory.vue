@@ -4,6 +4,7 @@
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { computed, onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import ChartFrame from "@halyard/ui/app/components/ChartFrame.vue";
 import { hasData, type ChartSeries, type ChartSpec } from "@halyard/ui/app/utils/charts";
 import { formatDateTime, formatTick } from "@halyard/ui/app/utils/dates";
@@ -64,7 +65,7 @@ const since = computed(() => (entries.value[0] ? formatDateTime(entries.value[0]
 
 <template>
   <section class="flex flex-col gap-3" data-testid="peer-history" :aria-busy="!loaded && !error" :aria-label="String($t('desktop.devices.historyOf', { name }))">
-    <p v-if="error" class="m-0 text-xs text-danger" role="alert">{{ error }}</p>
+    <ErrorMessage v-if="error" :error="error" />
     <p v-else-if="loaded && !hasData(latency)" class="m-0 text-xs text-muted" data-testid="history-empty">{{ $t("desktop.devices.historyNone") }}</p>
     <template v-else-if="loaded">
       <p class="m-0 text-xs text-muted">{{ $t("desktop.devices.historySince", { when: since }) }}</p>

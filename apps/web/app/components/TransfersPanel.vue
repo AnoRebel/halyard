@@ -4,18 +4,21 @@
 // shows each recipient.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { useI18n } from "#imports";
+import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
+import { useProblem } from "@halyard/ui/app/composables/useProblem";
 import TransferRow, { type RowRecipient } from "@halyard/ui/app/components/TransferRow.vue";
 import { useSpeedTrails } from "@halyard/ui/app/composables/useSpeedTrails";
 import { tabTransfers, type TabTransfer } from "~/composables/useCodeTransfer";
 import { formatTime } from "@halyard/ui/app/utils/dates";
 
 const { $t } = useI18n();
+const problem = useProblem();
 // The browser's stages as the rate's states: moving data is "running".
 const state = (stage: string) => (stage === "transferring" || stage === "uploading" ? "running" : stage === "done" ? "completed" : stage === "error" ? "failed" : stage);
 // The last minute of each moving transfer's speed, for its line.
 const trails = useSpeedTrails(() => tabTransfers.value.filter((t) => state(t.stage) === "running").map((t) => ({ id: t.id, bytesPerSecond: t.rate.bytesPerSecond })));
 
-const stateLabel = (t: TabTransfer) => String(t.stage === "error" ? $t("home.failed", { error: t.error }) : t.stage === "idle" ? "" : $t(`stage.${t.stage}`));
+const stateLabel = (t: TabTransfer) => String(t.stage === "error" ? $t("home.failedShort") : t.stage === "idle" ? "" : $t(`stage.${t.stage}`));
 function recipients(t: TabTransfer): RowRecipient[] {
   const each = { route: "webrtc", mode: "e2e" };
   if ((t.recipients?.length ?? 0) > 1)
@@ -25,7 +28,7 @@ function recipients(t: TabTransfer): RowRecipient[] {
       key: r.id,
       name: r.id.slice(0, 9),
       state: r.state === "done" ? "completed" : r.state === "failed" ? "failed" : "running",
-      label: r.state === "failed" ? String($t("home.failed", { error: r.error ?? "" })) : undefined,
+      label: r.state === "failed" ? String($t("home.failed", { error: problem(r.error ?? "") })) : undefined,
       done: r.progress.bytes,
       total: r.progress.total,
       rate: {},
@@ -52,7 +55,9 @@ function recipients(t: TabTransfer): RowRecipient[] {
         :state-label="stateLabel(t)"
         :recipients="recipients(t)"
         :samples="trails[t.id] ?? []"
-      />
+      >
+        <ErrorMessage v-if="t.stage === 'error'" plain :error="t.error" data-testid="transfer-error" />
+      </TransferRow>
     </li>
   </ul>
 </template>

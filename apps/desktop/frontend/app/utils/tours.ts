@@ -5,6 +5,15 @@ import type { TourStep } from "@halyard/ui/app/utils/tour";
 
 const s = (element: string | undefined, key: string): TourStep => ({ element, title: `tours.${key}.title`, text: `tours.${key}.text` });
 
+// On a phone there is no window to drop files on and no tray.
+const phone: Record<string, string | undefined> = { "tours.desktop-drop.text": "tours.android-drop.text", "tours.desktop-tray.text": undefined };
+export const forPhone = (steps: TourStep[]): TourStep[] =>
+  steps.flatMap((step) => {
+    if (!(step.text in phone)) return [step];
+    const text = phone[step.text];
+    return text ? [{ ...step, text }] : [];
+  });
+
 export const desktopTours: Record<string, TourStep[]> = {
   // The start page, first run (Help → Take the tour replays it).
   workspace: [

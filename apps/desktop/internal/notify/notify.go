@@ -55,7 +55,7 @@ func Decide(ev events.Event, s engine.SessionInfo) (Notice, bool) {
 		n.Body = what(s)
 	case s.Direction == "receive":
 		n.Title = "Receiving from " + who + " stopped"
-		n.Body = firstLine(s.Error, "It can be resumed.")
+		n.Body = "Open Halyard to see why." // the session's error is worded for the CLI
 	case s.State == engine.StateCompleted:
 		n.Title = "Sent to " + who
 		n.Body = units.Format(s.TotalBytes)
