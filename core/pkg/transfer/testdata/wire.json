@@ -6,6 +6,14 @@
       "need": "/wE="
     }
   },
+  "accept_chosen": {
+    "t": "accept",
+    "m": {
+      "zstd": true,
+      "need": "AQ==",
+      "size": 2400
+    }
+  },
   "accept_lanes": {
     "t": "accept",
     "m": {
@@ -245,6 +253,83 @@
       "zstd": true
     }
   },
+  "offer_partial": {
+    "t": "offer",
+    "m": {
+      "manifest": {
+        "schema_version": 1,
+        "session_id": "session-files",
+        "sender": {
+          "id": "sender-id",
+          "key": "gTl3Dqh9F19Wo1Rmw0x+zMuNipG07jeiXfYPW4/Js5Q="
+        },
+        "recipients": [
+          {
+            "id": "recipient-id",
+            "key": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM="
+          }
+        ],
+        "mode": "e2e",
+        "compression": false,
+        "chunking": {
+          "algorithm": "rabin",
+          "polynomial": 17349423945073011,
+          "min": 65536,
+          "avg": 262144,
+          "max": 1048576
+        },
+        "files": [
+          {
+            "path": "box",
+            "type": "dir",
+            "size": 0,
+            "mode": 493,
+            "mtime": 1766300000000000000,
+            "first_chunk": 0,
+            "chunk_count": 0
+          },
+          {
+            "path": "box/a.txt",
+            "type": "file",
+            "size": 2400,
+            "mode": 420,
+            "mtime": 1766300000000000000,
+            "first_chunk": 0,
+            "chunk_count": 1
+          },
+          {
+            "path": "box/empty",
+            "type": "dir",
+            "size": 0,
+            "mode": 493,
+            "mtime": 1766300000000000000,
+            "first_chunk": 0,
+            "chunk_count": 0
+          },
+          {
+            "path": "box/zero",
+            "type": "file",
+            "size": 0,
+            "mode": 420,
+            "mtime": 1766300000000000000,
+            "first_chunk": 1,
+            "chunk_count": 0
+          }
+        ],
+        "chunks": [
+          {
+            "hash": "6X0KxQl05JqyqwlB/355IJGos36wXUZWGUxi7h+hjDs=",
+            "size": 2400
+          }
+        ],
+        "total_size": 2400,
+        "merkle_root": "FuXL6ugPjDUb9UKO8UpVuSibrp0Bco9cZK4BmUJRPL4="
+      },
+      "sig": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ==",
+      "zstd": false,
+      "partial": true
+    }
+  },
   "offer_transport": {
     "t": "offer",
     "m": {
@@ -278,6 +363,12 @@
       },
       "sig": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ==",
       "zstd": false
+    }
+  },
+  "partial": {
+    "t": "partial",
+    "m": {
+      "left": 2
     }
   },
   "sent": {

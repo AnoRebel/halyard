@@ -37,7 +37,7 @@ const handshakeTimeout = 30 * time.Second
 // feature's screens only where it exists (a desktop app may attach to an
 // older halyard daemon). Later features add their names here.
 func Capabilities() []string {
-	return []string{"send", "receive", "pair", "drop", "cancel", "events", "measure", "server", "codes", "grants", "sync", "themes", "plugins", "stats"}
+	return []string{"send", "receive", "pair", "drop", "cancel", "events", "measure", "server", "codes", "grants", "sync", "themes", "plugins", "stats", "queue", "choose"}
 }
 
 // Session states.
@@ -50,6 +50,7 @@ const (
 	StateWaiting   = "waiting" // a recipient with no path right now; retried
 	StateAsking    = "asking"  // a received transfer waits for the user to accept it
 	StateQueued    = "queued"  // waits for its turn (TransferLimits)
+	StatePartial   = "partial" // done, with some files left out by choice
 	StateHeld      = "held"    // a recipient that hasn't answered yet (it asks its user, or is busy)
 )
 
@@ -148,7 +149,7 @@ func (e *Engine) deliver(ctx context.Context, sess *session, s *transfer.Sender,
 		if linked {
 			deadline, backoff = time.Now().Add(reconnectWindow), retryMin
 		}
-		if err == nil || ctx.Err() != nil || errors.Is(err, transfer.ErrDeclined) || errors.Is(err, secure.ErrRelayNeedsE2E) ||
+		if err == nil || ctx.Err() != nil || errors.Is(err, transfer.ErrDeclined) || errors.Is(err, transfer.ErrPartial) || errors.Is(err, secure.ErrRelayNeedsE2E) ||
 			errors.Is(err, rendezvous.ErrClosedByServer) { // a limit or a ban: retrying meets the same answer
 			return err
 		}
@@ -243,6 +244,10 @@ type SessionInfo struct {
 	// Interrupted: queued because a transfer of a higher priority took its
 	// place; it goes on by itself.
 	Interrupted bool `json:"interrupted,omitempty"`
+	// Left counts the files left out of a received transfer (StatePartial);
+	// CanFetch: FetchMore can still get them.
+	Left     int  `json:"left,omitempty"`
+	CanFetch bool `json:"can_fetch,omitempty"`
 }
 
 type session struct {
@@ -287,6 +292,8 @@ func (e *Engine) track(ev events.Event) {
 			p.State, p.Error = StateFailed, ev.Error
 		case events.Declined:
 			p.State = StateDeclined
+		case events.Partial:
+			p.State = StatePartial
 		case events.Paused:
 			p.State = StatePaused
 		case events.Held:
@@ -296,11 +303,14 @@ func (e *Engine) track(ev events.Event) {
 			if p.State == StateHeld {
 				p.State = StateRunning
 			}
+			if len(s.info.Peers) == 1 && ev.TotalBytes > 0 {
+				s.info.TotalBytes = ev.TotalBytes // less when only some files are taken
+			}
 		}
 		switch p.State {
 		case StateRunning:
 			s.measureRate(p, ev.Time)
-		case StateCompleted:
+		case StateCompleted, StatePartial:
 			s.finishRate(p, ev.Time)
 		default:
 			s.stopRate(p)
@@ -405,7 +415,7 @@ func (e *Engine) finish(s *session, f func(*SessionInfo)) {
 	}
 }
 
-var endKinds = map[string]string{StateCompleted: events.Completed, StateFailed: events.Failed, StateDeclined: events.Declined, StatePaused: events.Paused}
+var endKinds = map[string]string{StateCompleted: events.Completed, StateFailed: events.Failed, StateDeclined: events.Declined, StatePaused: events.Paused, StatePartial: events.Partial}
 
 // Target is a recipient: a paired peer (name or ID) and optionally where
 // to reach it.
@@ -439,6 +449,8 @@ type targetState struct {
 	Addrs []string `json:"addrs"`           // tried in transport preference order
 	Fixed bool     `json:"fixed,omitempty"` // the user chose the address or connection
 	Done  bool     `json:"done"`
+	// Partial is when the recipient took only some of the files.
+	Partial time.Time `json:"partial,omitzero"`
 }
 
 // Send prepares a session, saves it so it survives restarts, and starts it
@@ -533,7 +545,10 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 	info.Names, info.Files = contents(m)
 	for _, r := range m.Recipients {
 		st := StateRunning
-		if targets[r.ID].Done {
+		switch t := targets[r.ID]; {
+		case t.Done && !t.Partial.IsZero():
+			st = StatePartial
+		case t.Done:
 			st = StateCompleted
 		}
 		info.Peers = append(info.Peers, PeerState{ID: r.ID, Name: e.peerName(r.ID), State: st})
@@ -561,9 +576,13 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 				// A declined recipient is finished too: resuming would be declined again.
 				declined := errors.Is(err, transfer.ErrDeclined)
 				allDeclined = allDeclined && declined
-				if err == nil || declined {
+				partial := errors.Is(err, transfer.ErrPartial)
+				if err == nil || declined || partial {
 					t := targets[id]
-					t.Done = true
+					t.Done, t.Partial = true, time.Time{}
+					if partial {
+						t.Partial = time.Now()
+					}
 					targets[id] = t
 				} else {
 					allDone = false
@@ -574,7 +593,8 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 			}
 			e.resetPeers(sess, results)
 		}
-		if allDone {
+		kept := anyKept(targets)
+		if allDone && !kept {
 			transfer.RemoveOutbox(e.cfg.StateDir, m.SessionID)
 		} else {
 			e.saveTargets(m.SessionID, targets)
@@ -589,6 +609,8 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 				case !tried:
 				case err == nil:
 					p.State = StateCompleted
+				case errors.Is(err, transfer.ErrPartial):
+					p.State = StatePartial
 				case errors.Is(err, transfer.ErrDeclined):
 					p.State = StateDeclined
 				case rctx.Err() != nil:
@@ -600,6 +622,8 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 			switch {
 			case allDone && allDeclined:
 				i.State = StateDeclined
+			case allDone && kept:
+				i.State = StatePartial
 			case allDone:
 				i.State = StateCompleted
 			case rctx.Err() != nil:
@@ -640,7 +664,7 @@ func (e *Engine) resetPeers(s *session, results map[string]error) {
 	defer e.mu.Unlock()
 	for i := range s.info.Peers {
 		p := &s.info.Peers[i]
-		if err, ran := results[p.ID]; ran && err != nil && !errors.Is(err, transfer.ErrDeclined) {
+		if err, ran := results[p.ID]; ran && err != nil && !errors.Is(err, transfer.ErrDeclined) && !errors.Is(err, transfer.ErrPartial) {
 			p.State, p.Error = StateRunning, ""
 		}
 	}
@@ -740,7 +764,7 @@ var ErrReceiveSide = errors.New("this device receives that session; it resumes w
 func (e *Engine) Resume(ctx context.Context, sid string) (SessionInfo, error) {
 	s, err := transfer.LoadOutbox(e.cfg.StateDir, sid, e.codec)
 	if errors.Is(err, os.ErrNotExist) {
-		if _, _, jerr := journal.Progress(e.cfg.StateDir, sid); jerr == nil {
+		if _, jerr := journal.Load(e.cfg.StateDir, sid); jerr == nil {
 			return SessionInfo{}, ErrReceiveSide
 		}
 		return SessionInfo{}, fmt.Errorf("no unfinished session %s", sid)
@@ -748,13 +772,12 @@ func (e *Engine) Resume(ctx context.Context, sid string) (SessionInfo, error) {
 	if err != nil {
 		return SessionInfo{}, err
 	}
-	b, err := os.ReadFile(transfer.OutboxFile(e.cfg.StateDir, sid, "targets.json"))
+	targets, err := e.loadTargets(sid)
 	if err != nil {
 		return SessionInfo{}, err
 	}
-	targets := map[string]targetState{}
-	if err := json.Unmarshal(b, &targets); err != nil {
-		return SessionInfo{}, err
+	if allDone(targets) {
+		return SessionInfo{}, fmt.Errorf("session %s is done; its recipient can ask for the files it left out", sid)
 	}
 	return e.startSend(ctx, s, targets)
 }
@@ -782,8 +805,15 @@ func (e *Engine) Sessions() []SessionInfo {
 		if s, err := transfer.LoadOutbox(e.cfg.StateDir, id, e.codec); err == nil {
 			info.Mode, info.TotalBytes, info.Text = s.Manifest.Mode, s.Manifest.TotalSize, s.Manifest.Text
 			info.Names, info.Files = contents(s.Manifest)
+			if ts, err := e.loadTargets(id); err == nil && allDone(ts) {
+				if !anyKept(ts) { // nobody asked for the rest in time
+					transfer.RemoveOutbox(e.cfg.StateDir, id)
+					continue
+				}
+				info.State = StatePartial
+			}
 			for _, r := range s.Manifest.Recipients {
-				info.Peers = append(info.Peers, PeerState{ID: r.ID, Name: e.peerName(r.ID), State: StatePaused})
+				info.Peers = append(info.Peers, PeerState{ID: r.ID, Name: e.peerName(r.ID), State: info.State})
 			}
 		}
 		out = append(out, info)
@@ -795,10 +825,18 @@ func (e *Engine) Sessions() []SessionInfo {
 			continue
 		}
 		info := SessionInfo{ID: id, Direction: "receive", State: StatePaused, Priority: PriorityNormal}
-		if m, have, err := journal.Progress(e.cfg.StateDir, id); err == nil {
-			info.Mode, info.TotalBytes = m.Mode, m.TotalSize
+		if s, err := journal.Load(e.cfg.StateDir, id); err == nil {
+			m := s.Manifest
+			if s.Partial {
+				if time.Since(s.Changed) > keepPartial {
+					journal.Discard(e.cfg.StateDir, id)
+					continue
+				}
+				info.State, info.Left, info.CanFetch = StatePartial, len(s.Left), true
+			}
+			info.Mode, info.TotalBytes = m.Mode, s.Wanted
 			info.Names, info.Files = contents(m)
-			info.Peers = []PeerState{{ID: m.Sender.ID, Name: e.peerName(m.Sender.ID), State: StatePaused, Bytes: have}}
+			info.Peers = []PeerState{{ID: m.Sender.ID, Name: e.peerName(m.Sender.ID), State: info.State, Bytes: s.Bytes}}
 		}
 		out = append(out, info)
 	}
@@ -815,6 +853,9 @@ type ReceiveOptions struct {
 	Only string
 	// Accept is asked before anything is written; nil accepts.
 	Accept func(m *manifest.Manifest, from peers.Peer) bool
+	// Choose, if set, says which files to take (indexes in the manifest),
+	// for transfers the user isn't asked about; nil takes all.
+	Choose func(m *manifest.Manifest) []int
 	// OnDone is called when each session ends.
 	OnDone func(SessionInfo)
 	// Code, if set, is a one-shot code this device waits on: its exchange
@@ -941,6 +982,9 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 		if isLane(sid) {
 			return e.lane(sid, key) != nil
 		}
+		if isRest(sid) {
+			return e.pairedKey(key)
+		}
 		p, ok := e.peers.ByKey(key)
 		from = p
 		return ok && (o.Only == "" || string(sid) == o.Only)
@@ -962,6 +1006,10 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 	}
 	if isThemes(sid) {
 		e.answerThemes(ctx, conn, tr, sid, peer)
+		return
+	}
+	if isRest(sid) {
+		e.answerRest(ctx, conn, strings.TrimPrefix(string(sid), restPrefix), peer)
 		return
 	}
 	conn.SetDeadline(time.Time{})
@@ -992,7 +1040,9 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 		return
 	}
 	entered := false
-	r := &transfer.Receiver{State: e.cfg.StateDir, Dest: dest, Codec: e.codec, Events: &e.raw,
+	var chosen []int
+	r := &transfer.Receiver{KeepRest: paired, Choose: func(*manifest.Manifest) []int { return chosen },
+		State: e.cfg.StateDir, Dest: dest, Codec: e.codec, Events: &e.raw,
 		Collision: o.Collision, Zstd: true, Part: -1, Path: tr.Name(), Relay: tr.Relay(),
 		Accept: func(m *manifest.Manifest) bool {
 			if m.SessionID != string(sid) {
@@ -1016,8 +1066,16 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 			if paired && !e.pluginAllows(rctx, peer.ID, from.Name) {
 				return false
 			}
-			if ask && !e.ask(rctx, sess, m, paired) {
-				return false
+			if !e.accepted(m) {
+				if ask {
+					a := e.ask(rctx, sess, m, paired)
+					if !a.ok {
+						return false
+					}
+					chosen = a.files
+				} else if o.Choose != nil {
+					chosen = o.Choose(m)
+				}
 			}
 			if m.Text != nil {
 				return true
@@ -1051,8 +1109,14 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 				i.Mode, i.TotalBytes = res.Manifest.Mode, res.Manifest.TotalSize
 			}
 			i.Paths, i.Text = receivedFiles(res), res.Text
-			if !res.Complete {
+			switch {
+			case len(res.Left) > 0:
+				i.State, p.State = StatePartial, StatePartial
+				i.Left, i.CanFetch, i.TotalBytes = len(res.Left), res.Kept, res.Size
+			case !res.Complete:
 				i.State, p.State = StatePaused, StatePaused
+			case res.Files != nil:
+				i.TotalBytes = res.Size
 			}
 		case errors.Is(err, transfer.ErrDeclined):
 			i.State, p.State = StateDeclined, StateDeclined
@@ -1067,16 +1131,15 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 	}
 }
 
-// receivedFiles is res.Paths without folders (Finalize lists every entry).
+// receivedFiles are the paths of the files this run received, without
+// folders (Finalize lists every entry).
 func receivedFiles(res *transfer.Result) []string {
-	if res.Manifest == nil || len(res.Paths) != len(res.Manifest.Files) {
+	if res.Files == nil || len(res.Paths) != len(res.Manifest.Files) {
 		return res.Paths
 	}
 	var out []string
-	for k, f := range res.Manifest.Files {
-		if f.Type != "dir" {
-			out = append(out, res.Paths[k])
-		}
+	for _, k := range res.Files {
+		out = append(out, res.Paths[k])
 	}
 	return out
 }

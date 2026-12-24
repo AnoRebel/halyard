@@ -19,14 +19,17 @@ func (e *Engine) record(i SessionInfo, started time.Time) {
 	if e.cfg.Stats == nil {
 		return
 	}
-	switch i.State {
+	result := i.State
+	switch result {
 	case StateCompleted, StateFailed, StateDeclined:
+	case StatePartial: // everything that was asked for arrived
+		result = StateCompleted
 	default:
 		return // paused: the run goes on later
 	}
 	end := time.Now()
 	r := stats.Row{Start: started, End: end, Direction: i.Direction, Recipients: 1, DurationMS: end.Sub(started).Milliseconds(),
-		Path: i.Path, Mode: i.Mode, Anonymous: i.Anonymous, Result: i.State}
+		Path: i.Path, Mode: i.Mode, Anonymous: i.Anonymous, Result: result}
 	if i.Direction == "send" {
 		r.Recipients = len(i.Peers)
 	}

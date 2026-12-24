@@ -28,7 +28,8 @@ import (
 //	S→R chunk frames for every bit set in need, then "sent"
 //	R→S need     {need}        (what is still missing, incl. corrupt chunks)
 //	… repeat …
-//	R→S complete
+//	R→S complete | partial {left}   partial: files were left out, which only
+//	                                a sender whose offer says partial is told
 //
 // need is a bitfield (bit i = chunk i), so a receiver asks only for missing
 // chunks, or only for one part's chunks. Chunks may also arrive on extra
@@ -46,6 +47,8 @@ type offerMsg struct {
 	Key      []byte          `json:"key,omitempty"` // content key wrapped for this peer (e2e)
 	Zstd     bool            `json:"zstd"`
 	Lanes    int             `json:"lanes,omitempty"` // extra connections the sender can open
+	// Partial: the receiver may end with "partial" and ask for more later.
+	Partial bool `json:"partial,omitempty"`
 }
 
 type acceptMsg struct {
@@ -53,6 +56,13 @@ type acceptMsg struct {
 	Need []byte `json:"need"`
 	// Lanes is how many extra connections the receiver takes.
 	Lanes int `json:"lanes,omitempty"`
+	// Size is how many bytes the receiver takes when it chose only some of
+	// the files.
+	Size *int64 `json:"size,omitempty"`
+}
+
+type partialMsg struct {
+	Left int `json:"left"` // files not taken
 }
 
 type needMsg struct {
@@ -64,7 +74,10 @@ type declineMsg struct {
 }
 
 var (
-	ErrDeclined      = errors.New("transfer: recipient declined")
+	ErrDeclined = errors.New("transfer: recipient declined")
+	// ErrPartial is how Serve ends when the recipient took only some files:
+	// it may ask for the others later.
+	ErrPartial       = errors.New("transfer: the recipient took only some of the files")
 	ErrBadOffer      = errors.New("transfer: invalid offer")
 	ErrSourceChanged = errors.New("transfer: source file changed since the session was prepared")
 )
@@ -153,6 +166,7 @@ func (s *Sender) Serve(ctx context.Context, l Link) error {
 	if l.Lane != nil && m.Text == nil {
 		off.Lanes = MaxLanes
 	}
+	off.Partial = m.Text == nil
 	ev := events.Event{Session: m.SessionID, Direction: "send", Peer: peer.ID, Path: l.Path,
 		TotalBytes: m.TotalSize, Recipients: len(m.Recipients)}
 	emit := func(kind string, err error) {
@@ -196,6 +210,9 @@ func (s *Sender) Serve(ctx context.Context, l Link) error {
 		}
 	default:
 		return fail(fmt.Errorf("transfer: unexpected %q", f.Kind))
+	}
+	if acc.Size != nil && *acc.Size >= 0 && *acc.Size < m.TotalSize {
+		ev.TotalBytes = *acc.Size
 	}
 	emit(events.Started, nil)
 	compress := off.Zstd && acc.Zstd
@@ -242,6 +259,12 @@ func (s *Sender) Serve(ctx context.Context, l Link) error {
 		case "complete":
 			emit(events.Completed, nil)
 			return nil
+		case "partial":
+			if !off.Partial {
+				return fail(errors.New(`transfer: unexpected "partial"`))
+			}
+			emit(events.Partial, nil)
+			return ErrPartial
 		case "need":
 			var n needMsg
 			if err := f.Decode(&n); err != nil {
@@ -271,6 +294,10 @@ type Result struct {
 	Paths     []string             // final paths, relative to the destination
 	Text      *manifest.InlineText // inline text payloads
 	Complete  bool                 // false when only a part was requested
+	Files     []int                // files taken in this run (indexes in the manifest)
+	Size      int64                // their size
+	Left      []int                // files left out
+	Kept      bool                 // the ones left out can be asked for later
 
 	// What a seeding recipient needs to serve this session to others
 	// (in memory only; the content key is never written to disk).
@@ -293,6 +320,12 @@ type Receiver struct {
 	Part int
 	// Accept is asked before anything is written; nil accepts.
 	Accept func(*manifest.Manifest) bool
+	// Choose, if set, is asked after Accept which files to receive, as
+	// indexes in the manifest. nil keeps an earlier choice, or takes all.
+	Choose func(*manifest.Manifest) []int
+	// KeepRest remembers a transfer some files were left out of, so that a
+	// sender that keeps it, too, can deliver more of them later.
+	KeepRest bool
 	// CheckpointEvery makes progress durable every N chunks (default 64).
 	CheckpointEvery int
 	Path            string
@@ -379,6 +412,13 @@ func (r *Receiver) Receive(ctx context.Context, c *wire.Conn, peer secure.Peer) 
 		return nil, err
 	}
 	defer j.Close()
+	if r.Choose != nil {
+		if files := r.Choose(m); files != nil {
+			if err := j.Choose(files); err != nil {
+				return nil, err
+			}
+		}
+	}
 	first, count := 0, len(m.Chunks)
 	if r.Part >= 0 && r.Part < len(m.Parts) {
 		first, count = m.Parts[r.Part].FirstChunk, m.Parts[r.Part].ChunkCount
@@ -434,6 +474,10 @@ func (r *Receiver) Receive(ctx context.Context, c *wire.Conn, peer secure.Peer) 
 	lanes = newLaneReceiver(store)
 	defer lanes.stop(true) // before the journal closes
 	acc := acceptMsg{Zstd: r.Zstd, Need: need()}
+	res.Files, res.Size = j.Due()
+	if j.Chosen() != nil {
+		acc.Size, ev.TotalBytes = &res.Size, res.Size
+	}
 	if r.Lanes != nil && off.Lanes > 0 {
 		acc.Lanes = min(off.Lanes, MaxLanes)
 		defer r.Lanes(lanes.join)()
@@ -496,7 +540,21 @@ func (r *Receiver) Receive(ctx context.Context, c *wire.Conn, peer secure.Peer) 
 		if err != nil {
 			return fail(err)
 		}
-		res.Paths, res.Complete = paths, true
+		res.Paths = paths
+		if left := j.Left(); len(left) > 0 {
+			res.Left, res.Kept = left, r.KeepRest && off.Partial
+			if !res.Kept {
+				if err := j.Discard(); err != nil {
+					return fail(err)
+				}
+			}
+			emit(events.Partial, nil)
+			if off.Partial {
+				return res, c.Send("partial", partialMsg{Left: len(left)})
+			}
+			return res, c.Send("complete", struct{}{})
+		}
+		res.Complete = true
 		emit(events.Completed, nil)
 		return res, c.Send("complete", struct{}{})
 	}
@@ -505,7 +563,8 @@ func (r *Receiver) Receive(ctx context.Context, c *wire.Conn, peer secure.Peer) 
 // resumeOrCreate reopens the journal of m's session when it holds exactly
 // m and receives into dest. A journal for anything else (the sender
 // changed the session, or the destination changed) is discarded: the
-// receive starts afresh rather than finish another layout.
+// receive starts afresh rather than finish another layout. One that holds a
+// choice of files stays in its folder, where those files are.
 func resumeOrCreate(state, dest string, m *manifest.Manifest) (*journal.Journal, error) {
 	j, err := journal.Open(state, m.SessionID)
 	if errors.Is(err, os.ErrNotExist) {
@@ -517,7 +576,7 @@ func resumeOrCreate(state, dest string, m *manifest.Manifest) (*journal.Journal,
 	old, err1 := manifest.Encode(j.Manifest())
 	cur, err2 := manifest.Encode(m)
 	abs, err3 := filepath.Abs(dest)
-	if err1 == nil && err2 == nil && err3 == nil && bytes.Equal(old, cur) && j.Dest() == abs {
+	if err1 == nil && err2 == nil && err3 == nil && bytes.Equal(old, cur) && (j.Dest() == abs || j.Chosen() != nil) {
 		return j, nil
 	}
 	if err := j.Discard(); err != nil {

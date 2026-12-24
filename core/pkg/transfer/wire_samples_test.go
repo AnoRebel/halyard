@@ -59,6 +59,7 @@ func TestWireSamples(t *testing.T) {
 	}
 	raw := func(v any) json.RawMessage { b, _ := json.Marshal(v); return b }
 	fm := enc(files)
+	size := int64(2400)
 	samples := map[string]json.RawMessage{
 		"manifest_files":     fm,
 		"manifest_text":      enc(text),
@@ -72,6 +73,9 @@ func TestWireSamples(t *testing.T) {
 		"need":               frame("need", needMsg{Need: []byte{0x02}}),
 		"decline":            frame("decline", declineMsg{Reason: "declined"}),
 		"sent":               frame("sent", sentMsg{}),
+		"offer_partial":      frame("offer", offerMsg{Manifest: fm, Sig: bytes.Repeat([]byte{1}, 64), Partial: true}),
+		"accept_chosen":      frame("accept", acceptMsg{Zstd: true, Need: []byte{0x01}, Size: &size}),
+		"partial":            frame("partial", partialMsg{Left: 2}),
 		"complete":           frame("complete", struct{}{}),
 		"drop_header_link":   raw(dropHeader{V: 1}),
 		"drop_header_sealed": raw(dropHeader{V: 1, Seal: &dropSeal{Eph: bytes.Repeat([]byte{4}, 32), Key: bytes.Repeat([]byte{5}, 60)}}),

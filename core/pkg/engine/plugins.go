@@ -126,10 +126,10 @@ func (e *Engine) afterSession(i SessionInfo) {
 		return
 	}
 	ctx := context.Background()
-	if i.Direction == "receive" && i.State == StateCompleted {
+	if i.Direction == "receive" && (i.State == StateCompleted || i.State == StatePartial) {
 		e.storeReceived(ctx, r, i.Paths)
 	}
-	ev := map[string]string{StateCompleted: "done", StateFailed: "failed"}[i.State]
+	ev := map[string]string{StateCompleted: "done", StatePartial: "done", StateFailed: "failed"}[i.State]
 	if ev == "" {
 		return
 	}

@@ -4,7 +4,7 @@
 // Layout:
 //
 //	<state>/sessions/<sid>/manifest.json   the session manifest
-//	<state>/sessions/<sid>/meta.json       destination directory
+//	<state>/sessions/<sid>/meta.json       destination directory, chosen and saved files
 //	<state>/sessions/<sid>/chunks.bitfield bit i set = chunk i stored and verified
 //	<dest>/.halyard-part/<sid>/<path>      partial file data
 //
@@ -56,6 +56,11 @@ var (
 
 type meta struct {
 	Dest string `json:"dest"`
+	// Chosen are the files to receive (indexes in the manifest); nil: all.
+	Chosen []int `json:"chosen"`
+	// Placed are the files already in the destination, and where; the path
+	// is empty for one skipped because it existed.
+	Placed map[int]string `json:"placed,omitempty"`
 }
 
 // Journal is one receiving session's persistent state.
@@ -71,6 +76,7 @@ type Journal struct {
 	fileOf  []int   // chunk -> file index
 	offset  []int64 // chunk -> offset within its file
 	files   map[int]*os.File
+	meta    meta
 }
 
 func sessionsDir(state string) string { return filepath.Join(state, "sessions") }
@@ -95,7 +101,10 @@ func Create(state, dest string, m *manifest.Manifest) (*Journal, error) {
 	if err != nil {
 		return nil, err
 	}
-	mt, _ := json.Marshal(meta{Dest: dest})
+	mt, err := json.Marshal(meta{Dest: dest})
+	if err != nil {
+		return nil, err
+	}
 	for name, b := range map[string][]byte{
 		"manifest.json":   mb,
 		"meta.json":       mt,
@@ -141,7 +150,7 @@ func Open(state, sid string) (*Journal, error) {
 	if len(bf) != len(j.have) {
 		return nil, errors.New("journal: bitfield size mismatch")
 	}
-	j.have = bf
+	j.have, j.meta = bf, mt
 	return j, nil
 }
 
@@ -178,7 +187,7 @@ func open(dir, dest string, m *manifest.Manifest) (*Journal, error) {
 	}
 	j := &Journal{dir: dir, sid: m.SessionID, dest: root, destDir: dest, m: m,
 		have: make([]byte, (len(m.Chunks)+7)/8), files: map[int]*os.File{},
-		fileOf: make([]int, len(m.Chunks)), offset: make([]int64, len(m.Chunks))}
+		fileOf: make([]int, len(m.Chunks)), offset: make([]int64, len(m.Chunks)), meta: meta{Dest: dest}}
 	for fi, f := range m.Files {
 		var off int64
 		for c := f.FirstChunk; c < f.FirstChunk+f.ChunkCount; c++ {
@@ -202,13 +211,101 @@ func (j *Journal) Have(i int) bool {
 	return j.have[i/8]&(1<<(i%8)) != 0
 }
 
-// Missing lists chunks not yet stored.
+// Choose says which files to receive, as indexes in the manifest. The
+// others stay out until a later Choose. Files already saved stay saved.
+func (j *Journal) Choose(files []int) error {
+	chosen := make([]int, 0, len(files))
+	for _, fi := range files {
+		if fi < 0 || fi >= len(j.m.Files) {
+			return fmt.Errorf("journal: the transfer has no file %d", fi)
+		}
+		if j.m.Files[fi].Type != "dir" {
+			chosen = append(chosen, fi)
+		}
+	}
+	slices.Sort(chosen)
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.meta.Chosen = slices.Compact(chosen)
+	return j.saveMeta()
+}
+
+func (j *Journal) saveMeta() error {
+	b, err := json.Marshal(j.meta)
+	if err != nil {
+		return err
+	}
+	return atomicfile.Write(filepath.Join(j.dir, "meta.json"), b)
+}
+
+// Chosen are the files to receive; nil means all of them.
+func (j *Journal) Chosen() []int {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return slices.Clone(j.meta.Chosen)
+}
+
+// wanted says whether file fi is still to be received. j.mu is held.
+func (j *Journal) wanted(fi int) bool {
+	if _, ok := j.meta.Placed[fi]; ok {
+		return false
+	}
+	if j.meta.Chosen == nil {
+		return true
+	}
+	_, ok := slices.BinarySearch(j.meta.Chosen, fi)
+	return ok
+}
+
+// Wanted is the size of all chosen files, saved ones included.
+func (j *Journal) Wanted() int64 {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	var n int64
+	for fi, f := range j.m.Files {
+		if _, ok := j.meta.Placed[fi]; ok || j.wanted(fi) {
+			n += f.Size
+		}
+	}
+	return n
+}
+
+// Due lists the chosen files that are not saved yet, and their size.
+func (j *Journal) Due() (files []int, size int64) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	for fi, f := range j.m.Files {
+		if f.Type != "dir" && j.wanted(fi) {
+			files, size = append(files, fi), size+f.Size
+		}
+	}
+	return files, size
+}
+
+// Left lists the files that are not in the destination (yet).
+func (j *Journal) Left() []int {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.meta.left(j.m)
+}
+
+func (mt meta) left(m *manifest.Manifest) []int {
+	var out []int
+	for fi, f := range m.Files {
+		if _, ok := mt.Placed[fi]; !ok && f.Type != "dir" {
+			out = append(out, fi)
+		}
+	}
+	return out
+}
+
+// Missing lists the chunks of chosen files that are not yet stored.
 func (j *Journal) Missing() []int {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	var out []int
 	for i := range j.m.Chunks {
-		if j.have[i/8]&(1<<(i%8)) == 0 {
+		if j.have[i/8]&(1<<(i%8)) == 0 && j.wanted(j.fileOf[i]) {
 			out = append(out, i)
 		}
 	}
@@ -300,15 +397,21 @@ func (j *Journal) Close() error {
 // Discard deletes the journal and partial data.
 func (j *Journal) Discard() error {
 	j.Close()
-	if err := os.RemoveAll(filepath.Join(j.destDir, PartDir, j.sid)); err != nil {
+	return j.discard()
+}
+
+func (j *Journal) discard() error {
+	if err := j.removeParts(); err != nil {
 		return err
 	}
-	removeIfEmpty(filepath.Join(j.destDir, PartDir))
 	return os.RemoveAll(j.dir)
 }
 
-// Finalize verifies every chunk on disk and the Merkle root, then moves files
-// into place. It returns the final relative paths (empty for skipped files).
+// Finalize verifies the chosen files on disk and the Merkle root, then moves
+// them into place. It returns the final path of each file in the manifest,
+// relative to the destination: empty for skipped ones, those left out, and
+// those saved earlier. The
+// journal is done and deleted once no file is left out.
 func (j *Journal) Finalize(policy Collision) ([]string, error) {
 	if len(j.Missing()) > 0 {
 		return nil, ErrIncomplete
@@ -329,60 +432,108 @@ func (j *Journal) Finalize(policy Collision) ([]string, error) {
 		}
 	}
 	j.mu.Lock()
+	defer j.mu.Unlock()
 	for k, f := range j.files {
 		f.Close()
 		delete(j.files, k)
 	}
-	j.mu.Unlock()
-
+	if j.meta.Placed == nil {
+		j.meta.Placed = map[int]string{}
+	}
 	out := make([]string, len(j.m.Files))
 	for fi, f := range j.m.Files {
-		if f.Type == "dir" {
+		if f.Type == "dir" || !j.wanted(fi) {
+			continue
+		}
+		final, err := j.finish(fi, policy)
+		if err != nil {
+			return nil, errors.Join(err, j.saveMeta()) // the ones before are in place
+		}
+		j.meta.Placed[fi], out[fi] = final, final
+	}
+	if len(j.meta.left(j.m)) > 0 {
+		if err := j.saveMeta(); err != nil {
+			return out, err
+		}
+		return out, j.dropData()
+	}
+	for fi, f := range j.m.Files {
+		if f.Type == "dir" { // the empty ones, too, once everything is there
 			if err := j.dest.MkdirAll(f.Path, 0o755); err != nil {
 				return nil, err
 			}
 			out[fi] = f.Path
-			continue
 		}
-		part := j.partPath(fi)
-		if f.ChunkCount == 0 { // empty file
-			if err := j.dest.MkdirAll(path.Dir(part), 0o700); err != nil {
-				return nil, err
-			}
-			if err := j.dest.WriteFile(part, nil, 0o600); err != nil {
-				return nil, err
-			}
-		}
-		// Not on Android: its shared storage has no modes, and Root.Chmod uses
-		// fchmodat2, for which older versions kill the app (seccomp, SIGSYS).
-		if runtime.GOOS != "android" {
-			if err := j.dest.Chmod(part, os.FileMode(f.Mode&0o777)|0o200); err != nil && runtime.GOOS != "windows" {
-				return nil, err
-			}
-		}
-		mt := time.Unix(0, f.MTime)
-		if err := j.dest.Chtimes(part, mt, mt); err != nil && runtime.GOOS != "android" {
-			return nil, err
-		}
-		final, err := j.place(part, f.Path, policy)
-		if err != nil {
-			return nil, err
-		}
-		out[fi] = final
 	}
-	if err := j.Discard(); err != nil {
-		return out, err
+	return out, j.discard()
+}
+
+// finish moves the complete file fi into place.
+func (j *Journal) finish(fi int, policy Collision) (string, error) {
+	f, part := j.m.Files[fi], j.partPath(fi)
+	if f.ChunkCount == 0 { // empty file
+		if err := j.dest.MkdirAll(path.Dir(part), 0o700); err != nil {
+			return "", err
+		}
+		if err := j.dest.WriteFile(part, nil, 0o600); err != nil {
+			return "", err
+		}
 	}
-	return out, nil
+	// Not on Android: its shared storage has no modes, and Root.Chmod uses
+	// fchmodat2, for which older versions kill the app (seccomp, SIGSYS).
+	if runtime.GOOS != "android" {
+		if err := j.dest.Chmod(part, os.FileMode(f.Mode&0o777)|0o200); err != nil && runtime.GOOS != "windows" {
+			return "", err
+		}
+	}
+	mt := time.Unix(0, f.MTime)
+	if err := j.dest.Chtimes(part, mt, mt); err != nil && runtime.GOOS != "android" {
+		return "", err
+	}
+	return j.place(part, f.Path, policy)
+}
+
+// dropData deletes the partial data of files that were left out, so that
+// nothing of them stays in the destination. j.mu is held.
+func (j *Journal) dropData() error {
+	for i := range j.m.Chunks {
+		if _, ok := j.meta.Placed[j.fileOf[i]]; !ok {
+			j.have[i/8] &^= 1 << (i % 8)
+		}
+	}
+	if err := atomicfile.Write(filepath.Join(j.dir, "chunks.bitfield"), j.have); err != nil {
+		return err
+	}
+	return j.removeParts()
+}
+
+func (j *Journal) removeParts() error {
+	if err := os.RemoveAll(filepath.Join(j.destDir, PartDir, j.sid)); err != nil {
+		return err
+	}
+	removeIfEmpty(filepath.Join(j.destDir, PartDir))
+	return nil
 }
 
 func (j *Journal) verifyOnDisk() error {
 	buf := make([]byte, 0, j.m.Chunking.Max)
 	for fi, f := range j.m.Files {
-		if f.Type != "file" || f.ChunkCount == 0 {
+		j.mu.Lock()
+		wanted := j.wanted(fi)
+		j.mu.Unlock()
+		if f.Type != "file" || f.ChunkCount == 0 || !wanted {
 			continue
 		}
 		fh, err := j.dest.Open(j.partPath(fi))
+		if errors.Is(err, os.ErrNotExist) { // deleted, or the program stopped while saving
+			j.mu.Lock()
+			for c := f.FirstChunk; c < f.FirstChunk+f.ChunkCount; c++ {
+				j.have[c/8] &^= 1 << (c % 8)
+			}
+			j.mu.Unlock()
+			j.Checkpoint()
+			return fmt.Errorf("%w: the data of %s is gone", ErrIncomplete, f.Path)
+		}
 		if err != nil {
 			return err
 		}
@@ -452,6 +603,9 @@ func (j *Journal) ReadChunk(i int) ([]byte, error) {
 	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	if _, ok := j.meta.Placed[j.fileOf[i]]; ok {
+		return nil, ErrBadChunk // moved to the destination: no longer ours to read
+	}
 	f, err := j.file(j.fileOf[i])
 	if err != nil {
 		return nil, err
@@ -467,30 +621,64 @@ func (j *Journal) ReadChunk(i int) ([]byte, error) {
 	return b, nil
 }
 
-// Progress reads a journaled session without opening its destination:
-// the manifest and how many bytes are stored.
-func Progress(state, sid string) (*manifest.Manifest, int64, error) {
+// Saved is what a journaled session holds, without opening its destination.
+type Saved struct {
+	Manifest *manifest.Manifest
+	Dest     string
+	Bytes    int64     // stored, saved files included
+	Wanted   int64     // size of the chosen files, saved ones included
+	Left     []int     // files not in the destination
+	Chose    bool      // some files were chosen, not all
+	Partial  bool      // every chosen file is saved, others were left out
+	Changed  time.Time // when files were last chosen or saved
+}
+
+// Load reads what a journaled session holds.
+func Load(state, sid string) (*Saved, error) {
 	if !sidRE.MatchString(sid) {
-		return nil, 0, fmt.Errorf("journal: unsafe session id %q", sid)
+		return nil, fmt.Errorf("journal: unsafe session id %q", sid)
 	}
 	dir := filepath.Join(sessionsDir(state), sid)
 	mb, err := os.ReadFile(filepath.Join(dir, "manifest.json"))
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	m, err := manifest.Decode(mb)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	bf, err := os.ReadFile(filepath.Join(dir, "chunks.bitfield"))
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
-	var have int64
+	var mt meta
+	b, err := os.ReadFile(filepath.Join(dir, "meta.json"))
+	if err != nil {
+		return nil, err
+	}
+	if err := json.Unmarshal(b, &mt); err != nil {
+		return nil, err
+	}
+	s := &Saved{Manifest: m, Dest: mt.Dest, Left: mt.left(m), Chose: mt.Chosen != nil}
+	if fi, err := os.Stat(filepath.Join(dir, "meta.json")); err == nil {
+		s.Changed = fi.ModTime()
+	}
 	for i, c := range m.Chunks {
 		if i/8 < len(bf) && bf[i/8]&(1<<(i%8)) != 0 {
-			have += int64(c.Size)
+			s.Bytes += int64(c.Size)
 		}
 	}
-	return m, have, nil
+	j := Journal{m: m, meta: mt}
+	s.Wanted = j.Wanted()
+	s.Partial = len(mt.Placed) > 0 && len(s.Left) > 0 && !slices.ContainsFunc(s.Left, j.wanted)
+	return s, nil
+}
+
+// Discard deletes a journaled session and its partial data.
+func Discard(state, sid string) error {
+	j, err := Open(state, sid)
+	if err != nil {
+		return err
+	}
+	return j.Discard()
 }

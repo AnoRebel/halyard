@@ -301,13 +301,18 @@ func (e *Engine) held() (n int) {
 }
 
 // Forget removes finished sessions from the list: the given ones, or every
-// completed or declined one. Received files stay.
+// completed or declined one. Received files stay. A partial transfer is only
+// removed by its ID, as the files left out can't be asked for any more then.
 func (e *Engine) Forget(sids ...string) error {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	for _, id := range sids {
 		s := e.sessions[id]
-		if s == nil {
+		if s == nil || s.info.State == StatePartial {
+			if e.forgetPartial(id) || s != nil {
+				delete(e.sessions, id)
+				continue
+			}
 			return fmt.Errorf("no session %s", id)
 		}
 		if s.info.State != StateCompleted && s.info.State != StateDeclined {

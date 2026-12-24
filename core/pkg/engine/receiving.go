@@ -133,7 +133,13 @@ const askTimeout = 10 * time.Minute
 
 type pending struct {
 	req    Request
-	answer chan bool
+	m      *manifest.Manifest
+	answer chan answer
+}
+
+type answer struct {
+	ok    bool
+	files []int // nil: all
 }
 
 // Requests lists the transfers waiting for an answer, oldest first.
@@ -150,6 +156,10 @@ func (e *Engine) Requests() []Request {
 
 // Answer accepts or declines a waiting transfer.
 func (e *Engine) Answer(session string, accept bool) error {
+	return e.answer(session, answer{ok: accept})
+}
+
+func (e *Engine) answer(session string, a answer) error {
 	e.mu.Lock()
 	p := e.requests[session]
 	delete(e.requests, session)
@@ -157,7 +167,7 @@ func (e *Engine) Answer(session string, accept bool) error {
 	if p == nil {
 		return ErrNoRequest
 	}
-	p.answer <- accept // buffered
+	p.answer <- a // buffered
 	return nil
 }
 
@@ -176,11 +186,11 @@ func contents(m *manifest.Manifest) (names []string, files int) {
 }
 
 // ask holds a transfer until it is answered, ctx ends, or askTimeout.
-func (e *Engine) ask(ctx context.Context, sess *session, m *manifest.Manifest, paired bool) bool {
+func (e *Engine) ask(ctx context.Context, sess *session, m *manifest.Manifest, paired bool) (a answer) {
 	r := Request{Session: m.SessionID, Peer: sess.info.Peers[0].ID, PeerName: sess.info.Peers[0].Name,
 		Paired: paired, Text: m.Text != nil, TotalBytes: m.TotalSize, Time: time.Now()}
 	r.Names, r.Files = contents(m)
-	p := &pending{req: r, answer: make(chan bool, 1)}
+	p := &pending{req: r, m: m, answer: make(chan answer, 1)}
 	e.mu.Lock()
 	e.requests[r.Session] = p
 	sess.info.State, sess.info.Peers[0].State = StateAsking, StateAsking
@@ -189,9 +199,8 @@ func (e *Engine) ask(ctx context.Context, sess *session, m *manifest.Manifest, p
 	e.raw.Emit(events.Event{Kind: events.Requested, Session: r.Session, Direction: "receive", Peer: r.Peer, TotalBytes: r.TotalBytes})
 	t := time.NewTimer(askTimeout)
 	defer t.Stop()
-	ok := false
 	select {
-	case ok = <-p.answer:
+	case a = <-p.answer:
 	case <-ctx.Done():
 	case <-t.C:
 	}
@@ -199,9 +208,9 @@ func (e *Engine) ask(ctx context.Context, sess *session, m *manifest.Manifest, p
 	if e.requests[r.Session] == p { // not one of a newer connection
 		delete(e.requests, r.Session)
 	}
-	if ok {
+	if a.ok {
 		sess.info.State, sess.info.Peers[0].State = StateRunning, StateRunning
 	}
 	e.mu.Unlock()
-	return ok
+	return a
 }

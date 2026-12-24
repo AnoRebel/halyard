@@ -13,6 +13,7 @@ const (
 	Started   = "started"
 	Progress  = "progress"
 	Completed = "completed"
+	Partial   = "partial" // ended with some files left out, by choice
 	Failed    = "failed"
 	Declined  = "declined"
 	Paused    = "paused"

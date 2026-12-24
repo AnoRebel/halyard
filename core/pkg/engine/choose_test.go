@@ -1,0 +1,252 @@
+package engine
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/AnoRebel/halyard/core/pkg/journal"
+	"github.com/AnoRebel/halyard/core/pkg/transfer"
+)
+
+// chooseBed is two paired, receiving devices; b asks before it receives.
+type chooseBed struct {
+	*testing.T
+	ctx  context.Context
+	a, b *Engine
+	addr string
+	dest string
+}
+
+func newChooseBed(t *testing.T) *chooseBed {
+	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
+	t.Cleanup(cancel)
+	c := &chooseBed{T: t, ctx: ctx, a: newEngine(t), b: newEngine(t), dest: t.TempDir()}
+	pair(t, c.a, c.b)
+	if err := c.b.SetReceiveSettings(ReceiveSettings{Dest: c.dest, AskPaired: true}); err != nil {
+		t.Fatal(err)
+	}
+	bl, err := c.b.Listen(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.addr = bl.Addr().String()
+	go c.b.Receive(ctx, bl, ReceiveOptions{UseSettings: true})
+	al, err := c.a.Listen(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go c.a.Receive(ctx, al, ReceiveOptions{Dest: t.TempDir()})
+	p, _ := c.b.peers.Find("a")
+	p.Addrs = []string{al.Addr().String()}
+	if err := c.b.peers.Put(p); err != nil {
+		t.Fatal(err)
+	}
+	return c
+}
+
+// send sends box/{one,two,three}.txt and waits for b's question.
+func (c *chooseBed) send() string {
+	c.Helper()
+	box := filepath.Join(c.TempDir(), "box")
+	os.Mkdir(box, 0o755)
+	for _, n := range []string{"one", "two", "three"} {
+		os.WriteFile(filepath.Join(box, n+".txt"), []byte("content of "+n), 0o644)
+	}
+	i, err := c.a.Send(c.ctx, SendRequest{Paths: []string{box}, To: []Target{{Peer: "b", Addr: c.addr}}})
+	if err != nil {
+		c.Fatal(err)
+	}
+	c.until("b asks", func() bool { return len(c.b.Requests()) == 1 })
+	return i.ID
+}
+
+func (c *chooseBed) until(what string, ok func() bool) {
+	c.Helper()
+	for !ok() {
+		select {
+		case <-c.ctx.Done():
+			c.Fatalf("%s: never", what)
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+}
+
+func (c *chooseBed) state(e *Engine, sid string) SessionInfo {
+	for _, i := range e.Sessions() {
+		if i.ID == sid {
+			return i
+		}
+	}
+	return SessionInfo{}
+}
+
+func (c *chooseBed) file(sid, path string) int {
+	c.Helper()
+	fs, err := c.b.Files(sid)
+	if err != nil {
+		c.Fatal(err)
+	}
+	for _, f := range fs {
+		if f.Path == "box/"+path {
+			return f.Index
+		}
+	}
+	c.Fatalf("no %s in %+v", path, fs)
+	return 0
+}
+
+func (c *chooseBed) saved(names ...string) {
+	c.Helper()
+	ents, _ := os.ReadDir(filepath.Join(c.dest, "box"))
+	if len(ents) != len(names) {
+		c.Fatalf("saved %v, want %v", ents, names)
+	}
+	for _, n := range names {
+		if b, err := os.ReadFile(filepath.Join(c.dest, "box", n+".txt")); err != nil || string(b) != "content of "+n {
+			c.Fatalf("%s: %q, %v", n, b, err)
+		}
+	}
+}
+
+func TestChooseFilesAndFetchTheRest(t *testing.T) {
+	c := newChooseBed(t)
+	sid := c.send()
+	if err := c.b.AnswerFiles(sid, nil); err == nil {
+		t.Fatal("accepted an empty choice")
+	}
+	if err := c.b.AnswerFiles(sid, []int{77}); err == nil {
+		t.Fatal("accepted a file the transfer doesn't have")
+	}
+	if err := c.b.AnswerFiles(sid, []int{c.file(sid, "two.txt")}); err != nil {
+		t.Fatal(err)
+	}
+	c.until("both partial", func() bool {
+		return c.state(c.a, sid).State == StatePartial && c.state(c.b, sid).State == StatePartial
+	})
+	if i := c.state(c.b, sid); i.Left != 2 || !i.CanFetch || i.TotalBytes != int64(len("content of two")) || len(i.Paths) != 1 {
+		t.Fatalf("%+v", i)
+	}
+	c.saved("two")
+
+	// It comes without another question, and only once.
+	if err := c.b.FetchMore(c.ctx, sid, []int{c.file(sid, "one.txt")}); err != nil {
+		t.Fatal(err)
+	}
+	c.until("one more file", func() bool { return c.state(c.b, sid).Left == 1 && c.state(c.a, sid).State == StatePartial })
+	c.saved("one", "two")
+	if err := c.b.FetchMore(c.ctx, sid, []int{c.file(sid, "three.txt")}); err != nil {
+		t.Fatal(err)
+	}
+	c.until("both complete", func() bool {
+		return c.state(c.a, sid).State == StateCompleted && c.state(c.b, sid).State == StateCompleted
+	})
+	c.saved("one", "two", "three")
+	if _, err := os.Stat(transfer.OutboxFile(c.a.cfg.StateDir, sid, "")); !os.IsNotExist(err) {
+		t.Fatal("the sender still keeps a transfer that is done")
+	}
+	if err := c.b.FetchMore(c.ctx, sid, []int{0}); !errors.Is(err, ErrNotKept) {
+		t.Fatalf("got %v, want ErrNotKept", err)
+	}
+}
+
+func TestRestIsRefused(t *testing.T) {
+	c := newChooseBed(t)
+	partial := func() (string, []int) {
+		sid := c.send()
+		rest := []int{c.file(sid, "three.txt")}
+		if err := c.b.AnswerFiles(sid, []int{c.file(sid, "one.txt")}); err != nil {
+			t.Fatal(err)
+		}
+		c.until("partial", func() bool {
+			return c.state(c.a, sid).State == StatePartial && c.state(c.b, sid).State == StatePartial
+		})
+		return sid, rest
+	}
+	refused := func(what, sid string, rest []int) {
+		t.Helper()
+		if err := c.b.FetchMore(c.ctx, sid, rest); !errors.Is(err, ErrNotKept) {
+			t.Fatalf("%s: got %v, want ErrNotKept", what, err)
+		}
+		if i := c.state(c.b, sid); i.State != StatePartial {
+			t.Fatalf("%s: the transfer is %s afterwards", what, i.State)
+		}
+	}
+
+	sid, rest := partial()
+	if err := c.a.Forget(sid); err != nil {
+		t.Fatal(err)
+	}
+	refused("removed by the sender", sid, rest)
+
+	sid, rest = partial()
+	targets, _ := c.a.loadTargets(sid)
+	for id, x := range targets {
+		x.Partial = time.Now().Add(-keepPartial - time.Hour)
+		targets[id] = x
+	}
+	if err := c.a.saveTargets(sid, targets); err != nil {
+		t.Fatal(err)
+	}
+	refused("after 7 days", sid, rest)
+
+	// Another paired device that knows the ID gets nothing.
+	sid, rest = partial()
+	x := newEngine(t)
+	pair(t, x, c.a)
+	p, _ := x.peers.Find("b") // pair names the second device so
+	bp, _ := c.b.peers.Find("a")
+	p.Addrs = bp.Addrs
+	x.peers.Put(p)
+	if err := x.askRest(c.ctx, p.ID, sid); !errors.Is(err, ErrNotKept) {
+		t.Fatalf("another device: got %v", err)
+	}
+	if i := c.state(c.a, sid); i.State != StatePartial {
+		t.Fatalf("the sender's transfer is %s", i.State)
+	}
+
+	// The receiver removes it: the file stays, what is kept goes.
+	if err := c.b.Forget(sid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := journal.Load(c.b.cfg.StateDir, sid); err == nil {
+		t.Fatal("the removed transfer is still kept")
+	}
+	if err := c.b.FetchMore(c.ctx, sid, rest); !errors.Is(err, ErrNotKept) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+// After a restart both devices still list it, until it expires.
+func TestPartialAfterRestart(t *testing.T) {
+	c := newChooseBed(t)
+	sid := c.send()
+	c.b.AnswerFiles(sid, []int{c.file(sid, "one.txt")})
+	c.until("partial", func() bool {
+		return c.state(c.a, sid).State == StatePartial && c.state(c.b, sid).State == StatePartial
+	})
+	for _, e := range []*Engine{c.a, c.b} {
+		e.mu.Lock()
+		delete(e.sessions, sid) // as after a restart: only the disk knows
+		e.mu.Unlock()
+		if i := c.state(e, sid); i.State != StatePartial {
+			b, _ := json.Marshal(i)
+			t.Fatalf("listed as %s", b)
+		}
+	}
+	if i := c.state(c.b, sid); i.Left != 2 || !i.CanFetch {
+		t.Fatalf("%+v", i)
+	}
+	if _, err := c.a.Resume(c.ctx, sid); err == nil {
+		t.Fatal("resumed a transfer that is done")
+	}
+	old := time.Now().Add(-keepPartial - time.Hour)
+	os.Chtimes(filepath.Join(c.b.cfg.StateDir, "sessions", sid, "meta.json"), old, old)
+	if i := c.state(c.b, sid); i.ID != "" {
+		t.Fatalf("still listed after 7 days: %+v", i)
+	}
+}
