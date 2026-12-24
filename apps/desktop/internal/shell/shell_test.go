@@ -117,7 +117,7 @@ func TestTooltip(t *testing.T) {
 	if got := Tooltip("linux", one); got != "a.iso → laptop · 42%" {
 		t.Fatal(got)
 	}
-	if got := transferLine(Transfer{Label: "a", Percent: 40, Speed: 2_500_000, ETA: 75}); got != "a · 40%, 2.4 MiB/s, 1m15s left" {
+	if got := transferLine(Transfer{Label: "a", Percent: 40, Speed: 2_500_000, ETA: 75}); got != "a · 40%, 2.5 MB/s, 1m15s left" {
 		t.Fatal(got)
 	}
 	if got := transferLine(Transfer{Label: "x", Waiting: true, Percent: 3}); got != "x · waiting for the other device" {
@@ -315,5 +315,24 @@ func TestTranslucentKeepsClearBackground(t *testing.T) {
 	st, err := LoadSettings(dir)
 	if err != nil || !st.Translucent || !st.Sharp || st.Opacity != 70 || st.Canvas != "#f2f3f5" {
 		t.Fatalf("saved %+v, %v", st, err)
+	}
+}
+
+func TestContent(t *testing.T) {
+	for _, c := range []struct {
+		s    engine.SessionInfo
+		want string
+	}{
+		{engine.SessionInfo{TotalBytes: 2_500_000}, "2.5 MB"},
+		{engine.SessionInfo{Names: []string{"a_b.pdf"}}, "a_b.pdf"},
+		{engine.SessionInfo{Names: []string{"a", "b", "c"}}, "a and 2 more"},
+		{engine.SessionInfo{Names: []string{strings.Repeat("é", 40)}}, strings.Repeat("é", 29) + "…"},
+	} {
+		if got := content(c.s); got != c.want {
+			t.Errorf("content(%v) = %q, want %q", c.s.Names, got, c.want)
+		}
+	}
+	if l, w, m := literal("linux", "a_b&c"), literal("windows", "a_b&c"), literal("darwin", "a_b&c"); l != "a__b&c" || w != "a_b&&c" || m != "a_b&c" {
+		t.Errorf("literal: %q %q %q", l, w, m)
 	}
 }

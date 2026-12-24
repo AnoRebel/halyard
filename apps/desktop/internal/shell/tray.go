@@ -17,7 +17,6 @@ import (
 	"github.com/AnoRebel/halyard/apps/desktop/internal/notify"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	corevents "github.com/AnoRebel/halyard/core/pkg/events"
-	"github.com/AnoRebel/halyard/core/pkg/units"
 )
 
 // Events the window listens for.
@@ -260,10 +259,26 @@ func label(i engine.SessionInfo) string {
 	if len(names) > 2 {
 		who = fmt.Sprintf("%s +%d", names[0], len(names)-1)
 	}
+	arrow := "→"
 	if i.Direction == "receive" {
-		return fmt.Sprintf("%s ← %s", units.Format(i.TotalBytes), who)
+		arrow = "←"
 	}
-	return fmt.Sprintf("%s → %s", units.Format(i.TotalBytes), who)
+	return fmt.Sprintf("%s %s %s", content(i), arrow, who)
+}
+
+// content names what a transfer holds, as the window does.
+func content(i engine.SessionInfo) string {
+	if len(i.Names) == 0 {
+		return notify.Size(i.TotalBytes)
+	}
+	name := i.Names[0]
+	if r := []rune(name); len(r) > 30 { // the menu is as wide as its longest line
+		name = string(r[:29]) + "…"
+	}
+	if n := len(i.Names) - 1; n > 0 {
+		return fmt.Sprintf("%s and %d more", name, n)
+	}
+	return name
 }
 
 func (s *Shell) transfers() []Transfer {
@@ -329,7 +344,7 @@ func (s *Shell) render(m *application.Menu, items []Item) {
 			s.render(m.AddSubmenu(it.Label), it.Sub)
 		default:
 			act := it.Action
-			m.Add(it.Label).SetEnabled(it.Enabled).OnClick(func(*application.Context) { s.do(act) })
+			m.Add(literal(runtime.GOOS, it.Label)).SetEnabled(it.Enabled).OnClick(func(*application.Context) { s.do(act) })
 		}
 	}
 }

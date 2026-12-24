@@ -136,7 +136,7 @@
         {
           "type": "fixed",
           "component": "desktop",
-          "text": "Transfers are listed by the names of their files. Sent ones showed only their size."
+          "text": "Transfers are listed by the names of their files, in the tray's menu too. Sent ones showed only their size."
         },
         {
           "type": "fixed",
@@ -161,7 +161,7 @@
         {
           "type": "fixed",
           "component": "desktop",
-          "text": "Notifications show sizes in the same units as the window."
+          "text": "Notifications and the tray show sizes in the same units as the window."
         },
         {
           "type": "fixed",

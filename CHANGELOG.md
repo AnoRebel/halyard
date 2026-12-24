@@ -42,12 +42,12 @@ go under "Action required", which comes first in a version.
 - (core) Sending finds a paired device again when its saved address no longer works, for example after the router gave it a new one.
 - (core) Cancelling a transfer on the device that receives it stops the sender too. The sender used to reconnect and start again from the beginning.
 - (desktop) A transfer that waits for your answer can be accepted or declined in **Transfers**, too. Some start pages, such as Station, didn't show the question.
-- (desktop) Transfers are listed by the names of their files. Sent ones showed only their size.
+- (desktop) Transfers are listed by the names of their files, in the tray's menu too. Sent ones showed only their size.
 - (desktop) Transfers are listed with the newest first and stay in place. They changed places every second.
 - (desktop) Transfers you are receiving have no **Pause** button any more, as only the sender can pause one and go on with it. The message of a failed one says what to do.
 - (web) Transfers are listed by the names of their files, and earlier ones keep how they ended. They changed along with the newest one.
 - (web) A transfer notices at once when the other side closes its tab.
-- (desktop) Notifications show sizes in the same units as the window.
+- (desktop) Notifications and the tray show sizes in the same units as the window.
 - (desktop) Menus, popups, cards and other raised parts have their shadows back in most looks.
 - (web) Menus, popups, cards and other raised parts have their shadows back in most looks.
 - (desktop) On small screens the filters in **What's new** fold away, so the list of changes gets the room.

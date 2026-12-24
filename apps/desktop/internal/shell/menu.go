@@ -2,9 +2,10 @@ package shell
 
 import (
 	"fmt"
-	"github.com/AnoRebel/halyard/core/pkg/units"
 	"strings"
 	"time"
+
+	"github.com/AnoRebel/halyard/apps/desktop/internal/notify"
 )
 
 // Actions a tray item can trigger. Routes are what the window navigates to.
@@ -142,6 +143,18 @@ func BuildMenu(st MenuState) []Item {
 		Item{Label: "Quit Halyard", Action: ActQuit, Enabled: true})
 }
 
+// literal keeps a menu from taking _ (Linux) or & (Windows) in a file or
+// device name for the mark of a keyboard shortcut, and leaving it out.
+func literal(goos, label string) string {
+	switch goos {
+	case "linux":
+		return strings.ReplaceAll(label, "_", "__")
+	case "windows":
+		return strings.ReplaceAll(label, "&", "&&")
+	}
+	return label
+}
+
 func transferLine(t Transfer) string {
 	switch {
 	case t.Paused:
@@ -153,7 +166,7 @@ func transferLine(t Transfer) string {
 	case t.Percent >= 0:
 		s := fmt.Sprintf("%s · %d%%", t.Label, t.Percent)
 		if t.Speed > 0 {
-			s += fmt.Sprintf(", %s/s", units.Format(int64(t.Speed)))
+			s += fmt.Sprintf(", %s/s", notify.Size(int64(t.Speed)))
 		}
 		if t.ETA > 0 {
 			s += ", " + (time.Duration(t.ETA) * time.Second).String() + " left"
