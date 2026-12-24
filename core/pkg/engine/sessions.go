@@ -127,7 +127,8 @@ func (e *Engine) setPeerState(s *session, peer, state string, err error) {
 // recognises the session ID and asks only for chunks it is missing. With
 // AutoResume, an unreachable recipient is retried until a path returns or
 // the session is paused.
-func (e *Engine) deliver(ctx context.Context, sess *session, s *transfer.Sender, id string, key []byte, addrs []string) (err error) {
+func (e *Engine) deliver(ctx context.Context, sess *session, s *transfer.Sender, id string, key []byte, t targetState) (err error) {
+	addrs := t.Addrs
 	var deadline time.Time // set once a link has been up
 	backoff := retryMin
 	// Once linked, the transfer reports its own end; a recipient never
@@ -146,6 +147,19 @@ func (e *Engine) deliver(ctx context.Context, sess *session, s *transfer.Sender,
 		if err == nil || ctx.Err() != nil || errors.Is(err, transfer.ErrDeclined) || errors.Is(err, secure.ErrRelayNeedsE2E) ||
 			errors.Is(err, rendezvous.ErrClosedByServer) { // a limit or a ban: retrying meets the same answer
 			return err
+		}
+		if !linked && !t.Fixed {
+			// The device may have a new address since it was saved.
+			fresh := e.lookUp(ctx, id)
+			more := slices.ContainsFunc(fresh, func(a string) bool { return !slices.Contains(addrs, a) })
+			for _, a := range addrs {
+				if !slices.Contains(fresh, a) {
+					fresh = append(fresh, a)
+				}
+			}
+			if addrs = fresh; more {
+				continue
+			}
 		}
 		if !e.cfg.AutoResume && (deadline.IsZero() || time.Now().After(deadline)) {
 			return err
@@ -386,7 +400,8 @@ type SendRequest struct {
 }
 
 type targetState struct {
-	Addrs []string `json:"addrs"` // tried in transport preference order
+	Addrs []string `json:"addrs"`           // tried in transport preference order
+	Fixed bool     `json:"fixed,omitempty"` // the user chose the address or connection
 	Done  bool     `json:"done"`
 }
 
@@ -428,7 +443,7 @@ func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error)
 		case t.Addr == "":
 			addrs = e.candidates(ctx, p)
 		}
-		targets[p.ID] = targetState{Addrs: addrs}
+		targets[p.ID] = targetState{Addrs: addrs, Fixed: t.Via != "" || t.Addr != ""}
 		o.Recipients = append(o.Recipients, manifest.Party{ID: p.ID, Key: p.Key})
 	}
 	var m *manifest.Manifest
@@ -497,7 +512,7 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 				continue
 			}
 			wg.Go(func() {
-				err := e.deliver(rctx, sess, s, r.ID, r.Key, t.Addrs)
+				err := e.deliver(rctx, sess, s, r.ID, r.Key, t)
 				mu.Lock()
 				results[r.ID] = err
 				mu.Unlock()

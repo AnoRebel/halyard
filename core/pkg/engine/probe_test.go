@@ -112,6 +112,25 @@ func TestPeersBySource(t *testing.T) {
 			t.Fatalf("%+v: %+v", to, f)
 		}
 	}
+	// b had another address when they paired: it is looked up again, unless
+	// the user chose the address.
+	p, err := a.peers.Find("b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Addrs = []string{"loopback:127.0.0.1:1"}
+	if err := a.peers.Put(p); err != nil {
+		t.Fatal(err)
+	}
+	for addr, want := range map[string]string{"": StateCompleted, "loopback:127.0.0.1:1": StateFailed} {
+		info, err := a.Send(ctx, SendRequest{Text: "hi", To: []Target{{Peer: "b", Addr: addr}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if f, _ := a.Wait(ctx, info.ID); f.State != want {
+			t.Fatalf("address %q: %+v", addr, f)
+		}
+	}
 	if _, err := a.Send(ctx, SendRequest{Text: "hi", To: []Target{{Peer: "b", Source: "netbird"}}}); err == nil {
 		t.Fatal("b is not on netbird")
 	}

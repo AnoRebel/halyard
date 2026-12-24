@@ -307,14 +307,7 @@ func (e *Engine) candidates(ctx context.Context, p peers.Peer) []string {
 		return addrs // a browser (from a code exchange): it takes nothing else
 	}
 	if len(addrs) == 0 {
-		vs, _ := e.Peers(ctx, PeersOptions{}) // nothing found: the fallbacks below
-		for _, v := range vs {
-			if v.ID == p.ID {
-				for _, ep := range v.Endpoints {
-					addrs = append(addrs, ep.String())
-				}
-			}
-		}
+		addrs = e.lookUp(ctx, p.ID) // nothing found: the fallbacks below
 	}
 	for _, t := range e.reg.Transports() {
 		if d, ok := t.(transport.ByDevice); ok && d.ByDevice() {
@@ -323,6 +316,19 @@ func (e *Engine) candidates(ctx context.Context, p peers.Peer) []string {
 	}
 	if len(addrs) == 0 {
 		addrs = []string{DefaultAddr}
+	}
+	return addrs
+}
+
+// lookUp finds a device's addresses on the LAN and the overlays.
+func (e *Engine) lookUp(ctx context.Context, id string) (addrs []string) {
+	vs, _ := e.Peers(ctx, PeersOptions{})
+	for _, v := range vs {
+		if v.ID == id {
+			for _, ep := range v.Endpoints {
+				addrs = append(addrs, ep.String())
+			}
+		}
 	}
 	return addrs
 }

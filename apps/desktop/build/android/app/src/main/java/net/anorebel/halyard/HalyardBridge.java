@@ -177,7 +177,7 @@ class HalyardBridge extends WailsBridge {
             Log.w(TAG, "a document's name: " + e.getClass().getSimpleName());
         }
         String last = uri.getLastPathSegment();
-        return last != null ? last : "file";
+        return last != null ? last.substring(last.lastIndexOf('/') + 1) : "file";
     }
 
     /** What the picker returned; empty when cancelled. */

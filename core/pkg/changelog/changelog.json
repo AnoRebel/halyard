@@ -66,6 +66,11 @@
         {
           "type": "fixed",
           "component": "core",
+          "text": "Sending finds a paired device again when its saved address no longer works, for example after the router gave it a new one."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
           "text": "Cancelling a transfer on the device that receives it stops the sender too. The sender used to reconnect and start again from the beginning."
         },
         {
