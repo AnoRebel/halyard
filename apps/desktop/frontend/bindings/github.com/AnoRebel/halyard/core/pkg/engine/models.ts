@@ -464,6 +464,23 @@ export class SessionInfo {
      */
     "anonymous"?: boolean;
 
+    /**
+     * Priority is high, normal or low (queue.go).
+     */
+    "priority": string;
+
+    /**
+     * Names are the top-level names (at most 20); Files counts every file.
+     */
+    "names"?: string[];
+    "files"?: number;
+
+    /**
+     * Interrupted: queued because a transfer of a higher priority took its
+     * place; it goes on by itself.
+     */
+    "interrupted"?: boolean;
+
     /** Creates a new SessionInfo instance. */
     constructor($$source: Partial<SessionInfo> = {}) {
         if (!("id" in $$source)) {
@@ -481,6 +498,9 @@ export class SessionInfo {
         if (!("peers" in $$source)) {
             this["peers"] = [];
         }
+        if (!("priority" in $$source)) {
+            this["priority"] = "";
+        }
 
         Object.assign(this, $$source);
     }
@@ -492,6 +512,7 @@ export class SessionInfo {
         const $$createField6_0 = $$createType10;
         const $$createField7_0 = $$createType4;
         const $$createField8_0 = $$createType12;
+        const $$createField14_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("peers" in $$parsedSource) {
             $$parsedSource["peers"] = $$createField6_0($$parsedSource["peers"]);
@@ -501,6 +522,9 @@ export class SessionInfo {
         }
         if ("text" in $$parsedSource) {
             $$parsedSource["text"] = $$createField8_0($$parsedSource["text"]);
+        }
+        if ("names" in $$parsedSource) {
+            $$parsedSource["names"] = $$createField14_0($$parsedSource["names"]);
         }
         return new SessionInfo($$parsedSource as Partial<SessionInfo>);
     }

@@ -153,7 +153,10 @@ var Routes = []string{
 	"GET /v1/version",
 	"GET /v1/sessions",
 	"POST /v1/sessions",
+	"DELETE /v1/sessions",
 	"GET /v1/sessions/{id}",
+	"PATCH /v1/sessions/{id}",
+	"DELETE /v1/sessions/{id}",
 	"POST /v1/sessions/{id}/pause",
 	"POST /v1/sessions/{id}/resume",
 	"POST /v1/sessions/{id}/cancel",
@@ -162,6 +165,8 @@ var Routes = []string{
 	"GET /v1/peers/{id}/history",
 	"DELETE /v1/peers/{id}",
 	"GET /v1/events",
+	"GET /v1/limits",
+	"PUT /v1/limits",
 	"GET /v1/receive",
 	"PUT /v1/receive",
 	"GET /v1/requests",
@@ -377,6 +382,71 @@ func handler(e *engine.Engine, token string, an *anons) http.Handler {
 				return
 			}
 			writeJSON(w, 404, apiError{"no such session"})
+		},
+		// Clear completed and declined sessions from the list.
+		"DELETE /v1/sessions": func(w http.ResponseWriter, r *http.Request) {
+			for _, en := range an.engines(e) {
+				en.Forget()
+			}
+			w.WriteHeader(204)
+		},
+		"DELETE /v1/sessions/{id}": func(w http.ResponseWriter, r *http.Request) {
+			id := r.PathValue("id")
+			if _, ok := find(id); !ok {
+				writeJSON(w, 404, apiError{"no such session"})
+				return
+			}
+			if err := owner(id).Forget(id); err != nil {
+				writeJSON(w, 409, apiError{err.Error()})
+				return
+			}
+			w.WriteHeader(204)
+		},
+		"PATCH /v1/sessions/{id}": func(w http.ResponseWriter, r *http.Request) {
+			var p struct {
+				Priority string `json:"priority"`
+				Top      bool   `json:"top"`
+			}
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&p); err != nil {
+				writeJSON(w, 400, apiError{"invalid JSON body: " + err.Error()})
+				return
+			}
+			id := r.PathValue("id")
+			if _, ok := find(id); !ok {
+				writeJSON(w, 404, apiError{"no such session"})
+				return
+			}
+			var err error
+			if p.Priority != "" {
+				err = owner(id).SetPriority(id, p.Priority)
+			}
+			if err != nil {
+				writeJSON(w, 400, apiError{err.Error()})
+				return
+			}
+			if p.Top {
+				if err := owner(id).MoveToTop(id); err != nil {
+					writeJSON(w, 409, apiError{err.Error()})
+					return
+				}
+			}
+			s, _ := find(id)
+			writeJSON(w, 200, s)
+		},
+		"GET /v1/limits": func(w http.ResponseWriter, r *http.Request) {
+			writeJSON(w, 200, e.TransferLimits())
+		},
+		"PUT /v1/limits": func(w http.ResponseWriter, r *http.Request) {
+			l := e.TransferLimits() // fields the body leaves out keep their value
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&l); err != nil {
+				writeJSON(w, 400, apiError{"invalid JSON body: " + err.Error()})
+				return
+			}
+			if err := e.SetTransferLimits(l); err != nil {
+				writeJSON(w, 400, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 200, e.TransferLimits())
 		},
 		"POST /v1/sessions/{id}/pause": func(w http.ResponseWriter, r *http.Request) {
 			id := r.PathValue("id")

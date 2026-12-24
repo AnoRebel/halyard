@@ -364,6 +364,27 @@ End a grant now
   halyard grant revoke 3f2a9c01d4e5
 .RE
 .TP
+\fBlimits\fP
+.RS 4
+Show or set how many transfers run at once
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--receives\fP
+how many receives run at once (0: no limit)
+.TP
+\fB--sends\fP
+how many sends run at once (0: no limit)
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard limits
+.PP
+  halyard limits --sends 1 --receives 0
+.RE
+.TP
 \fBpair\fP [code | ticket]
 .RS 4
 Pair with another device using a short code or a ticket
@@ -568,6 +589,24 @@ Install a newer version signed by the same publisher
   halyard plugin list
 .PP
   halyard plugin disable peerlist
+.RE
+.TP
+\fBpriority\fP <session-id> [high|normal|low]
+.RS 4
+Change which transfer goes first
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--top\fP
+make a waiting transfer the next of its priority
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard priority 3dielmmeykqis3srxpre56cy high
+.PP
+  halyard priority 3dielmmeykqis3srxpre56cy --top
 .RE
 .TP
 \fBrecv\fP
@@ -804,6 +843,9 @@ split into N parts that can be received separately
 .TP
 \fB--peer\fP
 recipient: NAME or device ID, optionally NAME@ADDRESS where ADDRESS is HOST:PORT (loopback) or lan:HOST:PORT (repeatable)
+.TP
+\fB--priority\fP
+high, normal or low: which transfer goes first when a daemon or the desktop app runs as many as it may (see "halyard limits")
 .TP
 \fB--seeding\fP
 let recipients serve verified chunks to each other

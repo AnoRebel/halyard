@@ -161,19 +161,25 @@ func (e *Engine) Answer(session string, accept bool) error {
 	return nil
 }
 
+// contents returns the top-level names in m (at most 20) and its file count.
+func contents(m *manifest.Manifest) (names []string, files int) {
+	for _, f := range m.Files {
+		if f.Type == "file" {
+			files++
+		}
+		top, _, _ := strings.Cut(path.Clean(f.Path), "/")
+		if len(names) < 20 && !slices.Contains(names, top) {
+			names = append(names, top)
+		}
+	}
+	return names, files
+}
+
 // ask holds a transfer until it is answered, ctx ends, or askTimeout.
 func (e *Engine) ask(ctx context.Context, sess *session, m *manifest.Manifest, paired bool) bool {
 	r := Request{Session: m.SessionID, Peer: sess.info.Peers[0].ID, PeerName: sess.info.Peers[0].Name,
 		Paired: paired, Text: m.Text != nil, TotalBytes: m.TotalSize, Time: time.Now()}
-	for _, f := range m.Files {
-		if f.Type == "file" {
-			r.Files++
-		}
-		top, _, _ := strings.Cut(path.Clean(f.Path), "/")
-		if len(r.Names) < 20 && !slices.Contains(r.Names, top) {
-			r.Names = append(r.Names, top)
-		}
-	}
+	r.Names, r.Files = contents(m)
 	p := &pending{req: r, answer: make(chan bool, 1)}
 	e.mu.Lock()
 	e.requests[r.Session] = p
@@ -190,7 +196,9 @@ func (e *Engine) ask(ctx context.Context, sess *session, m *manifest.Manifest, p
 	case <-t.C:
 	}
 	e.mu.Lock()
-	delete(e.requests, r.Session)
+	if e.requests[r.Session] == p { // not one of a newer connection
+		delete(e.requests, r.Session)
+	}
 	if ok {
 		sess.info.State, sess.info.Peers[0].State = StateRunning, StateRunning
 	}

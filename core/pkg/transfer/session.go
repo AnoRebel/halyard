@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/chunkcodec"
 	"github.com/AnoRebel/halyard/core/pkg/events"
@@ -32,6 +33,10 @@ import (
 // need is a bitfield (bit i = chunk i), so a receiver asks only for missing
 // chunks, or only for one part's chunks. Chunks may also arrive on extra
 // connections (see lanes.go).
+
+// heldAfter is how long a recipient may take to answer an offer before the
+// sender reports that it waits (events.Held).
+const heldAfter = 2 * time.Second
 
 const manifestSigCtx = "halyard/manifest/v1|"
 
@@ -163,7 +168,20 @@ func (s *Sender) Serve(ctx context.Context, l Link) error {
 	if err := c.Send("offer", off); err != nil {
 		return fail(err)
 	}
+	var hm sync.Mutex
+	answered := false
+	t := time.AfterFunc(heldAfter, func() {
+		hm.Lock()
+		defer hm.Unlock()
+		if !answered {
+			emit(events.Held, nil)
+		}
+	})
 	f, err := c.Recv()
+	t.Stop()
+	hm.Lock()
+	answered = true
+	hm.Unlock()
 	if err != nil {
 		return fail(err)
 	}
@@ -327,6 +345,9 @@ func (r *Receiver) Receive(ctx context.Context, c *wire.Conn, peer secure.Peer) 
 		}
 	}
 	if r.Accept != nil && !r.Accept(m) {
+		if err := ctx.Err(); err != nil {
+			return nil, err // stopped, not refused: the sender may come back
+		}
 		c.Send("decline", declineMsg{Reason: "declined"})
 		return nil, ErrDeclined
 	}

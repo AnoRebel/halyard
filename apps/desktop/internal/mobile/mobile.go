@@ -282,7 +282,7 @@ func (d *Device) KeepRunning(ctx context.Context, c Core) {
 		var live []engine.SessionInfo
 		for _, s := range list {
 			switch s.State {
-			case engine.StateRunning:
+			case engine.StateRunning, engine.StateQueued:
 				running, ran[s.ID] = true, true
 			case engine.StatePaused, engine.StateWaiting:
 				if !ran[s.ID] {
@@ -376,6 +376,8 @@ func Summary(list []engine.SessionInfo) Live {
 			if s.Direction == "send" {
 				pause = append(pause, s.ID)
 			}
+		case s.State == engine.StateQueued && s.Direction == "send":
+			pause = append([]string{s.ID}, pause...) // first: pausing a running one would start it
 		case s.State == engine.StatePaused && s.Direction == "send":
 			resume = append(resume, s.ID)
 		}
@@ -407,6 +409,8 @@ func Summary(list []engine.SessionInfo) Live {
 			parts = append(parts, timeLeft(eta))
 		}
 		l.Text = strings.Join(parts, ", ")
+	case len(pause) > 0 || list[0].State == engine.StateQueued:
+		l.Text = "Waiting for its turn"
 	case one && list[0].State == engine.StateWaiting:
 		l.Text = "Waiting for the other device"
 	case one && list[0].Direction == "receive":

@@ -275,6 +275,33 @@ func (c *Client) Pause(ctx context.Context, id string) (engine.SessionInfo, erro
 	return i, c.do(ctx, "POST", "/v1/sessions/"+id+"/pause", nil, &i)
 }
 
+// SetPriority changes a session's priority (high, normal or low; empty
+// leaves it) and, with top, makes it the next of its priority.
+func (c *Client) SetPriority(ctx context.Context, id, priority string, top bool) (engine.SessionInfo, error) {
+	var i engine.SessionInfo
+	return i, c.do(ctx, "PATCH", "/v1/sessions/"+id, map[string]any{"priority": priority, "top": top}, &i)
+}
+
+// Forget removes a finished session from the list, or every completed and
+// declined one when id is empty.
+func (c *Client) Forget(ctx context.Context, id string) error {
+	if id != "" {
+		id = "/" + id
+	}
+	return c.do(ctx, "DELETE", "/v1/sessions"+id, nil, nil)
+}
+
+// TransferLimits returns how many transfers run at once.
+func (c *Client) TransferLimits(ctx context.Context) (engine.TransferLimits, error) {
+	var l engine.TransferLimits
+	return l, c.do(ctx, "GET", "/v1/limits", nil, &l)
+}
+
+// SetTransferLimits changes how many transfers run at once.
+func (c *Client) SetTransferLimits(ctx context.Context, l engine.TransferLimits) (engine.TransferLimits, error) {
+	return l, c.do(ctx, "PUT", "/v1/limits", l, &l)
+}
+
 // About describes the daemon: its version and the features it offers.
 type About struct {
 	Version      string   `json:"version"`

@@ -21,6 +21,16 @@
         {
           "type": "added",
           "component": "core",
+          "text": "Three transfers run at once in each direction, and the rest wait their turn. A transfer can have a high, normal or low priority: higher ones start first, and a high one pauses a lower one being sent, which goes on afterwards by itself. Devices that are away don't hold up others."
+        },
+        {
+          "type": "added",
+          "component": "cli",
+          "text": "`halyard limits` shows and sets how many transfers run at once, `halyard send --priority` and `halyard priority` say which go first, and `halyard priority --top` moves a waiting one up."
+        },
+        {
+          "type": "added",
+          "component": "core",
           "text": "Programs that embed the engine can send from sources that aren't files on disk, such as Android documents, with `engine.Config.OpenSource`."
         },
         {

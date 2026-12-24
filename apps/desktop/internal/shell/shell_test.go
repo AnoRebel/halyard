@@ -120,7 +120,7 @@ func TestTooltip(t *testing.T) {
 	if got := transferLine(Transfer{Label: "a", Percent: 40, Speed: 2_500_000, ETA: 75}); got != "a · 40%, 2.4 MiB/s, 1m15s left" {
 		t.Fatal(got)
 	}
-	if got := transferLine(Transfer{Label: "x", Waiting: true, Percent: 3}); got != "x · waiting for a path" {
+	if got := transferLine(Transfer{Label: "x", Waiting: true, Percent: 3}); got != "x · waiting for the other device" {
 		t.Fatal(got)
 	}
 	if got := Tooltip("windows", one); got != "Halyard: a.iso → laptop · 42%" {

@@ -23,6 +23,7 @@ func newSend(a *app) *cobra.Command {
 		parts        int
 		partSize     string
 		seeding      bool
+		priority     string
 		noCompress   bool
 		source       string
 		via          string
@@ -98,7 +99,7 @@ Use "-" as the only path to send standard input as text.`,
 				}
 			}
 			req := engine.SendRequest{Paths: args, Text: text, ContentType: ctype, Mode: string(m),
-				Parts: parts, Seeding: seeding, NoCompression: noCompress}
+				Parts: parts, Seeding: seeding, NoCompression: noCompress, Priority: priority}
 			if partSize != "" {
 				if req.PartSize, err = units.ParseSize(partSize); err != nil {
 					return usageError{err}
@@ -159,6 +160,7 @@ Use "-" as the only path to send standard input as text.`,
 	f.BoolVar(&yesPlaintext, "yes-unencrypted", false, "confirm --encrypt=none without a prompt")
 	f.IntVar(&parts, "parts", 0, "split into N parts that can be received separately")
 	f.StringVar(&partSize, "part-size", "", "split into parts of about this size (e.g. 500MB, 2GiB)")
+	f.StringVar(&priority, "priority", "normal", "high, normal or low: which transfer goes first when a daemon or the desktop app runs as many as it may (see \"halyard limits\")")
 	f.BoolVar(&seeding, "seeding", false, "let recipients serve verified chunks to each other")
 	f.BoolVar(&noCompress, "no-compress", false, "never compress chunks")
 	f.StringVar(&source, "source", "", "find recipients without an @ADDRESS on this source: lan, tailscale, or netbird")

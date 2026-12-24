@@ -35,6 +35,7 @@ type Transfer struct {
 	Percent int    // 0–100, or -1 when the size is unknown
 	Paused  bool
 	Waiting bool    // a recipient has no path right now; retried
+	Queued  bool    // waits for its turn
 	Speed   float64 // bytes per second, 0 until measured
 	ETA     int64   // seconds left, 0 when unknown
 
@@ -145,8 +146,10 @@ func transferLine(t Transfer) string {
 	switch {
 	case t.Paused:
 		return t.Label + " · paused"
+	case t.Queued:
+		return t.Label + " · waiting for its turn"
 	case t.Waiting:
-		return t.Label + " · waiting for a path"
+		return t.Label + " · waiting for the other device"
 	case t.Percent >= 0:
 		s := fmt.Sprintf("%s · %d%%", t.Label, t.Percent)
 		if t.Speed > 0 {

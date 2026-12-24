@@ -190,4 +190,16 @@ describe("desktop Transfers panel", () => {
     await flushPromises();
     expect(row(0).get('[data-testid="toggle"]').attributes("aria-busy")).toBeUndefined();
   });
+
+  it("says what a transfer waits for", async () => {
+    core.Sessions.mockResolvedValue([
+      { ...paused, id: "q1", state: "queued", peers: [{ ...paused.peers[0]!, state: "queued" }] },
+      { ...paused, id: "h1", state: "running", peers: [{ ...paused.peers[0]!, state: "held" }] },
+    ]);
+    const w = panel();
+    await flushPromises();
+    expect(w.text()).toContain("transfers.state.queued");
+    expect(w.text()).toContain("transfers.state.held");
+    expect(w.findAll("[data-testid=toggle]")).toHaveLength(2); // both can be paused
+  });
 });

@@ -87,7 +87,9 @@
         "completed": "Done",
         "failed": "Failed",
         "declined": "Declined",
-        "asking": "Waiting for your answer"
+        "asking": "Waiting for your answer",
+        "queued": "Waiting for its turn",
+        "held": "Waiting for the other device to answer"
       },
       "failedHint": "Not delivered. Press Resume to try again.",
       "failedReceiveHint": "What arrived is kept. It goes on when the other device sends again.",

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"crypto/ed25519"
 	"encoding/json"
@@ -48,6 +49,8 @@ const (
 	StateDeclined  = "declined"
 	StateWaiting   = "waiting" // a recipient with no path right now; retried
 	StateAsking    = "asking"  // a received transfer waits for the user to accept it
+	StateQueued    = "queued"  // waits for its turn (TransferLimits)
+	StateHeld      = "held"    // a recipient that hasn't answered yet (it asks its user, or is busy)
 )
 
 // Re-dialing a recipient: backoff between attempts, and how long a link
@@ -119,6 +122,7 @@ func (e *Engine) setPeerState(s *session, peer, state string, err error) {
 			}
 		}
 	}
+	e.schedule() // a transfer that only waits for a device gives up its place
 }
 
 // deliver serves one recipient until it has everything, declines, or fails
@@ -231,9 +235,18 @@ type SessionInfo struct {
 	Error          string  `json:"error,omitempty"`
 	// Anonymous: the session ran on a throwaway identity (Config.Anonymous).
 	Anonymous bool `json:"anonymous,omitempty"`
+	// Priority is high, normal or low (queue.go).
+	Priority string `json:"priority"`
+	// Names are the top-level names (at most 20); Files counts every file.
+	Names []string `json:"names,omitempty"`
+	Files int      `json:"files,omitempty"`
+	// Interrupted: queued because a transfer of a higher priority took its
+	// place; it goes on by itself.
+	Interrupted bool `json:"interrupted,omitempty"`
 }
 
 type session struct {
+	place   place
 	info    SessionInfo
 	started time.Time        // this run
 	rates   map[string]*rate // by peer ID
@@ -276,6 +289,13 @@ func (e *Engine) track(ev events.Event) {
 			p.State = StateDeclined
 		case events.Paused:
 			p.State = StatePaused
+		case events.Held:
+			p.State = StateHeld
+			e.schedule()
+		case events.Started:
+			if p.State == StateHeld {
+				p.State = StateRunning
+			}
 		}
 		switch p.State {
 		case StateRunning:
@@ -347,11 +367,17 @@ func (s *session) sumRates() {
 func (e *Engine) register(info SessionInfo, cancel context.CancelFunc) (*session, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	if s := e.sessions[info.ID]; s != nil && s.info.State == StateRunning {
-		return nil, fmt.Errorf("session %s is already running", info.ID)
+	if s := e.sessions[info.ID]; s != nil && active(s.info.State) {
+		if s.info.Direction != "receive" || s.info.State == StateRunning {
+			return nil, fmt.Errorf("session %s is already running", info.ID)
+		}
+		s.cancel() // it only waited, and its sender connected again
 	}
 	info.Anonymous = e.cfg.Anonymous
-	s := &session{info: info, started: time.Now(), cancel: cancel, done: make(chan struct{})}
+	info.Priority = cmp.Or(info.Priority, PriorityNormal)
+	e.arrivals++
+	e.forgetFinished(maxFinished)
+	s := &session{info: info, place: place{rank: priorityRank(info.Priority), order: e.arrivals}, started: time.Now(), cancel: cancel, done: make(chan struct{})}
 	e.sessions[info.ID] = s
 	return s, nil
 }
@@ -361,7 +387,12 @@ func (e *Engine) finish(s *session, f func(*SessionInfo)) {
 	f(&s.info)
 	i := s.info
 	i.Peers = slices.Clone(i.Peers) // track keeps writing the session's own slice
+	replaced := e.sessions[i.ID] != s
 	e.mu.Unlock()
+	if replaced { // its sender connected again: the new session reports
+		close(s.done)
+		return
+	}
 	e.record(i, s.started) // before Wait returns, so callers see the row
 	close(s.done)
 	// The session's own last event, without a peer: per-peer events arrive
@@ -401,6 +432,7 @@ type SendRequest struct {
 	PartSize      int64    `json:"part_size,omitempty"`
 	Seeding       bool     `json:"seeding,omitempty"`
 	NoCompression bool     `json:"no_compression,omitempty"`
+	Priority      string   `json:"priority,omitempty"` // high | normal (default) | low
 }
 
 type targetState struct {
@@ -418,6 +450,9 @@ func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error)
 	}
 	if len(req.To) == 0 {
 		return SessionInfo{}, errors.New("no recipients")
+	}
+	if err := validPriority(cmp.Or(req.Priority, PriorityNormal)); err != nil {
+		return SessionInfo{}, err
 	}
 	if (len(req.Paths) == 0) == (req.Text == "") {
 		return SessionInfo{}, errors.New("send either files/directories or text")
@@ -479,6 +514,9 @@ func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error)
 	if err := e.saveTargets(m.SessionID, targets); err != nil {
 		return SessionInfo{}, err
 	}
+	if req.Priority != "" && req.Priority != PriorityNormal {
+		e.savePriority(m.SessionID, req.Priority)
+	}
 	return e.startSend(ctx, s, targets)
 }
 
@@ -491,7 +529,8 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 	s.Open = e.cfg.OpenSource
 	m := s.Manifest
 	s.Codec, s.Events = e.codec, &e.raw
-	info := SessionInfo{ID: m.SessionID, Direction: "send", State: StateRunning, Mode: m.Mode, TotalBytes: m.TotalSize, Text: m.Text}
+	info := SessionInfo{ID: m.SessionID, Direction: "send", State: StateRunning, Mode: m.Mode, TotalBytes: m.TotalSize, Text: m.Text, Priority: e.savedPriority(m.SessionID)}
+	info.Names, info.Files = contents(m)
 	for _, r := range m.Recipients {
 		st := StateRunning
 		if targets[r.ID].Done {
@@ -507,34 +546,33 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 	}
 	go func() {
 		defer cancel()
-		var mu sync.Mutex
-		results := map[string]error{}
-		var wg sync.WaitGroup
-		for _, r := range m.Recipients {
-			t := targets[r.ID]
-			if t.Done {
-				continue
+		var results map[string]error
+		allDone, allDeclined := false, false
+		for {
+			run, stop := context.WithCancel(rctx)
+			if m.Text == nil && !e.enter(rctx, sess, stop) {
+				stop()
+				break // paused or canceled while it waited
 			}
-			wg.Go(func() {
-				err := e.deliver(rctx, sess, s, r.ID, r.Key, t)
-				mu.Lock()
-				results[r.ID] = err
-				mu.Unlock()
-			})
-		}
-		wg.Wait()
-		// A declined recipient is finished too: resuming would be declined again.
-		allDone, allDeclined := true, len(results) > 0
-		for id, err := range results {
-			declined := errors.Is(err, transfer.ErrDeclined)
-			allDeclined = allDeclined && declined
-			if err == nil || declined {
-				t := targets[id]
-				t.Done = true
-				targets[id] = t
-			} else {
-				allDone = false
+			results = e.deliverAll(run, sess, s, targets)
+			stop()
+			allDone, allDeclined = true, len(results) > 0
+			for id, err := range results {
+				// A declined recipient is finished too: resuming would be declined again.
+				declined := errors.Is(err, transfer.ErrDeclined)
+				allDeclined = allDeclined && declined
+				if err == nil || declined {
+					t := targets[id]
+					t.Done = true
+					targets[id] = t
+				} else {
+					allDone = false
+				}
 			}
+			if !e.leave(sess) || allDone || rctx.Err() != nil {
+				break
+			}
+			e.resetPeers(sess, results)
 		}
 		if allDone {
 			transfer.RemoveOutbox(e.cfg.StateDir, m.SessionID)
@@ -546,6 +584,8 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 				p := &i.Peers[k]
 				err, tried := results[p.ID]
 				switch {
+				case !tried && active(p.State): // stopped while it waited for its turn
+					p.State = StatePaused
 				case !tried:
 				case err == nil:
 					p.State = StateCompleted
@@ -570,6 +610,40 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 		})
 	}()
 	return sess.snapshot(e), nil
+}
+
+// deliverAll serves every recipient that isn't done yet and returns how
+// each ended.
+func (e *Engine) deliverAll(ctx context.Context, sess *session, s *transfer.Sender, targets map[string]targetState) map[string]error {
+	var mu sync.Mutex
+	results := map[string]error{}
+	var wg sync.WaitGroup
+	for _, r := range s.Manifest.Recipients {
+		t := targets[r.ID]
+		if t.Done {
+			continue
+		}
+		wg.Go(func() {
+			err := e.deliver(ctx, sess, s, r.ID, r.Key, t)
+			mu.Lock()
+			results[r.ID] = err
+			mu.Unlock()
+		})
+	}
+	wg.Wait()
+	return results
+}
+
+// resetPeers makes the recipients an interrupted run stopped active again.
+func (e *Engine) resetPeers(s *session, results map[string]error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for i := range s.info.Peers {
+		p := &s.info.Peers[i]
+		if err, ran := results[p.ID]; ran && err != nil && !errors.Is(err, transfer.ErrDeclined) {
+			p.State, p.Error = StateRunning, ""
+		}
+	}
 }
 
 func (s *session) snapshot(e *Engine) SessionInfo {
@@ -601,8 +675,9 @@ func (e *Engine) Wait(ctx context.Context, sid string) (SessionInfo, error) {
 func (e *Engine) Pause(sid string) error {
 	e.mu.Lock()
 	s := e.sessions[sid]
+	ok := s != nil && (s.info.State == StateRunning || s.info.State == StateQueued)
 	e.mu.Unlock()
-	if s == nil || s.info.State != StateRunning {
+	if !ok {
 		return fmt.Errorf("session %s is not running", sid)
 	}
 	s.cancel()
@@ -624,9 +699,10 @@ func (e *Engine) Cancel(sid string) error {
 		e.canceled = map[string]bool{}
 	}
 	e.canceled[sid] = true // before the connection ends: the sender is back within a second
-	e.mu.Unlock()
 	found := s != nil
-	if found && s.info.State == StateRunning {
+	stop := found && active(s.info.State)
+	e.mu.Unlock()
+	if stop {
 		s.cancel()
 		<-s.done
 	}
@@ -702,9 +778,10 @@ func (e *Engine) Sessions() []SessionInfo {
 		if seen[id] {
 			continue
 		}
-		info := SessionInfo{ID: id, Direction: "send", State: StatePaused}
+		info := SessionInfo{ID: id, Direction: "send", State: StatePaused, Priority: e.savedPriority(id)}
 		if s, err := transfer.LoadOutbox(e.cfg.StateDir, id, e.codec); err == nil {
 			info.Mode, info.TotalBytes, info.Text = s.Manifest.Mode, s.Manifest.TotalSize, s.Manifest.Text
+			info.Names, info.Files = contents(s.Manifest)
 			for _, r := range s.Manifest.Recipients {
 				info.Peers = append(info.Peers, PeerState{ID: r.ID, Name: e.peerName(r.ID), State: StatePaused})
 			}
@@ -717,9 +794,10 @@ func (e *Engine) Sessions() []SessionInfo {
 		if seen[id] {
 			continue
 		}
-		info := SessionInfo{ID: id, Direction: "receive", State: StatePaused}
+		info := SessionInfo{ID: id, Direction: "receive", State: StatePaused, Priority: PriorityNormal}
 		if m, have, err := journal.Progress(e.cfg.StateDir, id); err == nil {
 			info.Mode, info.TotalBytes = m.Mode, m.TotalSize
+			info.Names, info.Files = contents(m)
 			info.Peers = []PeerState{{ID: m.Sender.ID, Name: e.peerName(m.Sender.ID), State: StatePaused, Bytes: have}}
 		}
 		out = append(out, info)
@@ -913,6 +991,7 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 	if err != nil {
 		return
 	}
+	entered := false
 	r := &transfer.Receiver{State: e.cfg.StateDir, Dest: dest, Codec: e.codec, Events: &e.raw,
 		Collision: o.Collision, Zstd: true, Part: -1, Path: tr.Name(), Relay: tr.Relay(),
 		Accept: func(m *manifest.Manifest) bool {
@@ -922,6 +1001,7 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 			// Known now: show the size (progress, time left) while it runs, not only once done.
 			e.mu.Lock()
 			sess.info.Mode, sess.info.TotalBytes = m.Mode, m.TotalSize
+			sess.info.Names, sess.info.Files = contents(m)
 			canceled := e.canceled[m.SessionID]
 			e.mu.Unlock()
 			if canceled {
@@ -936,12 +1016,29 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 			if paired && !e.pluginAllows(rctx, peer.ID, from.Name) {
 				return false
 			}
-			return !ask || e.ask(rctx, sess, m, paired)
+			if ask && !e.ask(rctx, sess, m, paired) {
+				return false
+			}
+			if m.Text != nil {
+				return true
+			}
+			e.mu.Lock()
+			full := e.held() >= maxHeld
+			e.mu.Unlock()
+			if full {
+				cancel() // the sender tries again later
+				return false
+			}
+			entered = e.enter(rctx, sess, nil)
+			return entered
 		}}
 	if _, ok := tr.(*transport.QUIC); ok {
 		r.Lanes = func(join func(*wire.Conn)) func() { return e.takeLanes(string(sid), peer.Key, join) }
 	}
 	res, err := r.Receive(rctx, wire.New(conn), peer)
+	if entered {
+		e.leave(sess)
+	}
 	// Close before reporting the session done: callers (recv) may exit then,
 	// and closing waits until the last message has reached the sender.
 	conn.Close()

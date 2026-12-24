@@ -1,10 +1,12 @@
 package shell
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -214,7 +216,7 @@ func (s *Shell) onEvent(ctx context.Context, ev corevents.Event) {
 func (s *Shell) note(i engine.SessionInfo) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if i.State != engine.StateRunning && i.State != engine.StatePaused && i.State != engine.StateWaiting {
+	if i.State != engine.StateRunning && i.State != engine.StatePaused && i.State != engine.StateWaiting && i.State != engine.StateQueued {
 		if _, ok := s.live[i.ID]; ok {
 			delete(s.live, i.ID)
 			for k, id := range s.order {
@@ -233,6 +235,7 @@ func (s *Shell) note(i engine.SessionInfo) {
 		s.order = append(s.order, i.ID)
 	}
 	t.Label, t.Paused, t.Waiting = label(i), i.State == engine.StatePaused, i.State == engine.StateWaiting
+	t.Queued = i.State == engine.StateQueued
 	t.Speed, t.ETA, t.Receiving = i.BytesPerSecond, i.ETASeconds, i.Direction == "receive"
 	var done int64
 	for _, p := range i.Peers {
@@ -377,6 +380,13 @@ func (s *Shell) do(act string) {
 	}
 }
 
+func queuedFirst(i engine.SessionInfo) int {
+	if i.State == engine.StateQueued {
+		return 0
+	}
+	return 1
+}
+
 func (s *Shell) all(pause bool) {
 	if s.core == nil {
 		return
@@ -387,11 +397,15 @@ func (s *Shell) all(pause bool) {
 	if err != nil {
 		return
 	}
+	// Waiting ones first: pausing a running one would start the next.
+	slices.SortStableFunc(list, func(a, b engine.SessionInfo) int {
+		return cmp.Compare(queuedFirst(a), queuedFirst(b))
+	})
 	for _, i := range list {
 		var err error
 		switch {
 		case i.Direction != "send": // only the sender can stop and go on
-		case pause && i.State == engine.StateRunning:
+		case pause && (i.State == engine.StateRunning || i.State == engine.StateQueued):
 			_, err = s.core.Pause(ctx, i.ID)
 		case !pause && i.State == engine.StatePaused:
 			_, err = s.core.Resume(ctx, i.ID)

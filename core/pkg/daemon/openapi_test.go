@@ -83,6 +83,7 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 		"ThemeSettings":    themes.Settings{},
 		"Theme":            themes.Theme{},
 		"ReceiveSettings":  engine.ReceiveSettings{},
+		"TransferLimits":   engine.TransferLimits{},
 		"PluginManifest":   plugin.Manifest{},
 		"PluginInfo":       plugin.Info{},
 		"Stats":            Stats{},

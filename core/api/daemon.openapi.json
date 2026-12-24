@@ -42,6 +42,12 @@
           "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" }
         }
+      },
+      "delete": {
+        "operationId": "clearSessions",
+        "summary": "Clear finished sessions from the list",
+        "description": "Removes completed and declined sessions. Received files stay, and so do sessions that run, wait, are paused or failed.",
+        "responses": { "204": { "description": "Cleared" }, "401": { "$ref": "#/components/responses/Unauthorized" } }
       }
     },
     "/v1/sessions/{id}": {
@@ -54,6 +60,24 @@
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "404": { "$ref": "#/components/responses/Error" }
         }
+      },
+      "patch": {
+        "operationId": "updateSession",
+        "summary": "Change a session's priority or place in the queue",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "properties": {
+            "priority": { "$ref": "#/components/schemas/Priority" },
+            "top": { "type": "boolean", "description": "Make a queued session the next of its priority" } } } } } },
+        "responses": {
+          "200": { "description": "Changed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SessionInfo" } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "400": { "$ref": "#/components/responses/Error" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" }
+        }
+      },
+      "delete": {
+        "operationId": "forgetSession",
+        "summary": "Remove a finished session from the list",
+        "description": "Only a completed or declined session; cancel any other. Received files stay.",
+        "responses": { "204": { "description": "Removed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } }
       }
     },
     "/v1/sessions/{id}/pause": {
@@ -173,6 +197,20 @@
           "200": { "description": "Newline-delimited Event objects", "content": { "application/x-ndjson": { "schema": { "$ref": "#/components/schemas/Event" } } } },
           "401": { "$ref": "#/components/responses/Unauthorized" }
         }
+      }
+    },
+    "/v1/limits": {
+      "get": {
+        "operationId": "getLimits",
+        "summary": "How many transfers run at once",
+        "responses": { "200": { "description": "Limits", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TransferLimits" } } } }, "401": { "$ref": "#/components/responses/Unauthorized" } }
+      },
+      "put": {
+        "operationId": "setLimits",
+        "summary": "Change how many transfers run at once",
+        "description": "A higher limit starts waiting transfers at once; a lower one stops none. Fields left out keep their value.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TransferLimits" } } } },
+        "responses": { "200": { "description": "Saved limits", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TransferLimits" } } } }, "401": { "$ref": "#/components/responses/Unauthorized" }, "400": { "$ref": "#/components/responses/Error" } }
       }
     },
     "/v1/receive": {
@@ -830,7 +868,8 @@
           "parts": { "type": "integer", "minimum": 0, "description": "Split into this many parts" },
           "part_size": { "type": "integer", "minimum": 0, "description": "Split into parts of about this many bytes" },
           "seeding": { "type": "boolean", "description": "Recipients may serve chunks to each other" },
-          "no_compression": { "type": "boolean" }
+          "no_compression": { "type": "boolean" },
+          "priority": { "$ref": "#/components/schemas/Priority" }
         }
       },
       "PeerConnections": {
@@ -1023,7 +1062,7 @@
         "type": "object", "required": ["time", "kind", "session", "direction", "bytes", "total_bytes", "chunks"],
         "properties": {
           "time": { "type": "string", "format": "date-time" },
-          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "canceled", "requested", "paired", "audit", "synced", "themes", "visibility"], "description": "visibility: this device was hidden or shown (read GET /v1/visibility). audit: a remote device used a grant or sync pair on this device (op, grant, file, error); never sent anywhere. synced: a folder sync run ended (grant is the pair ID, bytes, error). themes: synced themes changed here (reload them)" },
+          "kind": { "type": "string", "enum": ["started", "progress", "completed", "failed", "declined", "paused", "queued", "held", "canceled", "requested", "paired", "audit", "synced", "themes", "visibility"], "description": "visibility: this device was hidden or shown (read GET /v1/visibility). audit: a remote device used a grant or sync pair on this device (op, grant, file, error); never sent anywhere. synced: a folder sync run ended (grant is the pair ID, bytes, error). themes: synced themes changed here (reload them)" },
           "session": { "type": "string", "description": "Empty on a `paired` event, which is about a device, not a session" },
           "direction": { "type": "string", "enum": ["send", "receive", ""], "description": "Empty on a `paired` event" },
           "peer": { "type": "string", "description": "The other device's ID (on `paired`, the device that used this device's ticket). Absent on a session's last event, which gives its final state once it has ended." },
@@ -1049,7 +1088,7 @@
         "type": "object", "required": ["content_type", "data"],
         "properties": { "content_type": { "type": "string" }, "data": { "type": "string" } }
       },
-      "State": { "type": "string", "enum": ["running", "waiting", "asking", "paused", "completed", "failed", "declined"] },
+      "State": { "type": "string", "enum": ["running", "waiting", "held", "asking", "queued", "paused", "completed", "failed", "declined"], "description": "waiting: a recipient can't be reached right now (retried). held: a recipient hasn't answered yet. asking: this device's user has to accept. queued: waits for its turn (see /v1/limits). waiting and held are states of a session's peers." },
       "SessionInfo": {
         "type": "object", "required": ["id", "direction", "state", "total_bytes", "peers"],
         "properties": {
@@ -1065,7 +1104,19 @@
           "bytes_per_second": { "type": "number", "description": "Sum of the running peers' rolling speeds" },
           "eta_seconds": { "type": "integer", "description": "The longest of the running peers' times left" },
           "error": { "type": "string" },
-          "anonymous": { "type": "boolean", "description": "The session runs on a throwaway identity" }
+          "anonymous": { "type": "boolean", "description": "The session runs on a throwaway identity" },
+          "priority": { "$ref": "#/components/schemas/Priority" },
+          "interrupted": { "type": "boolean", "description": "Queued because a transfer of a higher priority took its place; it goes on by itself" },
+          "names": { "type": "array", "items": { "type": "string" }, "description": "Top-level names (at most 20)" },
+          "files": { "type": "integer", "description": "Number of files" }
+        }
+      },
+      "Priority": { "type": "string", "enum": ["high", "normal", "low"], "default": "normal", "description": "Which waiting transfer starts first. A high one also interrupts a running send of a lower priority, which goes on afterwards." },
+      "TransferLimits": {
+        "type": "object", "description": "Transfers that run at once; more wait with the state `queued`. 0 means no limit. Text, folder sync and shared folders don't count, nor do sends whose devices are away.",
+        "properties": {
+          "sends": { "type": "integer", "minimum": 0, "default": 3 },
+          "receives": { "type": "integer", "minimum": 0, "default": 3 }
         }
       },
       "Stats": {

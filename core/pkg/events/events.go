@@ -16,6 +16,8 @@ const (
 	Failed    = "failed"
 	Declined  = "declined"
 	Paused    = "paused"
+	Queued    = "queued"    // a transfer waits for its turn (Engine.TransferLimits)
+	Held      = "held"      // sending: the recipient hasn't answered the offer yet
 	Canceled  = "canceled"  // stopped and its saved state deleted (Engine.Cancel)
 	Requested = "requested" // a received transfer waits for the user (Engine.Requests)
 	Paired    = "paired"    // a device paired with a ticket this device issued; Peer is its ID, no Session

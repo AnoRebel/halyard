@@ -106,12 +106,18 @@ const rate = (s: SessionInfo): Rate =>
   s.state === "completed"
     ? { averageBytesPerSecond: Math.max(0, ...s.peers.map((p) => p.average_bytes_per_second ?? 0)) }
     : { bytesPerSecond: s.bytes_per_second, etaSeconds: s.eta_seconds };
+// What a transfer is doing: one that only waits for its devices says so.
+const stateOf = (s: SessionInfo) => {
+  if (s.state !== "running" || s.direction !== "send") return s.state;
+  const left = s.peers.filter((p) => p.state !== "completed" && p.state !== "declined");
+  return left.length && left.every((p) => p.state === "waiting" || p.state === "held") ? left[0]!.state : s.state;
+};
 // One line per recipient: its own route, progress and speed. A transfer with
 // one recipient uses the session's figures, which are the same.
 const recipients = (s: SessionInfo): RowRecipient[] =>
   s.peers.map((p) => {
     const one = s.peers.length === 1;
-    const state = one ? s.state : p.state;
+    const state = one ? stateOf(s) : p.state;
     return {
       key: p.id,
       id: p.id,
@@ -122,7 +128,7 @@ const recipients = (s: SessionInfo): RowRecipient[] =>
       done: p.bytes,
       total: total(s),
       // In a send to several, a recipient whose state differs says so.
-      label: !one && p.state !== s.state ? String($t(`desktop.transfers.state.${p.state}`)) : undefined,
+      label: !one && p.state !== stateOf(s) ? String($t(`desktop.transfers.state.${p.state}`)) : undefined,
       detail: p.error ? problem(p.error) : undefined,
       rate: one
         ? rate(s)
@@ -134,7 +140,7 @@ const recipients = (s: SessionInfo): RowRecipient[] =>
 // Failed sends can be resumed too: resume tries the recipients again.
 const paused = (s: SessionInfo) => s.state === "paused" || (s.state === "failed" && s.direction === "send");
 // Only the sender can stop and go on: a receive starts again when the sender reconnects.
-const canToggle = (s: SessionInfo) => s.direction === "send" && (s.state === "running" || s.state === "waiting" || paused(s));
+const canToggle = (s: SessionInfo) => s.direction === "send" && (s.state === "running" || s.state === "queued" || s.state === "waiting" || paused(s));
 async function toggle(s: SessionInfo) {
   await run(`toggle:${s.id}`, async () => {
     await (paused(s) ? Sessions.Resume(s.id) : Sessions.Pause(s.id)).catch((e) => (error.value = String(e)));
@@ -155,8 +161,8 @@ async function toggle(s: SessionInfo) {
       <TransferRow
         :direction="s.direction === 'send' ? 'send' : 'receive'"
         :what="what(s)"
-        :state="s.state"
-        :state-label="String($t(`desktop.transfers.state.${s.state}`))"
+        :state="stateOf(s)"
+        :state-label="String($t(`desktop.transfers.state.${stateOf(s)}`))"
         :recipients="recipients(s)"
         :samples="trails[s.id] ?? []"
       >
