@@ -19,15 +19,14 @@ beforeEach(() => {
 });
 
 describe("running in the background", () => {
-  it("asks Android, and shows the answer once the window is back in front", async () => {
+  it("asks Android, and shows the answer once it is given", async () => {
+    vi.useFakeTimers();
     const w = await show();
     await w.get('[data-testid="background-allow"]').trigger("click");
     expect(bg.Ask).toHaveBeenCalled();
     bg.Allowed.mockResolvedValue(true);
-    window.dispatchEvent(new Event("blur"));
-    await flushPromises();
-    window.dispatchEvent(new Event("focus"));
-    await flushPromises();
+    await vi.advanceTimersByTimeAsync(2000);
+    vi.useRealTimers();
     expect(has(w, "background-allowed")).toBe(true);
     expect(has(w, "background-allow")).toBe(false);
     await w.get('[data-testid="background-phone"]').trigger("click");

@@ -3,8 +3,8 @@
 // to allow it. In Settings, and as a hint while a transfer runs (hint: only
 // while it isn't allowed, until dismissed).
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
-import { computed, onMounted, ref, watch } from "vue";
-import { useDocumentVisibility, useWindowFocus } from "@vueuse/core";
+import { computed, onMounted, ref } from "vue";
+import { useIntervalFn } from "@vueuse/core";
 import * as v from "valibot";
 import { BatteryCharging } from "@lucide/vue";
 import { Button } from "@crystal-neuo/vue";
@@ -30,10 +30,9 @@ async function run(f: () => Promise<void>) {
 }
 const read = () => run(async () => void (allowed.value = await Background.Allowed()));
 onMounted(read);
-// Android asks on its own screen: read the answer when this one is back.
-const focused = useWindowFocus();
-const visibility = useDocumentVisibility();
-watch([focused, visibility], () => focused.value && visibility.value === "visible" && void read());
+// Android asks on a screen of its own, and the web view gets no focus event
+// when it closes: keep looking until it is allowed.
+useIntervalFn(() => void (allowed.value === false && shown.value && read()), 2000);
 
 function dismiss() {
   dismissed.value = true;
