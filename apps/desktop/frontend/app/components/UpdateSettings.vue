@@ -7,7 +7,7 @@ import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useI18n } from "#imports";
 import { formatDateTime } from "@halyard/ui/app/utils/dates";
 import { Alert, Button, Checkbox, Select } from "@crystal-neuo/vue";
-import { Browser } from "@wailsio/runtime";
+import { openURL } from "../utils/platform";
 import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
 import { Service as Updates } from "#bindings/updater";
@@ -169,7 +169,7 @@ const channels = computed(() => CHANNELS.map((v) => ({ value: v, label: String($
       <Button
         v-else-if="step === 'manual' && state.releaseUrl"
         data-testid="release-page"
-        @click="Browser.OpenURL(state.releaseUrl!)"
+        @click="openURL(state.releaseUrl!)"
       >
         {{ $t("desktop.updates.releasePage") }}
       </Button>

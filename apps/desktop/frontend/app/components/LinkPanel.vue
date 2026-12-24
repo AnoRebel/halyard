@@ -20,6 +20,7 @@ import { Service as Links } from "#bindings/links";
 import type { Opened } from "#bindings/links";
 import { Service as Core } from "#bindings/core";
 import { usePairing } from "../composables/usePairing";
+import { onAndroid } from "../utils/platform";
 
 const opened = ref<Opened | null>(null);
 const pairing = usePairing();
@@ -184,7 +185,7 @@ onBeforeUnmount(() => off?.());
           <ul class="m-0 pl-5 text-sm">
             <li v-for="p in drop.paths" :key="p">{{ p }}</li>
           </ul>
-          <Button variant="secondary" size="sm" class="mt-2" data-testid="drop-open-folder" @click="openFolder(drop.dest)">{{ $t("desktop.link.openFolder") }}</Button>
+          <Button v-if="!onAndroid()" variant="secondary" size="sm" class="mt-2" data-testid="drop-open-folder" @click="openFolder(drop.dest)">{{ $t("desktop.link.openFolder") }}</Button>
         </div>
       </template>
       <p v-if="joined" class="m-0 text-sm" aria-live="polite" data-testid="link-joined">{{ $t("desktop.link.joined", { name: joined }) }}</p>

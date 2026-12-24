@@ -2,13 +2,13 @@
 // Every page sits in an error boundary, so a failing page offers a retry and
 // a report instead of a blank window; failures outside components show as a
 // dismissible notice. Reports open in the system browser.
-import { Browser } from "@wailsio/runtime";
+import { openURL } from "./utils/platform";
 import { reportKey } from "@halyard/ui/app/composables/useReport";
 import { Service as About } from "#bindings/about";
 
 const version = ref("");
 onMounted(async () => (version.value = await About.Version().catch(() => "")));
-provide(reportKey, { app: "desktop", version, open: (url: string) => void Browser.OpenURL(url) });
+provide(reportKey, { app: "desktop", version, open: openURL });
 const route = useRoute();
 const { $t } = useI18n();
 </script>

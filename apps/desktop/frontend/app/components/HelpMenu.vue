@@ -6,6 +6,7 @@ import { useI18n } from "#imports";
 import { Menu } from "@crystal-neuo/vue";
 import { Service as Help } from "#bindings/help";
 import { useAboutOpen, useChangelogOpen } from "../composables/useChangelogOpen";
+import { onAndroid } from "../utils/platform";
 
 const emit = defineEmits<{ tour: [] }>();
 const { $t } = useI18n();
@@ -14,8 +15,13 @@ const openChangelog = () => (changelog.value = true); // the dialog returns focu
 const about = useAboutOpen();
 const docs = ref(false); // this build has the docs
 onMounted(async () => (docs.value = await Help.Available().catch(() => false)));
+// A window of its own, or on Android, which has one, the page: Back returns.
+function openDocs() {
+  if (onAndroid()) window.location.href = "/docs/";
+  else void Help.Open();
+}
 const items = computed(() => [
-  ...(docs.value ? [{ label: String($t("menu.docs")), onSelect: () => void Help.Open() }] : []),
+  ...(docs.value ? [{ label: String($t("menu.docs")), onSelect: openDocs }] : []),
   { label: String($t("menu.changelog")), onSelect: openChangelog },
   { label: String($t("tour.replay")), onSelect: () => emit("tour") },
   { label: String($t("desktop.about.title")), onSelect: () => (about.value = true) },

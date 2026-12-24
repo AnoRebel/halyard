@@ -8,5 +8,6 @@ export {
 
 export {
     Link,
-    Opened
+    Opened,
+    Shared
 } from "./models.js";

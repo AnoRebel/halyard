@@ -1,0 +1,67 @@
+version: '3'
+
+# The Android app. Needs a JDK (17 or later), the Android SDK (platform 36) and an NDK
+# (found through ANDROID_NDK_HOME, or the newest one in ANDROID_HOME).
+
+includes:
+  common: ../Taskfile.yml
+
+vars:
+  # Android versions the app installs on (app/build.gradle's minSdk).
+  MIN_SDK: '30'
+  # arm64 for phones; amd64 for an emulator on a PC.
+  ARCH: '{{.ARCH | default "arm64"}}'
+  VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+
+tasks:
+  build:
+    summary: Builds the Go library the app loads (libwails.so) for ARCH
+    deps:
+      - task: common:build:frontend
+        vars:
+          PRODUCTION: "true"
+    cmds:
+      - task: library
+
+  library:
+    summary: The Go library only, with the frontend already built
+    cmds:
+      - |
+        set -e
+        ndk="${ANDROID_NDK_HOME:-$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/ndk/* 2>/dev/null | sort -V | tail -1)}"
+        [ -d "$ndk" ] || { echo "No Android NDK: set ANDROID_NDK_HOME, or install one with sdkmanager"; exit 1; }
+        case "$(uname -s)" in Darwin) host=darwin-x86_64 ;; *) host=linux-x86_64 ;; esac
+        case "{{.ARCH}}" in
+          arm64) triple=aarch64-linux-android abi=arm64-v8a ;;
+          amd64) triple=x86_64-linux-android abi=x86_64 ;;
+          *) echo "ARCH is arm64 or amd64, not {{.ARCH}}"; exit 1 ;;
+        esac
+        bin="$ndk/toolchains/llvm/prebuilt/$host/bin"
+        export GOOS=android GOARCH={{.ARCH}} CGO_ENABLED=1
+        export CC="$bin/$triple{{.MIN_SDK}}-clang" CXX="$bin/$triple{{.MIN_SDK}}-clang++"
+        # -checklinkname=0: Go's own way to list network interfaces fails on
+        # Android, and the library that replaces it (wlynxg/anet) reaches into
+        # package net to do so.
+        go build -buildmode=c-shared -tags production -trimpath \
+          -ldflags="-s -w -checklinkname=0 -X github.com/AnoRebel/halyard/core/pkg/version.Version={{.VERSION}}" \
+          -o "build/android/app/src/main/jniLibs/$abi/libwails.so" .
+        rm -f "build/android/app/src/main/jniLibs/$abi/libwails.h"
+
+  package:
+    summary: Builds the app (bin/halyard-android.apk), signed with the debug key unless ANDROID_KEYSTORE_FILE is set
+    deps: [build]
+    cmds:
+      - task: apk
+
+  apk:
+    summary: Packages the libraries already built
+    env:
+      HALYARD_VERSION: '{{.VERSION}}'
+    cmds:
+      - cd build/android && ./gradlew --no-daemon assembleRelease
+      - mkdir -p {{.BIN_DIR}} && cp build/android/app/build/outputs/apk/release/app-release.apk {{.BIN_DIR}}/halyard-android.apk
+
+  install:
+    summary: Installs the app on the connected phone or emulator
+    cmds:
+      - adb install -r {{.BIN_DIR}}/halyard-android.apk

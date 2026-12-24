@@ -24,6 +24,7 @@ import (
 	"github.com/AnoRebel/halyard/apps/desktop/internal/glass"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/help"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/links"
+	"github.com/AnoRebel/halyard/apps/desktop/internal/mobile"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/notify"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/scheme"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/shell"
@@ -39,6 +40,10 @@ const eventLink = "halyard:link"
 
 // eventFilesDropped carries the paths of files dropped on the window.
 const eventFilesDropped = "halyard:files-dropped"
+
+// eventShared: another app shared files or text with Halyard (Android);
+// links.Service.TakeShared has them.
+const eventShared = "halyard:shared"
 
 // eventThemes: synced themes changed (another device's edit).
 const eventThemes = "halyard:themes"
@@ -121,6 +126,7 @@ func launchLink(goos string, args []string) (string, bool) {
 }
 
 func main() {
+	dev := device() // Android only; first, as it sets where files go
 	state, err := core.DefaultStateDir()
 	if err != nil {
 		log.Fatal(err)
@@ -137,7 +143,14 @@ func main() {
 			log.Printf("ignoring HALYARD_PEER_PORT=%q: not a port number", p)
 		}
 	}
+	if dev != nil {
+		cfg.OpenSource = dev.Open
+		cfg.Overlays = []engine.OverlaySource{} // no Tailscale or NetBird command to ask
+	}
 	sessions := core.NewService(state, cfg)
+	if dev != nil {
+		core.UsePicker(sessions, dev.Pick)
+	}
 	notifier := notifications.New()
 	quiet := &notify.Quiet{} // Do not disturb, set from the tray (internal/shell)
 	linkSvc := &links.Service{}
@@ -172,19 +185,22 @@ func main() {
 	}
 	docs, _ := fs.Sub(docsBuild, "docs")
 	helpSvc := help.NewService(docs)
+	services := []application.Service{
+		application.NewService(&about.Service{}),
+		application.NewService(sessions),
+		application.NewService(linkSvc),
+		application.NewService(updates),
+		application.NewService(helpSvc),
+	}
+	if dev == nil { // Android's notifications come from dev
+		services = append(services, application.NewService(notifier))
+	}
 	app = application.New(application.Options{
 		Name: "Halyard",
 		// Shown by the About item in macOS' own menu.
 		Description: "Encrypted, resumable transfers between your devices.\nVersion " + version.Version,
 		Assets:      application.AssetOptions{Handler: help.Assets(application.AssetFileServerFS(assets), docs)},
-		Services: []application.Service{
-			application.NewService(&about.Service{}),
-			application.NewService(sessions),
-			application.NewService(linkSvc),
-			application.NewService(notifier),
-			application.NewService(updates),
-			application.NewService(helpSvc),
-		},
+		Services:    services,
 		// Sessions stay resumable; an attached daemon keeps running.
 		OnShutdown: func() { stop(); sessions.Close() },
 		// Launching it again shows the running one: two copies would mean two
@@ -311,6 +327,11 @@ func main() {
 				app.Event.Emit(eventThemes) // another device's theme edit: the window reloads them
 			}
 		})
+		if dev != nil {
+			go notify.Run(ctx, c, quiet, dev.Notify)
+			go dev.KeepRunning(ctx, c)
+			return
+		}
 		if ok, err := notifier.RequestNotificationAuthorization(); err != nil || !ok {
 			log.Printf("notifications are off: %v", err)
 			return
@@ -331,6 +352,30 @@ func main() {
 			app.Event.Emit(shell.EventOpenSession, id)
 		}
 	})
+
+	if dev != nil {
+		// What Halyard was opened with, at the start and while it runs.
+		opened := func() {
+			in, err := dev.Intents()
+			if err != nil {
+				log.Printf("opened with: %v", err)
+			}
+			for _, o := range in {
+				switch {
+				case o.Link != "":
+					openLink(o.Link)
+				case o.Session != "":
+					app.Event.Emit(shell.EventOpenSession, o.Session)
+				default:
+					linkSvc.Share(links.Shared{Files: o.Sources, Text: o.Text})
+					app.Event.Emit(eventShared)
+				}
+			}
+		}
+		app.Event.On(mobile.EventPicked, func(e *application.CustomEvent) { dev.OnPicked(e.Data) })
+		app.Event.On(mobile.EventIntent, func(*application.CustomEvent) { go opened() })
+		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) { go opened() })
+	}
 
 	// Updates check only once the app is up, as the settings say.
 	if err := updater.Use(updates, app.Updater); err != nil {

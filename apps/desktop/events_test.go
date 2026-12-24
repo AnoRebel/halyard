@@ -25,7 +25,7 @@ func TestWindowListensForEveryEvent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, name := range []string{
-		eventLink, eventFilesDropped, eventChangelog,
+		eventLink, eventShared, eventFilesDropped, eventChangelog,
 		shell.EventAskClose, shell.EventConfirmQuit, shell.EventNavigate, shell.EventOpenSession,
 		shell.EventVisibility, shell.EventUpdates, shell.EventAbout,
 	} {

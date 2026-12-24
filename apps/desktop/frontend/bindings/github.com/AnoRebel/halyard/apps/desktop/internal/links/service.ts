@@ -33,6 +33,23 @@ export function Pending(): $CancellablePromise<$models.Opened | null> {
     });
 }
 
+/**
+ * Share keeps sh for the Send panel, after what it hasn't taken yet.
+ */
+export function Share(sh: $models.Shared): $CancellablePromise<void> {
+    return $Call.ByID(609409408, sh);
+}
+
+/**
+ * TakeShared returns what was shared and not yet taken, once.
+ */
+export function TakeShared(): $CancellablePromise<$models.Shared> {
+    return $Call.ByID(1724773795).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.Opened.createFrom;
 const $$createType1 = $Create.Nullable($$createType0);
+const $$createType2 = $models.Shared.createFrom;

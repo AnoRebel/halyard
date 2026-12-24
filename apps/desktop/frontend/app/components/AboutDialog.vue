@@ -5,11 +5,11 @@
 import { ref, watch } from "vue";
 import { useI18n } from "#imports";
 import { Button, Modal } from "@crystal-neuo/vue";
-import { Browser } from "@wailsio/runtime";
 import HalyardMark from "@halyard/ui/app/components/HalyardMark.vue";
 import { Service as About } from "#bindings/about";
 import { Service as Sessions } from "#bindings/core";
 import { useChangelogOpen } from "../composables/useChangelogOpen";
+import { openURL } from "../utils/platform";
 
 const open = defineModel<boolean>("open", { required: true });
 const { $t } = useI18n();
@@ -45,7 +45,7 @@ function changes() {
     <p class="mt-1 mb-0 text-sm text-muted">{{ $t("desktop.about.license") }}</p>
     <div class="mt-4 flex flex-wrap gap-2">
       <Button variant="secondary" data-testid="about-changelog" @click="changes">{{ $t("menu.changelog") }}</Button>
-      <Button variant="secondary" data-testid="about-source" @click="Browser.OpenURL('https://github.com/AnoRebel/halyard')">{{ $t("desktop.about.source") }}</Button>
+      <Button variant="secondary" data-testid="about-source" @click="openURL('https://github.com/AnoRebel/halyard')">{{ $t("desktop.about.source") }}</Button>
       <Button class="ml-auto" data-testid="about-close" @click="open = false">{{ $t("desktop.about.close") }}</Button>
     </div>
   </Modal>

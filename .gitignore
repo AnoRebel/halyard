@@ -51,3 +51,9 @@ halyard-data/
 # Desktop app build output (frontend/dist is covered by `dist`)
 /apps/desktop/bin/
 /apps/desktop/build/linux/appimage/build/
+# Android app build output
+/apps/desktop/build/android/.gradle/
+/apps/desktop/build/android/build/
+/apps/desktop/build/android/app/build/
+/apps/desktop/build/android/app/src/main/jniLibs/
+/apps/desktop/build/android/local.properties

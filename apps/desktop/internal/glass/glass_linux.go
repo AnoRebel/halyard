@@ -1,4 +1,4 @@
-//go:build linux && !gtk3
+//go:build linux && !gtk3 && !android
 
 // Package glass lets a translucent window show what is behind it where the
 // toolkit's own theme would cover it.

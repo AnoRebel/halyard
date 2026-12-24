@@ -5,4 +5,5 @@ import { ref } from "vue";
 
 const session = ref(""); // a transfer to show in Transfers
 const checkUpdates = ref(false); // look for an update once Updates is open
-export const useShellRequests = () => ({ session, checkUpdates });
+const shared = ref<{ files: string[]; text: string }>(); // from another app, to send
+export const useShellRequests = () => ({ session, checkUpdates, shared });

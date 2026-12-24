@@ -11,6 +11,7 @@ const handlers = new Map<string, (ev: { data?: unknown }) => void>();
 vi.mock("@wailsio/runtime", () => ({
   Events: { On: (name: string, f: (ev: { data?: unknown }) => void) => (handlers.set(name, f), () => handlers.delete(name)) },
 }));
+vi.mock("#bindings/links", () => ({ Service: { TakeShared: async () => ({ files: null, text: "" }) } }));
 vi.mock("#bindings/shell", () => ({ Shell: { AnswerClose: vi.fn(), Quit: vi.fn() } }));
 const help = vi.hoisted(() => ({ Available: vi.fn(async () => true), Open: vi.fn(async () => {}) }));
 vi.mock("#bindings/help", () => ({ Service: help }));

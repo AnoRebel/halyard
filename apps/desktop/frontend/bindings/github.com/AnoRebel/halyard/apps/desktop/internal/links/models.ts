@@ -76,6 +76,40 @@ export class Opened {
     }
 }
 
+/**
+ * Shared is what another app gave Halyard to send: files (as Send takes
+ * them), or text.
+ */
+export class Shared {
+    "files": string[];
+    "text": string;
+
+    /** Creates a new Shared instance. */
+    constructor($$source: Partial<Shared> = {}) {
+        if (!("files" in $$source)) {
+            this["files"] = [];
+        }
+        if (!("text" in $$source)) {
+            this["text"] = "";
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Shared instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Shared {
+        const $$createField0_0 = $$createType2;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("files" in $$parsedSource) {
+            $$parsedSource["files"] = $$createField0_0($$parsedSource["files"]);
+        }
+        return new Shared($$parsedSource as Partial<Shared>);
+    }
+}
+
 // Private type creation functions
 const $$createType0 = Link.createFrom;
 const $$createType1 = $Create.Nullable($$createType0);
+const $$createType2 = $Create.Array($Create.Any);

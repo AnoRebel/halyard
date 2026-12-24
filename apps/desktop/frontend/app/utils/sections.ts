@@ -9,16 +9,17 @@ export interface Section {
   title: string; // translation key
   icon: Component;
   capability?: string;
+  desktop?: true; // not on Android (utils/platform.ts)
 }
 
 export const GROUPS: { id: string; sections: Section[] }[] = [
   {
     id: "app",
     sections: [
-      { id: "general", title: "desktop.settings.general", icon: Power },
+      { id: "general", title: "desktop.settings.general", icon: Power, desktop: true },
       { id: "appearance", title: "desktop.appearance", icon: Palette },
       { id: "workspace", title: "settings.workspace", icon: LayoutDashboard },
-      { id: "updates", title: "desktop.updatesTitle", icon: RefreshCw },
+      { id: "updates", title: "desktop.updatesTitle", icon: RefreshCw, desktop: true },
     ],
   },
   {
@@ -31,14 +32,14 @@ export const GROUPS: { id: string; sections: Section[] }[] = [
   {
     id: "folders",
     sections: [
-      { id: "grants", title: "desktop.grants.title", icon: FolderKey, capability: "grants" },
-      { id: "sync", title: "desktop.sync.title", icon: FolderSync, capability: "sync" },
+      { id: "grants", title: "desktop.grants.title", icon: FolderKey, capability: "grants", desktop: true },
+      { id: "sync", title: "desktop.sync.title", icon: FolderSync, capability: "sync", desktop: true },
     ],
   },
   {
     id: "more",
     sections: [
-      { id: "plugins", title: "desktop.plugins.title", icon: Puzzle, capability: "plugins" },
+      { id: "plugins", title: "desktop.plugins.title", icon: Puzzle, capability: "plugins", desktop: true },
       { id: "stats", title: "desktop.stats.title", icon: ChartNoAxesColumn, capability: "stats" },
     ],
   },
@@ -47,6 +48,6 @@ export const GROUPS: { id: string; sections: Section[] }[] = [
 /** Where 0.1.0's sections went. */
 export const MOVED = { startup: "general", visibility: "receiving", server: "connections", devices: "connections" };
 
-/** The groups to list: what the core offers, and the open section whatever it offers (it says why it's empty). */
-export const shownGroups = (capabilities: readonly string[], open?: string) =>
-  GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => !s.capability || s.id === open || capabilities.includes(s.capability)) })).filter((g) => g.sections.length);
+/** The groups to list: what the core and this system offer, and the open section whatever it offers (it says why it's empty). */
+export const shownGroups = (capabilities: readonly string[], open?: string, android = false) =>
+  GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => s.id === open || (!(android && s.desktop) && (!s.capability || capabilities.includes(s.capability)))) })).filter((g) => g.sections.length);

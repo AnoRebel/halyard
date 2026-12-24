@@ -72,3 +72,17 @@ done
 mkdir -p "$hicolor/scalable/apps"
 cp "$mark" "$hicolor/scalable/apps/net.anorebel.halyard.svg"
 cp "$mark" "$hicolor/scalable/apps/Halyard.svg"
+
+# Android (apps/desktop/build/android): the launcher crops a 108 dp square to
+# its own shape, of which the middle 66 dp are always visible.
+res="$build/android/app/src/main/res"
+for d in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
+  name=${d%:*} scale=${d#*:}
+  px() { awk "BEGIN{printf \"%d\", $1*$scale}"; }
+  mkdir -p "$res/mipmap-$name" "$res/drawable-$name"
+  rm -f "$res/mipmap-$name/ic_launcher.png" "$res/mipmap-$name/ic_launcher_round.png"
+  rsvg-convert -w "$(px 62)" -h "$(px 62)" "$mark" -o "$tmp/fg.png"
+  magick -size "$(px 108)x$(px 108)" xc:none "$tmp/fg.png" -gravity center -composite "$res/mipmap-$name/ic_launcher_foreground.png"
+  # Status bar: Android uses only its transparency.
+  rsvg-convert -w "$(px 24)" -h "$(px 24)" "$brand/halyard-symbolic.svg" -o "$res/drawable-$name/ic_stat_halyard.png"
+done

@@ -5,9 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -20,6 +18,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/plugin"
 	"github.com/AnoRebel/halyard/core/pkg/stats"
 	"github.com/AnoRebel/halyard/core/pkg/themes"
+	"github.com/AnoRebel/halyard/core/pkg/transfer"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -31,7 +30,9 @@ type Service struct {
 	err  error
 
 	mu        sync.Mutex
-	serverErr string // why connecting to the saved server failed (server.go)
+	open      transfer.Opener          // opens content:// paths (Android)
+	pick      func() ([]string, error) // the file dialog
+	serverErr string                   // why connecting to the saved server failed (server.go)
 }
 
 // NewService starts the core for stateDir.
@@ -39,12 +40,16 @@ func NewService(stateDir string, cfg engine.Config) *Service {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	c, err := Start(ctx, stateDir, cfg)
-	s := &Service{core: c, err: err}
+	s := &Service{core: c, err: err, open: cfg.OpenSource, pick: pickFiles}
 	if err == nil {
 		go s.connectSaved()
 	}
 	return s
 }
+
+// UsePicker replaces the system's file dialog with pick. Call it before the
+// app runs.
+func UsePicker(s *Service, pick func() ([]string, error)) { s.pick = pick }
 
 // Status says how the app reaches its engine.
 type Status struct {
@@ -184,27 +189,13 @@ func (s *Service) Send(ctx context.Context, in SendInput) (engine.SessionInfo, e
 
 // Size is the total size of files and folders, for the estimate before sending.
 func (s *Service) Size(paths []string) (int64, error) {
-	var n int64
-	for _, p := range paths {
-		err := filepath.WalkDir(p, func(_ string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() {
-				return err
-			}
-			info, err := d.Info()
-			if err == nil && info.Mode().IsRegular() {
-				n += info.Size()
-			}
-			return err
-		})
-		if err != nil {
-			return 0, err
-		}
-	}
-	return n, nil
+	return s.open.Size(paths)
 }
 
 // PickFiles opens the system's file dialog; empty when cancelled.
-func (s *Service) PickFiles() ([]string, error) {
+func (s *Service) PickFiles() ([]string, error) { return s.pick() }
+
+func pickFiles() ([]string, error) {
 	return application.Get().Dialog.OpenFile().
 		CanChooseFiles(true).
 		CanChooseDirectories(true).

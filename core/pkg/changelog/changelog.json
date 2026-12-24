@@ -14,6 +14,16 @@
           "text": "**About Halyard**, in the tray and the Help menu, shows the version and license, with links to the changelog and the source code. The tray's item used to open the start page only."
         },
         {
+          "type": "added",
+          "component": "desktop",
+          "text": "An experimental Android app can be built from the source code. It isn't released, and hasn't been tested on a phone yet."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "Programs that embed the engine can send from sources that aren't files on disk, such as Android documents, with `engine.Config.OpenSource`."
+        },
+        {
           "type": "changed",
           "component": "desktop",
           "text": "Settings shows one section at a time, with a list to pick from. **Shared folders**, **Synced folders**, **Plugins** and **Statistics** moved there from the top of the start page."

@@ -12,8 +12,9 @@ type Opened struct {
 // Service keeps the latest link until the window takes it: a link that
 // starts the app arrives before the page has loaded.
 type Service struct {
-	mu   sync.Mutex
-	last *Opened
+	mu     sync.Mutex
+	last   *Opened
+	shared Shared
 }
 
 // Open parses raw and keeps the result for Pending.
@@ -37,4 +38,30 @@ func (s *Service) Pending() *Opened {
 	o := s.last
 	s.last = nil
 	return o
+}
+
+// Shared is what another app gave Halyard to send: files (as Send takes
+// them), or text.
+type Shared struct {
+	Files []string `json:"files"`
+	Text  string   `json:"text"`
+}
+
+// Share keeps sh for the Send panel, after what it hasn't taken yet.
+func (s *Service) Share(sh Shared) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.shared.Files = append(s.shared.Files, sh.Files...)
+	if sh.Text != "" {
+		s.shared.Text = sh.Text
+	}
+}
+
+// TakeShared returns what was shared and not yet taken, once.
+func (s *Service) TakeShared() Shared {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sh := s.shared
+	s.shared = Shared{}
+	return sh
 }

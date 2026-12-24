@@ -104,6 +104,7 @@
     "updatesTitle": "Updates",
     "send": {
       "drop": "Drop files or folders on the window, or choose them.",
+      "share": "Choose files, or share them to Halyard from another app.",
       "choose": "Choose files",
       "remove": "Remove {name}",
       "text": "Or text",

@@ -14,6 +14,8 @@ import { Events } from "@wailsio/runtime";
 import { Service as Sessions } from "#bindings/core";
 import { useMeasureSettings } from "../composables/useMeasureSettings";
 import { usePairing } from "../composables/usePairing";
+import { useShellRequests } from "../composables/useShellRequests";
+import { onAndroid } from "../utils/platform";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 // aim: a device to send to (Station's selected device); the others can still be added.
@@ -59,10 +61,23 @@ watch(
 );
 
 const add = (paths: string[]) => (files.value = [...new Set([...files.value, ...paths])]);
+// What another app shared with Halyard.
+const { shared } = useShellRequests();
+watch(
+  shared,
+  (s) => {
+    if (!s) return;
+    shared.value = undefined;
+    if (s.files.length) add(s.files);
+    else text.value = s.text;
+  },
+  { immediate: true },
+);
 async function pick() {
   add(((await Sessions.PickFiles()) ?? []).filter(Boolean));
 }
-const base = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
+// A document from another app (Android) is content://…#name, name escaped.
+const base = (p: string) => (p.startsWith("content://") && p.includes("#") ? decodeURIComponent(p.slice(p.indexOf("#") + 1)) : (p.split(/[\\/]/).filter(Boolean).pop() ?? p));
 const toggle = (id: string) => (to.value = to.value.includes(id) ? to.value.filter((x) => x !== id) : [...to.value, id]);
 const nameOf = (id: string) => peers.value.find((p) => p.id === id)?.name || id.slice(0, 9);
 
@@ -137,7 +152,7 @@ async function send(unencrypted = false) {
           </Button>
         </div>
       </div>
-      <p v-else class="m-0 text-sm text-muted">{{ $t("desktop.send.drop") }}</p>
+      <p v-else class="m-0 text-sm text-muted">{{ $t(onAndroid() ? "desktop.send.share" : "desktop.send.drop") }}</p>
       <Button variant="secondary" size="sm" class="self-start" data-testid="pick-files" data-reveal="files" @click="pick">
         <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.send.choose") }}
       </Button>

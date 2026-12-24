@@ -16,6 +16,8 @@ vi.mock("@wailsio/runtime", () => ({
 }));
 const router = vi.hoisted(() => ({ push: vi.fn(async () => {}), resolve: () => ({ matched: [{}] }), currentRoute: { value: { path: "/settings" } } }));
 vi.mock("#imports", async (original) => ({ ...(await original<object>()), useRouter: () => router }));
+const links = vi.hoisted(() => ({ TakeShared: vi.fn() }));
+vi.mock("#bindings/links", () => ({ Service: links }));
 vi.mock("#bindings/shell", () => ({ Shell: { AnswerClose: vi.fn(), Quit: vi.fn() } }));
 vi.mock("#bindings/about", () => ({ Service: { Version: async () => "1.2.3" } }));
 const core = vi.hoisted(() => ({ Status: vi.fn(), Sessions: vi.fn() }));
@@ -40,6 +42,8 @@ beforeEach(() => {
   useShellRequests().session.value = "";
   useShellRequests().checkUpdates.value = false;
   core.Status.mockResolvedValue({ mode: "in-process" });
+  links.TakeShared.mockResolvedValue({ files: null, text: "" });
+  useShellRequests().shared.value = undefined;
 });
 
 describe("tray actions", () => {
@@ -65,6 +69,23 @@ describe("tray actions", () => {
     router.push.mockClear();
     router.currentRoute.value.path = "/";
     await fire("halyard:link", { link: { kind: "pair" } });
+    expect(router.push).not.toHaveBeenCalled();
+    w.unmount();
+  });
+
+  it("what another app shares goes to Send, at the start and while running", async () => {
+    links.TakeShared.mockResolvedValueOnce({ files: ["content://m/1#a.jpg"], text: "" });
+    const w = mount(ShellDialogs, { attachTo: document.body, global });
+    await flushPromises();
+    expect(useShellRequests().shared.value).toEqual({ files: ["content://m/1#a.jpg"], text: "" });
+    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/\?panel=send&at=/));
+    links.TakeShared.mockResolvedValueOnce({ files: null, text: "hello" });
+    useAboutOpen().value = true;
+    await fire("halyard:shared");
+    expect(useShellRequests().shared.value).toEqual({ files: [], text: "hello" });
+    expect(useAboutOpen().value).toBe(false);
+    router.push.mockClear();
+    await fire("halyard:shared"); // already taken
     expect(router.push).not.toHaveBeenCalled();
     w.unmount();
   });

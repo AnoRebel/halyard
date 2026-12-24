@@ -12,6 +12,7 @@ import { useChangelog } from "@halyard/ui/app/composables/useChangelog";
 import { useAboutOpen, useChangelogOpen } from "../composables/useChangelogOpen";
 import { useShellRequests } from "../composables/useShellRequests";
 import { Events } from "@wailsio/runtime";
+import { Service as Links } from "#bindings/links";
 import { Shell } from "#bindings/shell";
 
 const router = useRouter();
@@ -20,12 +21,21 @@ const confirmQuit = ref(0); // running transfers; 0 = closed
 const missing = ref(""); // a screen this build doesn't have yet
 const changelogOpen = useChangelogOpen();
 const aboutOpen = useAboutOpen();
-const { session, checkUpdates } = useShellRequests();
+const { session, checkUpdates, shared } = useShellRequests();
 const changelog = useChangelog();
 
 // A screen the tray asks for shouldn't open behind something left open.
 function clear() {
   aboutOpen.value = changelogOpen.value = false;
+}
+// Files or text another app shared (Android): to the Send panel. Asked for
+// at the start too, as sharing may be what started Halyard.
+async function takeShared() {
+  const s = await Links.TakeShared().catch(() => null);
+  if (!s || (!s.files?.length && !s.text)) return;
+  clear();
+  shared.value = { files: s.files ?? [], text: s.text };
+  void router.push(`/?panel=send&at=${Date.now()}`);
 }
 const offs: (() => void)[] = [];
 onMounted(() => {
@@ -33,6 +43,7 @@ onMounted(() => {
     Events.On("halyard:ask-close", () => (askClose.value = true)),
     Events.On("halyard:confirm-quit", (ev) => (confirmQuit.value = Number(ev.data) || 1)),
     Events.On("halyard:changelog", () => (changelogOpen.value = true)),
+    Events.On("halyard:shared", takeShared),
     Events.On("halyard:about", () => {
       clear();
       aboutOpen.value = true;
@@ -61,6 +72,7 @@ onMounted(() => {
       else missing.value = to;
     }),
   );
+  void takeShared();
 });
 onBeforeUnmount(() => offs.forEach((off) => off()));
 

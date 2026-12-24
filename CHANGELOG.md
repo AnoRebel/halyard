@@ -12,6 +12,8 @@ go under "Action required", which comes first in a version.
 
 - (desktop) Settings → Appearance → **Translucent window** lets a little of what is behind Halyard show through its background, from the next start. **Blur what is behind** asks the system to blur it (on Linux, where the compositor supports it) and **Background opacity** sets how much shows. Off by default; high contrast and the system's reduced transparency setting keep the background solid.
 - (desktop) **About Halyard**, in the tray and the Help menu, shows the version and license, with links to the changelog and the source code. The tray's item used to open the start page only.
+- (desktop) An experimental Android app can be built from the source code. It isn't released, and hasn't been tested on a phone yet.
+- (core) Programs that embed the engine can send from sources that aren't files on disk, such as Android documents, with `engine.Config.OpenSource`.
 
 ### Changed
 
