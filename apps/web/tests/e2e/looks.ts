@@ -72,6 +72,35 @@ async function open(path: string, o: { look?: string; mode?: Mode; width?: numbe
   return p;
 }
 
+// Buttons are taller on touch screens, and a phone has little room.
+await check("on a phone, panel buttons aren't cut off and the changelog has room for its list", async () => {
+  const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, colorScheme: "dark" });
+  await c.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
+  const p = await c.newPage();
+  await p.goto(origin + "/");
+  await p.locator("[data-panel]").first().waitFor();
+  const cut = await p.evaluate(() =>
+    [...document.querySelectorAll("[data-panel]")].flatMap((panel) => {
+      const b = panel.querySelector('[data-testid="panel-menu"] button')?.getBoundingClientRect();
+      const r = panel.getBoundingClientRect();
+      return b && (b.top < r.top + 1 || b.right > r.right - 1) ? [panel.getAttribute("data-panel")] : [];
+    }),
+  );
+  await p.screenshot({ path: join(shots, "touch-home.png") });
+  if (cut.length) throw new Error(`cut off in: ${cut.join(", ")}`);
+  await p.getByTestId("app-menu").click();
+  await p.getByRole("menuitem", { name: /new/i }).click();
+  const list = p.getByRole("region", { name: "Changes" });
+  await list.waitFor();
+  await Bun.sleep(400);
+  await p.screenshot({ path: join(shots, "touch-changelog.png") });
+  const room = (await list.boundingBox())!.height;
+  if (room < 844 * 0.4) throw new Error(`the list is only ${Math.round(room)}px high`);
+  await p.getByTestId("changelog-filters").click();
+  if (!(await p.getByTestId("changelog-since").isVisible())) throw new Error("the filters don't open");
+  await c.close();
+});
+
 const pages = ["/", "/send", "/receive", "/settings", "/settings#workspace", "/help"];
 const name = (path: string) => (path === "/" ? "home" : path.slice(1));
 
