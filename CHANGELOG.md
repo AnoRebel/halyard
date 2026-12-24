@@ -11,6 +11,7 @@ go under "Action required", which comes first in a version.
 ### Added
 
 - (desktop) Settings → Appearance → **Translucent window** lets a little of what is behind Halyard show through its background, from the next start. **Blur what is behind** asks the system to blur it (on Linux, where the compositor supports it) and **Background opacity** sets how much shows. Off by default; high contrast and the system's reduced transparency setting keep the background solid.
+- (desktop) **About Halyard**, in the tray and the Help menu, shows the version and license, with links to the changelog and the source code. The tray's item used to open the start page only.
 
 ### Changed
 
@@ -25,6 +26,9 @@ go under "Action required", which comes first in a version.
 - (web) Resizing a narrow window no longer shows a false "Something went wrong in the background" notice.
 - (desktop) On Linux, Halyard starts when the session bus isn't available, without notifications, instead of closing at once.
 - (desktop) Quitting while Halyard is still starting works.
+- (desktop) Choosing a transfer in the tray, or clicking its notification, opens Transfers with that transfer highlighted. It only showed the window before.
+- (desktop) **Check for updates…** in the tray looks for an update right away, instead of only opening Settings.
+- (desktop) A `halyard://` link opened while Settings is showing goes to the start page, where the link is shown.
 
 ## [0.1.0] - 2026-12-23
 

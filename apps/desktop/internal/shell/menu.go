@@ -23,8 +23,8 @@ const (
 	ActUnhide    = "unhide"   // stop hiding
 	ActShowFor   = "show:10m" // a hidden device: visible for 10 minutes
 	ActShowOff   = "show:off" // end that early
-	ActUpdates   = "route:/settings#updates"
-	ActAbout     = "route:/" // the version is on the start page
+	ActUpdates   = "updates"  // open Settings → Updates and look now
+	ActAbout     = "about"
 	ActQuit      = "quit"
 )
 

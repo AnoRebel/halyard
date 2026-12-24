@@ -35,7 +35,7 @@
     "shell": {
       "askTitle": "Keep Halyard running?",
       "askBody": "Halyard can keep running in the tray, so transfers continue and this device can receive while the window is closed.",
-      "askLater": "You can change this later under Startup.",
+      "askLater": "You can change this later in Settings, under General.",
       "keepRunning": "Keep running in the tray",
       "quit": "Quit",
       "quitTitle": "Quit with transfers running?",
@@ -45,6 +45,13 @@
       "missingTitle": "Not in this build yet",
       "missingBody": "This screen comes with the transfer screens in a later build.",
       "ok": "OK"
+    },
+    "about": {
+      "title": "About Halyard",
+      "what": "Encrypted, resumable transfers between your devices.",
+      "license": "© 2026 Halyard Contributors. Apache-2.0 license.",
+      "source": "Source code",
+      "close": "Close"
     },
     "startupTitle": "Startup",
     "window": {

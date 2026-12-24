@@ -23,7 +23,7 @@ describe("desktop settings sections", () => {
     for (const id of ids) expect(page).toContain(`<template #${id}>`);
     // 0.1.0's sections, and the tray's "Check for updates".
     for (const old of [...Object.keys(MOVED), "receiving", "workspace", "appearance", "updates"]) expect(sectionOf(`#${old}`, ids, MOVED)).toBeDefined();
-    const tray = readFileSync(join(process.cwd(), "../internal/shell/menu.go"), "utf8").match(/route:\/settings(#\w+)/)![1]!;
+    const tray = readFileSync(join(process.cwd(), "app/components/ShellDialogs.vue"), "utf8").match(/\/settings(#\w+)/)![1]!;
     expect(sectionOf(tray, ids, MOVED)).toBe("updates");
   });
 });

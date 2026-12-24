@@ -126,7 +126,10 @@ const host = (u?: string) => {
 
 let off: (() => void) | undefined;
 onMounted(async () => {
-  off = Events.On("halyard:link", (ev) => (opened.value = ev.data as Opened));
+  off = Events.On("halyard:link", (ev) => {
+    opened.value = ev.data as Opened;
+    void Links.Pending(); // taken: don't show it again when this page is reopened
+  });
   opened.value ??= await Links.Pending();
 });
 onBeforeUnmount(() => off?.());

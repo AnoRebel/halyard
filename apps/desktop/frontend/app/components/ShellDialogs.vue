@@ -1,14 +1,16 @@
 <script setup lang="ts">
 // What the tray and the window's close button ask the window to show:
-// the first-close question, the quit confirmation, screens, and the full
+// the first-close question, the quit confirmation, screens, About, and the full
 // changelog (bundled with the app, so it opens offline).
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "#imports";
 import { Button, Modal } from "@crystal-neuo/vue";
 import ChangelogModal from "@halyard/ui/app/components/ChangelogModal.vue";
+import AboutDialog from "./AboutDialog.vue";
 import PairDialog from "./PairDialog.vue";
 import { useChangelog } from "@halyard/ui/app/composables/useChangelog";
-import { useChangelogOpen } from "../composables/useChangelogOpen";
+import { useAboutOpen, useChangelogOpen } from "../composables/useChangelogOpen";
+import { useShellRequests } from "../composables/useShellRequests";
 import { Events } from "@wailsio/runtime";
 import { Shell } from "#bindings/shell";
 
@@ -17,15 +19,41 @@ const askClose = ref(false);
 const confirmQuit = ref(0); // running transfers; 0 = closed
 const missing = ref(""); // a screen this build doesn't have yet
 const changelogOpen = useChangelogOpen();
+const aboutOpen = useAboutOpen();
+const { session, checkUpdates } = useShellRequests();
 const changelog = useChangelog();
 
+// A screen the tray asks for shouldn't open behind something left open.
+function clear() {
+  aboutOpen.value = changelogOpen.value = false;
+}
 const offs: (() => void)[] = [];
 onMounted(() => {
   offs.push(
     Events.On("halyard:ask-close", () => (askClose.value = true)),
     Events.On("halyard:confirm-quit", (ev) => (confirmQuit.value = Number(ev.data) || 1)),
     Events.On("halyard:changelog", () => (changelogOpen.value = true)),
+    Events.On("halyard:about", () => {
+      clear();
+      aboutOpen.value = true;
+    }),
+    Events.On("halyard:updates", () => {
+      clear();
+      checkUpdates.value = true;
+      void router.push("/settings#updates");
+    }),
+    Events.On("halyard:open-session", (ev) => {
+      clear();
+      session.value = String(ev.data ?? "");
+      void router.push(`/?panel=transfers&at=${Date.now()}`);
+    }),
+    // The start page shows links; from any other page, go there (it takes the waiting link).
+    Events.On("halyard:link", () => {
+      clear();
+      if (router.currentRoute.value.path !== "/") void router.push("/");
+    }),
     Events.On("halyard:navigate", (ev) => {
+      clear();
       // A panel request carries a time, so asking for the same panel again
       // is a new navigation.
       const to = String(ev.data).replace(/\?panel=.*/, (q) => `${q}&at=${Date.now()}`);
@@ -67,5 +95,6 @@ async function quit() {
     <Button variant="secondary" class="mt-4" @click="missing = ''">{{ $t("desktop.shell.ok") }}</Button>
   </Modal>
   <ChangelogModal v-model:open="changelogOpen" :changelog="changelog" mode="full" />
+  <AboutDialog v-model:open="aboutOpen" />
   <PairDialog />
 </template>

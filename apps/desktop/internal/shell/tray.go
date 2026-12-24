@@ -25,6 +25,8 @@ const (
 	EventNavigate    = "halyard:navigate"     // show a screen (route)
 	EventOpenSession = "halyard:open-session" // show a transfer (session ID)
 	EventVisibility  = "halyard:visibility"   // the tray changed visibility
+	EventUpdates     = "halyard:updates"      // show Settings → Updates and look for one
+	EventAbout       = "halyard:about"        // show the About dialog
 )
 
 // AtLoginArg is passed by the login item, so "Start in the tray" applies
@@ -353,6 +355,12 @@ func (s *Shell) do(act string) {
 	case strings.HasPrefix(act, "route:"):
 		s.show()
 		s.app.Event.Emit(EventNavigate, strings.TrimPrefix(act, "route:"))
+	case act == ActUpdates:
+		s.show()
+		s.app.Event.Emit(EventUpdates)
+	case act == ActAbout:
+		s.show()
+		s.app.Event.Emit(EventAbout)
 	case act == ActPauseAll || act == ActResumeAll:
 		go s.all(act == ActPauseAll)
 	case act == ActMuteHour:

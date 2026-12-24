@@ -12,6 +12,7 @@ import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
 import { Service as Updates } from "#bindings/updater";
 import type { Changes, Settings, State } from "#bindings/updater/models";
+import { useShellRequests } from "../composables/useShellRequests";
 import ChangelogModal from "@halyard/ui/app/components/ChangelogModal.vue";
 import type { Changelog } from "@halyard/ui/app/utils/changelog";
 
@@ -31,6 +32,18 @@ onMounted(async () => {
   await nextTick();
   if (state.value?.enabled) emit("ready");
 });
+// "Check for updates…" in the tray looks as soon as this is open; not when
+// checking is turned off, or an update is already waiting to be installed.
+const { checkUpdates } = useShellRequests();
+watch(
+  [checkUpdates, state, settings],
+  ([want, s, p]) => {
+    if (!want || !s || !p) return;
+    checkUpdates.value = false;
+    if (s.enabled && !s.ready && p.every !== "off" && !busy.value) void act("check", () => Updates.CheckForUpdate());
+  },
+  { immediate: true },
+);
 
 async function act(kind: "check" | "download", f: () => Promise<State>) {
   busy.value = kind;

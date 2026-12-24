@@ -3,8 +3,8 @@
 // refreshed every second while shown; pause and resume each one.
 // ponytail: polls Sessions(); switch to the shell's event stream if it ever matters.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
-import { onMounted, ref, shallowRef } from "vue";
-import { useIntervalFn } from "@vueuse/core";
+import { nextTick, onMounted, ref, shallowRef, useTemplateRef, watch } from "vue";
+import { useIntervalFn, useTimeoutFn } from "@vueuse/core";
 import { useI18n } from "#imports";
 import TransferRow, { type RowRecipient } from "@halyard/ui/app/components/TransferRow.vue";
 import { useSpeedTrails } from "@halyard/ui/app/composables/useSpeedTrails";
@@ -14,6 +14,7 @@ import { Button, Dialog } from "@crystal-neuo/vue";
 import { Pause, Play, VenetianMask, X } from "@lucide/vue";
 import { Service as Sessions } from "#bindings/core";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
+import { useShellRequests } from "../composables/useShellRequests";
 import type { SessionInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 const { $t } = useI18n();
@@ -28,6 +29,26 @@ async function refresh() {
   }
 }
 onMounted(refresh);
+// A transfer chosen in the tray or a notification: brought into view and
+// marked for a moment, once the list has it.
+const { session: wanted } = useShellRequests();
+const marked = ref("");
+const { start: unmark } = useTimeoutFn(() => (marked.value = ""), 2500, { immediate: false });
+const rows = useTemplateRef<HTMLElement[]>("rows");
+watch(
+  [wanted, list],
+  async ([id, l]) => {
+    if (!id || !l.some((s) => s.id === id)) return;
+    wanted.value = "";
+    marked.value = id;
+    await nextTick();
+    const el = rows.value?.find((r) => r.dataset.id === id);
+    el?.scrollIntoView({ block: "nearest" });
+    el?.focus({ preventScroll: true });
+    unmark();
+  },
+  { immediate: true },
+);
 useIntervalFn(refresh, 1000);
 // The last minute of each running transfer's speed, for its line.
 const trails = useSpeedTrails(() => list.value.filter((s) => s.state === "running").map((s) => ({ id: s.id, bytesPerSecond: s.bytes_per_second })));
@@ -110,7 +131,7 @@ async function toggle(s: SessionInfo) {
     <p class="max-w-[44ch] text-sm text-muted">{{ $t("desktop.transfers.noneHint") }}</p>
   </div>
   <ul v-else class="flex flex-col gap-4">
-    <li v-for="s in list" :key="s.id" data-testid="session" :data-state="s.state">
+    <li v-for="s in list" :key="s.id" ref="rows" class="session" :class="{ 'is-marked': marked === s.id }" tabindex="-1" data-testid="session" :data-id="s.id" :data-state="s.state">
       <TransferRow
         :direction="s.direction === 'send' ? 'send' : 'receive'"
         :what="what(s)"
@@ -148,3 +169,9 @@ async function toggle(s: SessionInfo) {
     @confirm="cancel"
   />
 </template>
+
+<style scoped>
+.session { border-radius: 0.5rem; outline: 2px solid transparent; outline-offset: 6px; transition: outline-color var(--motion-duration-base, 200ms); }
+.session.is-marked { outline-color: var(--accent-primary-base); }
+@media (prefers-reduced-motion: reduce) { .session { transition: none; } }
+</style>

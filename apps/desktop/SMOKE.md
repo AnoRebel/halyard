@@ -26,6 +26,9 @@ keychain.)
    `halyard peers --wait 3s` on another device stop listing this one.
    "Visible for 10 minutes" lists it again, and Settings → Receiving shows
    the same state.
+   Choosing the transfer opens Transfers with it highlighted. **About Halyard**
+   opens the About dialog, and **Check for updates…** opens Settings → Updates
+   and looks. Try each of them from Settings too, and with the window hidden.
 4. **Notifications.** Received, sent, failed, and an incoming request
    (Settings → ask before receiving from paired devices) each show one; the
    request's notification opens Halyard, where Receive offers Accept and

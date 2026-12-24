@@ -173,8 +173,9 @@ func main() {
 	docs, _ := fs.Sub(docsBuild, "docs")
 	helpSvc := help.NewService(docs)
 	app = application.New(application.Options{
-		Name:        "Halyard",
-		Description: "Encrypted, resumable transfers between your devices.",
+		Name: "Halyard",
+		// Shown by the About item in macOS' own menu.
+		Description: "Encrypted, resumable transfers between your devices.\nVersion " + version.Version,
 		Assets:      application.AssetOptions{Handler: help.Assets(application.AssetFileServerFS(assets), docs)},
 		Services: []application.Service{
 			application.NewService(&about.Service{}),

@@ -14,6 +14,8 @@ vi.mock("@wailsio/runtime", () => ({
 vi.mock("#bindings/shell", () => ({ Shell: { AnswerClose: vi.fn(), Quit: vi.fn() } }));
 const help = vi.hoisted(() => ({ Available: vi.fn(async () => true), Open: vi.fn(async () => {}) }));
 vi.mock("#bindings/help", () => ({ Service: help }));
+// About has its own tests (tray-actions); here it would pull in the engine bindings.
+vi.mock("../app/components/AboutDialog.vue", () => ({ default: { render: () => null } }));
 // Pairing has its own tests; here it would only pull in the engine bindings.
 vi.mock("../app/components/PairDialog.vue", () => ({ default: { render: () => null } }));
 
