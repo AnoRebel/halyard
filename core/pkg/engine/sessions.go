@@ -425,7 +425,7 @@ func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error)
 				return SessionInfo{}, err
 			}
 		case t.Addr == "":
-			addrs = e.candidates(p)
+			addrs = e.candidates(ctx, p)
 		}
 		targets[p.ID] = targetState{Addrs: addrs}
 		o.Recipients = append(o.Recipients, manifest.Party{ID: p.ID, Key: p.Key})

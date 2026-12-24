@@ -40,8 +40,8 @@ Peers are named with --peer as NAME, a device ID (or unique prefix), optionally
 followed by @ADDRESS. With --source, the peer is looked up on that source
 (lan, tailscale, netbird; see "halyard peers") and sent to over it. --peer
 @SOURCE sends to every paired device found on that source. Otherwise the
-peer's last known address is used, or ` + engine.DefaultAddr + ` on the loopback
-transport.
+peer's last known address is used. Without one, it is looked for on the local
+network, Tailscale and NetBird, then at ` + engine.DefaultAddr + ` on this device.
 
 A recipient that is not paired can use a one-shot code instead (needs
 --server): --code shows a code for it to join with; --join uses the code it

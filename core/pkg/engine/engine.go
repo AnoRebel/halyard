@@ -298,10 +298,22 @@ func (e *Engine) dialAny(ctx context.Context, addrs []string, mode secure.Mode) 
 
 // candidates lists where to look for a peer without an explicit address:
 // its saved addresses, then every device-addressed transport (punch, relay).
-func (e *Engine) candidates(p peers.Peer) []string {
+// Without a saved address (this device showed the pairing link, so the other
+// one dialed) it looks for the peer on the LAN and the overlays first.
+func (e *Engine) candidates(ctx context.Context, p peers.Peer) []string {
 	addrs := append([]string(nil), p.Addrs...)
 	if len(addrs) == 1 && strings.HasPrefix(addrs[0], rendezvous.TransportWebRTC+":") {
 		return addrs // a browser (from a code exchange): it takes nothing else
+	}
+	if len(addrs) == 0 {
+		vs, _ := e.Peers(ctx, PeersOptions{}) // nothing found: the fallbacks below
+		for _, v := range vs {
+			if v.ID == p.ID {
+				for _, ep := range v.Endpoints {
+					addrs = append(addrs, ep.String())
+				}
+			}
+		}
 	}
 	for _, t := range e.reg.Transports() {
 		if d, ok := t.(transport.ByDevice); ok && d.ByDevice() {

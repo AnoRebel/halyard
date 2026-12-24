@@ -167,7 +167,7 @@ func (e *Engine) syncOnce(ctx context.Context, p foldersync.Pair, o SyncOptions)
 func (e *Engine) dialPaired(ctx context.Context, peer peers.Peer, addr string, sid []byte) (net.Conn, secure.Peer, error) {
 	addrs := []string{addr}
 	if addr == "" {
-		addrs = e.candidates(peer)
+		addrs = e.candidates(ctx, peer)
 		if vs, err := e.Peers(ctx, PeersOptions{}); err == nil {
 			for _, v := range vs {
 				if v.ID == peer.ID {

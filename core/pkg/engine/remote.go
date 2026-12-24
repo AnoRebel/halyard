@@ -85,7 +85,7 @@ func (e *Engine) OpenRemote(ctx context.Context, peerRef, addr string, mode secu
 	}
 	addrs := []string{addr}
 	if addr == "" {
-		addrs = e.candidates(p)
+		addrs = e.candidates(ctx, p)
 	}
 	dctx, cancel := context.WithTimeout(ctx, DialTimeout*2)
 	defer cancel()

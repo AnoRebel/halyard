@@ -103,7 +103,7 @@ func TestPeersBySource(t *testing.T) {
 		t.Fatal("unknown source accepted")
 	}
 
-	for _, to := range []Target{{Peer: "b", Source: "tailscale"}, {Peer: "@tailscale"}} {
+	for _, to := range []Target{{Peer: "b", Source: "tailscale"}, {Peer: "@tailscale"}, {Peer: "b"}} { // the last: no saved address, so it is looked up
 		info, err := a.Send(ctx, SendRequest{Text: "hi", To: []Target{to}})
 		if err != nil {
 			t.Fatal(to, err)

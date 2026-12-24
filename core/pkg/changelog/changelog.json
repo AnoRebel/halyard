@@ -55,6 +55,11 @@
         },
         {
           "type": "fixed",
+          "component": "core",
+          "text": "Sending to a device that paired by opening this one's link works without naming a connection. Halyard now looks for the device on the network when it has no saved address; before, it tried only this device."
+        },
+        {
+          "type": "fixed",
           "component": "desktop",
           "text": "Opening or resizing a narrow window no longer shows a false \"Something went wrong in the background\" notice."
         },

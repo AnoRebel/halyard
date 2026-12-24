@@ -26,6 +26,7 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (core) Sending to a device that paired by opening this one's link works without naming a connection. Halyard now looks for the device on the network when it has no saved address; before, it tried only this device.
 - (desktop) Opening or resizing a narrow window no longer shows a false "Something went wrong in the background" notice.
 - (web) Resizing a narrow window no longer shows a false "Something went wrong in the background" notice.
 - (desktop) On Linux, Halyard starts when the session bus isn't available, without notifications, instead of closing at once.
