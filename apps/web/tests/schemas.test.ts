@@ -17,6 +17,8 @@ const expected: Record<string, v.GenericSchema[]> = {
   offer_transport: [s.Control],
   accept: [s.Control],
   accept_text: [s.Control],
+  accept_lanes: [s.Control],
+  sent_lanes: [s.Control],
   need: [s.Control],
   decline: [s.Control],
   sent: [s.Control],
@@ -45,7 +47,7 @@ const expected: Record<string, v.GenericSchema[]> = {
   signal_answer: [s.ServerMsg, s.Signal],
 };
 // The message inside a control frame.
-const inner: Record<string, v.GenericSchema> = { offer: s.Offer, offer_transport: s.Offer, accept: s.Accept, accept_text: s.Accept, need: s.Need };
+const inner: Record<string, v.GenericSchema> = { offer: s.Offer, offer_transport: s.Offer, accept: s.Accept, accept_text: s.Accept, accept_lanes: s.Accept, need: s.Need };
 
 const samples: Record<string, unknown> = { ...transfer, ...secure, ...pairing, ...proto };
 

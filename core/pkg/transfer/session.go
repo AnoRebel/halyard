@@ -30,7 +30,8 @@ import (
 //	R→S complete
 //
 // need is a bitfield (bit i = chunk i), so a receiver asks only for missing
-// chunks, or only for one part's chunks.
+// chunks, or only for one part's chunks. Chunks may also arrive on extra
+// connections (see lanes.go).
 
 const manifestSigCtx = "halyard/manifest/v1|"
 
@@ -39,11 +40,14 @@ type offerMsg struct {
 	Sig      []byte          `json:"sig"`
 	Key      []byte          `json:"key,omitempty"` // content key wrapped for this peer (e2e)
 	Zstd     bool            `json:"zstd"`
+	Lanes    int             `json:"lanes,omitempty"` // extra connections the sender can open
 }
 
 type acceptMsg struct {
 	Zstd bool   `json:"zstd"`
 	Need []byte `json:"need"`
+	// Lanes is how many extra connections the receiver takes.
+	Lanes int `json:"lanes,omitempty"`
 }
 
 type needMsg struct {
@@ -141,6 +145,9 @@ func (s *Sender) Serve(ctx context.Context, l Link) error {
 		}
 		off.Key = w
 	}
+	if l.Lane != nil && m.Text == nil {
+		off.Lanes = MaxLanes
+	}
 	ev := events.Event{Session: m.SessionID, Direction: "send", Peer: peer.ID, Path: l.Path,
 		TotalBytes: m.TotalSize, Recipients: len(m.Recipients)}
 	emit := func(kind string, err error) {
@@ -175,27 +182,38 @@ func (s *Sender) Serve(ctx context.Context, l Link) error {
 	emit(events.Started, nil)
 	compress := off.Zstd && acc.Zstd
 	need := acc.Need
-	for {
-		for i := range m.Chunks {
-			if err := ctx.Err(); err != nil {
-				return fail(err)
-			}
-			if !bit(need, i) {
-				continue
-			}
-			raw, err := s.readChunk(i)
-			if err != nil {
-				return fail(err)
-			}
-			flags, payload := s.Codec.Seal(raw, compress, s.Key, uint64(i))
-			if err := c.SendChunk(wire.Chunk{Index: uint64(i), Flags: flags, Payload: payload}); err != nil {
-				return fail(err)
-			}
-			ev.Chunks++
-			ev.Bytes += int64(len(raw))
-			emit(events.Progress, nil)
+	var evMu sync.Mutex
+	counted := make([]byte, (len(m.Chunks)+7)/8)
+	ls := &laneSender{s: s, compress: compress, lanes: map[int]*wire.Conn{}, progress: func(i int) {
+		evMu.Lock()
+		defer evMu.Unlock()
+		if bit(counted, i) {
+			return // sent again: progress must not pass the total
 		}
-		if err := c.Send("sent", struct{}{}); err != nil {
+		counted[i/8] |= 1 << (i % 8)
+		ev.Chunks++
+		ev.Bytes += int64(m.Chunks[i].Size)
+		emit(events.Progress, nil)
+	}}
+	ctx, cancel := context.WithCancel(ctx)
+	defer ls.close()
+	defer cancel()
+	if n := min(acc.Lanes, off.Lanes); n > 0 {
+		var left int64
+		for i, ch := range m.Chunks {
+			if bit(need, i) {
+				left += int64(ch.Size)
+			}
+		}
+		if left >= laneMinBytes {
+			ls.open(ctx, n, l.Lane)
+		}
+	}
+	for round := 1; ; round++ {
+		if err := ls.round(ctx, round, need, c); err != nil {
+			cancel()
+			evMu.Lock() // lanes may still be reporting progress
+			defer evMu.Unlock()
 			return fail(err)
 		}
 		f, err := c.Recv()
@@ -265,6 +283,9 @@ type Receiver struct {
 	Mode secure.Mode
 	// Relay is true when the connection runs through a relay (e2e only).
 	Relay bool
+	// Lanes, if set, makes join reachable for the session's extra
+	// connections until leave is called. join returns when the lane ends.
+	Lanes func(join func(*wire.Conn)) (leave func())
 }
 
 // Receive runs one session with an authenticated peer: the sender, or (when
@@ -351,22 +372,59 @@ func (r *Receiver) Receive(ctx context.Context, c *wire.Conn, peer secure.Peer) 
 		return bf
 	}
 	empty := func(bf []byte) bool { return bytes.Count(bf, []byte{0}) == len(bf) }
+	var lanes *laneReceiver
 	fail := func(err error) (*Result, error) {
+		if lanes != nil {
+			lanes.stop(true)
+		}
 		j.Checkpoint()
 		emit(events.Failed, err)
 		return nil, err
 	}
 
-	if err := c.Send("accept", acceptMsg{Zstd: r.Zstd, Need: need()}); err != nil {
-		return fail(err)
-	}
-	emit(events.Started, nil)
 	every := r.CheckpointEvery
 	if every <= 0 {
 		every = 64
 	}
+	var evMu sync.Mutex
+	store := func(ch *wire.Chunk) error {
+		i := int(ch.Index)
+		if i < 0 || i >= len(m.Chunks) {
+			return fmt.Errorf("transfer: chunk index %d out of range", i)
+		}
+		raw, err := r.Codec.Open(ch.Payload, ch.Flags, ck, ch.Index, m.Chunks[i].Size, m.Chunks[i].Hash)
+		if err != nil {
+			return nil // corrupt: stays missing and is asked for again
+		}
+		if err := j.WriteChunk(i, raw); err != nil {
+			return err
+		}
+		evMu.Lock()
+		ev.Chunks++
+		ev.Bytes += int64(len(raw))
+		durable := ev.Chunks%every == 0
+		emit(events.Progress, nil)
+		evMu.Unlock()
+		if durable {
+			return j.Checkpoint()
+		}
+		return nil
+	}
+	lanes = newLaneReceiver(store)
+	defer lanes.stop(true) // before the journal closes
+	acc := acceptMsg{Zstd: r.Zstd, Need: need()}
+	if r.Lanes != nil && off.Lanes > 0 {
+		acc.Lanes = min(off.Lanes, MaxLanes)
+		defer r.Lanes(lanes.join)()
+	}
+	if err := c.Send("accept", acc); err != nil {
+		return fail(err)
+	}
+	evMu.Lock()
+	emit(events.Started, nil)
+	evMu.Unlock()
 	lastMissing, stalls := len(j.Missing())+1, 0
-	for n := 0; ; {
+	for {
 		if err := ctx.Err(); err != nil {
 			return fail(err)
 		}
@@ -375,29 +433,17 @@ func (r *Receiver) Receive(ctx context.Context, c *wire.Conn, peer secure.Peer) 
 			return fail(err)
 		}
 		if f.Chunk != nil {
-			i := int(f.Chunk.Index)
-			if i < 0 || i >= len(m.Chunks) {
-				return fail(fmt.Errorf("transfer: chunk index %d out of range", i))
-			}
-			raw, err := r.Codec.Open(f.Chunk.Payload, f.Chunk.Flags, ck, f.Chunk.Index, m.Chunks[i].Size, m.Chunks[i].Hash)
-			if err != nil {
-				continue // corrupt: stays missing and is asked for again
-			}
-			if err := j.WriteChunk(i, raw); err != nil {
+			if err := store(f.Chunk); err != nil {
 				return fail(err)
-			}
-			ev.Chunks++
-			ev.Bytes += int64(len(raw))
-			emit(events.Progress, nil)
-			if n++; n%every == 0 {
-				if err := j.Checkpoint(); err != nil {
-					return fail(err)
-				}
 			}
 			continue
 		}
-		if f.Kind != "sent" {
+		var sent sentMsg
+		if f.Kind != "sent" || f.Decode(&sent) != nil {
 			return fail(fmt.Errorf("transfer: unexpected %q", f.Kind))
+		}
+		if err := lanes.wait(sent); err != nil {
+			return fail(err)
 		}
 		if err := j.Checkpoint(); err != nil {
 			return fail(err)
@@ -417,8 +463,10 @@ func (r *Receiver) Receive(ctx context.Context, c *wire.Conn, peer secure.Peer) 
 			emit(events.Paused, nil)
 			return res, c.Send("complete", struct{}{})
 		}
+		lanes.stop(true)
 		paths, err := j.Finalize(r.Collision)
 		if errors.Is(err, journal.ErrIncomplete) { // corrupt on disk: refetch
+			lanes.stop(false)
 			if err := c.Send("need", needMsg{Need: need()}); err != nil {
 				return fail(err)
 			}

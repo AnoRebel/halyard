@@ -108,3 +108,40 @@ func TestQUICCloseWaitsForPeer(t *testing.T) {
 		}
 	}
 }
+
+// Closing must end a Write that waits for the peer to read (e.g. pausing).
+func TestCloseEndsBlockedWrite(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	q := NewQUIC("lan")
+	ln, err := q.Listen(ctx, "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	for range 20 {
+		accepted := make(chan net.Conn, 1)
+		go func() { c, _ := ln.Accept(); accepted <- c }()
+		c, err := q.Dial(ctx, ln.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		peer := <-accepted // never reads
+		ended := make(chan error, 1)
+		go func() {
+			_, err := c.Write(make([]byte, 32<<20))
+			ended <- err
+		}()
+		time.Sleep(20 * time.Millisecond)
+		go peer.Close()
+		go c.Close()
+		select {
+		case err := <-ended:
+			if err == nil {
+				t.Fatal("the write succeeded without a reader")
+			}
+		case <-time.After(10 * time.Second):
+			t.Fatal("the write still waits after Close")
+		}
+	}
+}

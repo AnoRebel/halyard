@@ -15,6 +15,9 @@ type Link struct {
 	Path string // transport path label for events
 	// Relay is true when the connection runs through a relay (e2e only).
 	Relay bool
+	// Lane, if set, opens another authenticated connection to the same
+	// peer for this session's chunks. It closes when ctx ends.
+	Lane func(ctx context.Context) (*wire.Conn, error)
 }
 
 // SendAll serves every recipient concurrently. Recipients progress and fail

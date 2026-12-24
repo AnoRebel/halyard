@@ -25,7 +25,7 @@ type Codec struct {
 
 // New creates a codec. maxChunk bounds decompressed size (bomb protection).
 func New(maxChunk int) (*Codec, error) {
-	enc, err := zstd.NewWriter(nil, zstd.WithEncoderConcurrency(1), zstd.WithEncoderLevel(zstd.SpeedDefault))
+	enc, err := zstd.NewWriter(nil, zstd.WithEncoderLevel(zstd.SpeedDefault))
 	if err != nil {
 		return nil, err
 	}

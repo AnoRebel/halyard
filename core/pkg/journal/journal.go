@@ -19,11 +19,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -59,6 +61,7 @@ type meta struct {
 // Journal is one receiving session's persistent state.
 type Journal struct {
 	mu      sync.Mutex
+	saving  sync.Mutex // one Checkpoint at a time; taken before mu
 	dir     string
 	sid     string
 	dest    *os.Root
@@ -264,21 +267,27 @@ func (j *Journal) WriteChunk(i int, raw []byte) error {
 
 // Checkpoint makes written chunks durable: data is synced before the
 // bitfield that claims it, so a crash can lose progress but never claim
-// data that is not on disk.
+// data that is not on disk. Chunks can be written meanwhile; they count from
+// the next Checkpoint on.
 func (j *Journal) Checkpoint() error {
+	j.saving.Lock()
+	defer j.saving.Unlock()
 	j.mu.Lock()
-	defer j.mu.Unlock()
-	for _, f := range j.files {
+	have, files := slices.Clone(j.have), slices.Collect(maps.Values(j.files))
+	j.mu.Unlock()
+	for _, f := range files {
 		if err := f.Sync(); err != nil {
 			return err
 		}
 	}
-	return atomicfile.Write(filepath.Join(j.dir, "chunks.bitfield"), j.have)
+	return atomicfile.Write(filepath.Join(j.dir, "chunks.bitfield"), have)
 }
 
 // Close releases open files without deleting anything (pause/cancel keep
 // the session resumable).
 func (j *Journal) Close() error {
+	j.saving.Lock() // a Checkpoint uses the files
+	defer j.saving.Unlock()
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	for k, f := range j.files {

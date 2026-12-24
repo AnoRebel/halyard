@@ -25,6 +25,11 @@
         },
         {
           "type": "changed",
+          "component": "core",
+          "text": "Transfers on a local network, Tailscale or NetBird use up to four connections at once, which is much faster on Wi-Fi that loses packets. Both devices need this version; with an older one, one connection is used."
+        },
+        {
+          "type": "changed",
           "component": "desktop",
           "text": "Opening a pairing link shows a popup that asks before it pairs, instead of a banner at the top of the start page. A tour that is running makes way for it."
         },
@@ -62,6 +67,11 @@
           "type": "fixed",
           "component": "core",
           "text": "Sending to a device that paired by opening this one's link works without naming a connection. Halyard now looks for the device on the network when it has no saved address; before, it tried only this device."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "Pausing or cancelling a transfer could leave it stuck when the other device was reading slowly."
         },
         {
           "type": "fixed",

@@ -198,6 +198,10 @@ func (e *Engine) deliverOnce(ctx context.Context, sess *session, s *transfer.Sen
 	}
 	l := transfer.Link{Conn: wire.New(conn), Peer: peer, Path: tr.Name(), Relay: tr.Relay()}
 	defer l.Conn.Close()
+	if q, ok := tr.(*transport.QUIC); ok {
+		addr := conn.RemoteAddr().String()
+		l.Lane = func(ctx context.Context) (*wire.Conn, error) { return e.dialLane(ctx, q, addr, m.SessionID, key) }
+	}
 	return true, s.Serve(ctx, l)
 }
 
@@ -856,6 +860,9 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 		if isSync(sid) || isThemes(sid) {
 			return e.pairedKey(key)
 		}
+		if isLane(sid) {
+			return e.lane(sid, key) != nil
+		}
 		p, ok := e.peers.ByKey(key)
 		from = p
 		return ok && (o.Only == "" || string(sid) == o.Only)
@@ -880,6 +887,13 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 		return
 	}
 	conn.SetDeadline(time.Time{})
+	if isLane(sid) {
+		if join := e.lane(sid, peer.Key); join != nil {
+			defer context.AfterFunc(ctx, func() { conn.Close() })()
+			join(wire.New(conn))
+		}
+		return
+	}
 	rctx, cancel := detach(ctx)
 	defer cancel()
 	stop := context.AfterFunc(ctx, cancel)
@@ -924,6 +938,9 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 			}
 			return !ask || e.ask(rctx, sess, m, paired)
 		}}
+	if _, ok := tr.(*transport.QUIC); ok {
+		r.Lanes = func(join func(*wire.Conn)) func() { return e.takeLanes(string(sid), peer.Key, join) }
+	}
 	res, err := r.Receive(rctx, wire.New(conn), peer)
 	// Close before reporting the session done: callers (recv) may exit then,
 	// and closing waits until the last message has reached the sender.

@@ -3,9 +3,11 @@ package engine
 import (
 	"bytes"
 	"context"
+	"github.com/AnoRebel/halyard/core/pkg/transfer"
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -68,7 +70,7 @@ func (s *slowSock) WriteTo(p []byte, a net.Addr) (int, error) {
 	if s.cut.Load() {
 		return len(p), nil
 	}
-	time.Sleep(time.Millisecond)
+	time.Sleep(4 * time.Millisecond)
 	s.wr.Add(1)
 	return s.PacketConn.WriteTo(p, a)
 }
@@ -83,8 +85,8 @@ func (s *slowSock) ReadFrom(p []byte) (int, net.Addr, error) {
 }
 
 // Network switch: the sender's addresses change mid-transfer, the engine
-// migrates its QUIC connection to a new socket, the old one goes dead, and
-// the transfer finishes on the new path without restarting.
+// migrates its QUIC connections to new sockets, the old ones go dead, and the
+// transfer finishes on the new path without restarting.
 func TestMatrixNetworkSwitchMigrates(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
@@ -139,16 +141,22 @@ func TestMatrixNetworkSwitchMigrates(t *testing.T) {
 		}
 	}
 	// The transfer is under way when the network changes.
-	waitFor("no transfer", func() bool { return len(socks) == 1 && socks[0].wr.Load() > 300 })
+	const conns = 1 + transfer.MaxLanes
+	carried := func(ss []*slowSock, n int64) bool {
+		return len(ss) == conns && !slices.ContainsFunc(ss, func(s *slowSock) bool { return s.wr.Load() < n })
+	}
+	waitFor("no transfer", func() bool { return carried(socks, 50) })
 	mu.Lock()
 	addrs = []string{"10.0.0.7/8"} // Wi-Fi to cellular
 	mu.Unlock()
-	// Once the new path carries data, the old network goes away.
-	waitFor("never migrated", func() bool { return len(socks) == 2 && socks[1].wr.Load() > 50 })
+	// Once the new paths carry data, the old network goes away.
+	waitFor("never migrated", func() bool { return len(socks) == 2*conns && carried(socks[conns:], 20) })
 	if f := a.Sessions()[0]; f.State != StateRunning {
 		t.Fatalf("finished before the switch: %+v", f)
 	}
-	socks[0].cut.Store(true)
+	for _, s := range socks[:conns] {
+		s.cut.Store(true)
+	}
 	f, _ := a.Wait(ctx, info.ID)
 	if f.State != StateCompleted || f.Peers[0].Path != "lan" {
 		t.Fatalf("%+v", f)

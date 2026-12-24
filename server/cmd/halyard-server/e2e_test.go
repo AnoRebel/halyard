@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -64,10 +65,22 @@ func TestEndToEnd(t *testing.T) {
 		return o.String(), e.String(), code
 	}
 	pair(t, cli, a, b)
-	var peers []struct{ ID string }
+	var peers []struct {
+		ID     string
+		Paired bool
+	}
 	out, _, _ := run(a, "peers", "--json", "--wait", "1ms")
-	if json.Unmarshal([]byte(out), &peers) != nil || len(peers) != 1 {
+	if json.Unmarshal([]byte(out), &peers) != nil {
 		t.Fatalf("peers: %s", out)
+	}
+	peers = slices.DeleteFunc(peers, func(p struct {
+		ID     string
+		Paired bool
+	}) bool {
+		return !p.Paired // other devices on the network of whoever runs this
+	})
+	if len(peers) != 1 {
+		t.Fatalf("%d paired devices", len(peers))
 	}
 	relayPeer := "b@relay:" + peers[0].ID
 

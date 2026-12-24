@@ -17,6 +17,7 @@ go under "Action required", which comes first in a version.
 
 ### Changed
 
+- (core) Transfers on a local network, Tailscale or NetBird use up to four connections at once, which is much faster on Wi-Fi that loses packets. Both devices need this version; with an older one, one connection is used.
 - (desktop) Opening a pairing link shows a popup that asks before it pairs, instead of a banner at the top of the start page. A tour that is running makes way for it.
 - (desktop) Settings shows one section at a time, with a list to pick from. **Shared folders**, **Synced folders**, **Plugins** and **Statistics** moved there from the top of the start page.
 - (web) Settings shows one section at a time, and the menu item that opens it is now called **Settings**.
@@ -28,6 +29,7 @@ go under "Action required", which comes first in a version.
 ### Fixed
 
 - (core) Sending to a device that paired by opening this one's link works without naming a connection. Halyard now looks for the device on the network when it has no saved address; before, it tried only this device.
+- (core) Pausing or cancelling a transfer could leave it stuck when the other device was reading slowly.
 - (core) Sending finds a paired device again when its saved address no longer works, for example after the router gave it a new one.
 - (core) Cancelling a transfer on the device that receives it stops the sender too. The sender used to reconnect and start again from the beginning.
 - (desktop) Transfers are listed with the newest first and stay in place. They changed places every second.

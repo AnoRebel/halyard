@@ -268,6 +268,7 @@ type streamConn struct {
 	probe   bool
 	socks   *sockets   // the dialer's own sockets; nil on the listener's side
 	migrate sync.Mutex // one Migrate at a time
+	writing sync.Mutex // held by Write; Close waits for it
 	once    sync.Once  // Close; sync.Once makes concurrent callers wait
 }
 
@@ -311,6 +312,14 @@ func (c *streamConn) ChannelBinding() ([]byte, error) {
 	return st.ExportKeyingMaterial("EXPORTER-halyard-channel-binding", nil, 32)
 }
 
+// Write writes to the stream. A Write that waits (the peer reads slowly)
+// returns an error when Close is called.
+func (c *streamConn) Write(b []byte) (int, error) {
+	c.writing.Lock()
+	defer c.writing.Unlock()
+	return c.Stream.Write(b)
+}
+
 // Close finishes the write side (FIN after queued data), then waits up to
 // closeGrace for the peer's FIN, which it sends only after reading what it
 // needed, and only then closes the QUIC connection. So when Close returns,
@@ -320,7 +329,12 @@ func (c *streamConn) ChannelBinding() ([]byte, error) {
 // waits for the first to finish.
 func (c *streamConn) Close() error {
 	c.once.Do(func() {
+		// quic-go's Close must not run during a Write, which could then wait
+		// forever: end that Write first.
+		c.Stream.SetWriteDeadline(time.Now())
+		c.writing.Lock()
 		c.Stream.Close()
+		c.writing.Unlock()
 		c.Stream.SetReadDeadline(time.Now().Add(closeGrace))
 		io.Copy(io.Discard, c.Stream) // until the peer's FIN, an error, or the grace
 		c.conn.CloseWithError(0, "")
