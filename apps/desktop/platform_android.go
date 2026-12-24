@@ -5,14 +5,27 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/AnoRebel/halyard/apps/desktop/internal/mobile"
 )
 
-// Android loads the app as a library: Wails calls main once Java is ready.
-func init() { application.RegisterAndroidMain(main) }
+var started atomic.Bool
+
+// Android loads the app as a library: Wails calls main once Java is ready,
+// and again for every new window in the same process. Android rebuilds the
+// window when, say, the wallpaper's colours change. The app that is already
+// running, with its transfers, goes on in the new window (MainActivity's
+// onDestroy leaves it alone), so main runs once.
+func init() {
+	application.RegisterAndroidMain(func() {
+		if !started.Swap(true) {
+			main()
+		}
+	})
+}
 
 // bridgeKey marks our requests among the secure storage keys: Wails has no
 // way to add a call from Go to Java, so HalyardBridge.java answers this one.

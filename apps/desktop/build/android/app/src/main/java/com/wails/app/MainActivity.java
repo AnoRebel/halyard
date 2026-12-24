@@ -966,7 +966,9 @@ public class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         super.onDestroy();
         unregisterSystemEventReceivers();
-        if (bridge != null) {
+        // Halyard: only when closing. Rebuilt, or removed to save memory, the
+        // app goes on without a window, and the next one joins it.
+        if (bridge != null && isFinishing()) {
             bridge.shutdown();
         }
         if (webView != null) {

@@ -75,6 +75,19 @@ adb shell am start -W -n $main
 sees "Transfers" "comes back"
 [ "$(adb shell pidof $app)" = "$pid" ] || { echo "FAIL: Halyard restarted during the test"; exit 1; }
 
+# Android rebuilds the window when the look of the system changes, here the
+# navigation buttons. Halyard goes on in the new one.
+windows() { adb logcat -d | grep -c "Wails bridge initialized" || true; }
+before=$(windows)
+nav=com.android.internal.systemui.navbar
+if adb shell cmd overlay list | grep -qF "[x] $nav.threebutton"; then nav=$nav.gestural; else nav=$nav.threebutton; fi
+adb shell cmd overlay enable-exclusive --category $nav
+for _ in $(seq 15); do [ "$(windows)" -gt "$before" ] && break; sleep 1; done
+[ "$(windows)" -gt "$before" ] || { echo "FAIL: the window was not rebuilt, so this checks nothing"; exit 1; }
+sleep 3 # a second start of the app would end it about now
+sees "Transfers" "survives a rebuilt window"
+[ "$(adb shell pidof $app)" = "$pid" ] || { echo "FAIL: Halyard restarted when its window was rebuilt"; exit 1; }
+
 if adb logcat -d | grep -E "FATAL EXCEPTION|^panic:|Fatal signal"; then
   echo "FAIL: a crash in the log"
   exit 1
