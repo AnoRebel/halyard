@@ -9,7 +9,7 @@ import (
 // The developer guide shows the examples verbatim; they are built and
 // tested here, so the code in the docs compiles.
 func TestDocsShowTheExamples(t *testing.T) {
-	doc, err := os.ReadFile("../../../apps/docs/content/2.developer-guide/9.plugins.md")
+	doc, err := os.ReadFile("../../../apps/docs/content/2.developer-guide/09.plugins.md")
 	if err != nil {
 		t.Fatal(err)
 	}

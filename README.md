@@ -130,7 +130,7 @@ Invoke-WebRequest "https://github.com/AnoRebel/halyard/releases/download/v$V/hal
 
 The apps aren't signed with Apple or Microsoft certificates yet: on macOS open
 the app the first time with right-click → **Open**, on Windows choose **More
-info → Run anyway**. The [install guide](apps/docs/content/1.user-guide/1.install.md)
+info → Run anyway**. The [install guide](apps/docs/content/1.user-guide/01.install.md)
 has the details, checksums on Windows included.
 
 ### First transfer

@@ -91,7 +91,7 @@ func generated(t *testing.T) map[string]string {
 	}
 	files[filepath.Join(cliRefDir, ".navigation.yml")] = "title: CLI reference\nicon: i-lucide-terminal\n"
 	for i, c := range commandPages(root) {
-		files[filepath.Join(cliRefDir, fmt.Sprintf("%d.%s.md", i+1, strings.ReplaceAll(pageName(c), " ", "-")))] = markdownPage(c)
+		files[filepath.Join(cliRefDir, fmt.Sprintf("%02d.%s.md", i+1, strings.ReplaceAll(pageName(c), " ", "-")))] = markdownPage(c)
 	}
 	return files
 }
