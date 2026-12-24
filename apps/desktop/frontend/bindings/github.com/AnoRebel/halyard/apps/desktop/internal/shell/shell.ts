@@ -42,6 +42,7 @@ export function Quit(): $CancellablePromise<void> {
 /**
  * SetCanvas takes the page background of the look now showing (#rrggbb):
  * the window uses it at once and at the next start, before the page paints.
+ * A translucent window keeps its clear background and only saves the colour.
  */
 export function SetCanvas(hex: string): $CancellablePromise<void> {
     return $Call.ByID(2614877569, hex);
@@ -77,6 +78,13 @@ export function SetStartInTray(on: boolean): $CancellablePromise<void> {
 }
 
 /**
+ * SetTranslucent sets whether the window is translucent from the next start.
+ */
+export function SetTranslucent(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(137556348, on);
+}
+
+/**
  * Settings returns the current settings. Opening at login is asked of
  * the platform, so one removed by hand shows as off.
  */
@@ -84,6 +92,14 @@ export function Settings(): $CancellablePromise<$models.View> {
     return $Call.ByID(2523818434).then(($result: any) => {
         return $$createType0($result);
     });
+}
+
+/**
+ * Translucent is whether this window was made translucent: the page then
+ * lets its background show through.
+ */
+export function Translucent(): $CancellablePromise<boolean> {
+    return $Call.ByID(3409048374);
 }
 
 /**

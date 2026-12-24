@@ -47,6 +47,11 @@
       "ok": "OK"
     },
     "startupTitle": "Startup",
+    "window": {
+      "translucent": "Translucent window",
+      "hint": "Lets a little of what is behind Halyard show through the background. Panels stay solid. High contrast and the system's reduced transparency setting turn it off.",
+      "restart": "Applies the next time Halyard starts."
+    },
     "startup": {
       "closeLabel": "When I close the window",
       "close": {

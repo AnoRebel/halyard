@@ -64,6 +64,8 @@ type Shell struct {
 	quitting  bool
 	reveal    sync.Once
 	revealing bool // the window waits for Painted
+
+	translucent bool // how this window was made; settings.Translucent is the next one
 }
 
 // New takes over the window's close button, puts the menu on tray and
@@ -77,6 +79,7 @@ func New(ctx context.Context, app *application.App, win application.Window, tray
 	} else {
 		s.settings = st
 	}
+	s.translucent = s.settings.Translucent
 	quiet.Until(s.settings.MutedUntil)
 	s.expireMuteLater()
 	win.RegisterHook(events.Common.WindowClosing, s.onClose)
@@ -447,6 +450,7 @@ func (s *Shell) requestQuit() {
 type View struct {
 	Close       string `json:"close"` // "", "tray" or "quit"
 	StartInTray bool   `json:"startInTray"`
+	Translucent bool   `json:"translucent"` // from the next start; see Shell.Translucent
 	OpenAtLogin bool   `json:"openAtLogin"`
 	LoginError  string `json:"loginError,omitempty"` // the platform can't do it
 }
@@ -455,7 +459,7 @@ type View struct {
 // the platform, so one removed by hand shows as off.
 func (s *Shell) Settings() View {
 	s.mu.Lock()
-	v := View{Close: s.settings.Close, StartInTray: s.settings.StartInTray}
+	v := View{Close: s.settings.Close, StartInTray: s.settings.StartInTray, Translucent: s.settings.Translucent}
 	s.mu.Unlock()
 	on, err := s.app.Autostart.IsEnabled()
 	v.OpenAtLogin = on && err == nil
@@ -520,13 +524,16 @@ func (s *Shell) Painted() {
 
 // SetCanvas takes the page background of the look now showing (#rrggbb):
 // the window uses it at once and at the next start, before the page paints.
+// A translucent window keeps its clear background and only saves the colour.
 func (s *Shell) SetCanvas(hex string) error {
 	hex = strings.ToLower(hex)
 	if !validCanvas(hex) {
 		return fmt.Errorf("not a #rrggbb colour: %q", hex)
 	}
-	r, g, b := CanvasRGB(hex)
-	s.win.SetBackgroundColour(application.NewRGB(r, g, b))
+	if !s.translucent {
+		r, g, b := CanvasRGB(hex)
+		s.win.SetBackgroundColour(application.NewRGB(r, g, b))
+	}
 	s.mu.Lock()
 	same := s.settings.Canvas == hex
 	s.mu.Unlock()
@@ -553,6 +560,15 @@ func (s *Shell) SetClock(clock string) error {
 	}
 	s.repaint()
 	return nil
+}
+
+// Translucent is whether this window was made translucent: the page then
+// lets its background show through.
+func (s *Shell) Translucent() bool { return s.translucent }
+
+// SetTranslucent sets whether the window is translucent from the next start.
+func (s *Shell) SetTranslucent(on bool) error {
+	return s.save(func(st *Settings) { st.Translucent = on })
 }
 
 // SetStartInTray sets whether a start at login opens without a window.

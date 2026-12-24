@@ -14,6 +14,7 @@ export default defineNuxtConfig({
   // main.go embeds frontend/dist; Nuxt's default .output/public would leave
   // the binary with an empty page.
   nitro: { output: { publicDir: `${here}dist` } },
+  css: ["~/assets/css/window.css"],
   app: { head: { htmlAttrs: { lang: "en" }, title: "Halyard" } },
   // The TypeScript `wails3 generate bindings` writes, nested by Go import path.
   alias: { "#bindings": `${here}bindings/github.com/AnoRebel/halyard/apps/desktop/internal` },

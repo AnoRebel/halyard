@@ -9,3 +9,16 @@ export function canvasHex(doc: Document = document): string | undefined {
   }
   return undefined;
 }
+
+// The same in a translucent window, whose background is see-through: read
+// with data-window off for a moment (nothing paints in between).
+export function solidCanvasHex(root: HTMLElement = document.documentElement): string | undefined {
+  const kind = root.dataset.window;
+  if (kind === undefined) return canvasHex(root.ownerDocument);
+  delete root.dataset.window;
+  try {
+    return canvasHex(root.ownerDocument);
+  } finally {
+    root.dataset.window = kind;
+  }
+}

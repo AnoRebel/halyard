@@ -1,0 +1,25 @@
+/* A translucent window (Settings, Appearance): only the page background lets
+   what is behind show; panels stay solid. The opacity keeps muted text at
+   4.5:1 or more in every built-in look over pure black or white, since on
+   Linux the compositor may not blur what's behind. High contrast and the
+   system's reduced transparency keep the solid background. */
+:root[data-window="translucent"] {
+  --window-opacity: 85%;
+  background: transparent;
+}
+:root[data-window="translucent"][data-material="dimmed"] {
+  --window-opacity: 90%;
+}
+:root[data-window="translucent"]:is([data-theme="high-contrast"], [data-material^="high-contrast"]) {
+  --window-opacity: 100%;
+}
+/* Not "@media not (…)": a browser that doesn't know the feature (WebKit)
+   would drop the rules above too. */
+@media (prefers-reduced-transparency: reduce) {
+  :root[data-window="translucent"][data-window] {
+    --window-opacity: 100%;
+  }
+}
+:root[data-window="translucent"] body {
+  background: color-mix(in srgb, var(--surface-app) var(--window-opacity), transparent);
+}

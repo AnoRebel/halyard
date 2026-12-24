@@ -279,3 +279,20 @@ func TestTrayFollowsVisibilityEvents(t *testing.T) {
 		t.Fatalf("tray shows %+v, want %+v", s.vis, want)
 	}
 }
+
+// A translucent window must keep its clear background: SetCanvas would paint
+// an opaque colour behind the page. s.win is nil, so painting it panics.
+func TestTranslucentKeepsClearBackground(t *testing.T) {
+	dir := t.TempDir()
+	s := &Shell{state: dir, translucent: true}
+	if err := s.SetCanvas("#f2f3f5"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetTranslucent(true); err != nil {
+		t.Fatal(err)
+	}
+	st, err := LoadSettings(dir)
+	if err != nil || !st.Translucent || st.Canvas != "#f2f3f5" {
+		t.Fatalf("saved %+v, %v", st, err)
+	}
+}

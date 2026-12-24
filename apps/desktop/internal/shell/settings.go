@@ -35,6 +35,10 @@ type Settings struct {
 	// Clock is how the tray shows times, as the page resolved its time
 	// format setting: Clock12 or Clock24 (until it reports, 24-hour).
 	Clock string `json:"clock,omitempty"`
+	// Translucent lets what is behind the window show through its page
+	// background. A window's type is fixed when it is made, so a change
+	// applies at the next start.
+	Translucent bool `json:"translucent,omitempty"`
 }
 
 // The tray's clocks (Settings.Clock).

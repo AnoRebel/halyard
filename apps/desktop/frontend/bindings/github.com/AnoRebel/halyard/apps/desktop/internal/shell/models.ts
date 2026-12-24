@@ -14,6 +14,11 @@ export class View {
      */
     "close": string;
     "startInTray": boolean;
+
+    /**
+     * from the next start; see Shell.Translucent
+     */
+    "translucent": boolean;
     "openAtLogin": boolean;
 
     /**
@@ -28,6 +33,9 @@ export class View {
         }
         if (!("startInTray" in $$source)) {
             this["startInTray"] = false;
+        }
+        if (!("translucent" in $$source)) {
+            this["translucent"] = false;
         }
         if (!("openAtLogin" in $$source)) {
             this["openAtLogin"] = false;

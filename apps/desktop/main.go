@@ -21,6 +21,7 @@ import (
 
 	"github.com/AnoRebel/halyard/apps/desktop/internal/about"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/core"
+	"github.com/AnoRebel/halyard/apps/desktop/internal/glass"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/help"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/links"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/notify"
@@ -217,7 +218,7 @@ func main() {
 	// a fixed one, until the page paints (no dark flash for a light look).
 	saved, _ := shell.LoadSettings(state)
 	bgR, bgG, bgB := shell.CanvasRGB(saved.Canvas)
-	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
+	winOpts := application.WebviewWindowOptions{
 		Title:            "Halyard",
 		Width:            1000,
 		Height:           720,
@@ -231,7 +232,22 @@ func main() {
 		// Shown once the page has painted (shell.RevealWhenPainted), so
 		// the web view's first, unpainted frame is never on screen.
 		Hidden: true,
-	})
+	}
+	if saved.Translucent {
+		// macOS and Windows frost what's behind; on Linux the compositor
+		// decides whether to blur it. The page draws its own background,
+		// mostly opaque (data-window in the frontend's window.css).
+		winOpts.BackgroundType = application.BackgroundTypeTranslucent
+		winOpts.BackgroundColour = application.NewRGBA(0, 0, 0, 0)
+		winOpts.Mac.Backdrop = application.MacBackdropTranslucent
+		winOpts.Mac.TranslucentMaterial = application.NSVisualEffectMaterialUnderWindowBackground
+	}
+	window = app.Window.NewWithOptions(winOpts)
+	if saved.Translucent {
+		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+			application.InvokeAsync(glass.Clear)
+		})
+	}
 
 	window.OnWindowEvent(events.Common.WindowFilesDropped, func(e *application.WindowEvent) {
 		app.Event.Emit(eventFilesDropped, e.Context().DroppedFiles())

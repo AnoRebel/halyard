@@ -56,6 +56,7 @@ const panels = computed(() => [...["send", "receive", "transfers"].map((id) => (
       <h2 class="m-0 text-xl font-semibold">{{ $t("desktop.appearance") }}</h2>
       <ErrorBoundary :where="String($t('desktop.appearance'))">
         <AppearanceSettings />
+        <WindowSettings />
         <ThemeSyncSettings />
       </ErrorBoundary>
     </section>

@@ -8,8 +8,14 @@ go under "Action required", which comes first in a version.
 
 ## [Unreleased]
 
+### Added
+
+- (desktop) Settings → Appearance → **Translucent window** lets a little of what is behind Halyard show through its background, from the next start. macOS and Windows blur or frost it; on Linux your compositor decides whether to blur it. Off by default; high contrast and the system's reduced transparency setting keep the background solid.
+
 ### Fixed
 
+- (desktop) Opening or resizing a narrow window no longer shows a false "Something went wrong in the background" notice.
+- (web) Resizing a narrow window no longer shows a false "Something went wrong in the background" notice.
 - (desktop) On Linux, Halyard starts when the session bus isn't available, without notifications, instead of closing at once.
 - (desktop) Quitting while Halyard is still starting works.
 
