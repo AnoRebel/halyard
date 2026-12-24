@@ -10,7 +10,12 @@ import ErrorNotice from "./ErrorNotice.vue";
 
 const { $t } = useI18n();
 const error = shallowRef<unknown>(null);
-useEventListener(window, "error", (e: ErrorEvent) => (error.value ??= e.error ?? new Error(e.message)));
+useEventListener(window, "error", (e: ErrorEvent) => {
+  // Not a failure: the browser puts resize notices off to the next frame and
+  // says so as an error ("loop completed with…", older "loop limit exceeded").
+  if (e.message.startsWith("ResizeObserver loop")) return;
+  error.value ??= e.error ?? new Error(e.message);
+});
 useEventListener(window, "unhandledrejection", (e: PromiseRejectionEvent) => (error.value ??= e.reason));
 </script>
 

@@ -72,6 +72,17 @@ describe("error boundaries", () => {
     bg.unmount();
   });
 
+  it("the browser putting a resize notice off is not a failure", async () => {
+    const bg = mount(BackgroundErrors, { global: { provide } });
+    window.dispatchEvent(new ErrorEvent("error", { message: "ResizeObserver loop completed with undelivered notifications." }));
+    await flushPromises();
+    expect(bg.find('[data-testid="background-error"]').exists()).toBe(false);
+    window.dispatchEvent(new ErrorEvent("error", { message: "late" }));
+    await flushPromises();
+    expect(bg.find('[data-testid="background-error"]').exists()).toBe(true);
+    bg.unmount();
+  });
+
   it("going to another page clears the old page's failure", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const page = ref("send");
