@@ -344,8 +344,12 @@ func (j *Journal) Finalize(policy Collision) ([]string, error) {
 				return nil, err
 			}
 		}
-		if err := j.dest.Chmod(part, os.FileMode(f.Mode&0o777)|0o200); err != nil && runtime.GOOS != "windows" && runtime.GOOS != "android" {
-			return nil, err // Android's shared storage has no modes
+		// Not on Android: its shared storage has no modes, and Root.Chmod uses
+		// fchmodat2, for which older versions kill the app (seccomp, SIGSYS).
+		if runtime.GOOS != "android" {
+			if err := j.dest.Chmod(part, os.FileMode(f.Mode&0o777)|0o200); err != nil && runtime.GOOS != "windows" {
+				return nil, err
+			}
 		}
 		mt := time.Unix(0, f.MTime)
 		if err := j.dest.Chtimes(part, mt, mt); err != nil && runtime.GOOS != "android" {

@@ -196,8 +196,12 @@ func (d *Dir) Commit(part, name string, mode uint32, mtime int64) error {
 	if mode == 0 {
 		mode = 0o644
 	}
-	if err := d.r.Chmod(part, os.FileMode(mode&0o777)); err != nil && runtime.GOOS != "android" { // its shared storage has no modes
-		return fail(err)
+	// Not on Android: its shared storage has no modes, and Root.Chmod uses
+	// fchmodat2, for which older versions kill the app (seccomp, SIGSYS).
+	if runtime.GOOS != "android" {
+		if err := d.r.Chmod(part, os.FileMode(mode&0o777)); err != nil {
+			return fail(err)
+		}
 	}
 	if mtime != 0 {
 		t := time.Unix(0, mtime)
