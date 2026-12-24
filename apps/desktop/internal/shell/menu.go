@@ -37,6 +37,8 @@ type Transfer struct {
 	Waiting bool    // a recipient has no path right now; retried
 	Speed   float64 // bytes per second, 0 until measured
 	ETA     int64   // seconds left, 0 when unknown
+
+	Receiving bool // can't be paused here, only by the sender
 }
 
 // MenuState is everything the menu depends on.
@@ -82,9 +84,11 @@ func BuildMenu(st MenuState) []Item {
 		m = append(m, sep)
 		running, paused := 0, 0
 		for i, t := range st.Transfers {
-			if t.Paused {
+			switch {
+			case t.Receiving:
+			case t.Paused:
 				paused++
-			} else {
+			default:
 				running++
 			}
 			if i < maxTransfers {

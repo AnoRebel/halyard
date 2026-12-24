@@ -71,6 +71,16 @@
         {
           "type": "fixed",
           "component": "desktop",
+          "text": "Transfers are listed with the newest first and stay in place. They changed places every second."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "Transfers you are receiving have no **Pause** button any more, as only the sender can pause one and go on with it. The message of a failed one says what to do."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
           "text": "Notifications show sizes in the same units as the window."
         },
         {

@@ -233,7 +233,7 @@ func (s *Shell) note(i engine.SessionInfo) {
 		s.order = append(s.order, i.ID)
 	}
 	t.Label, t.Paused, t.Waiting = label(i), i.State == engine.StatePaused, i.State == engine.StateWaiting
-	t.Speed, t.ETA = i.BytesPerSecond, i.ETASeconds
+	t.Speed, t.ETA, t.Receiving = i.BytesPerSecond, i.ETASeconds, i.Direction == "receive"
 	var done int64
 	for _, p := range i.Peers {
 		done += p.Bytes
@@ -390,6 +390,7 @@ func (s *Shell) all(pause bool) {
 	for _, i := range list {
 		var err error
 		switch {
+		case i.Direction != "send": // only the sender can stop and go on
 		case pause && i.State == engine.StateRunning:
 			_, err = s.core.Pause(ctx, i.ID)
 		case !pause && i.State == engine.StatePaused:

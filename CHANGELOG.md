@@ -29,6 +29,8 @@ go under "Action required", which comes first in a version.
 
 - (core) Sending to a device that paired by opening this one's link works without naming a connection. Halyard now looks for the device on the network when it has no saved address; before, it tried only this device.
 - (core) Cancelling a transfer on the device that receives it stops the sender too. The sender used to reconnect and start again from the beginning.
+- (desktop) Transfers are listed with the newest first and stay in place. They changed places every second.
+- (desktop) Transfers you are receiving have no **Pause** button any more, as only the sender can pause one and go on with it. The message of a failed one says what to do.
 - (desktop) Notifications show sizes in the same units as the window.
 - (desktop) Menus, popups, cards and other raised parts have their shadows back in most looks.
 - (web) Menus, popups, cards and other raised parts have their shadows back in most looks.

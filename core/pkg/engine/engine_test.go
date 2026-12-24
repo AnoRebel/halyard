@@ -38,6 +38,24 @@ func TestIndependentEngines(t *testing.T) {
 	}
 }
 
+func TestSessionsNewestFirst(t *testing.T) {
+	e := newEngine(t)
+	for _, id := range []string{"c", "a", "d", "b"} {
+		if _, err := e.register(SessionInfo{ID: id, State: StateRunning}, func() {}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 20 { // the order must not change from one call to the next
+		var ids string
+		for _, s := range e.Sessions() {
+			ids += s.ID
+		}
+		if ids != "bdac" {
+			t.Fatal(ids)
+		}
+	}
+}
+
 // pair pairs a and b over loopback, naming each other "a" and "b".
 func pair(t *testing.T, a, b *Engine) {
 	t.Helper()

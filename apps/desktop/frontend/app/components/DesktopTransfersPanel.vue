@@ -133,7 +133,8 @@ const recipients = (s: SessionInfo): RowRecipient[] =>
   });
 // Failed sends can be resumed too: resume tries the recipients again.
 const paused = (s: SessionInfo) => s.state === "paused" || (s.state === "failed" && s.direction === "send");
-const canToggle = (s: SessionInfo) => s.state === "running" || s.state === "waiting" || paused(s);
+// Only the sender can stop and go on: a receive starts again when the sender reconnects.
+const canToggle = (s: SessionInfo) => s.direction === "send" && (s.state === "running" || s.state === "waiting" || paused(s));
 async function toggle(s: SessionInfo) {
   await run(`toggle:${s.id}`, async () => {
     await (paused(s) ? Sessions.Resume(s.id) : Sessions.Pause(s.id)).catch((e) => (error.value = String(e)));
@@ -172,7 +173,7 @@ async function toggle(s: SessionInfo) {
             <span class="sr-only">{{ $t("desktop.transfers.cancel") }}</span>
           </Button>
         </template>
-        <ErrorMessage v-if="s.state === 'failed'" plain :error="s.error ?? ''" :text="`${s.error ? problem(s.error) + ' ' : ''}${$t('desktop.transfers.failedHint')}`" />
+        <ErrorMessage v-if="s.state === 'failed'" plain :error="s.error ?? ''" :text="`${s.error ? problem(s.error) + ' ' : ''}${$t(s.direction === 'send' ? 'desktop.transfers.failedHint' : 'desktop.transfers.failedReceiveHint')}`" />
       </TransferRow>
     </li>
   </ul>

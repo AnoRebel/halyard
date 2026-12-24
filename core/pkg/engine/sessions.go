@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"os"
 	"slices"
@@ -664,16 +665,17 @@ func (e *Engine) Resume(ctx context.Context, sid string) (SessionInfo, error) {
 }
 
 // Sessions lists running sessions in this process plus unfinished sessions
-// saved on disk.
+// saved on disk: the last started first, then the saved ones by ID.
 func (e *Engine) Sessions() []SessionInfo {
 	e.mu.Lock()
 	var out []SessionInfo
 	seen := map[string]bool{}
-	for id, s := range e.sessions {
+	here := slices.SortedFunc(maps.Values(e.sessions), func(a, b *session) int { return b.started.Compare(a.started) })
+	for _, s := range here {
 		i := s.info
 		i.Peers = append([]PeerState(nil), s.info.Peers...)
 		out = append(out, i)
-		seen[id] = true
+		seen[i.ID] = true
 	}
 	e.mu.Unlock()
 	ids, _ := transfer.ListOutbox(e.cfg.StateDir)

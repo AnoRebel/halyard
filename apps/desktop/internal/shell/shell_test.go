@@ -97,6 +97,10 @@ func TestBuildMenu(t *testing.T) {
 	if r, _ := find(busy, "Resume all"); !r.Enabled {
 		t.Fatal("Resume all disabled with one paused")
 	}
+	receiving := BuildMenu(MenuState{Transfers: []Transfer{{ID: "a", Receiving: true}}, Now: now})
+	if p, _ := find(receiving, "Pause all"); p.Enabled {
+		t.Fatal("offers to pause a receive")
+	}
 	if u, ok := find(busy, "Turn notifications back on (off until 16:00)"); !ok || u.Action != ActUnmute {
 		t.Fatalf("muted menu: %v", labels(busy))
 	}

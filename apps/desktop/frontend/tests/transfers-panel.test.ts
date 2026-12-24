@@ -57,6 +57,15 @@ describe("desktop Transfers panel", () => {
     w.unmount();
   });
 
+  it("offers no pause or resume for a receive, and says how it goes on", async () => {
+    core.Sessions.mockResolvedValue([{ ...paused, direction: "receive", state: "running" }, { ...paused, id: "s5", direction: "receive", state: "failed" }]);
+    const w = panel();
+    await flushPromises();
+    expect(w.find('[data-testid="toggle"]').exists()).toBe(false);
+    expect(w.text()).toContain("failedReceiveHint");
+    w.unmount();
+  });
+
   it("gives each recipient its own route, encryption, progress and speed", async () => {
     const two = {
       ...paused, id: "s5", state: "running", total_bytes: 2048,

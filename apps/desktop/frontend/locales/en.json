@@ -90,6 +90,7 @@
         "asking": "Waiting for your answer"
       },
       "failedHint": "Not delivered. Press Resume to try again.",
+      "failedReceiveHint": "What arrived is kept. It goes on when the other device sends again.",
       "via": "via {path}",
       "cancel": "Cancel",
       "cancelTitle": "Cancel {what}?",
