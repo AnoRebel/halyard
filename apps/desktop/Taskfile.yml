@@ -1,6 +1,6 @@
 version: '3'
 
-# Run with the Wails CLI (wails3 task <name>), v3.1.0 like go.mod.
+# Run with the Wails CLI (wails3 task <name>), v3.2.0 like go.mod.
 vars:
   APP_NAME: "halyard-desktop"
   BIN_DIR: "bin"

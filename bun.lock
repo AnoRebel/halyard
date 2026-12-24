@@ -18,7 +18,7 @@
         "@lucide/vue": "^1.94.0",
         "@tanstack/vue-form": "catalog:libs",
         "@vueuse/core": "catalog:libs",
-        "@wailsio/runtime": "^3.1.0",
+        "@wailsio/runtime": "^3.2.0",
         "nuxt": "catalog:vue",
         "valibot": "catalog:libs",
         "vue": "catalog:vue",
@@ -1290,7 +1290,7 @@
 
     "@vueuse/shared": ["@vueuse/shared@15.1.0", "", { "peerDependencies": { "vue": "^3.5.0" } }, "sha512-JAbQLO+vOULt8MPR4oRbvstBuztTTMIX4LOfCGeBvp9JSgj5OppZDing3gKDrmlyUQvYYFSPIX4dxkfJgdsxWQ=="],
 
-    "@wailsio/runtime": ["@wailsio/runtime@3.1.0", "", {}, "sha512-noEAedvRyO8TLCrqhGwzrp+mbMxAIDa2rYmdJQOzvJV9MxgaZeXAJGNBiMiKMTSSy4ESOtQi4VH/5heSzi6ZmA=="],
+    "@wailsio/runtime": ["@wailsio/runtime@3.2.0", "", {}, "sha512-13shM2DTd25Bpdd2eYyipB/LaZirAboOc6fx2fUl0c8F4n0pVHvUplwyH9k7xLjxBsEhlaMh9RHnUKMR0H6IrA=="],
 
     "@webcontainer/env": ["@webcontainer/env@1.1.1", "", {}, "sha512-6aN99yL695Hi9SuIk1oC88l9o0gmxL1nGWWQ/kNy81HigJ0FoaoTXpytCj6ItzgyCEwA9kF1wixsTuv5cjsgng=="],
 

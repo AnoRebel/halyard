@@ -8,6 +8,11 @@ go under "Action required", which comes first in a version.
 
 ## [Unreleased]
 
+### Fixed
+
+- (desktop) On Linux, Halyard starts when the session bus isn't available, without notifications, instead of closing at once.
+- (desktop) Quitting while Halyard is still starting works.
+
 ## [0.1.0] - 2026-12-23
 
 ### Action required

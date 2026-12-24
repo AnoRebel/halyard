@@ -45,7 +45,7 @@ jobs:
           cd apps/desktop && go vet ./...
       - name: Desktop bindings match the Go services
         run: |
-          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
           bun run --cwd apps/desktop/frontend bindings
           git add -N apps/desktop/frontend/bindings
           git diff --exit-code --stat -- apps/desktop/frontend/bindings || {

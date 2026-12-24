@@ -2,7 +2,18 @@
   "versions": [
     {
       "version": "Unreleased",
-      "entries": []
+      "entries": [
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "On Linux, Halyard starts when the session bus isn't available, without notifications, instead of closing at once."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "Quitting while Halyard is still starting works."
+        }
+      ]
     },
     {
       "version": "0.1.0",
