@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings → Server: the rendezvous server for transfers over the internet
+// Settings → Connections: the rendezvous server for transfers over the internet
 // and one-shot codes. Saving connects now when Halyard has no server yet;
 // otherwise the saved one applies after a restart.
 import { computed, onMounted, ref } from "vue";

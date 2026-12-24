@@ -65,7 +65,8 @@ type Shell struct {
 	reveal    sync.Once
 	revealing bool // the window waits for Painted
 
-	translucent bool // how this window was made; settings.Translucent is the next one
+	// How this window was made; settings holds the next one.
+	translucent, sharp bool
 }
 
 // New takes over the window's close button, puts the menu on tray and
@@ -79,7 +80,7 @@ func New(ctx context.Context, app *application.App, win application.Window, tray
 	} else {
 		s.settings = st
 	}
-	s.translucent = s.settings.Translucent
+	s.translucent, s.sharp = s.settings.Translucent, s.settings.Sharp
 	quiet.Until(s.settings.MutedUntil)
 	s.expireMuteLater()
 	win.RegisterHook(events.Common.WindowClosing, s.onClose)
@@ -450,7 +451,9 @@ func (s *Shell) requestQuit() {
 type View struct {
 	Close       string `json:"close"` // "", "tray" or "quit"
 	StartInTray bool   `json:"startInTray"`
-	Translucent bool   `json:"translucent"` // from the next start; see Shell.Translucent
+	Translucent bool   `json:"translucent"` // from the next start; see Shell.Window
+	Blur        bool   `json:"blur"`        // from the next start, when translucent
+	Opacity     int    `json:"opacity"`     // percent; 0 is the look's default
 	OpenAtLogin bool   `json:"openAtLogin"`
 	LoginError  string `json:"loginError,omitempty"` // the platform can't do it
 }
@@ -459,7 +462,7 @@ type View struct {
 // the platform, so one removed by hand shows as off.
 func (s *Shell) Settings() View {
 	s.mu.Lock()
-	v := View{Close: s.settings.Close, StartInTray: s.settings.StartInTray, Translucent: s.settings.Translucent}
+	v := View{Close: s.settings.Close, StartInTray: s.settings.StartInTray, Translucent: s.settings.Translucent, Blur: !s.settings.Sharp, Opacity: s.settings.Opacity}
 	s.mu.Unlock()
 	on, err := s.app.Autostart.IsEnabled()
 	v.OpenAtLogin = on && err == nil
@@ -562,13 +565,37 @@ func (s *Shell) SetClock(clock string) error {
 	return nil
 }
 
-// Translucent is whether this window was made translucent: the page then
-// lets its background show through.
-func (s *Shell) Translucent() bool { return s.translucent }
+// WindowView is how the open window was made and its background's opacity.
+type WindowView struct {
+	Translucent bool `json:"translucent"` // the page lets its background show through
+	Blur        bool `json:"blur"`
+	Opacity     int  `json:"opacity"` // percent; 0 is the look's default
+}
+
+// Window returns how this window was made.
+func (s *Shell) Window() WindowView {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return WindowView{Translucent: s.translucent, Blur: !s.sharp, Opacity: s.settings.Opacity}
+}
 
 // SetTranslucent sets whether the window is translucent from the next start.
 func (s *Shell) SetTranslucent(on bool) error {
 	return s.save(func(st *Settings) { st.Translucent = on })
+}
+
+// SetBlur sets whether what shows through is blurred, from the next start.
+func (s *Shell) SetBlur(on bool) error {
+	return s.save(func(st *Settings) { st.Sharp = !on })
+}
+
+// SetOpacity sets the page background's opacity in percent; 0 is the look's
+// default. The page applies it at once.
+func (s *Shell) SetOpacity(percent int) error {
+	if percent != 0 && (percent < MinOpacity || percent > 100) {
+		return fmt.Errorf("opacity is %d to 100 percent, not %d", MinOpacity, percent)
+	}
+	return s.save(func(st *Settings) { st.Opacity = percent })
 }
 
 // SetStartInTray sets whether a start at login opens without a window.

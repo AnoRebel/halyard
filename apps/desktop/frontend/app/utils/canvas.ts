@@ -22,3 +22,13 @@ export function solidCanvasHex(root: HTMLElement = document.documentElement): st
     root.dataset.window = kind;
   }
 }
+
+/** The opacity (percent) at which every built-in look but Dimmed (90) keeps its text at WCAG AA over anything. */
+export const READABLE_OPACITY = 85;
+
+/** Shows a translucent window's page background at percent opacity (0: the look's default); window.css reads it. */
+export function showOpacity(percent: number) {
+  const style = document.documentElement.style;
+  if (percent) style.setProperty("--window-chosen", `${percent}%`);
+  else style.removeProperty("--window-chosen");
+}

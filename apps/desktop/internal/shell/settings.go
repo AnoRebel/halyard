@@ -39,7 +39,16 @@ type Settings struct {
 	// background. A window's type is fixed when it is made, so a change
 	// applies at the next start.
 	Translucent bool `json:"translucent,omitempty"`
+	// Sharp leaves what shows through a translucent window unblurred, also
+	// from the next start.
+	Sharp bool `json:"sharp,omitempty"`
+	// Opacity is how much of a translucent window's page background covers
+	// what's behind, in percent (MinOpacity to 100); 0 is the look's default.
+	Opacity int `json:"opacity,omitempty"`
 }
+
+// MinOpacity keeps the page from vanishing into what is behind it.
+const MinOpacity = 50
 
 // The tray's clocks (Settings.Clock).
 const (

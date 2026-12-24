@@ -4,11 +4,11 @@
    Linux the compositor may not blur what's behind. High contrast and the
    system's reduced transparency keep the solid background. */
 :root[data-window="translucent"] {
-  --window-opacity: 85%;
+  --window-opacity: var(--window-chosen, 85%); /* chosen: Settings, Appearance */
   background: transparent;
 }
 :root[data-window="translucent"][data-material="dimmed"] {
-  --window-opacity: 90%;
+  --window-opacity: var(--window-chosen, 90%);
 }
 :root[data-window="translucent"]:is([data-theme="high-contrast"], [data-material^="high-contrast"]) {
   --window-opacity: 100%;

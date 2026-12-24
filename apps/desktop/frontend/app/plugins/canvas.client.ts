@@ -1,7 +1,7 @@
 import { Shell } from "#bindings/shell";
 import { useDebounceFn, useMutationObserver, usePreferredDark } from "@vueuse/core";
 import { watch } from "vue";
-import { solidCanvasHex } from "../utils/canvas";
+import { showOpacity, solidCanvasHex } from "../utils/canvas";
 
 // Tell the shell the page background whenever the look changes (Appearance,
 // or the system switching light and dark), so the window opens in that
@@ -9,7 +9,11 @@ import { solidCanvasHex } from "../utils/canvas";
 export default defineNuxtPlugin(async () => {
   // A window made translucent (WindowSettings): window.css lets the page
   // background show through. Awaited, so the first paint has it already.
-  if (await Shell.Translucent().catch(() => false)) document.documentElement.dataset.window = "translucent";
+  const made = await Shell.Window().catch(() => undefined);
+  if (made?.translucent) {
+    document.documentElement.dataset.window = "translucent";
+    showOpacity(made.opacity);
+  }
   let last = "";
   const report = useDebounceFn(() => {
     const hex = solidCanvasHex();

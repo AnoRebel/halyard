@@ -234,18 +234,23 @@ func main() {
 		Hidden: true,
 	}
 	if saved.Translucent {
-		// macOS and Windows frost what's behind; on Linux the compositor
-		// decides whether to blur it. The page draws its own background,
-		// mostly opaque (data-window in the frontend's window.css).
+		// The page draws its own background, mostly opaque (data-window in
+		// the frontend's window.css). Blur: a material on macOS, acrylic on
+		// Windows, a request to the compositor on Linux (glass.Clear).
 		winOpts.BackgroundType = application.BackgroundTypeTranslucent
 		winOpts.BackgroundColour = application.NewRGBA(0, 0, 0, 0)
 		winOpts.Mac.Backdrop = application.MacBackdropTranslucent
 		winOpts.Mac.TranslucentMaterial = application.NSVisualEffectMaterialUnderWindowBackground
+		winOpts.Windows.BackdropType = application.Acrylic
+		if saved.Sharp {
+			winOpts.BackgroundType = application.BackgroundTypeTransparent
+			winOpts.Mac.Backdrop = application.MacBackdropTransparent
+		}
 	}
 	window = app.Window.NewWithOptions(winOpts)
 	if saved.Translucent {
 		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
-			application.InvokeAsync(glass.Clear)
+			application.InvokeAsync(func() { glass.Clear(!saved.Sharp) })
 		})
 	}
 

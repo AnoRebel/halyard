@@ -24,7 +24,7 @@ keychain.)
    act on it. Do not disturb for 1 hour silences the next notification.
    Under Visibility, "Hide from devices that aren't paired" makes
    `halyard peers --wait 3s` on another device stop listing this one.
-   "Visible for 10 minutes" lists it again, and Settings → Visibility shows
+   "Visible for 10 minutes" lists it again, and Settings → Receiving shows
    the same state.
 4. **Notifications.** Received, sent, failed, and an incoming request
    (Settings → ask before receiving from paired devices) each show one; the
@@ -42,4 +42,4 @@ keychain.)
      text drop (`--text`) shows the text, and Copy puts it on the clipboard.
    - A link opened while the app runs goes to the running app.
 6. **Closing.** The first close asks whether to keep running in the tray;
-   the answer sticks (Settings → Startup changes it).
+   the answer sticks (Settings → General changes it).

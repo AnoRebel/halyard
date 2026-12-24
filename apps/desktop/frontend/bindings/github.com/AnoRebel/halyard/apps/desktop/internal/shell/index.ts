@@ -7,5 +7,6 @@ export {
 };
 
 export {
-    View
+    View,
+    WindowView
 } from "./models.js";

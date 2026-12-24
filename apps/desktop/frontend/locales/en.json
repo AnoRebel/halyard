@@ -50,6 +50,11 @@
     "window": {
       "translucent": "Translucent window",
       "hint": "Lets a little of what is behind Halyard show through the background. Panels stay solid. High contrast and the system's reduced transparency setting turn it off.",
+      "blur": "Blur what is behind",
+      "blurHint": "How strong the blur is depends on your system. Some Linux desktops can't blur.",
+      "opacity": "Background opacity",
+      "opacityReset": "Use the look's default",
+      "opacityLow": "Below {percent}%, text can be hard to read over bright or busy windows.",
       "restart": "Applies the next time Halyard starts."
     },
     "startup": {

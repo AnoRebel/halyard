@@ -40,6 +40,13 @@ export function Quit(): $CancellablePromise<void> {
 }
 
 /**
+ * SetBlur sets whether what shows through is blurred, from the next start.
+ */
+export function SetBlur(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(527190056, on);
+}
+
+/**
  * SetCanvas takes the page background of the look now showing (#rrggbb):
  * the window uses it at once and at the next start, before the page paints.
  * A translucent window keeps its clear background and only saves the colour.
@@ -61,6 +68,14 @@ export function SetClock(clock: string): $CancellablePromise<void> {
  */
 export function SetClose(close: string): $CancellablePromise<void> {
     return $Call.ByID(1421491699, close);
+}
+
+/**
+ * SetOpacity sets the page background's opacity in percent; 0 is the look's
+ * default. The page applies it at once.
+ */
+export function SetOpacity(percent: number): $CancellablePromise<void> {
+    return $Call.ByID(3801632374, percent);
 }
 
 /**
@@ -95,14 +110,6 @@ export function Settings(): $CancellablePromise<$models.View> {
 }
 
 /**
- * Translucent is whether this window was made translucent: the page then
- * lets its background show through.
- */
-export function Translucent(): $CancellablePromise<boolean> {
-    return $Call.ByID(3409048374);
-}
-
-/**
  * VisibilityChanged reads the device's visibility again and repaints; the
  * window calls it after changing it in Settings.
  */
@@ -110,5 +117,15 @@ export function VisibilityChanged(): $CancellablePromise<void> {
     return $Call.ByID(46750577);
 }
 
+/**
+ * Window returns how this window was made.
+ */
+export function Window(): $CancellablePromise<$models.WindowView> {
+    return $Call.ByID(3352861519).then(($result: any) => {
+        return $$createType1($result);
+    });
+}
+
 // Private type creation functions
 const $$createType0 = $models.View.createFrom;
+const $$createType1 = $models.WindowView.createFrom;

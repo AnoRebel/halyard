@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings → Visibility: whether devices that aren't paired see this one
+// Settings → Receiving: whether devices that aren't paired see this one
 // (the local-network announcement and identity probes), and showing a hidden
 // device for ten minutes, e.g. to pair. The tray offers the same; each tells
 // the other (Shell.VisibilityChanged, the halyard:visibility event).

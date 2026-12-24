@@ -10,7 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Added
 
-- (desktop) Settings → Appearance → **Translucent window** lets a little of what is behind Halyard show through its background, from the next start. macOS and Windows blur or frost it; on Linux your compositor decides whether to blur it. Off by default; high contrast and the system's reduced transparency setting keep the background solid.
+- (desktop) Settings → Appearance → **Translucent window** lets a little of what is behind Halyard show through its background, from the next start. **Blur what is behind** asks the system to blur it (on Linux, where the compositor supports it) and **Background opacity** sets how much shows. Off by default; high contrast and the system's reduced transparency setting keep the background solid.
 
 ### Changed
 

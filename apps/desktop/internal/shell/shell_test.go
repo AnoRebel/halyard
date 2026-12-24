@@ -291,8 +291,25 @@ func TestTranslucentKeepsClearBackground(t *testing.T) {
 	if err := s.SetTranslucent(true); err != nil {
 		t.Fatal(err)
 	}
+	if !s.Window().Blur {
+		t.Fatal("blur is on unless turned off")
+	}
+	if err := s.SetBlur(false); err != nil {
+		t.Fatal(err)
+	}
+	if !s.Window().Blur {
+		t.Fatal("turning blur off changed the open window's state")
+	}
+	if err := s.SetOpacity(70); err != nil {
+		t.Fatal(err)
+	}
+	for _, bad := range []int{-1, 1, MinOpacity - 1, 101} {
+		if s.SetOpacity(bad) == nil {
+			t.Fatalf("opacity %d accepted", bad)
+		}
+	}
 	st, err := LoadSettings(dir)
-	if err != nil || !st.Translucent || st.Canvas != "#f2f3f5" {
+	if err != nil || !st.Translucent || !st.Sharp || st.Opacity != 70 || st.Canvas != "#f2f3f5" {
 		t.Fatalf("saved %+v, %v", st, err)
 	}
 }

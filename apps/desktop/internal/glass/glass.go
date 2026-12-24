@@ -4,5 +4,6 @@
 // toolkit's own theme would cover it.
 package glass
 
-// Clear does nothing: only GTK 4 themes paint behind the page.
-func Clear() {}
+// Clear does nothing: only GTK 4 themes paint behind the page, and other
+// systems take blur as a window option.
+func Clear(blur bool) {}

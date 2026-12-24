@@ -16,9 +16,19 @@ export class View {
     "startInTray": boolean;
 
     /**
-     * from the next start; see Shell.Translucent
+     * from the next start; see Shell.Window
      */
     "translucent": boolean;
+
+    /**
+     * from the next start, when translucent
+     */
+    "blur": boolean;
+
+    /**
+     * percent; 0 is the look's default
+     */
+    "opacity": number;
     "openAtLogin": boolean;
 
     /**
@@ -37,6 +47,12 @@ export class View {
         if (!("translucent" in $$source)) {
             this["translucent"] = false;
         }
+        if (!("blur" in $$source)) {
+            this["blur"] = false;
+        }
+        if (!("opacity" in $$source)) {
+            this["opacity"] = 0;
+        }
         if (!("openAtLogin" in $$source)) {
             this["openAtLogin"] = false;
         }
@@ -50,5 +66,44 @@ export class View {
     static createFrom($$source: any = {}): View {
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         return new View($$parsedSource as Partial<View>);
+    }
+}
+
+/**
+ * WindowView is how the open window was made and its background's opacity.
+ */
+export class WindowView {
+    /**
+     * the page lets its background show through
+     */
+    "translucent": boolean;
+    "blur": boolean;
+
+    /**
+     * percent; 0 is the look's default
+     */
+    "opacity": number;
+
+    /** Creates a new WindowView instance. */
+    constructor($$source: Partial<WindowView> = {}) {
+        if (!("translucent" in $$source)) {
+            this["translucent"] = false;
+        }
+        if (!("blur" in $$source)) {
+            this["blur"] = false;
+        }
+        if (!("opacity" in $$source)) {
+            this["opacity"] = 0;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new WindowView instance from a string or object.
+     */
+    static createFrom($$source: any = {}): WindowView {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new WindowView($$parsedSource as Partial<WindowView>);
     }
 }
