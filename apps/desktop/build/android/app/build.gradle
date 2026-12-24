@@ -4,7 +4,10 @@ plugins {
 
 android {
     namespace = 'com.wails.app' // Wails' classes: the Go library looks them up by this name
-    compileSdk = 36
+    // What the AndroidX libraries need to build; phones only have to meet minSdk.
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     buildFeatures {
         buildConfig = true
