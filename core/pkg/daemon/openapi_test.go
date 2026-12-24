@@ -16,7 +16,9 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/remotefs"
 	"github.com/AnoRebel/halyard/core/pkg/stats"
 	"github.com/AnoRebel/halyard/core/pkg/themes"
+	"github.com/AnoRebel/halyard/core/pkg/transfer"
 	"github.com/AnoRebel/halyard/core/pkg/transport"
+	"github.com/AnoRebel/halyard/core/pkg/zipview"
 )
 
 // The OpenAPI document lives in core/api so the docs site can bundle it.
@@ -84,6 +86,9 @@ func TestOpenAPIMatchesRoutes(t *testing.T) {
 		"Theme":            themes.Theme{},
 		"ReceiveSettings":  engine.ReceiveSettings{},
 		"TransferLimits":   engine.TransferLimits{},
+		"SessionFile":      engine.SessionFile{},
+		"ZipFile":          zipview.Entry{},
+		"Choice":           transfer.Choice{},
 		"PluginManifest":   plugin.Manifest{},
 		"PluginInfo":       plugin.Info{},
 		"Stats":            Stats{},

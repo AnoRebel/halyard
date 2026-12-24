@@ -8,15 +8,18 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/journal"
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
+	"github.com/AnoRebel/halyard/core/pkg/peers"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
 	"github.com/AnoRebel/halyard/core/pkg/transfer"
 	"github.com/AnoRebel/halyard/core/pkg/wire"
+	"github.com/AnoRebel/halyard/core/pkg/zipview"
 )
 
 // A receiver may take only some files of a transfer. It ends as
@@ -41,17 +44,24 @@ func isRest(sid []byte) bool { return strings.HasPrefix(string(sid), restPrefix)
 
 // SessionFile is one file of a received transfer.
 type SessionFile struct {
-	Index int    `json:"index"` // in Answer and FetchMore
+	Index int    `json:"index"` // in transfer.Choice
 	Path  string `json:"path"`
 	Size  int64  `json:"size"`
 	Saved bool   `json:"saved,omitempty"`
+	Zip   bool   `json:"zip,omitempty"` // LookInside may list its contents
+}
+
+// FilesOf lists the files of an offered transfer.
+func FilesOf(m *manifest.Manifest) []SessionFile {
+	return sessionFiles(m, func(int) bool { return true })
 }
 
 func sessionFiles(m *manifest.Manifest, left func(int) bool) []SessionFile {
 	out := []SessionFile{}
 	for i, f := range m.Files {
 		if f.Type != "dir" {
-			out = append(out, SessionFile{Index: i, Path: f.Path, Size: f.Size, Saved: !left(i)})
+			out = append(out, SessionFile{Index: i, Path: f.Path, Size: f.Size, Saved: !left(i),
+				Zip: strings.EqualFold(path.Ext(f.Path), ".zip")})
 		}
 	}
 	return out
@@ -64,7 +74,7 @@ func (e *Engine) Files(sid string) ([]SessionFile, error) {
 	p := e.requests[sid]
 	e.mu.Unlock()
 	if p != nil {
-		return sessionFiles(p.m, func(int) bool { return true }), nil
+		return FilesOf(p.m), nil
 	}
 	s, err := journal.Load(e.cfg.StateDir, sid)
 	if err != nil {
@@ -73,10 +83,17 @@ func (e *Engine) Files(sid string) ([]SessionFile, error) {
 	return sessionFiles(s.Manifest, func(i int) bool { return slices.Contains(s.Left, i) }), nil
 }
 
-// checkFiles refuses a choice that names no file of m.
-func checkFiles(m *manifest.Manifest, files []int) error {
-	if len(files) == 0 {
+// checkChoice refuses a choice of nothing, or of what m doesn't have.
+func checkChoice(m *manifest.Manifest, c transfer.Choice) error {
+	if len(c.Files) == 0 && len(c.Zips) == 0 {
 		return errors.New("choose at least one file")
+	}
+	files := slices.Clone(c.Files)
+	for _, z := range c.Zips {
+		if len(z.Entries) == 0 {
+			return errors.New("choose at least one file in the ZIP file")
+		}
+		files = append(files, z.File)
 	}
 	for _, i := range files {
 		if i < 0 || i >= len(m.Files) || m.Files[i].Type == "dir" {
@@ -86,26 +103,191 @@ func checkFiles(m *manifest.Manifest, files []int) error {
 	return nil
 }
 
-// AnswerFiles accepts only the given files (SessionFile.Index) of a waiting
-// transfer.
-func (e *Engine) AnswerFiles(session string, files []int) error {
+// look is something to find out about a ZIP file of a transfer from its
+// sender, by the goroutine that holds the connection.
+type look struct {
+	file  int
+	check *transfer.ZipChoice // its password and entries; nil: list the contents
+	reply chan lookReply      // buffered
+}
+
+type lookReply struct {
+	entries []zipview.Entry
+	err     error
+}
+
+func newLook(file int, check *transfer.ZipChoice) *look {
+	return &look{file: file, check: check, reply: make(chan lookReply, 1)}
+}
+
+func (l *look) do(in transfer.Inside) {
+	var r lookReply
+	if r.entries, r.err = in.List(l.file); r.err == nil && l.check != nil {
+		for _, i := range l.check.Entries {
+			if i < 0 || i >= len(r.entries) || r.entries[i].Refused != "" {
+				r.err = fmt.Errorf("file %d can't be taken out of the ZIP file", i)
+			}
+		}
+		if r.err == nil {
+			r.err = in.CheckPassword(*l.check)
+		}
+	}
+	l.reply <- r
+}
+
+func (l *look) wait(ctx context.Context, gone <-chan struct{}) ([]zipview.Entry, error) {
+	select {
+	case r := <-l.reply:
+		return r.entries, r.err
+	case <-gone:
+		select { // it may have been answered last
+		case r := <-l.reply:
+			return r.entries, r.err
+		default:
+			return nil, ErrNoRequest
+		}
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+// lookTimeout is how long the sender of a partial transfer may take to come
+// back for a look into a ZIP file.
+const lookTimeout = 30 * time.Second
+
+// LookInside lists the files in a ZIP file (SessionFile.Index) of a transfer
+// that waits for an answer, or of a partial one whose sender still keeps it.
+// Only the ZIP's own list is fetched for that.
+func (e *Engine) LookInside(ctx context.Context, sid string, file int) ([]zipview.Entry, error) {
+	e.mu.Lock()
+	p := e.requests[sid]
+	e.mu.Unlock()
+	if p != nil {
+		es, err := p.look(ctx, newLook(file, nil))
+		return zipFiles(es, nil), err
+	}
+	if es, taken, err := journal.LoadList(e.cfg.StateDir, sid, file); err == nil {
+		return zipFiles(es, taken), nil
+	}
+	s, from, err := e.keptFrom(sid)
+	if err != nil {
+		return nil, err
+	}
+	if err := checkChoice(s.Manifest, transfer.Choice{Files: []int{file}}); err != nil {
+		return nil, err
+	}
+	l := newLook(file, nil)
+	e.mu.Lock()
+	e.looks[sid] = l
+	e.mu.Unlock()
+	defer func() {
+		e.mu.Lock()
+		defer e.mu.Unlock()
+		if e.looks[sid] == l {
+			delete(e.looks, sid)
+		}
+	}()
+	ctx, cancel := context.WithTimeout(ctx, lookTimeout)
+	defer cancel()
+	if err := e.askRest(ctx, from.ID, sid); err != nil {
+		return nil, err
+	}
+	es, err := l.wait(ctx, nil)
+	return zipFiles(es, nil), err
+}
+
+func zipFiles(es []zipview.Entry, taken []int) []zipview.Entry {
+	out := []zipview.Entry{}
+	for _, z := range es {
+		z.Saved = slices.Contains(taken, z.Index)
+		out = append(out, z)
+	}
+	return out
+}
+
+// AnswerChoice accepts only some files of a waiting transfer. A wrong
+// password for a ZIP file is zipview.ErrPassword; the transfer goes on
+// waiting then.
+func (e *Engine) AnswerChoice(ctx context.Context, session string, c transfer.Choice) error {
 	e.mu.Lock()
 	p := e.requests[session]
 	e.mu.Unlock()
 	if p == nil {
 		return ErrNoRequest
 	}
-	if err := checkFiles(p.m, files); err != nil {
+	if err := checkChoice(p.m, c); err != nil {
 		return err
 	}
-	return e.answer(session, answer{ok: true, files: files})
+	for _, z := range c.Zips {
+		if _, err := p.look(ctx, newLook(z.File, &z)); err != nil {
+			return err
+		}
+	}
+	return e.answer(session, answer{ok: true, choice: c})
+}
+
+// look has the goroutine that asks do l.
+func (p *pending) look(ctx context.Context, l *look) ([]zipview.Entry, error) {
+	select {
+	case p.looks <- l:
+	case <-p.done:
+		return nil, ErrNoRequest
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	return l.wait(ctx, p.done)
+}
+
+// choose decides what to take of an offered transfer: what was decided
+// before, what the user answers, or everything.
+func (e *Engine) choose(ctx context.Context, sess *session, m *manifest.Manifest, in transfer.Inside, o ReceiveOptions, paired, ask bool) (transfer.Choice, bool) {
+	sid := m.SessionID
+	if e.accepted(m) {
+		e.mu.Lock()
+		l, c := e.looks[sid], e.choices[sid]
+		delete(e.looks, sid)
+		e.mu.Unlock()
+		if l != nil {
+			l.do(in)
+			return transfer.Choice{}, in.Err() == nil // the choice made before stays
+		}
+		// Asked for later (FetchMore), or before the connection broke. Find
+		// a wrong password now, not after everything has arrived.
+		if i := slices.IndexFunc(c.Zips, func(z transfer.ZipChoice) bool { return errors.Is(in.CheckPassword(z), zipview.ErrPassword) }); i >= 0 {
+			e.mu.Lock()
+			sess.info.Error = m.Files[c.Zips[i].File].Path + ": " + zipview.ErrPassword.Error()
+			e.mu.Unlock()
+			c.Files, c.Zips = append([]int{}, c.Files...), slices.Delete(slices.Clone(c.Zips), i, i+1)
+		}
+		return c, in.Err() == nil
+	}
+	var c transfer.Choice
+	switch {
+	case ask:
+		a := e.ask(ctx, sess, m, in, paired)
+		if !a.ok {
+			return c, false
+		}
+		c = a.choice
+	case o.Choose != nil && in != nil:
+		var err error
+		if c, err = o.Choose(m, in); err != nil {
+			return c, false
+		}
+	}
+	if !c.Empty() {
+		e.mu.Lock()
+		e.choices[sid] = c
+		e.mu.Unlock()
+	}
+	return c, true
 }
 
 // accepted reports whether the user already took this very transfer: its
 // sender connected again, or was asked for more files.
 func (e *Engine) accepted(m *manifest.Manifest) bool {
 	s, err := journal.Load(e.cfg.StateDir, m.SessionID)
-	if err != nil {
+	if err != nil || s.Undecided {
 		return false
 	}
 	old, err1 := manifest.Encode(s.Manifest)
@@ -113,40 +295,59 @@ func (e *Engine) accepted(m *manifest.Manifest) bool {
 	return err1 == nil && err2 == nil && bytes.Equal(old, cur)
 }
 
-// FetchMore asks the paired sender of a partial transfer for more of its
-// files (SessionFile.Index). They arrive like any transfer, so this device
-// has to be receiving.
-func (e *Engine) FetchMore(ctx context.Context, sid string, files []int) error {
+// keptFrom returns a transfer some files were left out of, and its sender,
+// if they may still be asked for.
+func (e *Engine) keptFrom(sid string) (*journal.Saved, peers.Peer, error) {
 	s, err := journal.Load(e.cfg.StateDir, sid)
 	if err != nil || !s.Chose || time.Since(s.Changed) > keepPartial {
-		return ErrNotKept
-	}
-	if err := checkFiles(s.Manifest, files); err != nil {
-		return err
+		return nil, peers.Peer{}, ErrNotKept
 	}
 	from, ok := e.peers.ByKey(s.Manifest.Sender.Key)
 	if !ok || !e.pairedKey(s.Manifest.Sender.Key) {
-		return ErrNotKept
+		return nil, peers.Peer{}, ErrNotKept
 	}
-	// The choice comes first: the sender may be back before its answer is read.
-	before, err := e.rechoose(sid, files)
+	return s, from, nil
+}
+
+// FetchMore asks the paired sender of a partial transfer for more of its
+// files. They arrive like any transfer, so this device has to be receiving.
+func (e *Engine) FetchMore(ctx context.Context, sid string, c transfer.Choice) error {
+	s, from, err := e.keptFrom(sid)
 	if err != nil {
 		return err
 	}
+	if err := checkChoice(s.Manifest, c); err != nil {
+		return err
+	}
+	// The choice comes first: the sender may be back before its answer is read.
+	zips := map[int][]int{}
+	for _, z := range c.Zips {
+		zips[z.File] = z.Entries
+	}
+	before, err := e.rechoose(sid, c.Files, zips)
+	if err != nil {
+		return err
+	}
+	e.mu.Lock()
+	e.choices[sid] = c
+	e.mu.Unlock()
 	if err := e.askRest(ctx, from.ID, sid); err != nil {
-		_, undo := e.rechoose(sid, before)
+		e.mu.Lock()
+		delete(e.choices, sid)
+		e.mu.Unlock()
+		_, undo := e.rechoose(sid, before, nil)
 		return errors.Join(err, undo)
 	}
 	return nil
 }
 
-func (e *Engine) rechoose(sid string, files []int) (before []int, err error) {
+func (e *Engine) rechoose(sid string, files []int, zips map[int][]int) (before []int, err error) {
 	j, err := journal.Open(e.cfg.StateDir, sid)
 	if err != nil {
 		return nil, err
 	}
 	defer j.Close()
-	return j.Chosen(), j.Choose(files)
+	return j.Chosen(), j.Choose(files, zips)
 }
 
 func (e *Engine) askRest(ctx context.Context, id, sid string) error {

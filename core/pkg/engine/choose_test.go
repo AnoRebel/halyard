@@ -6,11 +6,13 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/journal"
 	"github.com/AnoRebel/halyard/core/pkg/transfer"
+	"github.com/AnoRebel/halyard/core/pkg/zipview"
 )
 
 // chooseBed is two paired, receiving devices; b asks before it receives.
@@ -52,10 +54,19 @@ func newChooseBed(t *testing.T) *chooseBed {
 // send sends box/{one,two,three}.txt and waits for b's question.
 func (c *chooseBed) send() string {
 	c.Helper()
+	files := map[string][]byte{}
+	for _, n := range []string{"one", "two", "three"} {
+		files[n+".txt"] = []byte("content of " + n)
+	}
+	return c.sendFiles(files)
+}
+
+func (c *chooseBed) sendFiles(files map[string][]byte) string {
+	c.Helper()
 	box := filepath.Join(c.TempDir(), "box")
 	os.Mkdir(box, 0o755)
-	for _, n := range []string{"one", "two", "three"} {
-		os.WriteFile(filepath.Join(box, n+".txt"), []byte("content of "+n), 0o644)
+	for n, b := range files {
+		os.WriteFile(filepath.Join(box, n), b, 0o644)
 	}
 	i, err := c.a.Send(c.ctx, SendRequest{Paths: []string{box}, To: []Target{{Peer: "b", Addr: c.addr}}})
 	if err != nil {
@@ -116,13 +127,13 @@ func (c *chooseBed) saved(names ...string) {
 func TestChooseFilesAndFetchTheRest(t *testing.T) {
 	c := newChooseBed(t)
 	sid := c.send()
-	if err := c.b.AnswerFiles(sid, nil); err == nil {
+	if err := c.b.AnswerChoice(c.ctx, sid, transfer.Choice{}); err == nil {
 		t.Fatal("accepted an empty choice")
 	}
-	if err := c.b.AnswerFiles(sid, []int{77}); err == nil {
+	if err := c.b.AnswerChoice(c.ctx, sid, transfer.Choice{Files: []int{77}}); err == nil {
 		t.Fatal("accepted a file the transfer doesn't have")
 	}
-	if err := c.b.AnswerFiles(sid, []int{c.file(sid, "two.txt")}); err != nil {
+	if err := c.b.AnswerChoice(c.ctx, sid, transfer.Choice{Files: []int{c.file(sid, "two.txt")}}); err != nil {
 		t.Fatal(err)
 	}
 	c.until("both partial", func() bool {
@@ -134,12 +145,12 @@ func TestChooseFilesAndFetchTheRest(t *testing.T) {
 	c.saved("two")
 
 	// It comes without another question, and only once.
-	if err := c.b.FetchMore(c.ctx, sid, []int{c.file(sid, "one.txt")}); err != nil {
+	if err := c.b.FetchMore(c.ctx, sid, transfer.Choice{Files: []int{c.file(sid, "one.txt")}}); err != nil {
 		t.Fatal(err)
 	}
 	c.until("one more file", func() bool { return c.state(c.b, sid).Left == 1 && c.state(c.a, sid).State == StatePartial })
 	c.saved("one", "two")
-	if err := c.b.FetchMore(c.ctx, sid, []int{c.file(sid, "three.txt")}); err != nil {
+	if err := c.b.FetchMore(c.ctx, sid, transfer.Choice{Files: []int{c.file(sid, "three.txt")}}); err != nil {
 		t.Fatal(err)
 	}
 	c.until("both complete", func() bool {
@@ -149,17 +160,17 @@ func TestChooseFilesAndFetchTheRest(t *testing.T) {
 	if _, err := os.Stat(transfer.OutboxFile(c.a.cfg.StateDir, sid, "")); !os.IsNotExist(err) {
 		t.Fatal("the sender still keeps a transfer that is done")
 	}
-	if err := c.b.FetchMore(c.ctx, sid, []int{0}); !errors.Is(err, ErrNotKept) {
+	if err := c.b.FetchMore(c.ctx, sid, transfer.Choice{Files: []int{0}}); !errors.Is(err, ErrNotKept) {
 		t.Fatalf("got %v, want ErrNotKept", err)
 	}
 }
 
 func TestRestIsRefused(t *testing.T) {
 	c := newChooseBed(t)
-	partial := func() (string, []int) {
+	partial := func() (string, transfer.Choice) {
 		sid := c.send()
-		rest := []int{c.file(sid, "three.txt")}
-		if err := c.b.AnswerFiles(sid, []int{c.file(sid, "one.txt")}); err != nil {
+		rest := transfer.Choice{Files: []int{c.file(sid, "three.txt")}}
+		if err := c.b.AnswerChoice(c.ctx, sid, transfer.Choice{Files: []int{c.file(sid, "one.txt")}}); err != nil {
 			t.Fatal(err)
 		}
 		c.until("partial", func() bool {
@@ -167,7 +178,7 @@ func TestRestIsRefused(t *testing.T) {
 		})
 		return sid, rest
 	}
-	refused := func(what, sid string, rest []int) {
+	refused := func(what, sid string, rest transfer.Choice) {
 		t.Helper()
 		if err := c.b.FetchMore(c.ctx, sid, rest); !errors.Is(err, ErrNotKept) {
 			t.Fatalf("%s: got %v, want ErrNotKept", what, err)
@@ -225,7 +236,7 @@ func TestRestIsRefused(t *testing.T) {
 func TestPartialAfterRestart(t *testing.T) {
 	c := newChooseBed(t)
 	sid := c.send()
-	c.b.AnswerFiles(sid, []int{c.file(sid, "one.txt")})
+	c.b.AnswerChoice(c.ctx, sid, transfer.Choice{Files: []int{c.file(sid, "one.txt")}})
 	c.until("partial", func() bool {
 		return c.state(c.a, sid).State == StatePartial && c.state(c.b, sid).State == StatePartial
 	})
@@ -249,4 +260,121 @@ func TestPartialAfterRestart(t *testing.T) {
 	if i := c.state(c.b, sid); i.ID != "" {
 		t.Fatalf("still listed after 7 days: %+v", i)
 	}
+}
+
+func TestLookIntoZip(t *testing.T) {
+	locked, err := os.ReadFile("../zipview/testdata/locked/zipcrypto-infozip.zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := newChooseBed(t)
+	sid := c.sendFiles(map[string][]byte{"locked.zip": locked, "one.txt": []byte("content of one")})
+	zi, one := c.file(sid, "locked.zip"), c.file(sid, "one.txt")
+	es, err := c.b.LookInside(c.ctx, sid, zi)
+	if err != nil || len(es) != 2 || es[0].Path != "a.txt" || !es[0].Locked {
+		t.Fatalf("%+v, %v", es, err)
+	}
+	if _, err := c.b.LookInside(c.ctx, sid, one); !errors.Is(err, zipview.ErrDamaged) {
+		t.Fatalf("looked into a text file: %v", err)
+	}
+	take := func(entry int, password string) transfer.Choice {
+		return transfer.Choice{Zips: []transfer.ZipChoice{{File: zi, Entries: []int{entry}, Password: password}}}
+	}
+	if err := c.b.AnswerChoice(c.ctx, sid, take(0, "wrong")); !errors.Is(err, zipview.ErrPassword) {
+		t.Fatalf("wrong password: %v", err)
+	}
+	if err := c.b.AnswerChoice(c.ctx, sid, take(9, "fungua-hii")); err == nil {
+		t.Fatal("took a file the ZIP doesn't have")
+	}
+	if len(c.b.Requests()) != 1 {
+		t.Fatal("no longer asking")
+	}
+	if err := c.b.AnswerChoice(c.ctx, sid, take(0, "fungua-hii")); err != nil {
+		t.Fatal(err)
+	}
+	partial := func() bool {
+		return c.state(c.a, sid).State == StatePartial && c.state(c.b, sid).State == StatePartial
+	}
+	c.until("partial", partial)
+	if i := c.state(c.b, sid); i.Error != "" || len(i.Paths) != 1 || i.Paths[0] != "box/locked/a.txt" {
+		t.Fatalf("%+v", i)
+	}
+	if b, _ := os.ReadFile(filepath.Join(c.dest, "box", "locked", "a.txt")); string(b) != "hello from a locked file\n" {
+		t.Fatalf("%q", b)
+	}
+	for _, dir := range []string{c.a.cfg.StateDir, c.b.cfg.StateDir} { // the password stays in memory
+		filepath.WalkDir(dir, func(p string, d os.DirEntry, _ error) error {
+			if b, _ := os.ReadFile(p); strings.Contains(string(b), "fungua-hii") {
+				t.Errorf("the password is in %s", p)
+			}
+			return nil
+		})
+	}
+
+	// Later: the list is still known, a wrong password is reported and the
+	// right one works.
+	if es, err = c.b.LookInside(c.ctx, sid, zi); err != nil || !es[0].Saved || es[1].Saved {
+		t.Fatalf("%+v, %v", es, err)
+	}
+	if err := c.b.FetchMore(c.ctx, sid, take(1, "wrong")); err != nil {
+		t.Fatal(err)
+	}
+	c.until("the wrong password shows", func() bool { return partial() && strings.Contains(c.state(c.b, sid).Error, "password") })
+	if err := c.b.FetchMore(c.ctx, sid, take(1, "fungua-hii")); err != nil {
+		t.Fatal(err)
+	}
+	c.until("the other one", func() bool {
+		_, err := os.Stat(filepath.Join(c.dest, "box", "locked", "dir", "notes.txt"))
+		return err == nil && partial()
+	})
+	if err := c.b.FetchMore(c.ctx, sid, transfer.Choice{Files: []int{one}}); err != nil {
+		t.Fatal(err)
+	}
+	c.until("complete", func() bool {
+		return c.state(c.a, sid).State == StateCompleted && c.state(c.b, sid).State == StateCompleted
+	})
+}
+
+// A ZIP nobody looked into while asked can still be looked into later.
+func TestLookIntoZipLater(t *testing.T) {
+	locked, _ := os.ReadFile("../zipview/testdata/locked/aes256-7z.zip")
+	c := newChooseBed(t)
+	sid := c.sendFiles(map[string][]byte{"locked.zip": locked, "one.txt": []byte("content of one")})
+	zi := c.file(sid, "locked.zip")
+	c.b.AnswerChoice(c.ctx, sid, transfer.Choice{Files: []int{c.file(sid, "one.txt")}})
+	partial := func() bool {
+		return c.state(c.a, sid).State == StatePartial && c.state(c.b, sid).State == StatePartial
+	}
+	c.until("partial", partial)
+	if es, err := c.b.LookInside(c.ctx, sid, zi); err != nil || len(es) != 2 {
+		t.Fatalf("%+v, %v", es, err)
+	}
+	c.until("partial again", partial)
+	c.saved("one")
+}
+
+// A look isn't an answer: the user is asked again if the sender comes back.
+func TestLookIsNotAcceptance(t *testing.T) {
+	locked, _ := os.ReadFile("../zipview/testdata/locked/aes256-7z.zip")
+	c := newChooseBed(t)
+	sid := c.sendFiles(map[string][]byte{"locked.zip": locked})
+	if _, err := c.b.LookInside(c.ctx, sid, c.file(sid, "locked.zip")); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.a.Pause(sid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.a.Resume(c.ctx, sid); err != nil {
+		t.Fatal(err)
+	}
+	first := time.Now()
+	c.until("asked again", func() bool {
+		r := c.b.Requests()
+		return len(r) == 1 && r[0].Time.After(first)
+	})
+	if err := c.b.Answer(sid, false); err != nil {
+		t.Fatal(err)
+	}
+	c.until("declined", func() bool { return c.state(c.a, sid).State == StateDeclined })
+	c.until("nothing left behind", func() bool { ents, _ := os.ReadDir(c.dest); return len(ents) == 0 })
 }

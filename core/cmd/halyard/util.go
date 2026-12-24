@@ -114,6 +114,13 @@ func printSession(w io.Writer, i engine.SessionInfo) {
 			fmt.Fprintln(w, "  saved", p)
 		}
 	}
+	if i.Left > 0 {
+		more := ""
+		if i.CanFetch {
+			more = "; see them with: halyard files " + i.ID
+		}
+		fmt.Fprintf(w, "  %d left out%s\n", i.Left, more)
+	}
 	if i.Error != "" {
 		fmt.Fprintln(w, "  "+i.Error)
 	}
@@ -136,7 +143,7 @@ func sessionErr(i engine.SessionInfo) error {
 
 func sessionState(i engine.SessionInfo) error {
 	switch i.State {
-	case engine.StateCompleted:
+	case engine.StateCompleted, engine.StatePartial:
 		return nil
 	case engine.StatePaused:
 		return fmt.Errorf("session %s paused; continue with: halyard resume %s", i.ID, i.ID)

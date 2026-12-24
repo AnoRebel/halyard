@@ -285,6 +285,9 @@ func (e *Engine) track(ev events.Event) {
 	if s := e.sessions[ev.Session]; s != nil && ev.Peer != "" {
 		p := s.peer(ev.Peer)
 		p.Bytes, p.Chunks = max(p.Bytes, ev.Bytes), max(p.Chunks, ev.Chunks)
+		if (ev.Kind == events.Started || ev.Kind == events.Progress) && len(s.info.Peers) == 1 && ev.TotalBytes > 0 {
+			s.info.TotalBytes = ev.TotalBytes // less when only some files are taken
+		}
 		switch ev.Kind {
 		case events.Completed:
 			p.State = StateCompleted
@@ -302,9 +305,6 @@ func (e *Engine) track(ev events.Event) {
 		case events.Started:
 			if p.State == StateHeld {
 				p.State = StateRunning
-			}
-			if len(s.info.Peers) == 1 && ev.TotalBytes > 0 {
-				s.info.TotalBytes = ev.TotalBytes // less when only some files are taken
 			}
 		}
 		switch p.State {
@@ -719,10 +719,7 @@ func (e *Engine) Pause(sid string) error {
 func (e *Engine) Cancel(sid string) error {
 	e.mu.Lock()
 	s := e.sessions[sid]
-	if e.canceled == nil {
-		e.canceled = map[string]bool{}
-	}
-	e.canceled[sid] = true // before the connection ends: the sender is back within a second
+	e.markCanceled(sid) // before the connection ends: the sender is back within a second
 	found := s != nil
 	stop := found && active(s.info.State)
 	e.mu.Unlock()
@@ -754,6 +751,16 @@ func (e *Engine) Cancel(sid string) error {
 	e.mu.Unlock()
 	e.raw.Emit(events.Event{Kind: events.Canceled, Session: sid, Direction: dir})
 	return nil
+}
+
+// markCanceled has a sender that comes back with this session declined.
+// Callers hold e.mu.
+func (e *Engine) markCanceled(sid string) {
+	if e.canceled == nil {
+		e.canceled = map[string]bool{}
+	}
+	e.canceled[sid] = true
+	delete(e.choices, sid)
 }
 
 // ErrReceiveSide is returned by Resume for a session this device receives:
@@ -827,6 +834,10 @@ func (e *Engine) Sessions() []SessionInfo {
 		info := SessionInfo{ID: id, Direction: "receive", State: StatePaused, Priority: PriorityNormal}
 		if s, err := journal.Load(e.cfg.StateDir, id); err == nil {
 			m := s.Manifest
+			if s.Undecided { // left by a program that stopped; the sender asks again
+				journal.Discard(e.cfg.StateDir, id)
+				continue
+			}
 			if s.Partial {
 				if time.Since(s.Changed) > keepPartial {
 					journal.Discard(e.cfg.StateDir, id)
@@ -853,9 +864,10 @@ type ReceiveOptions struct {
 	Only string
 	// Accept is asked before anything is written; nil accepts.
 	Accept func(m *manifest.Manifest, from peers.Peer) bool
-	// Choose, if set, says which files to take (indexes in the manifest),
-	// for transfers the user isn't asked about; nil takes all.
-	Choose func(m *manifest.Manifest) []int
+	// Choose, if set, says which files to take,
+	// for transfers the user isn't asked about; an empty choice takes all,
+	// an error declines.
+	Choose func(m *manifest.Manifest, in transfer.Inside) (transfer.Choice, error)
 	// OnDone is called when each session ends.
 	OnDone func(SessionInfo)
 	// Code, if set, is a one-shot code this device waits on: its exchange
@@ -1040,8 +1052,7 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 		return
 	}
 	entered := false
-	var chosen []int
-	r := &transfer.Receiver{KeepRest: paired, Choose: func(*manifest.Manifest) []int { return chosen },
+	r := &transfer.Receiver{KeepRest: paired,
 		State: e.cfg.StateDir, Dest: dest, Codec: e.codec, Events: &e.raw,
 		Collision: o.Collision, Zstd: true, Part: -1, Path: tr.Name(), Relay: tr.Relay(),
 		Accept: func(m *manifest.Manifest) bool {
@@ -1066,29 +1077,27 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 			if paired && !e.pluginAllows(rctx, peer.ID, from.Name) {
 				return false
 			}
-			if !e.accepted(m) {
-				if ask {
-					a := e.ask(rctx, sess, m, paired)
-					if !a.ok {
-						return false
-					}
-					chosen = a.files
-				} else if o.Choose != nil {
-					chosen = o.Choose(m)
+			return true
+		},
+		Choose: func(m *manifest.Manifest, in transfer.Inside) (transfer.Choice, bool) {
+			c, ok := e.choose(rctx, sess, m, in, o, paired, ask)
+			if !ok || m.Text != nil {
+				if !ok && rctx.Err() == nil && (in == nil || in.Err() == nil) {
+					e.mu.Lock()
+					e.markCanceled(m.SessionID) // an older sender may come back after a look
+					e.mu.Unlock()
 				}
-			}
-			if m.Text != nil {
-				return true
+				return c, ok
 			}
 			e.mu.Lock()
 			full := e.held() >= maxHeld
 			e.mu.Unlock()
 			if full {
 				cancel() // the sender tries again later
-				return false
+				return c, false
 			}
 			entered = e.enter(rctx, sess, nil)
-			return entered
+			return c, entered
 		}}
 	if _, ok := tr.(*transport.QUIC); ok {
 		r.Lanes = func(join func(*wire.Conn)) func() { return e.takeLanes(string(sid), peer.Key, join) }
@@ -1108,15 +1117,19 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 			if res.Manifest != nil {
 				i.Mode, i.TotalBytes = res.Manifest.Mode, res.Manifest.TotalSize
 			}
-			i.Paths, i.Text = receivedFiles(res), res.Text
+			i.Paths, i.Text = append(receivedFiles(res), res.Unpacked...), res.Text
+			if len(res.Problems) > 0 {
+				i.Error = strings.Join(res.Problems[:min(len(res.Problems), 3)], "; ")
+			}
+			delete(e.choices, i.ID)
 			switch {
 			case len(res.Left) > 0:
 				i.State, p.State = StatePartial, StatePartial
-				i.Left, i.CanFetch, i.TotalBytes = len(res.Left), res.Kept, res.Size
+				i.Left, i.CanFetch, i.TotalBytes = len(res.Left), res.Kept, max(res.Size, p.Bytes)
 			case !res.Complete:
 				i.State, p.State = StatePaused, StatePaused
 			case res.Files != nil:
-				i.TotalBytes = res.Size
+				i.TotalBytes = max(res.Size, p.Bytes)
 			}
 		case errors.Is(err, transfer.ErrDeclined):
 			i.State, p.State = StateDeclined, StateDeclined

@@ -270,6 +270,28 @@ keep the drop this long (the server's default and maximum apply)
 The e2e, transport, and none encryption modes
 .RE
 .TP
+\fBfiles\fP <session-id> [zip-file]
+.RS 4
+List a received transfer's files, or get ones that were left out
+.RE
+.TP
+\fBOPTIONS\fP
+.RS 4
+\fB--get\fP
+get the files matching this pattern from the sender (repeatable)
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard files 3dielmmeykqis3srxpre56cy
+.PP
+  halyard files 3dielmmeykqis3srxpre56cy trip/photos\&.zip
+.PP
+  halyard files 3dielmmeykqis3srxpre56cy --get '*\&.pdf'
+.PP
+  halyard files 3dielmmeykqis3srxpre56cy --get 'photos\&.zip/2026/*'
+.RE
+.TP
 \fBgrant\fP
 .RS 4
 Let paired devices reach folders on this device
@@ -642,6 +664,9 @@ address to listen on: HOST:PORT (loopback TCP) or lan:HOST:PORT (QUIC on the net
 .TP
 \fB--on-conflict\fP
 when a file exists: rename, overwrite, or skip
+.TP
+\fB--only\fP
+take only the files matching this pattern, ZIP contents included (repeatable)
 .RE
 .TP
 \fBEXAMPLES\fP
@@ -655,6 +680,8 @@ when a file exists: rename, overwrite, or skip
   halyard recv --server wss://halyard\&.example\&.com/v1/ws --join 17-4821-7703
 .PP
   halyard recv --keep --on-conflict skip
+.PP
+  halyard recv --only '*\&.pdf' --only 'photos\&.zip/2026/*'
 .PP
   halyard recv --listen lan:0\&.0\&.0\&.0:47474   # accept from other machines (QUIC)
 .RE

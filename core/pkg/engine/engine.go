@@ -95,15 +95,17 @@ type Engine struct {
 	events    events.Bus // raw events with speed and ETA added, for Events
 	mu        sync.Mutex
 	sessions  map[string]*session
-	requests  map[string]*pending  // received transfers waiting for an answer (receiving.go)
-	canceled  map[string]bool      // receives canceled here, refused when the sender reconnects
-	lanes     map[string]*laneHost // running receives that take extra connections, by session ID
-	limits    TransferLimits       // queue.go
-	arrivals  int64                // sessions registered, for the queue's order
-	minRun    time.Duration        // see minRun; tests shorten it
-	tickets   map[string]*issued   // pairing tickets this device issued, by token (ticket.go)
-	closers   []func() error       // rendezvous connection, UDP socket
-	rdv       *rendezvous.Client   // set by UseRendezvous; read through rendezvous()
+	requests  map[string]*pending        // received transfers waiting for an answer (receiving.go)
+	canceled  map[string]bool            // receives canceled here, refused when the sender reconnects
+	lanes     map[string]*laneHost       // running receives that take extra connections, by session ID
+	limits    TransferLimits             // queue.go
+	looks     map[string]*look           // what to find out when a sender comes back (choose.go)
+	choices   map[string]transfer.Choice // what was chosen, with passwords, until a receive ends
+	arrivals  int64                      // sessions registered, for the queue's order
+	minRun    time.Duration              // see minRun; tests shorten it
+	tickets   map[string]*issued         // pairing tickets this device issued, by token (ticket.go)
+	closers   []func() error             // rendezvous connection, UDP socket
+	rdv       *rendezvous.Client         // set by UseRendezvous; read through rendezvous()
 	rdvURL    string
 	rdvToken  string                                       // the instance token rdvURL was used with (NewAnonymous)
 	rdvUp     chan struct{}                                // closed when rdv is set
@@ -187,7 +189,7 @@ func New(cfg Config) (*Engine, error) {
 		overlays = []OverlaySource{discovery.Tailscale{Port: cfg.PeerPort}, discovery.NetBird{Port: cfg.PeerPort}}
 	}
 	e := &Engine{cfg: cfg, id: l.Identity, warning: l.Warning, peers: peers.Open(cfg.StateDir), grants: grants.Open(cfg.StateDir), syncs: foldersync.Open(cfg.StateDir), themes: themes.Open(cfg.StateDir), hist: openHistory(cfg.StateDir), themeKick: make(chan struct{}, 1), syncing: map[string]bool{},
-		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}, requests: map[string]*pending{}, lanes: map[string]*laneHost{}, minRun: minRun, tickets: map[string]*issued{}, rdvUp: make(chan struct{}), visCh: make(chan struct{}), lock: lock}
+		codec: codec, reg: reg, overlays: overlays, sessions: map[string]*session{}, requests: map[string]*pending{}, looks: map[string]*look{}, choices: map[string]transfer.Choice{}, lanes: map[string]*laneHost{}, minRun: minRun, tickets: map[string]*issued{}, rdvUp: make(chan struct{}), visCh: make(chan struct{}), lock: lock}
 	ok = true
 	e.closers = append(e.closers, func() error { cfg.Plugins.Stop(context.Background()); return nil })
 	e.limits = e.TransferLimits()

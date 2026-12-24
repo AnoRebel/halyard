@@ -18,6 +18,7 @@ import (
 type recvFlags struct {
 	listen, dest, conflict, join             string
 	allowNone, keep, code, hidden, anonymous bool
+	only                                     []string
 }
 
 func (f *recvFlags) register(c *cobra.Command) {
@@ -48,6 +49,12 @@ func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
 		return err
 	}
 	o.Only = only
+	if len(f.only) > 0 {
+		if err := checkPatterns(f.only); err != nil {
+			return err
+		}
+		o.Choose = chooseOnly(a, f.only)
+	}
 	a.hidden = f.hidden
 	if f.anonymous && !f.code && f.join == "" {
 		return usagef("--anonymous is for one-shot codes only (--code or --join): paired devices know this device by its key")
@@ -139,12 +146,19 @@ func newRecv(a *app) *cobra.Command {
 Only paired devices can connect, or, with --code or --join, the one party that
 uses the one-shot code (trusted for this run only, not paired). Interrupted transfers resume automatically
 the next time the sender connects; partial data stays in --dest/.halyard-part
-and finished files appear only after every byte is verified.`,
+and finished files appear only after every byte is verified.
+
+--only takes just the files that match a pattern: a name ('*.pdf'), a folder
+('photos'), or a path ('photos/2026/*'). It also looks into ZIP files and
+takes matching files out of them, unpacked into a folder named after the ZIP
+file; only what that needs is transferred. A paired sender keeps the rest for
+7 days (see "halyard files").`,
 		Example: `  halyard recv
   halyard recv --dest ~/Downloads
   halyard recv --server wss://halyard.example.com/v1/ws --code       # show a one-shot code
   halyard recv --server wss://halyard.example.com/v1/ws --join 17-4821-7703
   halyard recv --keep --on-conflict skip
+  halyard recv --only '*.pdf' --only 'photos.zip/2026/*'
   halyard recv --listen lan:0.0.0.0:47474   # accept from other machines (QUIC)`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return receive(a, cmd, &f, "") },
@@ -152,6 +166,7 @@ and finished files appear only after every byte is verified.`,
 	f.register(c)
 	c.Flags().BoolVar(&f.anonymous, "anonymous", false, anonymousHelp)
 	c.Flags().BoolVar(&f.keep, "keep", false, "keep receiving after the first session")
+	c.Flags().StringArrayVar(&f.only, "only", nil, "take only the files matching this pattern, ZIP contents included (repeatable)")
 	c.Flags().BoolVar(&f.code, "code", false, "show a one-shot code for a sender that is not paired (needs --server)")
 	c.Flags().StringVar(&f.join, "join", "", "receive from the sender that shows this one-shot code (needs --server)")
 	c.MarkFlagsMutuallyExclusive("code", "join")

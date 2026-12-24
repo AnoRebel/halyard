@@ -80,6 +80,45 @@
         "responses": { "204": { "description": "Removed" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" } }
       }
     },
+    "/v1/sessions/{id}/files": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "get": {
+        "operationId": "listSessionFiles",
+        "summary": "Files of a received transfer",
+        "description": "For a transfer that waits for an answer, is unfinished, or is partial.",
+        "responses": {
+          "200": { "description": "Files", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["files"], "properties": { "files": { "type": "array", "items": { "$ref": "#/components/schemas/SessionFile" } } } } } } },
+          "401": { "$ref": "#/components/responses/Unauthorized" }, "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/sessions/{id}/files/{file}/zip": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }, { "name": "file", "in": "path", "required": true, "schema": { "type": "integer" }, "description": "The ZIP file's index in the session's files" }],
+      "get": {
+        "operationId": "lookInsideZip",
+        "summary": "Files in a ZIP file of a received transfer",
+        "description": "Works while the transfer waits for an answer, and for a partial one. Fetches only the ZIP file's list of contents from the sender, once.",
+        "responses": {
+          "200": { "description": "Files", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["files"], "properties": { "files": { "type": "array", "items": { "$ref": "#/components/schemas/ZipFile" } } } } } } },
+          "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "404": { "$ref": "#/components/responses/Error" }, "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/sessions/{id}/fetch": {
+      "parameters": [{ "$ref": "#/components/parameters/id" }],
+      "post": {
+        "operationId": "fetchMore",
+        "summary": "Get more files of a partial transfer",
+        "description": "Asks the paired sender, which keeps the transfer for 7 days, to deliver the chosen files. They arrive as the same session. A wrong ZIP password shows as the session's error.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Choice" } } } },
+        "responses": {
+          "202": { "description": "The sender delivers them" },
+          "400": { "$ref": "#/components/responses/Error" }, "401": { "$ref": "#/components/responses/Unauthorized" }, "409": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
     "/v1/sessions/{id}/pause": {
       "parameters": [{ "$ref": "#/components/parameters/id" }],
       "post": {
@@ -251,11 +290,16 @@
       "parameters": [{ "$ref": "#/components/parameters/id" }],
       "post": {
         "operationId": "acceptRequest",
-        "summary": "Accept a waiting transfer",
+        "summary": "Accept a waiting transfer, or only some of its files",
+        "description": "Without a body everything is accepted. A wrong password for a ZIP file is a 422, and the transfer goes on waiting.",
+        "requestBody": { "required": false, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Choice" } } } },
         "responses": {
           "204": { "description": "Accepted" },
+          "400": { "$ref": "#/components/responses/Error" },
           "401": { "$ref": "#/components/responses/Unauthorized" },
-          "404": { "$ref": "#/components/responses/Error" }
+          "404": { "$ref": "#/components/responses/Error" },
+          "409": { "$ref": "#/components/responses/Error" },
+          "422": { "$ref": "#/components/responses/Error" }
         }
       }
     },
@@ -1111,6 +1155,41 @@
           "files": { "type": "integer", "description": "Number of files" },
           "left": { "type": "integer", "description": "Files left out of a received transfer (state partial)" },
           "can_fetch": { "type": "boolean", "description": "The files left out can still be asked for, while the sender keeps the transfer (7 days) and can be reached" }
+        }
+      },
+      "SessionFile": {
+        "type": "object", "required": ["index", "path", "size"],
+        "properties": {
+          "index": { "type": "integer", "description": "Names the file in a Choice" },
+          "path": { "type": "string" },
+          "size": { "type": "integer" },
+          "saved": { "type": "boolean", "description": "Received already" },
+          "zip": { "type": "boolean", "description": "Its contents can be listed" }
+        }
+      },
+      "ZipFile": {
+        "type": "object", "required": ["index", "path", "size"],
+        "properties": {
+          "index": { "type": "integer" },
+          "path": { "type": "string" },
+          "size": { "type": "integer", "description": "Unpacked" },
+          "locked": { "type": "boolean", "description": "Needs a password" },
+          "refused": { "type": "string", "enum": ["link", "name", "method"], "description": "Why it can't be taken out: it is a link, its name leads outside the folder, or it is compressed or encrypted in a way Halyard can't read" },
+          "saved": { "type": "boolean", "description": "Taken out already" }
+        }
+      },
+      "Choice": {
+        "type": "object",
+        "description": "Which files of a transfer to receive",
+        "properties": {
+          "files": { "type": ["array", "null"], "items": { "type": "integer" }, "description": "Whole files, by index" },
+          "zips": { "type": "array", "items": {
+            "type": "object", "required": ["file", "entries"],
+            "properties": {
+              "file": { "type": "integer", "description": "The ZIP file's index" },
+              "entries": { "type": "array", "items": { "type": "integer" }, "description": "Files in it, by index. They are saved unpacked in a folder named after the ZIP file." },
+              "password": { "type": "string", "description": "For protected files. It is kept in memory only." }
+            } } }
         }
       },
       "Priority": { "type": "string", "enum": ["high", "normal", "low"], "default": "normal", "description": "Which waiting transfer starts first. A high one also interrupts a running send of a lower priority, which goes on afterwards." },

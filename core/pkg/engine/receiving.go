@@ -17,6 +17,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/manifest"
 	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
+	"github.com/AnoRebel/halyard/core/pkg/transfer"
 )
 
 // ReceiveSettings say where an always-on receiver (the daemon, the desktop
@@ -135,11 +136,13 @@ type pending struct {
 	req    Request
 	m      *manifest.Manifest
 	answer chan answer
+	looks  chan *look
+	done   chan struct{} // closed when nobody waits any more
 }
 
 type answer struct {
-	ok    bool
-	files []int // nil: all
+	ok     bool
+	choice transfer.Choice // empty: everything
 }
 
 // Requests lists the transfers waiting for an answer, oldest first.
@@ -186,11 +189,12 @@ func contents(m *manifest.Manifest) (names []string, files int) {
 }
 
 // ask holds a transfer until it is answered, ctx ends, or askTimeout.
-func (e *Engine) ask(ctx context.Context, sess *session, m *manifest.Manifest, paired bool) (a answer) {
+func (e *Engine) ask(ctx context.Context, sess *session, m *manifest.Manifest, in transfer.Inside, paired bool) (a answer) {
 	r := Request{Session: m.SessionID, Peer: sess.info.Peers[0].ID, PeerName: sess.info.Peers[0].Name,
 		Paired: paired, Text: m.Text != nil, TotalBytes: m.TotalSize, Time: time.Now()}
 	r.Names, r.Files = contents(m)
-	p := &pending{req: r, m: m, answer: make(chan answer, 1)}
+	p := &pending{req: r, m: m, answer: make(chan answer, 1), looks: make(chan *look), done: make(chan struct{})}
+	defer close(p.done)
 	e.mu.Lock()
 	e.requests[r.Session] = p
 	sess.info.State, sess.info.Peers[0].State = StateAsking, StateAsking
@@ -199,10 +203,16 @@ func (e *Engine) ask(ctx context.Context, sess *session, m *manifest.Manifest, p
 	e.raw.Emit(events.Event{Kind: events.Requested, Session: r.Session, Direction: "receive", Peer: r.Peer, TotalBytes: r.TotalBytes})
 	t := time.NewTimer(askTimeout)
 	defer t.Stop()
-	select {
-	case a = <-p.answer:
-	case <-ctx.Done():
-	case <-t.C:
+	for waiting := true; waiting; {
+		waiting = false
+		select {
+		case a = <-p.answer:
+		case l := <-p.looks:
+			l.do(in)
+			waiting = in.Err() == nil
+		case <-ctx.Done():
+		case <-t.C:
+		}
 	}
 	e.mu.Lock()
 	if e.requests[r.Session] == p { // not one of a newer connection

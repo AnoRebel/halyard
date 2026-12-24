@@ -22,6 +22,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -40,6 +41,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/themes"
 	"github.com/AnoRebel/halyard/core/pkg/transfer"
 	"github.com/AnoRebel/halyard/core/pkg/version"
+	"github.com/AnoRebel/halyard/core/pkg/zipview"
 )
 
 // Files in the state directory.
@@ -157,6 +159,9 @@ var Routes = []string{
 	"GET /v1/sessions/{id}",
 	"PATCH /v1/sessions/{id}",
 	"DELETE /v1/sessions/{id}",
+	"GET /v1/sessions/{id}/files",
+	"GET /v1/sessions/{id}/files/{file}/zip",
+	"POST /v1/sessions/{id}/fetch",
 	"POST /v1/sessions/{id}/pause",
 	"POST /v1/sessions/{id}/resume",
 	"POST /v1/sessions/{id}/cancel",
@@ -401,6 +406,41 @@ func handler(e *engine.Engine, token string, an *anons) http.Handler {
 				return
 			}
 			w.WriteHeader(204)
+		},
+		"GET /v1/sessions/{id}/files": func(w http.ResponseWriter, r *http.Request) {
+			id := r.PathValue("id")
+			fs, err := owner(id).Files(id)
+			if err != nil {
+				writeJSON(w, 404, apiError{err.Error()})
+				return
+			}
+			writeJSON(w, 200, map[string]any{"files": fs})
+		},
+		"GET /v1/sessions/{id}/files/{file}/zip": func(w http.ResponseWriter, r *http.Request) {
+			id := r.PathValue("id")
+			n, err := strconv.Atoi(r.PathValue("file"))
+			if err != nil {
+				writeJSON(w, 400, apiError{"the file is a number from the session's files"})
+				return
+			}
+			fs, err := owner(id).LookInside(r.Context(), id, n)
+			if err != nil {
+				writeChoiceError(w, err)
+				return
+			}
+			writeJSON(w, 200, map[string]any{"files": fs})
+		},
+		"POST /v1/sessions/{id}/fetch": func(w http.ResponseWriter, r *http.Request) {
+			c, ok := readChoice(w, r)
+			if !ok {
+				return
+			}
+			id := r.PathValue("id")
+			if err := owner(id).FetchMore(r.Context(), id, c); err != nil {
+				writeChoiceError(w, err)
+				return
+			}
+			w.WriteHeader(202)
 		},
 		"PATCH /v1/sessions/{id}": func(w http.ResponseWriter, r *http.Request) {
 			var p struct {
@@ -934,16 +974,48 @@ func handler(e *engine.Engine, token string, an *anons) http.Handler {
 	})
 }
 
+// readChoice reads a choice of files; an empty body is an empty choice.
+func readChoice(w http.ResponseWriter, r *http.Request) (c transfer.Choice, ok bool) {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&c); err != nil && !errors.Is(err, io.EOF) {
+		writeJSON(w, 400, apiError{"invalid JSON body: " + err.Error()})
+		return c, false
+	}
+	return c, true
+}
+
+func writeChoiceError(w http.ResponseWriter, err error) {
+	code := 409
+	switch {
+	case errors.Is(err, engine.ErrNoRequest):
+		code = 404
+	case errors.Is(err, zipview.ErrPassword):
+		code = 422
+	}
+	writeJSON(w, code, apiError{err.Error()})
+}
+
 func answer(an *anons, e *engine.Engine, accept bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		var c transfer.Choice
+		if accept {
+			var ok bool
+			if c, ok = readChoice(w, r); !ok {
+				return
+			}
+		}
 		var err error
 		for _, en := range an.engines(e) {
-			if err = en.Answer(r.PathValue("id"), accept); !errors.Is(err, engine.ErrNoRequest) {
+			if c.Empty() {
+				err = en.Answer(r.PathValue("id"), accept)
+			} else {
+				err = en.AnswerChoice(r.Context(), r.PathValue("id"), c)
+			}
+			if !errors.Is(err, engine.ErrNoRequest) {
 				break
 			}
 		}
 		if err != nil {
-			writeJSON(w, 404, apiError{err.Error()})
+			writeChoiceError(w, err)
 			return
 		}
 		w.WriteHeader(204)

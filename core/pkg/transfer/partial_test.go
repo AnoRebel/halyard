@@ -27,7 +27,7 @@ func TestReceiveOnlySomeFiles(t *testing.T) {
 	state, dest := t.TempDir(), t.TempDir()
 	r := receiver(t, state, dest)
 	r.KeepRest = true
-	r.Choose = func(*manifest.Manifest) []int { return []int{notes} }
+	r.Choose = func(*manifest.Manifest, Inside) (Choice, bool) { return Choice{Files: []int{notes}}, true }
 	res, rerr, serr := f.run(t, r, f.recipients[0], 0)
 	if rerr != nil || !errors.Is(serr, ErrPartial) || res.Complete || !slices.Equal(res.Left, sorted(big, empty)) {
 		t.Fatalf("%+v: %v, %v", res, rerr, serr)
@@ -51,7 +51,7 @@ func TestReceiveOnlySomeFiles(t *testing.T) {
 	// The rest goes to the same folder, even if another one is set by now,
 	// and what arrived isn't sent again.
 	r = receiver(t, state, t.TempDir())
-	r.Choose = func(*manifest.Manifest) []int { return []int{big, empty} }
+	r.Choose = func(*manifest.Manifest, Inside) (Choice, bool) { return Choice{Files: []int{big, empty}}, true }
 	res, rerr, serr = f.run(t, r, f.recipients[0], 0)
 	if rerr != nil || serr != nil || !res.Complete {
 		t.Fatal(rerr, serr)
@@ -69,7 +69,7 @@ func TestChoiceSurvivesInterruption(t *testing.T) {
 	state, dest := t.TempDir(), t.TempDir()
 	r := receiver(t, state, dest)
 	r.CheckpointEvery = 1
-	r.Choose = func(*manifest.Manifest) []int { return []int{big} }
+	r.Choose = func(*manifest.Manifest, Inside) (Choice, bool) { return Choice{Files: []int{big}}, true }
 	if _, err, _ := f.run(t, r, f.recipients[0], 60_000); err == nil {
 		t.Fatal("expected the cut connection to fail")
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/merkle"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
 	"github.com/AnoRebel/halyard/core/pkg/wire"
+	"github.com/AnoRebel/halyard/core/pkg/zipview"
 )
 
 // Protocol (after the secure handshake, over wire frames):
@@ -67,6 +68,8 @@ type partialMsg struct {
 
 type needMsg struct {
 	Need []byte `json:"need"`
+	// Size replaces the one in accept, once files were chosen after it.
+	Size *int64 `json:"size,omitempty"`
 }
 
 type declineMsg struct {
@@ -211,9 +214,12 @@ func (s *Sender) Serve(ctx context.Context, l Link) error {
 	default:
 		return fail(fmt.Errorf("transfer: unexpected %q", f.Kind))
 	}
-	if acc.Size != nil && *acc.Size >= 0 && *acc.Size < m.TotalSize {
-		ev.TotalBytes = *acc.Size
+	resize := func(n *int64) {
+		if n != nil && *n >= 0 && *n <= m.TotalSize {
+			ev.TotalBytes = *n
+		}
 	}
+	resize(acc.Size)
 	emit(events.Started, nil)
 	compress := off.Zstd && acc.Zstd
 	need := acc.Need
@@ -228,23 +234,18 @@ func (s *Sender) Serve(ctx context.Context, l Link) error {
 		counted[i/8] |= 1 << (i % 8)
 		ev.Chunks++
 		ev.Bytes += int64(m.Chunks[i].Size)
+		ev.TotalBytes = max(ev.TotalBytes, ev.Bytes)
 		emit(events.Progress, nil)
 	}}
 	ctx, cancel := context.WithCancel(ctx)
 	defer ls.close()
 	defer cancel()
-	if n := min(acc.Lanes, off.Lanes); n > 0 {
-		var left int64
-		for i, ch := range m.Chunks {
-			if bit(need, i) {
-				left += int64(ch.Size)
-			}
-		}
-		if left >= laneMinBytes {
-			ls.open(ctx, n, l.Lane)
-		}
-	}
+	lanes := min(acc.Lanes, off.Lanes)
 	for round := 1; ; round++ {
+		if lanes > 0 && sizeOf(m, need) >= laneMinBytes {
+			ls.open(ctx, lanes, l.Lane)
+			lanes = 0
+		}
 		if err := ls.round(ctx, round, need, c); err != nil {
 			cancel()
 			evMu.Lock() // lanes may still be reporting progress
@@ -271,6 +272,12 @@ func (s *Sender) Serve(ctx context.Context, l Link) error {
 				return fail(err)
 			}
 			need = n.Need
+			evMu.Lock()
+			resize(n.Size)
+			evMu.Unlock()
+		case "decline": // after a look into a ZIP file
+			emit(events.Declined, nil)
+			return ErrDeclined
 		default:
 			return fail(fmt.Errorf("transfer: unexpected %q", f.Kind))
 		}
@@ -286,6 +293,15 @@ func isRecipient(m *manifest.Manifest, key []byte) bool {
 	return false
 }
 
+func sizeOf(m *manifest.Manifest, chunks []byte) (n int64) {
+	for i, ch := range m.Chunks {
+		if bit(chunks, i) {
+			n += int64(ch.Size)
+		}
+	}
+	return n
+}
+
 func bit(bf []byte, i int) bool { return i/8 < len(bf) && bf[i/8]&(1<<(i%8)) != 0 }
 
 // Result is what a receiver ends up with.
@@ -298,6 +314,8 @@ type Result struct {
 	Size      int64                // their size
 	Left      []int                // files left out
 	Kept      bool                 // the ones left out can be asked for later
+	Unpacked  []string             // files taken out of ZIP files: their final paths
+	Problems  []string             // what couldn't be taken out of them, and why
 
 	// What a seeding recipient needs to serve this session to others
 	// (in memory only; the content key is never written to disk).
@@ -320,9 +338,9 @@ type Receiver struct {
 	Part int
 	// Accept is asked before anything is written; nil accepts.
 	Accept func(*manifest.Manifest) bool
-	// Choose, if set, is asked after Accept which files to receive, as
-	// indexes in the manifest. nil keeps an earlier choice, or takes all.
-	Choose func(*manifest.Manifest) []int
+	// Choose, if set, is asked after Accept which files to receive, and may
+	// still decline (false). in is nil for text.
+	Choose func(m *manifest.Manifest, in Inside) (c Choice, ok bool)
 	// KeepRest remembers a transfer some files were left out of, so that a
 	// sender that keeps it, too, can deliver more of them later.
 	KeepRest bool
@@ -378,11 +396,7 @@ func (r *Receiver) Receive(ctx context.Context, c *wire.Conn, peer secure.Peer) 
 		}
 	}
 	if r.Accept != nil && !r.Accept(m) {
-		if err := ctx.Err(); err != nil {
-			return nil, err // stopped, not refused: the sender may come back
-		}
-		c.Send("decline", declineMsg{Reason: "declined"})
-		return nil, ErrDeclined
+		return nil, r.decline(ctx, c)
 	}
 	res := &Result{SessionID: m.SessionID, Manifest: m, Encoded: off.Manifest, Sig: off.Sig, Key: ck}
 	ev := events.Event{Session: m.SessionID, Direction: "receive", Peer: peer.ID, Path: r.Path, TotalBytes: m.TotalSize}
@@ -395,6 +409,11 @@ func (r *Receiver) Receive(ctx context.Context, c *wire.Conn, peer secure.Peer) 
 		r.Events.Emit(e)
 	}
 	if m.Text != nil {
+		if r.Choose != nil {
+			if _, ok := r.Choose(m, nil); !ok {
+				return nil, r.decline(ctx, c)
+			}
+		}
 		if err := c.Send("accept", acceptMsg{}); err != nil {
 			return nil, err
 		}
@@ -407,157 +426,349 @@ func (r *Receiver) Receive(ctx context.Context, c *wire.Conn, peer secure.Peer) 
 		return res, c.Send("complete", struct{}{})
 	}
 
-	j, err := resumeOrCreate(r.State, r.Dest, m)
-	if err != nil {
-		return nil, err
-	}
-	defer j.Close()
+	in := &incoming{r: r, c: c, m: m, key: ck, offered: off, ev: &ev, emit: emit}
+	defer in.close()
+	var choice Choice
 	if r.Choose != nil {
-		if files := r.Choose(m); files != nil {
-			if err := j.Choose(files); err != nil {
-				return nil, err
+		var ok bool
+		choice, ok = r.Choose(m, in)
+		if err := in.Err(); err != nil {
+			return nil, in.fail(err)
+		}
+		if !ok {
+			err := r.decline(ctx, c)
+			in.close()
+			if s, lerr := journal.Load(r.State, m.SessionID); errors.Is(err, ErrDeclined) && lerr == nil && s.Undecided {
+				err = errors.Join(err, journal.Discard(r.State, m.SessionID)) // written only to look inside
 			}
+			return nil, err
 		}
 	}
-	first, count := 0, len(m.Chunks)
-	if r.Part >= 0 && r.Part < len(m.Parts) {
-		first, count = m.Parts[r.Part].FirstChunk, m.Parts[r.Part].ChunkCount
+	return in.receive(ctx, choice, res)
+}
+
+func (r *Receiver) decline(ctx context.Context, c *wire.Conn) error {
+	if err := ctx.Err(); err != nil {
+		return err // stopped, not refused: the sender may come back
 	}
-	need := func() []byte {
-		bf := make([]byte, (len(m.Chunks)+7)/8)
-		for _, i := range j.Missing() {
-			if i >= first && i < first+count {
-				bf[i/8] |= 1 << (i % 8)
-			}
-		}
-		return bf
+	c.Send("decline", declineMsg{Reason: "declined"})
+	return ErrDeclined
+}
+
+// incoming is one file session on one connection.
+type incoming struct {
+	r       *Receiver
+	c       *wire.Conn
+	m       *manifest.Manifest
+	key     *secure.ContentKey
+	offered offerMsg
+
+	// Once something is asked for (open):
+	j        *journal.Journal
+	fresh    bool // nothing was accepted before
+	closed   bool
+	z        *zips
+	lanes    *laneReceiver
+	leave    func() // ends the lanes' registration
+	accepted bool
+	size     int64 // as last told the sender
+
+	evMu sync.Mutex // lanes report progress, too
+	ev   *events.Event
+	emit func(string, error)
+}
+
+func (in *incoming) open() error {
+	if in.j != nil {
+		return nil
 	}
-	empty := func(bf []byte) bool { return bytes.Count(bf, []byte{0}) == len(bf) }
-	var lanes *laneReceiver
-	fail := func(err error) (*Result, error) {
-		if lanes != nil {
-			lanes.stop(true)
-		}
-		j.Checkpoint()
-		emit(events.Failed, err)
+	s, err := journal.Load(in.r.State, in.m.SessionID)
+	in.fresh = err != nil || s.Undecided
+	if in.j, err = resumeOrCreate(in.r.State, in.r.Dest, in.m); err != nil {
+		return err
+	}
+	in.lanes = newLaneReceiver(in.store)
+	in.z = newZips(in.j, in.fetch)
+	in.size = in.m.TotalSize
+	return nil
+}
+
+func (in *incoming) close() {
+	if in.j == nil || in.closed {
+		return
+	}
+	in.closed = true
+	if in.leave != nil {
+		in.leave()
+		in.leave = nil
+	}
+	in.lanes.stop(true) // before the journal closes
+	in.j.Close()
+}
+
+func (in *incoming) fail(err error) error {
+	if in.lanes != nil {
+		in.lanes.stop(true)
+		in.j.Checkpoint()
+	}
+	in.evMu.Lock()
+	defer in.evMu.Unlock()
+	in.emit(events.Failed, err)
+	return err
+}
+
+// List, CheckPassword and Err implement Inside.
+func (in *incoming) List(file int) ([]zipview.Entry, error) {
+	if err := in.open(); err != nil {
 		return nil, err
 	}
+	if in.fresh {
+		if err := in.j.SetUndecided(true); err != nil {
+			return nil, err
+		}
+	}
+	return in.z.List(file)
+}
 
-	every := r.CheckpointEvery
+func (in *incoming) CheckPassword(c ZipChoice) error {
+	if _, err := in.List(c.File); err != nil {
+		return err
+	}
+	return in.z.CheckPassword(c)
+}
+
+func (in *incoming) Err() error {
+	if in.z == nil {
+		return nil
+	}
+	return in.z.Err()
+}
+
+func (in *incoming) store(ch *wire.Chunk) error {
+	i := int(ch.Index)
+	if i < 0 || i >= len(in.m.Chunks) {
+		return fmt.Errorf("transfer: chunk index %d out of range", i)
+	}
+	raw, err := in.r.Codec.Open(ch.Payload, ch.Flags, in.key, ch.Index, in.m.Chunks[i].Size, in.m.Chunks[i].Hash)
+	if err != nil {
+		return nil // corrupt: stays missing and is asked for again
+	}
+	if err := in.j.WriteChunk(i, raw); err != nil {
+		return err
+	}
+	every := in.r.CheckpointEvery
 	if every <= 0 {
 		every = 64
 	}
-	var evMu sync.Mutex
-	store := func(ch *wire.Chunk) error {
-		i := int(ch.Index)
-		if i < 0 || i >= len(m.Chunks) {
-			return fmt.Errorf("transfer: chunk index %d out of range", i)
-		}
-		raw, err := r.Codec.Open(ch.Payload, ch.Flags, ck, ch.Index, m.Chunks[i].Size, m.Chunks[i].Hash)
+	in.evMu.Lock()
+	in.ev.Chunks++
+	in.ev.Bytes += int64(len(raw))
+	in.ev.TotalBytes = max(in.ev.TotalBytes, in.ev.Bytes) // a look into a ZIP file came on top
+	durable := in.ev.Chunks%every == 0
+	in.emit(events.Progress, nil)
+	in.evMu.Unlock()
+	if durable {
+		return in.j.Checkpoint()
+	}
+	return nil
+}
+
+// ask requests chunks: the first time by accepting the offer. size is how
+// much the receiver takes in all, if it is known and not everything.
+func (in *incoming) ask(need []byte, size *int64) error {
+	if in.accepted {
+		return in.c.Send("need", needMsg{Need: need, Size: size})
+	}
+	acc := acceptMsg{Zstd: in.r.Zstd, Need: need, Size: size}
+	if in.r.Lanes != nil && in.offered.Lanes > 0 {
+		acc.Lanes = min(in.offered.Lanes, MaxLanes)
+		in.leave = in.r.Lanes(in.lanes.join)
+	}
+	if err := in.c.Send("accept", acc); err != nil {
+		return err
+	}
+	in.accepted = true
+	in.evMu.Lock()
+	defer in.evMu.Unlock()
+	in.emit(events.Started, nil)
+	return nil
+}
+
+// round stores what arrives until the sender says that is all.
+func (in *incoming) round() error {
+	for {
+		f, err := in.c.Recv()
 		if err != nil {
-			return nil // corrupt: stays missing and is asked for again
-		}
-		if err := j.WriteChunk(i, raw); err != nil {
 			return err
 		}
-		evMu.Lock()
-		ev.Chunks++
-		ev.Bytes += int64(len(raw))
-		durable := ev.Chunks%every == 0
-		emit(events.Progress, nil)
-		evMu.Unlock()
-		if durable {
-			return j.Checkpoint()
-		}
-		return nil
-	}
-	lanes = newLaneReceiver(store)
-	defer lanes.stop(true) // before the journal closes
-	acc := acceptMsg{Zstd: r.Zstd, Need: need()}
-	res.Files, res.Size = j.Due()
-	if j.Chosen() != nil {
-		acc.Size, ev.TotalBytes = &res.Size, res.Size
-	}
-	if r.Lanes != nil && off.Lanes > 0 {
-		acc.Lanes = min(off.Lanes, MaxLanes)
-		defer r.Lanes(lanes.join)()
-	}
-	if err := c.Send("accept", acc); err != nil {
-		return fail(err)
-	}
-	evMu.Lock()
-	emit(events.Started, nil)
-	evMu.Unlock()
-	lastMissing, stalls := len(j.Missing())+1, 0
-	for {
-		if err := ctx.Err(); err != nil {
-			return fail(err)
-		}
-		f, err := c.Recv()
-		if err != nil {
-			return fail(err)
-		}
 		if f.Chunk != nil {
-			if err := store(f.Chunk); err != nil {
-				return fail(err)
+			if err := in.store(f.Chunk); err != nil {
+				return err
 			}
 			continue
 		}
 		var sent sentMsg
 		if f.Kind != "sent" || f.Decode(&sent) != nil {
-			return fail(fmt.Errorf("transfer: unexpected %q", f.Kind))
+			return fmt.Errorf("transfer: unexpected %q", f.Kind)
 		}
-		if err := lanes.wait(sent); err != nil {
+		if err := in.lanes.wait(sent); err != nil {
+			return err
+		}
+		return in.j.Checkpoint()
+	}
+}
+
+// fetch gets single chunks to look into a ZIP file.
+func (in *incoming) fetch(chunks []int) error {
+	for try := 0; ; try++ {
+		bf, any := make([]byte, (len(in.m.Chunks)+7)/8), false
+		for _, i := range chunks {
+			if !in.j.Have(i) {
+				bf[i/8] |= 1 << (i % 8)
+				any = true
+			}
+		}
+		if !any {
+			return nil
+		}
+		if try == 3 {
+			return errStalled
+		}
+		if err := in.ask(bf, nil); err != nil {
+			return err
+		}
+		if err := in.round(); err != nil {
+			return err
+		}
+	}
+}
+
+var errStalled = errors.New("transfer: no progress after 3 rounds (chunks keep failing verification)")
+
+// need is what is still missing, of one part if only that is wanted.
+func (in *incoming) need() ([]byte, error) {
+	if err := in.z.want(); err != nil {
+		return nil, err
+	}
+	first, count := 0, len(in.m.Chunks)
+	if p := in.r.Part; p >= 0 && p < len(in.m.Parts) {
+		first, count = in.m.Parts[p].FirstChunk, in.m.Parts[p].ChunkCount
+	}
+	bf := make([]byte, (len(in.m.Chunks)+7)/8)
+	for _, i := range in.j.Missing() {
+		if i >= first && i < first+count {
+			bf[i/8] |= 1 << (i % 8)
+		}
+	}
+	return bf, nil
+}
+
+// resized returns the size of the chosen files when it changed.
+func (in *incoming) resized(res *Result) *int64 {
+	_, res.Size = in.j.Due()
+	if in.j.Chosen() == nil || res.Size == in.size {
+		return nil
+	}
+	in.size = res.Size
+	in.evMu.Lock()
+	defer in.evMu.Unlock()
+	in.ev.TotalBytes = max(res.Size, in.ev.Bytes)
+	return &res.Size
+}
+
+func (in *incoming) receive(ctx context.Context, choice Choice, res *Result) (*Result, error) {
+	if err := in.open(); err != nil {
+		return nil, err
+	}
+	if err := in.j.SetUndecided(false); err != nil {
+		return nil, err
+	}
+	if !choice.Empty() {
+		zips := map[int][]int{}
+		for _, z := range choice.Zips {
+			zips[z.File], in.z.password[z.File] = z.Entries, z.Password
+		}
+		if err := in.j.Choose(choice.Files, zips); err != nil {
+			return nil, err
+		}
+	}
+	fail := func(err error) (*Result, error) { return nil, in.fail(err) }
+	files, _ := in.j.Due()
+	res.Files = append([]int{}, files...) // not nil: nil means it isn't known
+	most, stalls := in.have(), 0
+	for {
+		bf, err := in.need()
+		if err != nil {
 			return fail(err)
 		}
-		if err := j.Checkpoint(); err != nil {
-			return fail(err)
-		}
-		if miss := len(j.Missing()); miss < lastMissing {
-			lastMissing, stalls = miss, 0
-		} else if stalls++; stalls >= 3 {
-			return fail(errors.New("transfer: no progress after 3 rounds (chunks keep failing verification)"))
-		}
-		if bf := need(); !empty(bf) {
-			if err := c.Send("need", needMsg{Need: bf}); err != nil {
+		size := in.resized(res)
+		if !in.accepted || bytes.Count(bf, []byte{0}) != len(bf) {
+			if err := in.ask(bf, size); err != nil {
 				return fail(err)
+			}
+			if err := in.round(); err != nil {
+				return fail(err)
+			}
+			if err := ctx.Err(); err != nil {
+				return fail(err)
+			}
+			if n := in.have(); n > most {
+				most, stalls = n, 0
+			} else if stalls++; stalls >= 3 {
+				return fail(errStalled)
 			}
 			continue
 		}
-		if len(j.Missing()) > 0 { // only a part was requested
-			emit(events.Paused, nil)
-			return res, c.Send("complete", struct{}{})
+		if len(in.j.Missing()) > 0 { // only a part was requested
+			in.emit(events.Paused, nil)
+			return res, in.c.Send("complete", struct{}{})
 		}
-		lanes.stop(true)
-		paths, err := j.Finalize(r.Collision)
+		in.lanes.stop(true)
+		unpacked, err := in.z.unpack(in.r.Collision)
+		if err != nil {
+			return fail(err)
+		}
+		res.Unpacked, res.Problems = append(res.Unpacked, unpacked...), in.z.problems
+		paths, err := in.j.Finalize(in.r.Collision)
 		if errors.Is(err, journal.ErrIncomplete) { // corrupt on disk: refetch
-			lanes.stop(false)
-			if err := c.Send("need", needMsg{Need: need()}); err != nil {
-				return fail(err)
-			}
+			in.lanes.stop(false)
 			continue
 		}
 		if err != nil {
 			return fail(err)
 		}
 		res.Paths = paths
-		if left := j.Left(); len(left) > 0 {
-			res.Left, res.Kept = left, r.KeepRest && off.Partial
-			if !res.Kept {
-				if err := j.Discard(); err != nil {
-					return fail(err)
-				}
-			}
-			emit(events.Partial, nil)
-			if off.Partial {
-				return res, c.Send("partial", partialMsg{Left: len(left)})
-			}
-			return res, c.Send("complete", struct{}{})
-		}
-		res.Complete = true
-		emit(events.Completed, nil)
-		return res, c.Send("complete", struct{}{})
+		return res, in.end(res)
 	}
+}
+
+func (in *incoming) have() (n int) {
+	for i := range in.m.Chunks {
+		if in.j.Have(i) {
+			n++
+		}
+	}
+	return n
+}
+
+// end tells the sender how it ended.
+func (in *incoming) end(res *Result) error {
+	res.Left = in.j.Left()
+	if len(res.Left) == 0 {
+		res.Complete = true
+		in.emit(events.Completed, nil)
+		return in.c.Send("complete", struct{}{})
+	}
+	if res.Kept = in.r.KeepRest && in.offered.Partial; !res.Kept {
+		if err := in.j.Discard(); err != nil {
+			return in.fail(err)
+		}
+	}
+	in.emit(events.Partial, nil)
+	if in.offered.Partial {
+		return in.c.Send("partial", partialMsg{Left: len(res.Left)})
+	}
+	return in.c.Send("complete", struct{}{})
 }
 
 // resumeOrCreate reopens the journal of m's session when it holds exactly

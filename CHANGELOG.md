@@ -15,6 +15,8 @@ go under "Action required", which comes first in a version.
 - (desktop) An experimental Android app can be built from the source code. It isn't released yet. **Settings → Running in the background** asks the phone to let long transfers finish with the screen off, and notifications show progress and have buttons to pause, resume, cancel, try again, open the folder, and accept or decline.
 - (core) Three transfers run at once in each direction, and the rest wait their turn. A transfer can have a high, normal or low priority: higher ones start first, and a high one pauses a lower one being sent, which goes on afterwards by itself. Devices that are away don't hold up others.
 - (cli) `halyard limits` shows and sets how many transfers run at once, `halyard send --priority` and `halyard priority` say which go first, and `halyard priority --top` moves a waiting one up.
+- (core) A receiver can take only some files of a transfer, and get others later: a paired sender keeps them for 7 days. It can also take single files out of a ZIP file, password protected ones included, and only the needed parts are transferred.
+- (cli) `halyard recv --only` takes just the files matching a pattern, and `halyard files` lists a transfer's files and gets more of them.
 - (core) Programs that embed the engine can send from sources that aren't files on disk, such as Android documents, with `engine.Config.OpenSource`.
 
 ### Changed

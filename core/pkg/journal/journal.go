@@ -61,6 +61,13 @@ type meta struct {
 	// Placed are the files already in the destination, and where; the path
 	// is empty for one skipped because it existed.
 	Placed map[int]string `json:"placed,omitempty"`
+	// Zips are entries to take out of ZIP files, by file; Unpacked are the
+	// ones that were. Extra is the size of the chunks that takes.
+	Zips     map[int][]int `json:"zips,omitempty"`
+	Unpacked map[int][]int `json:"unpacked,omitempty"`
+	Extra    int64         `json:"extra,omitempty"`
+	// Undecided: only looked into so far, nobody accepted the transfer.
+	Undecided bool `json:"undecided,omitempty"`
 }
 
 // Journal is one receiving session's persistent state.
@@ -77,6 +84,7 @@ type Journal struct {
 	offset  []int64 // chunk -> offset within its file
 	files   map[int]*os.File
 	meta    meta
+	extra   map[int]bool // chunks wanted besides those of chosen files
 }
 
 func sessionsDir(state string) string { return filepath.Join(state, "sessions") }
@@ -212,8 +220,9 @@ func (j *Journal) Have(i int) bool {
 }
 
 // Choose says which files to receive, as indexes in the manifest. The
-// others stay out until a later Choose. Files already saved stay saved.
-func (j *Journal) Choose(files []int) error {
+// others stay out until a later Choose. Files already saved stay saved. zips
+// are entries to take out of ZIP files, by file.
+func (j *Journal) Choose(files []int, zips map[int][]int) error {
 	chosen := make([]int, 0, len(files))
 	for _, fi := range files {
 		if fi < 0 || fi >= len(j.m.Files) {
@@ -224,9 +233,29 @@ func (j *Journal) Choose(files []int) error {
 		}
 	}
 	slices.Sort(chosen)
+	zips = maps.Clone(zips)
+	for fi, entries := range zips {
+		if fi < 0 || fi >= len(j.m.Files) || j.m.Files[fi].Type == "dir" {
+			return fmt.Errorf("journal: the transfer has no file %d", fi)
+		}
+		if len(entries) == 0 || slices.Contains(chosen, fi) { // whole anyway
+			delete(zips, fi)
+		}
+	}
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	j.meta.Chosen = slices.Compact(chosen)
+	j.meta.Chosen, j.meta.Zips = slices.Compact(chosen), zips
+	return j.saveMeta()
+}
+
+// SetUndecided notes whether the transfer still has to be accepted.
+func (j *Journal) SetUndecided(v bool) error {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.meta.Undecided == v {
+		return nil
+	}
+	j.meta.Undecided = v
 	return j.saveMeta()
 }
 
@@ -267,10 +296,11 @@ func (j *Journal) Wanted() int64 {
 			n += f.Size
 		}
 	}
-	return n
+	return n + j.meta.Extra
 }
 
-// Due lists the chosen files that are not saved yet, and their size.
+// Due lists the chosen files that are not saved yet, and the size of them
+// and of what is taken out of ZIP files.
 func (j *Journal) Due() (files []int, size int64) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
@@ -279,7 +309,7 @@ func (j *Journal) Due() (files []int, size int64) {
 			files, size = append(files, fi), size+f.Size
 		}
 	}
-	return files, size
+	return files, size + j.meta.Extra
 }
 
 // Left lists the files that are not in the destination (yet).
@@ -305,7 +335,7 @@ func (j *Journal) Missing() []int {
 	defer j.mu.Unlock()
 	var out []int
 	for i := range j.m.Chunks {
-		if j.have[i/8]&(1<<(i%8)) == 0 && j.wanted(j.fileOf[i]) {
+		if j.have[i/8]&(1<<(i%8)) == 0 && (j.extra[i] || j.wanted(j.fileOf[i])) {
 			out = append(out, i)
 		}
 	}
@@ -452,6 +482,7 @@ func (j *Journal) Finalize(policy Collision) ([]string, error) {
 		j.meta.Placed[fi], out[fi] = final, final
 	}
 	if len(j.meta.left(j.m)) > 0 {
+		j.extra, j.meta.Extra = nil, 0
 		if err := j.saveMeta(); err != nil {
 			return out, err
 		}
@@ -623,14 +654,15 @@ func (j *Journal) ReadChunk(i int) ([]byte, error) {
 
 // Saved is what a journaled session holds, without opening its destination.
 type Saved struct {
-	Manifest *manifest.Manifest
-	Dest     string
-	Bytes    int64     // stored, saved files included
-	Wanted   int64     // size of the chosen files, saved ones included
-	Left     []int     // files not in the destination
-	Chose    bool      // some files were chosen, not all
-	Partial  bool      // every chosen file is saved, others were left out
-	Changed  time.Time // when files were last chosen or saved
+	Manifest  *manifest.Manifest
+	Dest      string
+	Bytes     int64     // stored, saved files included
+	Wanted    int64     // size of the chosen files, saved ones included
+	Left      []int     // files not in the destination
+	Undecided bool      // nobody accepted the transfer yet
+	Chose     bool      // some files were chosen, not all
+	Partial   bool      // every chosen file is saved, others were left out
+	Changed   time.Time // when files were last chosen or saved
 }
 
 // Load reads what a journaled session holds.
@@ -659,7 +691,7 @@ func Load(state, sid string) (*Saved, error) {
 	if err := json.Unmarshal(b, &mt); err != nil {
 		return nil, err
 	}
-	s := &Saved{Manifest: m, Dest: mt.Dest, Left: mt.left(m), Chose: mt.Chosen != nil}
+	s := &Saved{Manifest: m, Dest: mt.Dest, Left: mt.left(m), Chose: mt.Chosen != nil, Undecided: mt.Undecided}
 	if fi, err := os.Stat(filepath.Join(dir, "meta.json")); err == nil {
 		s.Changed = fi.ModTime()
 	}
@@ -670,7 +702,7 @@ func Load(state, sid string) (*Saved, error) {
 	}
 	j := Journal{m: m, meta: mt}
 	s.Wanted = j.Wanted()
-	s.Partial = len(mt.Placed) > 0 && len(s.Left) > 0 && !slices.ContainsFunc(s.Left, j.wanted)
+	s.Partial = s.Chose && len(s.Left) > 0 && !slices.ContainsFunc(s.Left, j.wanted) && len(mt.pendingZips()) == 0
 	return s, nil
 }
 

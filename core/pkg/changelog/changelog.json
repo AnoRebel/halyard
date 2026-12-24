@@ -31,6 +31,16 @@
         {
           "type": "added",
           "component": "core",
+          "text": "A receiver can take only some files of a transfer, and get others later: a paired sender keeps them for 7 days. It can also take single files out of a ZIP file, password protected ones included, and only the needed parts are transferred."
+        },
+        {
+          "type": "added",
+          "component": "cli",
+          "text": "`halyard recv --only` takes just the files matching a pattern, and `halyard files` lists a transfer's files and gets more of them."
+        },
+        {
+          "type": "added",
+          "component": "core",
           "text": "Programs that embed the engine can send from sources that aren't files on disk, such as Android documents, with `engine.Config.OpenSource`."
         },
         {

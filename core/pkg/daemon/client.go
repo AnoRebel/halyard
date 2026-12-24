@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -22,6 +23,8 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/remotefs"
 	"github.com/AnoRebel/halyard/core/pkg/stats"
 	"github.com/AnoRebel/halyard/core/pkg/themes"
+	"github.com/AnoRebel/halyard/core/pkg/transfer"
+	"github.com/AnoRebel/halyard/core/pkg/zipview"
 )
 
 // ErrNotRunning means no daemon is running for the state directory.
@@ -193,6 +196,34 @@ func (c *Client) Answer(ctx context.Context, session string, accept bool) error 
 		verb = "accept"
 	}
 	return c.do(ctx, "POST", "/v1/requests/"+url.PathEscape(session)+"/"+verb, nil, nil)
+}
+
+// AnswerChoice accepts only some files of a waiting transfer
+// (engine.AnswerChoice). A wrong ZIP password is a StatusError with code 422.
+func (c *Client) AnswerChoice(ctx context.Context, session string, ch transfer.Choice) error {
+	return c.do(ctx, "POST", "/v1/requests/"+url.PathEscape(session)+"/accept", ch, nil)
+}
+
+// Files lists the files of a waiting, unfinished or partial received
+// transfer.
+func (c *Client) Files(ctx context.Context, session string) ([]engine.SessionFile, error) {
+	var r struct {
+		Files []engine.SessionFile `json:"files"`
+	}
+	return r.Files, c.do(ctx, "GET", "/v1/sessions/"+url.PathEscape(session)+"/files", nil, &r)
+}
+
+// LookInside lists the files in a ZIP file of a transfer.
+func (c *Client) LookInside(ctx context.Context, session string, file int) ([]zipview.Entry, error) {
+	var r struct {
+		Files []zipview.Entry `json:"files"`
+	}
+	return r.Files, c.do(ctx, "GET", fmt.Sprintf("/v1/sessions/%s/files/%d/zip", url.PathEscape(session), file), nil, &r)
+}
+
+// FetchMore asks the sender of a partial transfer for more of its files.
+func (c *Client) FetchMore(ctx context.Context, session string, ch transfer.Choice) error {
+	return c.do(ctx, "POST", "/v1/sessions/"+url.PathEscape(session)+"/fetch", ch, nil)
 }
 
 // IssueTicket asks the daemon for a one-time pairing ticket, saving the

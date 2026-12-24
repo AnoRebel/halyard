@@ -27,10 +27,10 @@ func TestChooseFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := j.Choose([]int{99}); err == nil {
+	if err := j.Choose([]int{99}, nil); err == nil {
 		t.Fatal("chose a file the transfer doesn't have")
 	}
-	if err := j.Choose([]int{3, 0, 3}); err != nil { // a folder doesn't count
+	if err := j.Choose([]int{3, 0, 3}, nil); err != nil { // a folder doesn't count
 		t.Fatal(err)
 	}
 	if got := j.Chosen(); !slices.Equal(got, []int{3}) {
@@ -74,7 +74,7 @@ func TestChooseFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer j.Close()
-	if err := j.Choose([]int{1, 2}); err != nil {
+	if err := j.Choose([]int{1, 2}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if s, _ := Load(state, "s1"); s.Partial {
