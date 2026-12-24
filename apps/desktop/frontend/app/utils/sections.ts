@@ -1,0 +1,52 @@
+// The desktop app's Settings sections. One with a capability shows only when
+// the running core reports it, so an older halyard daemon never shows a
+// screen it can't serve.
+import type { Component } from "vue";
+import { ArrowDownToLine, ChartNoAxesColumn, FolderKey, FolderSync, LayoutDashboard, Network, Palette, Power, Puzzle, RefreshCw } from "@lucide/vue";
+
+export interface Section {
+  id: string;
+  title: string; // translation key
+  icon: Component;
+  capability?: string;
+}
+
+export const GROUPS: { id: string; sections: Section[] }[] = [
+  {
+    id: "app",
+    sections: [
+      { id: "general", title: "desktop.settings.general", icon: Power },
+      { id: "appearance", title: "desktop.appearance", icon: Palette },
+      { id: "workspace", title: "settings.workspace", icon: LayoutDashboard },
+      { id: "updates", title: "desktop.updatesTitle", icon: RefreshCw },
+    ],
+  },
+  {
+    id: "transfers",
+    sections: [
+      { id: "receiving", title: "desktop.receive.settingsTitle", icon: ArrowDownToLine },
+      { id: "connections", title: "desktop.settings.connections", icon: Network },
+    ],
+  },
+  {
+    id: "folders",
+    sections: [
+      { id: "grants", title: "desktop.grants.title", icon: FolderKey, capability: "grants" },
+      { id: "sync", title: "desktop.sync.title", icon: FolderSync, capability: "sync" },
+    ],
+  },
+  {
+    id: "more",
+    sections: [
+      { id: "plugins", title: "desktop.plugins.title", icon: Puzzle, capability: "plugins" },
+      { id: "stats", title: "desktop.stats.title", icon: ChartNoAxesColumn, capability: "stats" },
+    ],
+  },
+];
+
+/** Where 0.1.0's sections went. */
+export const MOVED = { startup: "general", visibility: "receiving", server: "connections", devices: "connections" };
+
+/** The groups to list: what the core offers, and the open section whatever it offers (it says why it's empty). */
+export const shownGroups = (capabilities: readonly string[], open?: string) =>
+  GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => !s.capability || s.id === open || capabilities.includes(s.capability)) })).filter((g) => g.sections.length);

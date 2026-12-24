@@ -165,7 +165,7 @@ const seconds = (ms: number) => (ms < 1000 ? "<1 s" : `${Math.round(ms / 1000)} 
     </section>
 
     <section class="flex flex-col gap-3" data-tour="stats-totals" :aria-label="String($t('desktop.stats.totalsTitle'))">
-      <h2 class="m-0 text-lg font-semibold">{{ $t("desktop.stats.totalsTitle") }}</h2>
+      <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.stats.totalsTitle") }}</h3>
       <dl class="m-0 grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4" data-testid="stats-totals">
         <div><dt class="text-muted">{{ $t("desktop.stats.transfers") }}</dt><dd class="m-0 tabular-nums" data-testid="stats-sessions">{{ data.totals.sessions }}</dd></div>
         <div><dt class="text-muted">{{ $t("desktop.stats.failed") }}</dt><dd class="m-0 tabular-nums" data-testid="stats-failed">{{ data.totals.failed }}</dd></div>

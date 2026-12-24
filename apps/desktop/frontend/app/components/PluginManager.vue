@@ -94,7 +94,7 @@ const asks = (p: Info) => p.pending ?? [];
     <Alert v-if="error" variant="danger" role="alert">{{ error }}</Alert>
 
     <section class="flex flex-col gap-3" data-tour="plugin-install" :aria-label="String($t('desktop.plugins.installTitle'))">
-      <h2 class="m-0 text-lg font-semibold">{{ $t("desktop.plugins.installTitle") }}</h2>
+      <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.plugins.installTitle") }}</h3>
       <p class="m-0 max-w-prose text-sm text-muted">{{ $t("desktop.plugins.installText") }}</p>
       <Button variant="secondary" size="sm" class="self-start" :loading="doing === 'install'" :disabled="busy" data-testid="plugin-install" @click="install">
         <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.plugins.install") }}
@@ -102,7 +102,7 @@ const asks = (p: Info) => p.pending ?? [];
     </section>
 
     <section class="flex flex-col gap-3" data-tour="plugin-list" :aria-label="String($t('desktop.plugins.listTitle'))">
-      <h2 class="m-0 text-lg font-semibold">{{ $t("desktop.plugins.listTitle") }}</h2>
+      <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.plugins.listTitle") }}</h3>
       <p v-if="!plugins.length" class="m-0 text-sm text-muted" data-testid="plugins-empty">{{ $t("desktop.plugins.empty") }}</p>
       <ul v-else class="m-0 flex list-none flex-col gap-3 p-0">
         <li v-for="p in plugins" :key="p.name" class="flex flex-col gap-2 rounded-lg border border-line p-3" :data-testid="`plugin-${p.name}`">

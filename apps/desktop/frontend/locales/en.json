@@ -122,7 +122,17 @@
       "viaLabel": "Connection to {name}",
       "estimate": "About {time} over {path}"
     },
-    "surfaces": "Features",
+    "settings": {
+      "general": "General",
+      "connections": "Connections",
+      "measure": "Latency and speed tests",
+      "groups": {
+        "app": "This app",
+        "transfers": "Transfers",
+        "folders": "Folders",
+        "more": "More"
+      }
+    },
     "updates": {
       "current": "Halyard {version} is up to date (checked {when}).",
       "available": "Halyard {version} is available. You have {current}.",

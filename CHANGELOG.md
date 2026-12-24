@@ -12,6 +12,13 @@ go under "Action required", which comes first in a version.
 
 - (desktop) Settings → Appearance → **Translucent window** lets a little of what is behind Halyard show through its background, from the next start. macOS and Windows blur or frost it; on Linux your compositor decides whether to blur it. Off by default; high contrast and the system's reduced transparency setting keep the background solid.
 
+### Changed
+
+- (desktop) Settings shows one section at a time, with a list to pick from. **Shared folders**, **Synced folders**, **Plugins** and **Statistics** moved there from the top of the start page.
+- (web) Settings shows one section at a time, and the menu item that opens it is now called **Settings**.
+- (desktop) The documentation (**Help → Documentation**) opens on a page that links to each guide, has a tab per guide, and lists pages in reading order.
+- (server) The documentation at `/docs` has the same new first page, tabs and page order.
+
 ### Fixed
 
 - (desktop) Opening or resizing a narrow window no longer shows a false "Something went wrong in the background" notice.

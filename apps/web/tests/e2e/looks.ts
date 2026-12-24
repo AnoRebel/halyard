@@ -72,7 +72,7 @@ async function open(path: string, o: { look?: string; mode?: Mode; width?: numbe
   return p;
 }
 
-const pages = ["/", "/send", "/receive", "/settings", "/help"];
+const pages = ["/", "/send", "/receive", "/settings", "/settings#workspace", "/help"];
 const name = (path: string) => (path === "/" ? "home" : path.slice(1));
 
 // 1. Every look in every mode: it applies, and text keeps its contrast.

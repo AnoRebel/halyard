@@ -23,9 +23,10 @@ export const desktopTours: Record<string, TourStep[]> = {
   "layout-hoist": [s(undefined, "layout-hoist"), s('[data-testid="status-strip"]', "layout-status"), s('[data-tour="arrange"]', "layout-switch")],
   "layout-log": [s(undefined, "layout-log"), s('[data-panel="transfers"]', "layout-ledger"), s('[data-tour="arrange"]', "layout-switch")],
   "layout-station": [s(undefined, "layout-station"), s('[data-tour="station-devices"]', "station-devices"), s('[data-tour="station-detail"]', "station-detail"), s('[data-tour="arrange"]', "layout-switch")],
-  // Settings, the first time it opens.
+  // Settings, the first time it opens (wide windows: the list is a drop-down otherwise).
+  settings: [s('[data-tour="settings-nav"]', "desktop-settings-nav")],
   "desktop-updates": [s("#updates", "desktop-updates")],
-  // Shared folders and synced folders, the first time each opens (only
+  // Its Shared folders and Synced folders, the first time each opens (only
   // where the core offers them: the steps' elements exist only then).
   "desktop-grants": [s('[data-tour="grant-add"]', "desktop-grant-add"), s('[data-tour="grant-list"]', "desktop-grant-list")],
   "desktop-sync": [s('[data-tour="sync-add"]', "desktop-sync-add"), s('[data-tour="sync-list"]', "desktop-sync-list")],

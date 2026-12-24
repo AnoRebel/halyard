@@ -107,7 +107,7 @@ const when = (iso?: string | null) => formatDateTime(iso);
     <Alert v-if="error" variant="danger" role="alert">{{ error }}</Alert>
 
     <section class="flex flex-col gap-3" data-tour="grant-add" :aria-label="String($t('desktop.grants.addTitle'))">
-      <h2 class="m-0 text-lg font-semibold">{{ $t("desktop.grants.addTitle") }}</h2>
+      <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.grants.addTitle") }}</h3>
       <p v-if="looking" class="m-0 text-sm text-muted" aria-busy="true" data-testid="grants-looking">{{ $t("desktop.grants.looking") }}</p>
       <p v-else-if="!peers.length" class="m-0 text-sm text-muted" data-testid="grants-no-peers">{{ $t("desktop.grants.noPeers") }}</p>
       <form v-else class="flex flex-col gap-3" novalidate data-testid="grant-form" @submit="add">
@@ -135,7 +135,7 @@ const when = (iso?: string | null) => formatDateTime(iso);
     </section>
 
     <section class="flex flex-col gap-3" data-tour="grant-list" :aria-label="String($t('desktop.grants.listTitle'))">
-      <h2 class="m-0 text-lg font-semibold">{{ $t("desktop.grants.listTitle") }}</h2>
+      <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.grants.listTitle") }}</h3>
       <p v-if="!grants.length" class="m-0 text-sm text-muted" data-testid="grants-empty">{{ $t("desktop.grants.empty") }}</p>
       <ul v-else class="m-0 flex list-none flex-col gap-3 p-0">
         <li v-for="g in grants" :key="g.id" class="flex flex-col gap-2 rounded-lg border border-line p-3" :data-testid="`grant-${g.id}`">

@@ -307,7 +307,7 @@ await check("Settings: open to one panel full size, and free placement, kept per
   const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
   await c.addInitScript(() => localStorage.getItem("halyard.tours-seen") ?? localStorage.setItem("halyard.tours-seen", '["welcome","send","receive","appearance"]'));
   const p = await c.newPage();
-  await p.goto(origin + "/settings");
+  await p.goto(origin + "/settings#workspace");
   await p.getByLabel("Open to").selectOption("send");
   await p.getByTestId("workspace-mode").getByRole("radio", { name: "Free placement" }).check();
   await p.goto(origin + "/");
@@ -315,6 +315,40 @@ await check("Settings: open to one panel full size, and free placement, kept per
   if (await p.locator('[data-panel="receive"]').count()) throw new Error("other panels shown when opening to Send");
   await p.getByTestId("back-to-workspace").click();
   await p.locator('[data-mode="free"] [data-panel="receive"]').waitFor();
+  await c.close();
+});
+
+await check("Settings: one section at a time, kept by reload and Back, a drop-down on a phone", async () => {
+  const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 900 } });
+  await c.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["appearance"]'));
+  const p = await c.newPage();
+  const shown = async (id: string) => {
+    await p.locator(`[data-testid="settings-section"]#${id}`).waitFor();
+    if ((await p.getByTestId("settings-section").count()) !== 1) throw new Error("more than one section shown");
+  };
+  await p.goto(origin + "/settings");
+  await shown("appearance");
+  if (await p.getByLabel("Section", { exact: true }).isVisible()) throw new Error("the drop-down shows beside the list");
+  await p.getByRole("navigation", { name: "Settings" }).getByRole("link", { name: "Workspace" }).click();
+  await shown("workspace");
+  await p.reload();
+  await shown("workspace");
+  await p.goBack();
+  await shown("appearance");
+  // A section opened from far down the page starts at the top, heading in view.
+  await p.setViewportSize({ width: 1280, height: 500 });
+  await p.evaluate(() => scrollTo(0, 400));
+  await p.getByTestId("settings-workspace").click();
+  await shown("workspace");
+  await p.getByTestId("settings-appearance").click();
+  await shown("appearance");
+  await p.waitForFunction(() => scrollY === 0, null, { timeout: 2000 }).catch(() => {
+    throw new Error("opening a section hides the page's heading");
+  });
+  await p.setViewportSize({ width: 390, height: 844 });
+  if (await p.getByRole("navigation", { name: "Settings" }).isVisible()) throw new Error("the list shows on a phone");
+  await p.getByLabel("Section").selectOption({ label: "Workspace" });
+  await shown("workspace");
   await c.close();
 });
 
@@ -354,7 +388,7 @@ await check("Appearance: pick a look and mode, make, export, delete, and import 
   const p = await c2.newPage();
   await p.goto(origin + "/");
   await menuButton(p).click();
-  await p.getByRole("menuitem", { name: "Appearance" }).click();
+  await p.getByRole("menuitem", { name: "Settings" }).click();
   await p.locator(".driver-popover-progress-text").filter({ hasText: "1 of 3" }).waitFor(); // its tour, first visit
   await p.keyboard.press("Escape");
   await p.locator(".driver-popover").waitFor({ state: "detached" });

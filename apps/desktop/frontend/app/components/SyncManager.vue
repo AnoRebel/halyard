@@ -147,7 +147,7 @@ const { copy } = useClipboard({ legacy: true });
     <Alert v-if="error" variant="danger" role="alert">{{ error }}</Alert>
 
     <section class="flex flex-col gap-3" data-tour="sync-add" :aria-label="String($t('desktop.sync.addTitle'))">
-      <h2 class="m-0 text-lg font-semibold">{{ $t("desktop.sync.addTitle") }}</h2>
+      <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.sync.addTitle") }}</h3>
       <p v-if="looking" class="m-0 text-sm text-muted" aria-busy="true" data-testid="sync-looking">{{ $t("desktop.sync.looking") }}</p>
       <p v-else-if="!peers.length" class="m-0 text-sm text-muted" data-testid="sync-no-peers">{{ $t("desktop.sync.noPeers") }}</p>
       <form v-else class="flex flex-col gap-3" novalidate data-testid="sync-form" @submit="add">
@@ -188,7 +188,7 @@ const { copy } = useClipboard({ legacy: true });
     </section>
 
     <section class="flex flex-col gap-3" data-tour="sync-list" :aria-label="String($t('desktop.sync.listTitle'))">
-      <h2 class="m-0 text-lg font-semibold">{{ $t("desktop.sync.listTitle") }}</h2>
+      <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.sync.listTitle") }}</h3>
       <p v-if="!pairs.length" class="m-0 text-sm text-muted" data-testid="sync-empty">{{ $t("desktop.sync.empty") }}</p>
       <ul v-else class="m-0 flex list-none flex-col gap-3 p-0">
         <li v-for="p in pairs" :key="p.id" class="flex flex-col gap-2 rounded-lg border border-line p-3" :data-testid="`sync-${p.id}`">

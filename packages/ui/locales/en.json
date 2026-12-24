@@ -127,8 +127,7 @@
     "changelog": "Changelog",
     "docs": "Documentation",
     "version": "Version {version}",
-    "help": "Help",
-    "appearance": "Appearance"
+    "help": "Help"
   },
   "update": {
     "available": "Update available",
@@ -175,7 +174,7 @@
     },
     "menu": {
       "title": "Menu",
-      "text": "Help, this tour, the changelog, and the documentation are here."
+      "text": "Settings, help, this tour, the changelog, and the documentation are here."
     },
     "send-what": {
       "title": "What to send",
@@ -231,7 +230,11 @@
     },
     "desktop-settings": {
       "title": "Settings",
-      "text": "What closing the window does, opening at login, where received files go and when to ask, whether devices that aren't paired see this one, the server for transfers over the internet, the workspace's layout and first page, and the look of the app."
+      "text": "Everything else is here: how Halyard starts and looks, receiving, connections, shared and synced folders, plugins, statistics and updates."
+    },
+    "desktop-settings-nav": {
+      "title": "Settings by section",
+      "text": "Shared folders, Synced folders, Plugins and Statistics are here too, when the running Halyard has them."
     },
     "desktop-drop": {
       "title": "Send files",
@@ -340,6 +343,7 @@
   },
   "settings": {
     "title": "Settings",
+    "section": "Section",
     "appearance": "Appearance",
     "workspace": "Workspace"
   },
