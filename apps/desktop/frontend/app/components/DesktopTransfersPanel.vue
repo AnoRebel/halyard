@@ -16,11 +16,14 @@ import { Button, Dialog } from "@crystal-neuo/vue";
 import { Pause, Play, VenetianMask, X } from "@lucide/vue";
 import { Service as Sessions } from "#bindings/core";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
+import BackgroundSettings from "./BackgroundSettings.vue";
+import { onAndroid } from "../utils/platform";
 import { useShellRequests } from "../composables/useShellRequests";
 import type { SessionInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 const { $t } = useI18n();
 const problem = useProblem();
+const android = onAndroid();
 const list = shallowRef<SessionInfo[]>([]);
 const error = ref("");
 async function refresh() {
@@ -128,6 +131,7 @@ async function toggle(s: SessionInfo) {
 </script>
 
 <template>
+  <BackgroundSettings v-if="android && list.some((s) => s.state === 'running')" hint />
   <ErrorMessage v-if="error" :error="error" />
   <div v-else-if="!list.length" class="grid h-full place-content-center gap-1 text-center" data-testid="transfers-empty">
     <p class="font-semibold">{{ $t("desktop.transfers.none") }}</p>

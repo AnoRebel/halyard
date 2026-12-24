@@ -12,11 +12,12 @@ go under "Action required", which comes first in a version.
 
 - (desktop) Settings → Appearance → **See-through window** lets a little of what is behind Halyard show through its background, from the next start. **Blur what is behind** asks the system to blur it (on Linux, where the compositor supports it) and **Background opacity** sets how much shows. Off by default; high contrast and the system's reduced transparency setting keep the background solid.
 - (desktop) **About Halyard**, in the tray and the Help menu, shows the version and license, with links to the changelog and the source code. The tray's item used to open the start page only.
-- (desktop) An experimental Android app can be built from the source code. It isn't released, and hasn't been tested on a phone yet.
+- (desktop) An experimental Android app can be built from the source code. It isn't released yet. **Settings → Running in the background** asks the phone to let long transfers finish with the screen off.
 - (core) Programs that embed the engine can send from sources that aren't files on disk, such as Android documents, with `engine.Config.OpenSource`.
 
 ### Changed
 
+- (desktop) Opening a pairing link shows a popup that asks before it pairs, instead of a banner at the top of the start page. A tour that is running makes way for it.
 - (desktop) Settings shows one section at a time, with a list to pick from. **Shared folders**, **Synced folders**, **Plugins** and **Statistics** moved there from the top of the start page.
 - (web) Settings shows one section at a time, and the menu item that opens it is now called **Settings**.
 - (desktop) The documentation (**Help → Documentation**) opens on a page that links to each guide, has a tab per guide, and lists pages in reading order.
@@ -27,6 +28,11 @@ go under "Action required", which comes first in a version.
 ### Fixed
 
 - (core) Sending to a device that paired by opening this one's link works without naming a connection. Halyard now looks for the device on the network when it has no saved address; before, it tried only this device.
+- (desktop) Menus, popups, cards and other raised parts have their shadows back in most looks.
+- (web) Menus, popups, cards and other raised parts have their shadows back in most looks.
+- (desktop) On small screens the filters in **What's new** fold away, so the list of changes gets the room.
+- (web) On small screens the filters in **What's new** fold away, so the list of changes gets the room.
+- (web) On touch screens the menu button on each panel is no longer cut off at the top.
 - (desktop) Opening or resizing a narrow window no longer shows a false "Something went wrong in the background" notice.
 - (web) Resizing a narrow window no longer shows a false "Something went wrong in the background" notice.
 - (desktop) On Linux, Halyard starts when the session bus isn't available, without notifications, instead of closing at once.

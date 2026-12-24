@@ -24,6 +24,18 @@ const SEEN = "halyard.tours-seen";
 // One tour at a time: one asked for while another runs waits for it.
 let running: Driver | null = null;
 const waiting: (() => void)[] = [];
+let held = false; // something the user has to answer is in front
+// The next waiting tour that has something to show (one already seen, or
+// whose page is gone, is skipped).
+function next() {
+  while (waiting.length && !running && !held) waiting.shift()!();
+}
+/** Takes a running tour off the screen while a dialog asks something; it starts again after. */
+export function holdTours(on: boolean) {
+  held = on;
+  if (on) running?.destroy();
+  else next();
+}
 
 export const registerTour = (capability: string, steps: TourStep[]) => void tours.set(capability, steps);
 
@@ -40,7 +52,7 @@ export const presentSteps = (steps: TourStep[], root: ParentNode = document) => 
  * (nothing new, or it waits for the tour that is running).
  */
 export function startTour(capability: string, t: (key: string, params?: Record<string, unknown>) => string, opts: { replay?: boolean; when?: () => boolean } = {}): Driver | null {
-  if (running) {
+  if (running || held) {
     waiting.push(() => startTour(capability, t, opts));
     return null;
   }
@@ -60,11 +72,10 @@ export function startTour(capability: string, t: (key: string, params?: Record<s
     doneBtnText: t("tour.done"),
     closeBtnLabel: t("tour.close"),
     onDestroyed: () => {
-      markSeen(capability);
       running = null;
-      // The next waiting tour that has something to show (one already seen,
-      // or whose page is gone, is skipped).
-      while (waiting.length && !running) waiting.shift()!();
+      if (held) waiting.unshift(() => startTour(capability, t, opts));
+      else markSeen(capability);
+      next();
     },
   });
   running = d;

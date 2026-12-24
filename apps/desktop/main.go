@@ -191,6 +191,7 @@ func main() {
 		application.NewService(linkSvc),
 		application.NewService(updates),
 		application.NewService(helpSvc),
+		application.NewService(mobile.NewBackground(dev)),
 	}
 	if dev == nil { // Android's notifications come from dev
 		services = append(services, application.NewService(notifier))

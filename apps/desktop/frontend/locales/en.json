@@ -9,12 +9,10 @@
       "failed": "Transfers aren't working. {error}"
     },
     "link": {
-      "pair": "This link pairs this device with another one.",
       "receive": "This link receives files with code {code}, using {host}.",
       "drop": "This link has files shared on {host}.",
       "error": "This link can't be used",
       "dismiss": "Dismiss",
-      "pairAction": "Pair…",
       "receiveAction": "Receive…",
       "receiving": "Connecting…",
       "joined": "Connected to {name}. What it sends appears in Receive, for you to accept.",
@@ -237,8 +235,19 @@
       "settingsHint": "Halyard always asks when someone uses a one-time code or link. Nothing is saved until you accept.",
       "fileOf": "{name} ({size})"
     },
+    "background": {
+      "title": "Running in the background",
+      "ask": "To save battery, your phone may stop Halyard when you switch to another app or turn the screen off. Allow it to keep running, so long transfers can finish.",
+      "tip": "Halyard only stays active during a transfer, and for a few minutes if the connection drops. It shows a notification meanwhile. You can take this back at any time in the phone's battery settings.",
+      "allow": "Allow",
+      "dismiss": "Not now",
+      "allowed": "Your phone lets Halyard finish transfers in the background.",
+      "phone": "Some phones, such as OPPO, Xiaomi, Huawei and Samsung, have their own battery settings for each app. If transfers still stop, open Halyard's page there and allow it to run in the background.",
+      "openPhone": "Open phone settings for Halyard"
+    },
     "pair": {
       "title": "Pair a device",
+      "ask": "Pair this device with the one the link came from? Paired devices can send files to each other. Only continue if you know whose device it is.",
       "modeLabel": "How to pair",
       "show": "Show my link",
       "use": "Use a link",

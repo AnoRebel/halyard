@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { presentSteps, registerTour, startTour, tourSeen } from "../app/utils/tour";
+import { holdTours, presentSteps, registerTour, startTour, tourSeen } from "../app/utils/tour";
 
 const t = (k: string) => k;
 
@@ -19,6 +19,21 @@ beforeAll(() => {
 afterEach(() => document.querySelectorAll(".driver-popover, .driver-overlay").forEach((e) => e.remove()));
 
 describe("tours", () => {
+  it("makes way for a dialog, then starts again, unseen until it is closed", () => {
+    localStorage.clear();
+    startTour("welcome", t);
+    holdTours(true);
+    expect(document.querySelector(".driver-popover")).toBeNull();
+    expect(tourSeen("welcome")).toBe(false);
+    expect(startTour("welcome", t)).toBeNull(); // asked for meanwhile: waits
+    holdTours(false);
+    expect(document.querySelectorAll(".driver-popover")).toHaveLength(1);
+    document.querySelector<HTMLElement>(".driver-popover-close-btn")?.click();
+    expect(tourSeen("welcome")).toBe(true);
+    expect(document.querySelector(".driver-popover")).toBeNull();
+    localStorage.clear();
+  });
+
   it("a waiting tour with nothing to show doesn't hold up the ones after it", () => {
     localStorage.clear();
     registerTour("third", [{ title: "t.third", text: "t.third.text" }]);

@@ -94,6 +94,8 @@
     "updateTitle": "Update from {current} to {next}",
     "updateDescription": "What changes when you update. Steps you need to take are listed first.",
     "search": "Search",
+    "filters": "Filters",
+    "filtersActive": "Filters ({n} on)",
     "types": "Change types",
     "components": "Components",
     "since": "After version",

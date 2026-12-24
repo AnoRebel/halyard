@@ -16,12 +16,17 @@
         {
           "type": "added",
           "component": "desktop",
-          "text": "An experimental Android app can be built from the source code. It isn't released, and hasn't been tested on a phone yet."
+          "text": "An experimental Android app can be built from the source code. It isn't released yet. **Settings → Running in the background** asks the phone to let long transfers finish with the screen off."
         },
         {
           "type": "added",
           "component": "core",
           "text": "Programs that embed the engine can send from sources that aren't files on disk, such as Android documents, with `engine.Config.OpenSource`."
+        },
+        {
+          "type": "changed",
+          "component": "desktop",
+          "text": "Opening a pairing link shows a popup that asks before it pairs, instead of a banner at the top of the start page. A tour that is running makes way for it."
         },
         {
           "type": "changed",
@@ -57,6 +62,31 @@
           "type": "fixed",
           "component": "core",
           "text": "Sending to a device that paired by opening this one's link works without naming a connection. Halyard now looks for the device on the network when it has no saved address; before, it tried only this device."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "Menus, popups, cards and other raised parts have their shadows back in most looks."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "Menus, popups, cards and other raised parts have their shadows back in most looks."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "On small screens the filters in **What's new** fold away, so the list of changes gets the room."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "On small screens the filters in **What's new** fold away, so the list of changes gets the room."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "On touch screens the menu button on each panel is no longer cut off at the top."
         },
         {
           "type": "fixed",

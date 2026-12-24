@@ -12,6 +12,7 @@ import { Button, Input, Modal, SegmentedControl, Textarea } from "@crystal-neuo/
 import { CancelError, Clipboard } from "@wailsio/runtime";
 import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
+import { holdTours } from "@halyard/ui/app/utils/tour";
 import { fieldError, submitWith } from "@halyard/ui/app/utils/forms";
 import { Service as Core } from "#bindings/core";
 import { usePairing } from "../composables/usePairing";
@@ -59,7 +60,7 @@ const join = useForm({
   },
 });
 const submitJoin = submitWith(join);
-watch(ticket, (t) => join.setFieldValue("ticket", t)); // a halyard://pair link opened the dialog
+watch(open, (o) => holdTours(o)); // a link can open this while a tour runs
 
 function reset() {
   waiting?.cancel();
@@ -69,8 +70,11 @@ function reset() {
   join.reset({ ticket: ticket.value, name: "" });
 }
 watch(open, (o) => !o && reset());
-watch(mode, reset);
-onBeforeUnmount(() => waiting?.cancel());
+watch([mode, ticket], reset);
+onBeforeUnmount(() => {
+  waiting?.cancel();
+  if (open.value) holdTours(false);
+});
 
 async function create() {
   busy.value = true;
@@ -111,7 +115,8 @@ async function copy() {
       <Button class="self-start" @click="open = false">{{ $t("desktop.pair.close") }}</Button>
     </div>
     <div v-else class="flex flex-col gap-4">
-      <SegmentedControl v-model="mode" :label="String($t('desktop.pair.modeLabel'))" :options="modes" size="sm" data-testid="pair-mode" />
+      <p v-if="ticket" class="m-0 text-sm" data-testid="pair-ask">{{ $t("desktop.pair.ask") }}</p>
+      <SegmentedControl v-else v-model="mode" :label="String($t('desktop.pair.modeLabel'))" :options="modes" size="sm" data-testid="pair-mode" />
       <template v-if="mode === 'show'">
         <div class="m-0 text-sm text-muted">
           {{ $t("desktop.pair.showHint") }}
@@ -131,12 +136,12 @@ async function copy() {
         </template>
       </template>
       <template v-else>
-        <div class="m-0 text-sm text-muted">
+        <div v-if="!ticket" class="m-0 text-sm text-muted">
           {{ $t("desktop.pair.useHint") }}
           <InfoTip :about="String($t('desktop.pair.use'))" :text="String($t('desktop.pair.useTip'))" />
         </div>
         <form class="flex flex-col gap-4" novalidate data-testid="pair-join-form" @submit="submitJoin">
-          <join.Field v-slot="{ field }" name="ticket" :validators="{ onChange: Ticket }">
+          <join.Field v-if="!ticket" v-slot="{ field }" name="ticket" :validators="{ onChange: Ticket }">
             <Textarea
               :model-value="field.state.value"
               :label="String($t('desktop.pair.ticket'))"
@@ -157,9 +162,12 @@ async function copy() {
             />
           </join.Field>
           <join.Subscribe v-slot="{ canSubmit, isSubmitting, values }">
-            <Button class="self-start" type="submit" :loading="isSubmitting" :disabled="!canSubmit || !values.ticket.trim()" data-testid="pair-join">
-              {{ $t(isSubmitting ? "desktop.pair.joining" : "desktop.pair.join") }}
-            </Button>
+            <div class="flex flex-wrap gap-2">
+              <Button type="submit" :loading="isSubmitting" :disabled="!canSubmit || !values.ticket.trim()" data-testid="pair-join">
+                {{ $t(isSubmitting ? "desktop.pair.joining" : "desktop.pair.join") }}
+              </Button>
+              <Button v-if="ticket" type="button" variant="secondary" data-testid="pair-dismiss" @click="open = false">{{ $t("desktop.link.dismiss") }}</Button>
+            </div>
           </join.Subscribe>
         </form>
       </template>

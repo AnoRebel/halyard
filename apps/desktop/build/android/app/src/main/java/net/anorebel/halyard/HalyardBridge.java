@@ -4,6 +4,7 @@ import android.Manifest;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Intent;
@@ -12,7 +13,9 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
+import android.os.PowerManager;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
@@ -98,6 +101,13 @@ class HalyardBridge extends WailsBridge {
                 return out;
             case "work":
                 work(req.getBoolean("on"));
+                return out;
+            case "battery":
+                return out.put("allowed", activity.getSystemService(PowerManager.class)
+                        .isIgnoringBatteryOptimizations(activity.getPackageName()));
+            case "settings":
+                String screen = req.getString("screen");
+                activity.runOnUiThread(() -> settings(screen));
                 return out;
             default:
                 throw new IllegalArgumentException("unknown request " + op);
@@ -259,6 +269,18 @@ class HalyardBridge extends WailsBridge {
         // Android refuses this while the app is in the background; the
         // transfer then runs for as long as Android leaves the app alone.
         HalyardService.start(activity);
+    }
+
+    /** Android's question about background use ("battery"), or its page about Halyard. */
+    private void settings(String screen) {
+        Uri self = Uri.fromParts("package", activity.getPackageName(), null);
+        Intent page = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, self);
+        try {
+            activity.startActivity("battery".equals(screen)
+                    ? new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, self) : page);
+        } catch (ActivityNotFoundException e) { // some phones leave the question out
+            activity.startActivity(page);
+        }
     }
 
     private boolean mayNotify() {

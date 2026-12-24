@@ -2,7 +2,7 @@
 // the running core reports it, so an older halyard daemon never shows a
 // screen it can't serve.
 import type { Component } from "vue";
-import { ArrowDownToLine, ChartNoAxesColumn, FolderKey, FolderSync, LayoutDashboard, Network, Palette, Power, Puzzle, RefreshCw } from "@lucide/vue";
+import { ArrowDownToLine, BatteryCharging, ChartNoAxesColumn, FolderKey, FolderSync, LayoutDashboard, Network, Palette, Power, Puzzle, RefreshCw } from "@lucide/vue";
 
 export interface Section {
   id: string;
@@ -10,6 +10,7 @@ export interface Section {
   icon: Component;
   capability?: string;
   desktop?: true; // not on Android (utils/platform.ts)
+  android?: true; // only there
 }
 
 export const GROUPS: { id: string; sections: Section[] }[] = [
@@ -26,6 +27,7 @@ export const GROUPS: { id: string; sections: Section[] }[] = [
     id: "transfers",
     sections: [
       { id: "receiving", title: "desktop.receive.settingsTitle", icon: ArrowDownToLine },
+      { id: "background", title: "desktop.background.title", icon: BatteryCharging, android: true },
       { id: "connections", title: "desktop.settings.connections", icon: Network },
     ],
   },
@@ -50,4 +52,4 @@ export const MOVED = { startup: "general", visibility: "receiving", server: "con
 
 /** The groups to list: what the core and this system offer, and the open section whatever it offers (it says why it's empty). */
 export const shownGroups = (capabilities: readonly string[], open?: string, android = false) =>
-  GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => s.id === open || (!(android && s.desktop) && (!s.capability || capabilities.includes(s.capability)))) })).filter((g) => g.sections.length);
+  GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => s.id === open || (!(android ? s.desktop : s.android) && (!s.capability || capabilities.includes(s.capability)))) })).filter((g) => g.sections.length);

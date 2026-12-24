@@ -54,7 +54,8 @@ function fromHeader(e: PointerEvent) {
     :aria-labelledby="titleId"
     :data-panel="panel.id"
   >
-    <header class="flex h-11 shrink-0 items-center gap-2 border-b border-line-soft pr-1 pl-1.5" :class="{ 'cursor-grab touch-none': !narrow, 'cursor-grabbing': dragging }" @pointerdown="fromHeader">
+    <!-- On touch screens the menu button is 44px high: the header grows with it. -->
+    <header class="flex min-h-11 shrink-0 items-center pointer-coarse:py-1 gap-2 border-b border-line-soft pr-1 pl-1.5" :class="{ 'cursor-grab touch-none': !narrow, 'cursor-grabbing': dragging }" @pointerdown="fromHeader">
       <button
         v-if="!narrow"
         type="button"

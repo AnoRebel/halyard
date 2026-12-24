@@ -26,7 +26,7 @@
     "@noble/curves": "^2.5.1",
     "hash-wasm": "^4.13.0",
     "@bokuweb/zstd-wasm": "^0.0.28",
-    "@crystal-neuo/vue": "^4.12.2",
+    "@crystal-neuo/vue": "^4.12.3",
     "@vueuse/core": "catalog:libs",
     "valibot": "catalog:libs",
     "barcode-detector": "catalog:libs",

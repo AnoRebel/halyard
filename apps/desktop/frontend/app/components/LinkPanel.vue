@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // A halyard:// link the app was opened with. A link only shows what it asks
-// for; nothing happens until the user confirms here. A pair link opens Pair
-// a device with its ticket filled in; a receive link uses the code (through
+// for; nothing happens until the user confirms. A pair link asks in the Pair
+// a device dialog, the others here; a receive link uses the code (through
 // the link's server for this run when Halyard has none), and what the other
 // device then sends waits in Receive to be accepted. A drop link downloads
 // the drop into the receive folder, showing progress, then what arrived.
@@ -26,9 +26,9 @@ import { onAndroid } from "../utils/platform";
 
 const opened = ref<Opened | null>(null);
 const pairing = usePairing();
-function pair(ticket: string) {
-  pairing.show("use", ticket);
-  opened.value = null;
+function take(o: Opened | null) {
+  if (o?.link?.kind === "pair") pairing.show("use", o.link.ticket ?? "");
+  else opened.value = o;
 }
 const busy = ref(false);
 const failed = ref(""); // why the receive link didn't work
@@ -71,7 +71,7 @@ watch(opened, async (o) => {
   drop.value = null;
   follow.stop();
   // The first code or drop link explains the anonymous option, once.
-  if (o?.link && o.link.kind !== "pair") {
+  if (o?.link) {
     await nextTick();
     startTour("desktop-anonymous", (k, p) => String($t(k, p as Record<string, string>)));
   }
@@ -130,10 +130,11 @@ const host = (u?: string) => {
 let off: (() => void) | undefined;
 onMounted(async () => {
   off = Events.On("halyard:link", (ev) => {
-    opened.value = ev.data as Opened;
+    take(ev.data as Opened);
     void Links.Pending(); // taken: don't show it again when this page is reopened
   });
-  opened.value ??= await Links.Pending();
+  const o = await Links.Pending();
+  if (o && !opened.value) take(o);
 });
 onBeforeUnmount(() => off?.());
 </script>
@@ -143,14 +144,13 @@ onBeforeUnmount(() => off?.());
     <ErrorMessage v-if="opened.error" :title="String($t('desktop.link.error'))" :error="opened.error" data-testid="link-error" />
     <template v-else-if="opened.link">
       <p class="font-semibold" data-testid="link-ask">
-        <template v-if="opened.link.kind === 'pair'">{{ $t("desktop.link.pair") }}</template>
-        <template v-else-if="opened.link.kind === 'receive'">
+        <template v-if="opened.link.kind === 'receive'">
           {{ $t("desktop.link.receive", { code: opened.link.code ?? "", host: host(opened.link.server) }) }}
         </template>
         <template v-else>{{ $t("desktop.link.drop", { host: host(opened.link.drop) }) }}</template>
       </p>
       <p v-if="opened.link.kind === 'drop' && !drop" class="m-0 text-sm text-muted">{{ $t("desktop.link.dropHint") }}</p>
-      <div v-if="opened.link.kind !== 'pair' && !joined && !drop" class="flex flex-col gap-2" data-tour="link-anonymous">
+      <div v-if="!joined && !drop" class="flex flex-col gap-2" data-tour="link-anonymous">
         <Checkbox
           :checked="anonymous"
           :disabled="busy"
@@ -198,9 +198,6 @@ onBeforeUnmount(() => off?.());
       </p>
     </template>
     <div class="mt-2 flex flex-wrap gap-2">
-      <Button v-if="opened.link?.kind === 'pair'" data-testid="link-pair" @click="pair(opened.link.ticket ?? '')">
-        {{ $t("desktop.link.pairAction") }}
-      </Button>
       <Button
         v-if="opened.link?.kind === 'receive' && !joined"
         :loading="busy"

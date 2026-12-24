@@ -243,45 +243,115 @@ type Core interface {
 // is in the background) before asking again.
 const retryWork = 5 * time.Second
 
+// lostGrace is how long the app keeps going after a transfer lost its
+// connection, so the other side can pick it up again: without the service,
+// some phones close the app within a minute.
+var lostGrace = 5 * time.Minute
+
 // KeepRunning asks Android to keep the app going (a foreground service, with
-// its notification) while a transfer runs, until ctx is done.
+// its notification) while a transfer runs, and for lostGrace after one was
+// interrupted, until ctx is done.
 func (d *Device) KeepRunning(ctx context.Context, c Core) {
-	on := false
-	var refused time.Time
-	check := func() {
-		if time.Since(refused) < retryWork {
+	var mu sync.Mutex // check runs from events and from the timer
+	on, over := false, false
+	var refused, lastRun time.Time
+	ran := map[string]bool{} // seen running since the service started
+	var later *time.Timer
+	var check func()
+	check = func() {
+		mu.Lock()
+		defer mu.Unlock()
+		if over || time.Since(refused) < retryWork {
 			return
 		}
 		list, err := c.Sessions(ctx)
 		if err != nil {
 			return
 		}
-		n := 0
+		running, lost := false, false
 		for _, s := range list {
-			if s.State == engine.StateRunning {
-				n++
+			switch s.State {
+			case engine.StateRunning:
+				running, ran[s.ID] = true, true
+			case engine.StatePaused, engine.StateWaiting:
+				lost = lost || ran[s.ID]
 			}
 		}
-		if on == (n > 0) {
+		if later != nil {
+			later.Stop()
+		}
+		if running {
+			lastRun = time.Now()
+		}
+		left := lostGrace - time.Since(lastRun)
+		want := running || on && lost && left > 0
+		if want && !running {
+			later = time.AfterFunc(left, check)
+		}
+		if on == want {
 			return
 		}
-		if err := d.do("work", map[string]any{"on": n > 0}, nil); err != nil {
+		if err := d.do("work", map[string]any{"on": want}, nil); err != nil {
 			log.Printf("keep running: %v", err)
 			refused = time.Now()
 			return
 		}
-		on = n > 0
+		if on = want; !on {
+			clear(ran)
+		}
 	}
 	check()
 	notify.Follow(ctx, c, func(ev events.Event) {
+		mu.Lock()
+		quiet := on && ev.Kind == events.Progress
+		mu.Unlock()
 		// A session's first progress may be the first sign of it.
-		if ev.Session != "" && (ev.Kind != events.Progress || !on) {
+		if ev.Session != "" && !quiet {
 			check()
 		}
 	})
+	mu.Lock()
+	defer mu.Unlock()
+	over = true
+	if later != nil {
+		later.Stop()
+	}
 	if on {
 		d.do("work", map[string]any{"on": false}, nil)
 	}
+}
+
+// Background is the window's side of Android's battery settings: whether
+// Halyard may keep going in the background, and the screens to allow it.
+type Background struct{ d *Device }
+
+// NewBackground returns the service; d is nil where the app isn't on Android.
+func NewBackground(d *Device) *Background { return &Background{d} }
+
+// Allowed reports whether Android leaves Halyard out of its battery saving.
+// Always true off Android, where there is nothing to allow.
+func (b *Background) Allowed() (bool, error) {
+	if b.d == nil {
+		return true, nil
+	}
+	var r struct{ Allowed bool }
+	err := b.d.do("battery", nil, &r)
+	return r.Allowed, err
+}
+
+// Ask shows Android's own question; the answer is Allowed's, once the window
+// is in front again.
+func (b *Background) Ask() error { return b.open("battery") }
+
+// OpenSettings shows Android's page about Halyard, where some phones keep
+// background settings of their own.
+func (b *Background) OpenSettings() error { return b.open("app") }
+
+func (b *Background) open(screen string) error {
+	if b.d == nil {
+		return errors.ErrUnsupported
+	}
+	return b.d.do("settings", map[string]any{"screen": screen}, nil)
 }
 
 // Reply unwraps what the Java side answered: {"value": …} or {"error": …}.

@@ -4,6 +4,7 @@
 // update brings (after `current`, up to `next`), required actions first; when
 // there are any, "apply" stays disabled until the user acknowledges them.
 import { Button, Checkbox, Input, Modal, Select } from "@crystal-neuo/vue";
+import { SlidersHorizontal } from "@lucide/vue";
 import { computed, getCurrentInstance, ref, watch } from "vue";
 import { COMPONENTS, TYPES, filterChangelog, highlight, plain, updateRange, type Changelog } from "../utils/changelog";
 import { formatDayKeyLong } from "../utils/dates";
@@ -24,6 +25,9 @@ const since = ref("");
 const until = ref("");
 const actionsOnly = ref(false);
 const acknowledged = ref(false);
+// On a small screen the filters fold away, so the changes have the room.
+const filters = ref(false);
+const active = computed(() => types.value.length + components.value.length + [since.value, until.value, actionsOnly.value].filter(Boolean).length);
 watch(open, (o) => o && (acknowledged.value = false));
 
 const versionNames = computed(() => props.changelog.versions.map((v) => v.version));
@@ -61,13 +65,17 @@ function apply() {
 
 <template>
   <Modal v-model:open="open" :title="title" size="lg" data-testid="changelog-modal">
-    <div class="flex max-h-[75dvh] flex-col gap-4">
-      <p class="text-sm text-muted">
+    <div class="flex max-h-[75dvh] flex-col gap-4 max-md:h-[75dvh] max-md:gap-3">
+      <p class="text-sm text-muted" :class="{ 'max-md:hidden': mode === 'full' }">
         {{ mode === "update" ? $t("changelog.updateDescription") : $t("changelog.description") }}
       </p>
 
       <form v-if="mode === 'full'" class="flex flex-col gap-2" role="search" @submit.prevent>
         <Input v-model="search" type="search" size="sm" :label="String($t('changelog.search'))" data-testid="changelog-search" />
+        <Button class="self-start md:hidden" type="button" variant="ghost" size="sm" :aria-expanded="filters" data-testid="changelog-filters" @click="filters = !filters">
+          <SlidersHorizontal :size="14" :stroke-width="1.75" aria-hidden="true" />{{ active ? $t("changelog.filtersActive", { n: active }) : $t("changelog.filters") }}
+        </Button>
+        <div class="flex flex-col gap-2" :class="{ 'max-md:hidden': !filters }" data-testid="changelog-filter-fields">
         <fieldset class="flex flex-wrap gap-x-3 gap-y-1">
           <legend class="sr-only">{{ $t("changelog.types") }}</legend>
           <Checkbox v-for="ty in TYPES" :key="ty" size="sm" :label="String($t(`changelog.type.${ty}`))" :checked="types.includes(ty)" :data-testid="`type-${ty}`" @update:checked="(on) => toggle(types, ty, on)" />
@@ -80,6 +88,7 @@ function apply() {
           <Select v-model="since" size="sm" :label="String($t('changelog.since'))" :options="versionOptions" data-testid="changelog-since" />
           <Select v-model="until" size="sm" :label="String($t('changelog.until'))" :options="versionOptions" data-testid="changelog-until" />
           <Checkbox v-model:checked="actionsOnly" size="sm" :label="String($t('changelog.actionsOnly'))" data-testid="changelog-actions-only" />
+        </div>
         </div>
         <p class="text-sm" aria-live="polite" data-testid="changelog-count">{{ $t("changelog.count", { n: full.count }) }}</p>
       </form>

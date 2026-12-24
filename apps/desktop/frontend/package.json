@@ -16,7 +16,7 @@
   "dependencies": {
     "@halyard/types": "workspace:*",
     "@halyard/ui": "workspace:*",
-    "@crystal-neuo/vue": "^4.12.2",
+    "@crystal-neuo/vue": "^4.12.3",
     "@lucide/vue": "^1.94.0",
     "@wailsio/runtime": "^3.2.0",
     "nuxt": "catalog:vue",

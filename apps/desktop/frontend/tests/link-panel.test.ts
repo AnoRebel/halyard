@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import LinkPanel from "../app/components/LinkPanel.vue";
+import { usePairing } from "../app/composables/usePairing";
 import ServerSettings from "../app/components/ServerSettings.vue";
 
 const core = vi.hoisted(() => ({ ReceiveDrop: vi.fn(), DropReceive: vi.fn(), CancelDrop: vi.fn(), OpenFolder: vi.fn(), UseLinkServer: vi.fn(), UseLinkServerFromNow: vi.fn(), JoinCode: vi.fn(), Server: vi.fn(), SetServer: vi.fn() }));
@@ -124,11 +125,13 @@ describe("drop links", () => {
     expect(core.ReceiveDrop).toHaveBeenCalledWith("https://relay.example/d/abc#key", true);
   });
 
-  it("pair links have no anonymous option", async () => {
+  it("pair links ask in the Pair a device dialog, not in the panel", async () => {
     links.Pending.mockResolvedValue({ link: { kind: "pair", ticket: "halyard1:x" } });
     const w = mount(LinkPanel, { global });
     await flushPromises();
-    expect(w.find('[data-testid="link-anonymous"]').exists()).toBe(false);
+    expect(w.find('[data-testid="link-panel"]').exists()).toBe(false);
+    expect(usePairing()).toMatchObject({ open: { value: true }, mode: { value: "use" }, ticket: { value: "halyard1:x" } });
+    usePairing().open.value = false;
   });
 
   it("do nothing until confirmed, then show progress and what arrived", async () => {

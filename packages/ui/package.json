@@ -6,9 +6,9 @@
   "type": "module",
   "main": "./nuxt.config.ts",
   "dependencies": {
-    "@crystal-neuo/css": "^4.12.2",
-    "@crystal-neuo/tokens": "^4.12.2",
-    "@crystal-neuo/vue": "^4.12.2",
+    "@crystal-neuo/css": "^4.12.3",
+    "@crystal-neuo/tokens": "^4.12.3",
+    "@crystal-neuo/vue": "^4.12.3",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@halyard/types": "workspace:*",

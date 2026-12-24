@@ -60,6 +60,7 @@ const panels = computed(() => [...["send", "receive", "transfers"].map((id) => (
         <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.visibility.title") }}</h3>
         <VisibilitySettings />
       </template>
+      <template #background><BackgroundSettings /></template>
       <template #connections>
         <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.server.title") }}</h3>
         <ServerSettings />

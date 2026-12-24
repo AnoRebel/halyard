@@ -99,6 +99,18 @@ Start here
 
   :::u-page-feature
   ---
+  icon: i-lucide-smartphone
+  to: /user-guide/android-app
+  ---
+  #title
+  On your phone
+
+  #description
+  Try the experimental Android app, or use the browser.
+  :::
+
+  :::u-page-feature
+  ---
   icon: i-lucide-network
   to: /user-guide/networks
   ---

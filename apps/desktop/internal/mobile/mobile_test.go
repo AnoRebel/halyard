@@ -161,7 +161,11 @@ func (c *fakeCore) to(state, kind string) {
 	c.state = state
 	c.mu.Unlock()
 	c.evs <- events.Event{Kind: kind, Session: "s"}
+	c.settle()
 }
+
+// settle returns once the events before it were handled.
+func (c *fakeCore) settle() { c.evs <- events.Event{} }
 
 func TestKeepRunning(t *testing.T) {
 	j := &java{}
@@ -171,6 +175,8 @@ func TestKeepRunning(t *testing.T) {
 	go func() { New(j.call).KeepRunning(ctx, c); close(done) }()
 	c.to(engine.StateRunning, events.Started)
 	c.to(engine.StateRunning, events.Progress)
+	c.to(engine.StatePaused, events.Paused) // lost the connection: keeps going
+	c.to(engine.StateRunning, events.Started)
 	c.to(engine.StateCompleted, events.Completed)
 	c.to(engine.StateRunning, events.Progress)
 	stop()
@@ -179,5 +185,56 @@ func TestKeepRunning(t *testing.T) {
 	// on, off, on again, and off when the app ends.
 	if ops := j.ops(); len(ops) != 4 || j.last["on"] != false {
 		t.Fatalf("asked %v, last %v", ops, j.last)
+	}
+}
+
+// After the connection is lost the service stays for a while, then stops.
+func TestKeepRunningGrace(t *testing.T) {
+	defer func(g time.Duration) { lostGrace = g }(lostGrace)
+	lostGrace = 50 * time.Millisecond
+	j := &java{}
+	c := &fakeCore{state: engine.StateRunning, evs: make(chan events.Event)}
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { New(j.call).KeepRunning(ctx, c); close(done) }()
+	c.settle()
+	c.to(engine.StatePaused, events.Paused)
+	if n := len(j.ops()); n != 1 {
+		t.Fatalf("stopped at once: %v", j.ops())
+	}
+	for i := 0; len(j.ops()) < 2; i++ {
+		if i > 400 {
+			t.Fatal("never stopped")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	stop()
+	close(c.evs)
+	<-done
+	if n := len(j.ops()); n != 2 {
+		t.Fatalf("asked %v", j.ops())
+	}
+}
+
+func TestBackground(t *testing.T) {
+	j := &java{reply: func(op string, args map[string]any) (string, error) {
+		if op == "battery" {
+			return Reply(`{"value":{"allowed":false}}`)
+		}
+		return Reply(`{"value":{}}`)
+	}}
+	b := NewBackground(New(j.call))
+	if ok, err := b.Allowed(); ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	if err := b.Ask(); err != nil || j.last["screen"] != "battery" {
+		t.Fatal(err, j.last)
+	}
+	if err := b.OpenSettings(); err != nil || j.last["screen"] != "app" {
+		t.Fatal(err, j.last)
+	}
+	off := NewBackground(nil) // not on Android
+	if ok, err := off.Allowed(); !ok || err != nil || off.Ask() == nil {
+		t.Fatal(ok, err)
 	}
 }

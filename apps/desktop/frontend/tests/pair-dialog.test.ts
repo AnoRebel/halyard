@@ -111,6 +111,29 @@ describe("Pair a device", () => {
     w.unmount();
   });
 
+  it("asks about a link that was opened, without its text, and pairs only once confirmed", async () => {
+    core.PairTicket.mockResolvedValue({ id: "abcdefghijklmnop", name: "" });
+    const w = mountDialog();
+    usePairing().show("use", "halyard1:abc");
+    await flushPromises();
+    expect(q("pair-ask")).not.toBeNull();
+    for (const id of ["pair-ticket", "pair-mode"]) expect(q(id)).toBeNull();
+    expect(core.PairTicket).not.toHaveBeenCalled();
+    q("pair-dismiss")!.click();
+    await flushPromises();
+    expect(q("pair-ask")).toBeNull();
+    usePairing().show("use", "halyard1:abc"); // the same link again
+    await flushPromises();
+    q("pair-join-form")!.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flushPromises();
+    expect(core.PairTicket).toHaveBeenCalledWith("halyard1:abc", "");
+    expect(q("pair-done")!.textContent).toContain('"name":"abcdefghi"');
+    usePairing().show("use", "halyard1:def"); // another link, with the dialog still open
+    await flushPromises();
+    expect(q("pair-ask")).not.toBeNull();
+    w.unmount();
+  });
+
   it("explains a ticket that isn't one, under the field, and joins only with one", async () => {
     core.PairTicket.mockResolvedValue({ id: "zyxwvutsrqpo", name: "" });
     const pairing = usePairing();
