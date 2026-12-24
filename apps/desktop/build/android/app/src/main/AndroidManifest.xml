@@ -55,6 +55,10 @@
             android:name="net.anorebel.halyard.HalyardService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <receiver
+            android:name="net.anorebel.halyard.HalyardActions"
+            android:exported="false" />
     </application>
 
 </manifest>

@@ -6,10 +6,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -154,7 +156,7 @@ func (c *fakeCore) Events(context.Context) (<-chan events.Event, error) { return
 func (c *fakeCore) Sessions(context.Context) ([]engine.SessionInfo, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return []engine.SessionInfo{{ID: "s", State: c.state}}, nil
+	return []engine.SessionInfo{{ID: "s", State: c.state, Direction: "send"}}, nil
 }
 func (c *fakeCore) to(state, kind string) {
 	c.mu.Lock()
@@ -182,16 +184,16 @@ func TestKeepRunning(t *testing.T) {
 	stop()
 	close(c.evs)
 	<-done
-	// on, off, on again, and off when the app ends.
-	if ops := j.ops(); len(ops) != 4 || j.last["on"] != false {
+	// on, paused, running, off, on again, and off when the app ends.
+	if ops := j.ops(); len(ops) != 6 || j.last["on"] != false {
 		t.Fatalf("asked %v, last %v", ops, j.last)
 	}
 }
 
 // After the connection is lost the service stays for a while, then stops.
 func TestKeepRunningGrace(t *testing.T) {
-	defer func(g time.Duration) { lostGrace = g }(lostGrace)
-	lostGrace = 50 * time.Millisecond
+	defer func(g, r time.Duration) { lostGrace, refresh = g, r }(lostGrace, refresh)
+	lostGrace, refresh = 50*time.Millisecond, 5*time.Millisecond
 	j := &java{}
 	c := &fakeCore{state: engine.StateRunning, evs: make(chan events.Event)}
 	ctx, stop := context.WithCancel(context.Background())
@@ -199,10 +201,10 @@ func TestKeepRunningGrace(t *testing.T) {
 	go func() { New(j.call).KeepRunning(ctx, c); close(done) }()
 	c.settle()
 	c.to(engine.StatePaused, events.Paused)
-	if n := len(j.ops()); n != 1 {
+	if n := len(j.ops()); n != 2 { // on, then shown as paused
 		t.Fatalf("stopped at once: %v", j.ops())
 	}
-	for i := 0; len(j.ops()) < 2; i++ {
+	for i := 0; len(j.ops()) < 3; i++ {
 		if i > 400 {
 			t.Fatal("never stopped")
 		}
@@ -211,8 +213,61 @@ func TestKeepRunningGrace(t *testing.T) {
 	stop()
 	close(c.evs)
 	<-done
-	if n := len(j.ops()); n != 2 {
+	if n := len(j.ops()); n != 3 {
 		t.Fatalf("asked %v", j.ops())
+	}
+}
+
+func TestSummary(t *testing.T) {
+	phone := []engine.PeerState{{Name: "phone", Bytes: 50_000_000}}
+	send := engine.SessionInfo{ID: "a", Direction: "send", State: engine.StateRunning, TotalBytes: 200_000_000, Peers: phone, BytesPerSecond: 621_600, ETASeconds: 361}
+	paused, receive, stopped := send, send, send
+	paused.State = engine.StatePaused
+	receive.ID, receive.Direction = "b", "receive"
+	stopped.Direction, stopped.State = "receive", engine.StatePaused
+	for _, c := range []struct {
+		name, want string
+		list       []engine.SessionInfo
+	}{
+		{"sending", "Sending to phone|50.0 MB of 200.0 MB, 621.6 KB/s, 7 min left|25|a|Pause Cancel", []engine.SessionInfo{send}},
+		{"paused", "Sending to phone|Paused|25|a|Resume Cancel", []engine.SessionInfo{paused}},
+		{"receiving can't be paused", "Receiving from phone|50.0 MB of 200.0 MB, 621.6 KB/s, 7 min left|25|b|Cancel", []engine.SessionInfo{receive}},
+		{"interrupted receive", "Receiving from phone|Paused. It goes on when the other device sends again.|25|a|Cancel", []engine.SessionInfo{stopped}},
+		{"several: only the sent one pauses", "2 transfers|100.0 MB of 400.0 MB, 1.2 MB/s, 7 min left|25|a|Pause all", []engine.SessionInfo{send, receive}},
+	} {
+		l := Summary(c.list)
+		var labels []string
+		for _, a := range l.Actions {
+			labels = append(labels, a.Label)
+		}
+		if got := fmt.Sprintf("%s|%s|%d|%s|%s", l.Title, l.Text, l.Percent, l.Session, strings.Join(labels, " ")); got != c.want {
+			t.Errorf("%s:\n got %s\nwant %s", c.name, got, c.want)
+		}
+	}
+}
+
+type controls []string
+
+func (c *controls) Pause(_ context.Context, id string) (engine.SessionInfo, error) {
+	*c = append(*c, "pause "+id)
+	return engine.SessionInfo{}, errors.New("over")
+}
+func (c *controls) Resume(_ context.Context, id string) (engine.SessionInfo, error) {
+	*c = append(*c, "resume "+id)
+	return engine.SessionInfo{}, nil
+}
+func (c *controls) Answer(_ context.Context, id string, ok bool) error {
+	*c = append(*c, fmt.Sprint("answer ", id, " ", ok))
+	return nil
+}
+
+func TestAct(t *testing.T) {
+	var c controls
+	for _, a := range [][2]string{{"pause", "a,b"}, {"resume", "a"}, {"retry", "b"}, {"accept", "c"}, {"decline", "d"}, {"cancel", "e"}, {"nonsense", "f"}} {
+		Act(context.Background(), &c, map[string]any{"do": a[0], "session": a[1]})
+	}
+	if got := strings.Join(c, ", "); got != "pause a, pause b, resume a, resume b, answer c true, answer d false" {
+		t.Fatal(got)
 	}
 }
 

@@ -1,9 +1,9 @@
 package net.anorebel.halyard;
 
 import android.Manifest;
+import android.app.DownloadManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentResolver;
@@ -14,6 +14,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
 import android.os.PowerManager;
+import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.system.ErrnoException;
@@ -21,6 +22,7 @@ import android.system.Os;
 import android.system.OsConstants;
 import android.util.Log;
 
+import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
 
 import com.wails.app.R;
@@ -50,6 +52,8 @@ class HalyardBridge extends WailsBridge {
     private static final String PREFIX = "halyard:";
     private static final String CHANNEL = "transfers";
     private static final int PERMISSION_REQUEST = 7102;
+    static final int NOTICE = 1; // tagged with the session
+    private static volatile HalyardBridge current;
 
     private final HalyardActivity activity;
     private final List<JSONObject> intents = new ArrayList<>(); // opened with, not yet taken by Go
@@ -58,6 +62,7 @@ class HalyardBridge extends WailsBridge {
     HalyardBridge(HalyardActivity activity) {
         super(activity);
         this.activity = activity;
+        current = this;
         NotificationChannel ch = new NotificationChannel(CHANNEL,
                 activity.getString(R.string.channel_transfers), NotificationManager.IMPORTANCE_DEFAULT);
         activity.getSystemService(NotificationManager.class).createNotificationChannel(ch);
@@ -97,10 +102,10 @@ class HalyardBridge extends WailsBridge {
                 }
                 return out;
             case "notify":
-                notify(req.getString("title"), req.optString("body"), req.optString("session"));
+                notify(req);
                 return out;
             case "work":
-                work(req.getBoolean("on"));
+                work(req.getBoolean("on"), req.optJSONObject("live"));
                 return out;
             case "battery":
                 return out.put("allowed", activity.getSystemService(PowerManager.class)
@@ -193,11 +198,18 @@ class HalyardBridge extends WailsBridge {
         String action = in != null ? in.getAction() : null;
         if (action == null) return;
         String session = in.getStringExtra(EXTRA_SESSION);
+        if ("folder".equals(in.getStringExtra(HalyardActions.EXTRA_DO))) {
+            // By way of Halyard, as a button can't fall back on another app.
+            activity.getSystemService(NotificationManager.class).cancel(session, NOTICE);
+            files(in.getStringExtra(HalyardActions.EXTRA_FOLDER));
+            return;
+        }
+        if (session != null) activity.getSystemService(NotificationManager.class).cancel(session, NOTICE);
         new Thread(() -> {
             try {
                 JSONObject o = new JSONObject();
                 if (session != null) {
-                    o.put("session", session);
+                    o.put("session", session).put("do", in.getStringExtra(HalyardActions.EXTRA_DO));
                 } else if (Intent.ACTION_VIEW.equals(action) && in.getDataString() != null) {
                     o.put("link", in.getDataString());
                 } else if (Intent.ACTION_SEND.equals(action) || Intent.ACTION_SEND_MULTIPLE.equals(action)) {
@@ -237,25 +249,31 @@ class HalyardBridge extends WailsBridge {
 
     // --- Notifications and background work ----------------------------------
 
-    private void notify(String title, String body, String session) {
-        if (!mayNotify()) return;
-        Intent open = new Intent(activity, HalyardActivity.class)
-                .setAction(Intent.ACTION_MAIN)
-                .putExtra(EXTRA_SESSION, session)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        PendingIntent tap = PendingIntent.getActivity(activity, session.hashCode(), open,
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        activity.getSystemService(NotificationManager.class).notify(session, 1,
-                new NotificationCompat.Builder(activity, CHANNEL)
-                        .setSmallIcon(R.drawable.ic_stat_halyard)
-                        .setContentTitle(title)
-                        .setContentText(body)
-                        .setContentIntent(tap)
-                        .setAutoCancel(true)
-                        .build());
+    /** A button pressed: to Go, if it still runs (with it ended the transfer). */
+    static void act(String what, String session) {
+        HalyardBridge b = current;
+        if (b == null) return;
+        try {
+            b.emitEvent("halyard:action", ascii(new JSONObject().put("do", what).put("session", session)));
+        } catch (JSONException e) {
+            Log.w(TAG, "a button was not understood");
+        }
     }
 
-    private void work(boolean on) {
+    private void notify(JSONObject req) throws JSONException {
+        if (!mayNotify()) return;
+        String session = req.optString("session");
+        NotificationCompat.Builder b = new NotificationCompat.Builder(activity, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_halyard)
+                .setContentTitle(req.getString("title"))
+                .setContentText(req.optString("body"))
+                .setContentIntent(HalyardActions.open(activity, session, "", ""))
+                .setAutoCancel(true);
+        HalyardActions.add(activity, b, req.optJSONArray("actions"), session, req.optString("folder"));
+        activity.getSystemService(NotificationManager.class).notify(session, NOTICE, b.build());
+    }
+
+    private void work(boolean on, @Nullable JSONObject live) {
         if (!on) {
             HalyardService.stop();
             return;
@@ -268,7 +286,7 @@ class HalyardBridge extends WailsBridge {
         }
         // Android refuses this while the app is in the background; the
         // transfer then runs for as long as Android leaves the app alone.
-        HalyardService.start(activity);
+        HalyardService.start(activity, live != null ? live : new JSONObject());
     }
 
     /** Android's question about background use ("battery"), or its page about Halyard. */
@@ -280,6 +298,25 @@ class HalyardBridge extends WailsBridge {
                     ? new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, self) : page);
         } catch (ActivityNotFoundException e) { // some phones leave the question out
             activity.startActivity(page);
+        }
+    }
+
+    /** Shows a folder in the phone's files app, or else its downloads. */
+    private void files(@Nullable String path) {
+        Uri folder = HalyardActions.folder(path);
+        if (folder != null) {
+            try {
+                activity.startActivity(new Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(folder, DocumentsContract.Document.MIME_TYPE_DIR));
+                return;
+            } catch (ActivityNotFoundException | SecurityException e) {
+                Log.i(TAG, "no files app opens folders");
+            }
+        }
+        try {
+            activity.startActivity(new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS));
+        } catch (ActivityNotFoundException e) {
+            Log.w(TAG, "no app shows downloads");
         }
     }
 

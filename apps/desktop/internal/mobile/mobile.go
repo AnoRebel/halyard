@@ -28,6 +28,7 @@ import (
 const (
 	EventPicked = "halyard:picked" // the file picker closed; data is Picked
 	EventIntent = "halyard:intent" // something was opened with Halyard: call Intents
+	EventAction = "halyard:action" // a button on a notification; data is for Act
 )
 
 // Device talks to the Java side.
@@ -209,6 +210,7 @@ func decode(data, out any) error {
 type Opened struct {
 	Link    string   `json:"link"`
 	Session string   `json:"session"`
+	Do      string   `json:"do"` // the button pressed on its notification, if any
 	Files   []Doc    `json:"files"`
 	Text    string   `json:"text"`
 	Sources []string `json:"-"` // Files, as paths to send
@@ -228,7 +230,11 @@ func (d *Device) Intents() ([]Opened, error) {
 
 // Notify shows n; opening it is an Opened with its Session.
 func (d *Device) Notify(n notify.Notice) {
-	if err := d.do("notify", map[string]any{"title": n.Title, "body": n.Body, "session": n.Session}, nil); err != nil {
+	args := map[string]any{"title": n.Title, "body": n.Body, "session": n.Session, "folder": n.Folder}
+	if len(n.Actions) > 0 {
+		args["actions"] = n.Actions
+	}
+	if err := d.do("notify", args, nil); err != nil {
 		log.Printf("notification: %v", err)
 	}
 }
@@ -248,14 +254,18 @@ const retryWork = 5 * time.Second
 // some phones close the app within a minute.
 var lostGrace = 5 * time.Minute
 
-// KeepRunning asks Android to keep the app going (a foreground service, with
-// its notification) while a transfer runs, and for lostGrace after one was
-// interrupted, until ctx is done.
+// refresh is how often the running notification shows new numbers.
+var refresh = time.Second
+
+// KeepRunning asks Android to keep the app going (a foreground service, whose
+// notification shows the transfers) while a transfer runs, and for lostGrace
+// after one was interrupted, until ctx is done.
 func (d *Device) KeepRunning(ctx context.Context, c Core) {
 	var mu sync.Mutex // check runs from events and from the timer
 	on, over := false, false
 	var refused, lastRun time.Time
 	ran := map[string]bool{} // seen running since the service started
+	shown := ""              // the notification as it is now
 	var later *time.Timer
 	var check func()
 	check = func() {
@@ -269,13 +279,20 @@ func (d *Device) KeepRunning(ctx context.Context, c Core) {
 			return
 		}
 		running, lost := false, false
+		var live []engine.SessionInfo
 		for _, s := range list {
 			switch s.State {
 			case engine.StateRunning:
 				running, ran[s.ID] = true, true
 			case engine.StatePaused, engine.StateWaiting:
-				lost = lost || ran[s.ID]
+				if !ran[s.ID] {
+					continue // from an earlier run
+				}
+				lost = true
+			default:
+				continue
 			}
+			live = append(live, s)
 		}
 		if later != nil {
 			later.Stop()
@@ -283,19 +300,25 @@ func (d *Device) KeepRunning(ctx context.Context, c Core) {
 		if running {
 			lastRun = time.Now()
 		}
-		left := lostGrace - time.Since(lastRun)
-		want := running || on && lost && left > 0
-		if want && !running {
-			later = time.AfterFunc(left, check)
+		want := running || on && lost && time.Since(lastRun) < lostGrace
+		if want {
+			later = time.AfterFunc(refresh, check)
 		}
-		if on == want {
+		args := map[string]any{"on": want}
+		if want {
+			args["live"] = Summary(live)
+		}
+		now := asciiJSON(args)
+		if on == want && (!on || now == shown) {
 			return
 		}
-		if err := d.do("work", map[string]any{"on": want}, nil); err != nil {
+		if err := d.do("work", args, nil); err != nil {
 			log.Printf("keep running: %v", err)
-			refused = time.Now()
+			later.Stop() // events ask again, after retryWork
+			on, refused = false, time.Now()
 			return
 		}
+		shown = now
 		if on = want; !on {
 			clear(ran)
 		}
@@ -318,6 +341,155 @@ func (d *Device) KeepRunning(ctx context.Context, c Core) {
 	}
 	if on {
 		d.do("work", map[string]any{"on": false}, nil)
+	}
+}
+
+// Live is what the running notification shows.
+type Live struct {
+	Title   string          `json:"title"`
+	Text    string          `json:"text"`
+	Percent int             `json:"percent"` // -1 when not known
+	Session string          `json:"session"` // what its buttons act on: IDs, comma-separated
+	Actions []notify.Action `json:"actions"`
+}
+
+// Summary describes the transfers going on. Only the sending side can pause
+// one and go on: a paused receive waits for the sender.
+func Summary(list []engine.SessionInfo) Live {
+	l := Live{Percent: -1, Actions: []notify.Action{}}
+	var done, total int64
+	var speed float64
+	var eta int64
+	running := 0
+	var pause, resume, all []string
+	for _, s := range list {
+		all = append(all, s.ID)
+		total += s.TotalBytes * int64(len(s.Peers))
+		for _, p := range s.Peers {
+			done += p.Bytes
+		}
+		switch {
+		case s.State == engine.StateRunning:
+			running++
+			speed += s.BytesPerSecond
+			eta = max(eta, s.ETASeconds)
+			if s.Direction == "send" {
+				pause = append(pause, s.ID)
+			}
+		case s.State == engine.StatePaused && s.Direction == "send":
+			resume = append(resume, s.ID)
+		}
+	}
+	if total > 0 {
+		l.Percent = int(min(100, done*100/total))
+	}
+
+	one := len(list) == 1
+	l.Session = strings.Join(all, ",")
+	switch {
+	case one && list[0].Direction == "receive":
+		l.Title = "Receiving from " + notify.Names(list[0].Peers)
+	case one:
+		l.Title = "Sending to " + notify.Names(list[0].Peers)
+	default:
+		l.Title = fmt.Sprintf("%d transfers", len(list))
+	}
+	switch {
+	case running > 0:
+		var parts []string
+		if total > 0 {
+			parts = append(parts, size(done)+" of "+size(total))
+		}
+		if speed > 0 {
+			parts = append(parts, size(int64(speed))+"/s")
+		}
+		if eta > 0 {
+			parts = append(parts, timeLeft(eta))
+		}
+		l.Text = strings.Join(parts, ", ")
+	case one && list[0].State == engine.StateWaiting:
+		l.Text = "Waiting for the other device"
+	case one && list[0].Direction == "receive":
+		l.Text = "Paused. It goes on when the other device sends again."
+	default:
+		l.Text = "Paused"
+	}
+
+	// The buttons act on exactly the transfers they were shown for.
+	switch {
+	case len(pause) > 0:
+		l.Session = strings.Join(pause, ",")
+		l.Actions = append(l.Actions, notify.Action{Do: notify.DoPause, Label: label(len(list), "Pause")})
+	case len(resume) > 0:
+		l.Session = strings.Join(resume, ",")
+		l.Actions = append(l.Actions, notify.Action{Do: notify.DoResume, Label: label(len(list), "Resume")})
+	}
+	if one {
+		l.Actions = append(l.Actions, notify.Action{Do: notify.DoCancel, Label: "Cancel"})
+	}
+	return l
+}
+
+func label(n int, verb string) string {
+	if n > 1 {
+		return verb + " all"
+	}
+	return verb
+}
+
+// size is n as the window shows it: 314.6 MB.
+func size(n int64) string {
+	v, unit := float64(n), "B"
+	for _, u := range []string{"KB", "MB", "GB", "TB"} {
+		if v < 1000 {
+			break
+		}
+		v, unit = v/1000, u
+	}
+	if unit == "B" {
+		return fmt.Sprintf("%d B", n)
+	}
+	return fmt.Sprintf("%.1f %s", v, unit)
+}
+
+func timeLeft(seconds int64) string {
+	m := (seconds + 59) / 60
+	switch {
+	case seconds < 60:
+		return "less than a minute left"
+	case m < 60:
+		return fmt.Sprintf("%d min left", m)
+	}
+	return fmt.Sprintf("%d h %d min left", m/60, m%60)
+}
+
+// Controls is what a notification's buttons use.
+type Controls interface {
+	Pause(ctx context.Context, id string) (engine.SessionInfo, error)
+	Resume(ctx context.Context, id string) (engine.SessionInfo, error)
+	Answer(ctx context.Context, session string, accept bool) error
+}
+
+// Act does what a notification's button asks: EventAction's data.
+func Act(ctx context.Context, c Controls, data any) {
+	var a struct{ Do, Session string }
+	if err := decode(data, &a); err != nil {
+		log.Printf("notification button: %v", err)
+		return
+	}
+	for _, id := range strings.Split(a.Session, ",") {
+		var err error
+		switch a.Do {
+		case notify.DoPause:
+			_, err = c.Pause(ctx, id)
+		case notify.DoResume, notify.DoRetry:
+			_, err = c.Resume(ctx, id)
+		case notify.DoAccept, notify.DoDecline:
+			err = c.Answer(ctx, id, a.Do == notify.DoAccept)
+		}
+		if err != nil { // over, or answered, meanwhile
+			log.Printf("notification button: %v", err)
+		}
 	}
 }
 

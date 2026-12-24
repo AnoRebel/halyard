@@ -107,6 +107,18 @@ describe("tray actions", () => {
     w.unmount();
   });
 
+  it("Cancel on a notification asks first, in Transfers", async () => {
+    core.Sessions.mockResolvedValue([{ id: "a", direction: "send", state: "running", mode: "e2e", total_bytes: 10, peers: [] }]);
+    const w = mount(ShellDialogs, { attachTo: document.body, global });
+    await fire("halyard:cancel-session", "a");
+    const panel = mount(DesktopTransfersPanel, { attachTo: document.body, global });
+    await flushPromises();
+    expect(document.querySelector("dialog[open]")?.textContent).toContain("desktop.transfers.cancelTitle");
+    expect(useShellRequests().cancel.value).toBe("");
+    panel.unmount();
+    w.unmount();
+  });
+
   const updates = async (settings: object, state: object = {}) => {
     up.UpdateState.mockResolvedValue({ enabled: true, selfUpdate: true, current: "1.0.0", ready: false, checking: false, ...state });
     up.UpdateSettings.mockResolvedValue({ every: "daily", channel: "stable", download: false, ...settings });

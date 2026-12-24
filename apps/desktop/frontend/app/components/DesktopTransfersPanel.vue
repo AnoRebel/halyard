@@ -37,7 +37,7 @@ async function refresh() {
 onMounted(refresh);
 // A transfer chosen in the tray or a notification: brought into view and
 // marked for a moment, once the list has it.
-const { session: wanted } = useShellRequests();
+const { session: wanted, cancel: wantCancel } = useShellRequests();
 const marked = ref("");
 const { start: unmark } = useTimeoutFn(() => (marked.value = ""), 2500, { immediate: false });
 const rows = useTemplateRef<HTMLElement[]>("rows");
@@ -63,6 +63,18 @@ const trails = useSpeedTrails(() => list.value.filter((s) => s.state === "runnin
 const { busy, run } = useBusy();
 // Cancelling deletes what the session saved, so it asks first.
 const canceling = shallowRef<SessionInfo>();
+// Asked for by a notification's button. A transfer that ended meanwhile
+// is left alone.
+watch(
+  [wantCancel, list],
+  ([id, l]) => {
+    const s = id ? l.find((s) => s.id === id) : undefined;
+    if (!s) return;
+    wantCancel.value = "";
+    if (s.state !== "completed" && s.state !== "declined") canceling.value = s;
+  },
+  { immediate: true },
+);
 async function cancel() {
   const s = canceling.value;
   canceling.value = undefined;

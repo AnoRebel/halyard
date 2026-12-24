@@ -366,7 +366,14 @@ func main() {
 				case o.Link != "":
 					openLink(o.Link)
 				case o.Session != "":
-					app.Event.Emit(shell.EventOpenSession, o.Session)
+					ev := shell.EventOpenSession
+					if o.Do == notify.DoCancel {
+						ev = shell.EventCancelSession
+					}
+					app.Event.Emit(ev, o.Session)
+					if c := sessions.Core(); c != nil && o.Do == notify.DoRetry {
+						mobile.Act(ctx, c, map[string]string{"do": o.Do, "session": o.Session})
+					}
 				default:
 					linkSvc.Share(links.Shared{Files: o.Sources, Text: o.Text})
 					app.Event.Emit(eventShared)
@@ -374,6 +381,11 @@ func main() {
 			}
 		}
 		app.Event.On(mobile.EventPicked, func(e *application.CustomEvent) { dev.OnPicked(e.Data) })
+		app.Event.On(mobile.EventAction, func(e *application.CustomEvent) {
+			if c := sessions.Core(); c != nil {
+				go mobile.Act(ctx, c, e.Data)
+			}
+		})
 		app.Event.On(mobile.EventIntent, func(*application.CustomEvent) { go opened() })
 		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) { go opened() })
 	}

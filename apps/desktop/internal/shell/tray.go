@@ -20,13 +20,14 @@ import (
 
 // Events the window listens for.
 const (
-	EventAskClose    = "halyard:ask-close"    // first close: keep running in the tray, or quit?
-	EventConfirmQuit = "halyard:confirm-quit" // quitting with transfers running (count)
-	EventNavigate    = "halyard:navigate"     // show a screen (route)
-	EventOpenSession = "halyard:open-session" // show a transfer (session ID)
-	EventVisibility  = "halyard:visibility"   // the tray changed visibility
-	EventUpdates     = "halyard:updates"      // show Settings → Updates and look for one
-	EventAbout       = "halyard:about"        // show the About dialog
+	EventAskClose      = "halyard:ask-close"      // first close: keep running in the tray, or quit?
+	EventConfirmQuit   = "halyard:confirm-quit"   // quitting with transfers running (count)
+	EventNavigate      = "halyard:navigate"       // show a screen (route)
+	EventOpenSession   = "halyard:open-session"   // show a transfer (session ID)
+	EventCancelSession = "halyard:cancel-session" // show it and ask whether to cancel it
+	EventVisibility    = "halyard:visibility"     // the tray changed visibility
+	EventUpdates       = "halyard:updates"        // show Settings → Updates and look for one
+	EventAbout         = "halyard:about"          // show the About dialog
 )
 
 // AtLoginArg is passed by the login item, so "Start in the tray" applies

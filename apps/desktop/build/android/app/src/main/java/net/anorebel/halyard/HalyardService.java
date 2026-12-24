@@ -3,7 +3,6 @@ package net.anorebel.halyard;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Context;
 import android.content.Intent;
@@ -19,10 +18,12 @@ import androidx.core.content.ContextCompat;
 
 import com.wails.app.R;
 
+import org.json.JSONObject;
+
 /**
  * Runs while a transfer does, so Android keeps the app, the processor and
  * Wi-Fi going when the screen is off or another app is in front. The transfer
- * itself runs in Go.
+ * itself runs in Go, which says what the notification shows (work).
  */
 public class HalyardService extends Service {
     private static final String CHANNEL = "running";
@@ -35,8 +36,19 @@ public class HalyardService extends Service {
     private static volatile boolean wanted;
     private static volatile HalyardService running;
 
-    static void start(Context context) {
+    private static volatile JSONObject live = new JSONObject(); // mobile.Live
+    private static volatile boolean dismissed; // swiped away: don't bring it back
+
+    /** Starts the service, or shows the new numbers if it runs. */
+    static void start(Context context, JSONObject show) {
+        live = show;
         wanted = true;
+        HalyardService s = running;
+        if (s != null) {
+            if (!dismissed) s.getSystemService(NotificationManager.class).notify(NOTIFICATION, s.notification());
+            return;
+        }
+        dismissed = false;
         ContextCompat.startForegroundService(context, new Intent(context, HalyardService.class));
     }
 
@@ -44,6 +56,28 @@ public class HalyardService extends Service {
         wanted = false;
         HalyardService s = running;
         if (s != null) s.stopSelf();
+    }
+
+    static void dismissed() {
+        dismissed = true;
+    }
+
+    private Notification notification() {
+        JSONObject l = live;
+        String session = l.optString("session");
+        int percent = l.optInt("percent", -1);
+        NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL)
+                .setSmallIcon(R.drawable.ic_stat_halyard)
+                .setContentTitle(l.optString("title", getString(R.string.running_title)))
+                .setContentText(l.optString("text"))
+                .setProgress(100, Math.max(percent, 0), percent < 0)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(false)
+                .setContentIntent(HalyardActions.open(this, session.split(",")[0], "", ""))
+                .setDeleteIntent(HalyardActions.press(this, session, HalyardActions.DISMISSED));
+        HalyardActions.add(this, b, l.optJSONArray("actions"), session, "");
+        return b.build();
     }
 
     private PowerManager.WakeLock wake;
@@ -54,16 +88,7 @@ public class HalyardService extends Service {
         NotificationChannel ch = new NotificationChannel(CHANNEL,
                 getString(R.string.channel_running), NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(ch);
-        Notification n = new NotificationCompat.Builder(this, CHANNEL)
-                .setSmallIcon(R.drawable.ic_stat_halyard)
-                .setContentTitle(getString(R.string.running_title))
-                .setOngoing(true)
-                .setContentIntent(PendingIntent.getActivity(this, 0,
-                        new Intent(this, HalyardActivity.class).setAction(Intent.ACTION_MAIN)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        PendingIntent.FLAG_IMMUTABLE))
-                .build();
-        ServiceCompat.startForeground(this, NOTIFICATION, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        ServiceCompat.startForeground(this, NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
         if (wake == null) {
             wake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "halyard:transfer");
             wake.acquire();

@@ -21,7 +21,7 @@ const confirmQuit = ref(0); // running transfers; 0 = closed
 const missing = ref(""); // a screen this build doesn't have yet
 const changelogOpen = useChangelogOpen();
 const aboutOpen = useAboutOpen();
-const { session, checkUpdates, shared } = useShellRequests();
+const { session, cancel, checkUpdates, shared } = useShellRequests();
 const changelog = useChangelog();
 
 // A screen the tray asks for shouldn't open behind something left open.
@@ -36,6 +36,11 @@ async function takeShared() {
   clear();
   shared.value = { files: s.files ?? [], text: s.text };
   void router.push(`/?panel=send&at=${Date.now()}`);
+}
+function openSession(id: string) {
+  clear();
+  session.value = id;
+  void router.push(`/?panel=transfers&at=${Date.now()}`);
 }
 const offs: (() => void)[] = [];
 onMounted(() => {
@@ -53,10 +58,10 @@ onMounted(() => {
       checkUpdates.value = true;
       void router.push("/settings#updates");
     }),
-    Events.On("halyard:open-session", (ev) => {
-      clear();
-      session.value = String(ev.data ?? "");
-      void router.push(`/?panel=transfers&at=${Date.now()}`);
+    Events.On("halyard:open-session", (ev) => openSession(String(ev.data ?? ""))),
+    Events.On("halyard:cancel-session", (ev) => {
+      openSession(String(ev.data ?? ""));
+      cancel.value = session.value;
     }),
     // The start page shows links; from any other page, go there (it takes the waiting link).
     Events.On("halyard:link", () => {

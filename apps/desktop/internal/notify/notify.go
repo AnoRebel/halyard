@@ -10,6 +10,7 @@ package notify
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -24,7 +25,26 @@ type Notice struct {
 	Title   string
 	Body    string
 	Session string
+	Actions []Action
+	Folder  string // where the received files are, for DoFolder
 }
+
+// Action is a button on a notification. Only Android shows them so far.
+type Action struct {
+	Do    string `json:"do"`
+	Label string `json:"label"`
+}
+
+// What a button does.
+const (
+	DoPause   = "pause"
+	DoResume  = "resume"
+	DoCancel  = "cancel" // opens Halyard, which asks first: cancelling deletes what arrived
+	DoRetry   = "retry"  // opens Halyard and sends again
+	DoFolder  = "folder"
+	DoAccept  = "accept"
+	DoDecline = "decline"
+)
 
 // Decide says whether the session, as it stands after ev, deserves a
 // notification. Only a finished session does: per-recipient events of a
@@ -35,8 +55,8 @@ func Decide(ev events.Event, s engine.SessionInfo) (Notice, bool) {
 		if s.State != engine.StateAsking {
 			return Notice{}, false // already answered
 		}
-		return Notice{Session: s.ID, Title: names(s.Peers) + " wants to send you " + units.Format(s.TotalBytes),
-			Body: "Open Halyard to accept or decline."}, true
+		return Notice{Session: s.ID, Title: Names(s.Peers) + " wants to send you " + units.Format(s.TotalBytes),
+			Body: "Open Halyard to accept or decline.", Actions: []Action{{DoAccept, "Accept"}, {DoDecline, "Decline"}}}, true
 	case events.Completed, events.Failed, events.Declined:
 	default:
 		return Notice{}, false // started, progress, paused (the user paused it)
@@ -48,11 +68,14 @@ func Decide(ev events.Event, s engine.SessionInfo) (Notice, bool) {
 		return Notice{}, false // this device declined it: nothing to tell
 	}
 	n := Notice{Session: s.ID}
-	who := names(s.Peers)
+	who := Names(s.Peers)
 	switch {
 	case s.Direction == "receive" && s.State == engine.StateCompleted:
 		n.Title = "Received from " + who
 		n.Body = what(s)
+		if len(s.Paths) > 0 {
+			n.Folder, n.Actions = filepath.Dir(s.Paths[0]), []Action{{DoFolder, "Open folder"}}
+		}
 	case s.Direction == "receive":
 		n.Title = "Receiving from " + who + " stopped"
 		n.Body = "Open Halyard to see why." // the session's error is worded for the CLI
@@ -67,11 +90,13 @@ func Decide(ev events.Event, s engine.SessionInfo) (Notice, bool) {
 	default: // failed, or some recipients didn't finish
 		n.Title = "Not delivered to " + failed(s.Peers)
 		n.Body = "It can be resumed." // the session's error is worded for the CLI
+		n.Actions = []Action{{DoRetry, "Try again"}}
 	}
 	return n, true
 }
 
-func names(ps []engine.PeerState) string {
+// Names lists the devices of a transfer, as a notification names them.
+func Names(ps []engine.PeerState) string {
 	var out []string
 	for _, p := range ps {
 		out = append(out, label(p))

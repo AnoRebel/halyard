@@ -16,7 +16,7 @@
         {
           "type": "added",
           "component": "desktop",
-          "text": "An experimental Android app can be built from the source code. It isn't released yet. **Settings → Running in the background** asks the phone to let long transfers finish with the screen off."
+          "text": "An experimental Android app can be built from the source code. It isn't released yet. **Settings → Running in the background** asks the phone to let long transfers finish with the screen off, and notifications show progress and have buttons to pause, resume, cancel, try again, open the folder, and accept or decline."
         },
         {
           "type": "added",
