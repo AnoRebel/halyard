@@ -3,6 +3,7 @@ package net.anorebel.halyard;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
@@ -10,6 +11,7 @@ import android.view.View;
 import android.webkit.WebView;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -49,6 +51,7 @@ public class HalyardActivity extends MainActivity {
                 || (in.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
         super.onCreate(savedInstanceState);
         if (!again) bridge.opened(in);
+        askForNewerWebView();
 
         // Android 15 draws apps behind the system bars. The page stays clear
         // of them, of a camera cutout, and of the keyboard.
@@ -67,6 +70,37 @@ public class HalyardActivity extends MainActivity {
             multicast = wifi.createMulticastLock("halyard");
             multicast.setReferenceCounted(false);
         }
+    }
+
+    // The first version with everything the interface is built on (popovers).
+    private static final int WEBVIEW_NEEDED = 114;
+
+    /**
+     * Pages are shown by Android System WebView, which phones update through
+     * their app store. One that never did may be too old to show Halyard.
+     */
+    private void askForNewerWebView() {
+        PackageInfo web = WebView.getCurrentWebViewPackage();
+        if (web == null || web.versionName == null) return;
+        int version;
+        try {
+            version = Integer.parseInt(web.versionName.split("\\.")[0]);
+        } catch (NumberFormatException e) {
+            return; // not numbered like Chrome: assume it works
+        }
+        if (version >= WEBVIEW_NEEDED) return;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.webview_title)
+                .setMessage(R.string.webview_text)
+                .setPositiveButton(R.string.webview_update, (d, w) -> {
+                    try {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + web.packageName)));
+                    } catch (ActivityNotFoundException e) {
+                        bridge.openURL("https://play.google.com/store/apps/details?id=" + web.packageName);
+                    }
+                })
+                .setNegativeButton(R.string.webview_later, null)
+                .show();
     }
 
     @Override

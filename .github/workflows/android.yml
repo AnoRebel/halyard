@@ -57,6 +57,10 @@ jobs:
   emulator:
     needs: apk
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [30, 35] # Android 11, the oldest it installs on, and 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -70,7 +74,7 @@ jobs:
       - name: Install it, start it, and share to it
         uses: ReactiveCircus/android-emulator-runner@v2
         with:
-          api-level: 35 # older images come with a web view too old for the interface, which phones update
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -78,6 +82,6 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: emulator-screenshots
+          name: emulator-screenshots-${{ matrix.api }}
           path: smoke
           retention-days: 14

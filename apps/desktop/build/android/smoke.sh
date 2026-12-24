@@ -42,6 +42,14 @@ sees() {
 adb logcat -c
 adb install -r "$apk"
 adb shell am start -W -n $main
+# An emulator can't update its web view, and older ones come with one that is
+# too old: there, Halyard has to say so.
+web=$(adb shell dumpsys webviewupdate | sed -n 's/.*Current WebView package.*, \([0-9]*\)\..*/\1/p' | head -1)
+echo "Android $(adb shell getprop ro.build.version.release | tr -d '\r'), web view ${web:-unknown}"
+if [ -n "$web" ] && [ "$web" -lt 114 ]; then
+  sees "Android System WebView" "asks for a newer web view"
+  exit 0
+fi
 sees "Transfers" "starts"
 pid=$(adb shell pidof $app)
 
