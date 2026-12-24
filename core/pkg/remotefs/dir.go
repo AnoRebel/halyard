@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -195,7 +196,7 @@ func (d *Dir) Commit(part, name string, mode uint32, mtime int64) error {
 	if mode == 0 {
 		mode = 0o644
 	}
-	if err := d.r.Chmod(part, os.FileMode(mode&0o777)); err != nil {
+	if err := d.r.Chmod(part, os.FileMode(mode&0o777)); err != nil && runtime.GOOS != "android" { // its shared storage has no modes
 		return fail(err)
 	}
 	if mtime != 0 {

@@ -344,11 +344,11 @@ func (j *Journal) Finalize(policy Collision) ([]string, error) {
 				return nil, err
 			}
 		}
-		if err := j.dest.Chmod(part, os.FileMode(f.Mode&0o777)|0o200); err != nil && runtime.GOOS != "windows" {
-			return nil, err
+		if err := j.dest.Chmod(part, os.FileMode(f.Mode&0o777)|0o200); err != nil && runtime.GOOS != "windows" && runtime.GOOS != "android" {
+			return nil, err // Android's shared storage has no modes
 		}
 		mt := time.Unix(0, f.MTime)
-		if err := j.dest.Chtimes(part, mt, mt); err != nil {
+		if err := j.dest.Chtimes(part, mt, mt); err != nil && runtime.GOOS != "android" {
 			return nil, err
 		}
 		final, err := j.place(part, f.Path, policy)

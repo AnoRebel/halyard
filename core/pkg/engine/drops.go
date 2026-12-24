@@ -61,7 +61,7 @@ func (e *Engine) SendDrop(ctx context.Context, req DropRequest) (DropResult, err
 		return DropResult{}, errors.New("drop either files/directories or text")
 	}
 	o := transfer.Options{Sender: manifest.Party{ID: e.id.ID(), Key: e.id.Public()}, Mode: string(secure.ModeE2E),
-		Compression: !req.NoCompression, Drop: true, Params: e.cfg.Chunking}
+		Compression: !req.NoCompression, Drop: true, Params: e.cfg.Chunking, Open: e.cfg.OpenSource}
 	var to ed25519.PublicKey
 	var res DropResult
 	if req.To != "" {
@@ -86,7 +86,7 @@ func (e *Engine) SendDrop(ctx context.Context, req DropRequest) (DropResult, err
 	if err != nil {
 		return DropResult{}, err
 	}
-	s := &transfer.Sender{Manifest: m, Encoded: enc, Sig: transfer.SignManifest(e.id.Sign, enc), Sources: src, Codec: e.codec}
+	s := &transfer.Sender{Manifest: m, Encoded: enc, Sig: transfer.SignManifest(e.id.Sign, enc), Sources: src, Codec: e.codec, Open: e.cfg.OpenSource}
 	if s.Key, err = secure.NewContentKey([]byte(m.SessionID)); err != nil {
 		return DropResult{}, err
 	}

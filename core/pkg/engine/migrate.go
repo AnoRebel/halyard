@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/transport"
+	"github.com/wlynxg/anet"
 )
 
 // netCheckInterval is how often a session checks the device's addresses for
@@ -15,7 +16,7 @@ const netCheckInterval = 2 * time.Second
 
 // localAddrs lists the device's interface addresses, sorted.
 func localAddrs() []string {
-	as, err := net.InterfaceAddrs()
+	as, err := anet.InterfaceAddrs() // net's own fails on Android
 	if err != nil {
 		return nil
 	}

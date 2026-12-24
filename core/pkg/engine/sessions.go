@@ -409,7 +409,7 @@ func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error)
 	targets := map[string]targetState{}
 	o := transfer.Options{Sender: manifest.Party{ID: e.id.ID(), Key: e.id.Public()}, Mode: string(mode),
 		Compression: !req.NoCompression, Seeding: req.Seeding, Params: e.cfg.Chunking,
-		Parts: req.Parts, MaxPartSize: req.PartSize}
+		Parts: req.Parts, MaxPartSize: req.PartSize, Open: e.cfg.OpenSource}
 	for _, t := range to {
 		p, err := e.peers.Find(t.Peer)
 		if err != nil {
@@ -468,6 +468,7 @@ func (e *Engine) saveTargets(sid string, t map[string]targetState) error {
 }
 
 func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[string]targetState) (SessionInfo, error) {
+	s.Open = e.cfg.OpenSource
 	m := s.Manifest
 	s.Codec, s.Events = e.codec, &e.raw
 	info := SessionInfo{ID: m.SessionID, Direction: "send", State: StateRunning, Mode: m.Mode, TotalBytes: m.TotalSize, Text: m.Text}

@@ -9,7 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"os"
+	"math"
 	"path"
 	"path/filepath"
 	"strings"
@@ -34,9 +34,12 @@ type Options struct {
 	// Keep, when set, picks the files to send by their path in the
 	// transfer (folders are always kept). See List.
 	Keep func(rel string) bool
+	// Open opens content:// inputs. Nil: every input is a path.
+	Open Opener
 }
 
-// Sources maps manifest file index -> absolute source path.
+// Sources maps manifest file index -> absolute source path (or content://
+// source, see Opener).
 type Sources map[int]string
 
 // NewSessionID returns a random URL-safe session ID.
@@ -111,12 +114,12 @@ func Prepare(inputs []string, o Options) (m *manifest.Manifest, src Sources, ski
 			return nil
 		}
 		f := manifest.File{Path: rel, Type: "file", Mode: uint32(d.Mode().Perm()), MTime: d.ModTime().UnixNano(), FirstChunk: len(m.Chunks)}
-		fh, err := os.Open(abs)
+		fh, err := o.Open.open(abs)
 		if err != nil {
 			return err
 		}
 		defer fh.Close()
-		c, err := chunk.New(fh, o.Params)
+		c, err := chunk.New(io.NewSectionReader(fh, 0, math.MaxInt64), o.Params)
 		if err != nil {
 			return err
 		}
@@ -137,7 +140,7 @@ func Prepare(inputs []string, o Options) (m *manifest.Manifest, src Sources, ski
 		m.TotalSize += f.Size
 		return nil
 	}
-	if err := walk(inputs, func(abs, rel string, info fs.FileInfo) error {
+	if err := walk(inputs, o.Open, func(abs, rel string, info fs.FileInfo) error {
 		if info.Mode()&fs.ModeSymlink != 0 {
 			skipped = append(skipped, abs)
 			return nil
@@ -197,18 +200,31 @@ func SplitParts(chunks []manifest.Chunk, n int, maxSize int64) ([]manifest.Part,
 
 // walk visits every input and what's under it, with its path in the
 // transfer (the input's base name, then slash-separated).
-func walk(inputs []string, f func(abs, rel string, info fs.FileInfo) error) error {
+func walk(inputs []string, open Opener, f func(abs, rel string, info fs.FileInfo) error) error {
 	tops := map[string]bool{}
 	for _, in := range inputs {
-		abs, err := filepath.Abs(in)
-		if err != nil {
-			return err
+		abs, base := in, SourceName(in)
+		if !external(in) {
+			var err error
+			if abs, err = filepath.Abs(in); err != nil {
+				return err
+			}
+			base = filepath.Base(abs)
 		}
-		base := filepath.Base(abs)
 		if tops[base] {
 			return fmt.Errorf("transfer: two inputs named %q", base)
 		}
 		tops[base] = true
+		if external(in) {
+			info, err := open.stat(in)
+			if err == nil {
+				err = f(in, base, info)
+			}
+			if err != nil {
+				return err
+			}
+			continue
+		}
 		if err := filepath.Walk(abs, func(p string, info fs.FileInfo, err error) error {
 			if err != nil {
 				return err
@@ -232,7 +248,7 @@ type Listed struct {
 // reading them.
 func List(inputs []string) ([]Listed, error) {
 	var out []Listed
-	err := walk(inputs, func(_, rel string, info fs.FileInfo) error {
+	err := walk(inputs, nil, func(_, rel string, info fs.FileInfo) error {
 		if info.Mode().IsRegular() {
 			out = append(out, Listed{rel, info.Size()})
 		}

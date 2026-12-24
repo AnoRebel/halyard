@@ -32,10 +32,12 @@ type LAN struct {
 	peers map[string]Peer
 	self  string
 
-	// Test hooks: an in-memory network instead of real multicast.
+	// Set where the mDNS library can't look these up itself (platform), and
+	// by tests: an in-memory network instead of real multicast.
 	conns  api.ConnectionFactory
 	ifaces api.InterfaceProvider
 	ips    []string
+	addrs  func() []string // when set, the announcement follows these
 }
 
 // Announcement is what this device advertises.
@@ -61,12 +63,22 @@ func (l *LAN) Announce(a Announcement) (stop func(), err error) {
 	}
 	l.mu.Lock()
 	l.self = a.DeviceID
+	l.platform()
 	l.mu.Unlock()
+	if l.addrs != nil {
+		return followAddrs(l.addrs, addrPoll, func(ips []string) (func(), error) { return l.register(a, ips) }), nil
+	}
+	return l.register(a, l.ips)
+}
+
+func (l *LAN) register(a Announcement, ips []string) (stop func(), err error) {
 	var opts []zeroconf.ServerOption
+	var ifs []net.Interface
 	if l.conns != nil {
 		opts = append(opts, zeroconf.WithServerConnFactory(l.conns), zeroconf.WithServerInterfaceProvider(l.ifaces))
+		ifs = l.ifaces.MulticastInterfaces()
 	}
-	s, err := zeroconf.RegisterProxy(a.DeviceID, Service, "local.", a.Port, "halyard-"+a.DeviceID, l.ips, a.txt(), nil, opts...)
+	s, err := zeroconf.RegisterProxy(a.DeviceID, Service, "local.", a.Port, "halyard-"+a.DeviceID, ips, a.txt(), ifs, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("discovery: mDNS announce: %w", err)
 	}
@@ -78,6 +90,9 @@ func (l *LAN) Announce(a Announcement) (stop func(), err error) {
 func (l *LAN) Browse(ctx context.Context) error {
 	var entries, removed chan *zeroconf.ServiceEntry = make(chan *zeroconf.ServiceEntry), make(chan *zeroconf.ServiceEntry)
 	var opts []zeroconf.ClientOption
+	l.mu.Lock()
+	l.platform()
+	l.mu.Unlock()
 	if l.conns != nil {
 		opts = append(opts, zeroconf.WithClientConnFactory(l.conns), zeroconf.WithClientInterfaceProvider(l.ifaces))
 	}

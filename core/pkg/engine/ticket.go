@@ -15,6 +15,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/pairing"
 	"github.com/AnoRebel/halyard/core/pkg/peers"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
+	"github.com/wlynxg/anet"
 )
 
 // IssuedTicket is a pairing ticket this device handed out. Done delivers
@@ -149,13 +150,13 @@ func (e *Engine) answerTicket(conn net.Conn, token []byte) {
 // localHints are this device's addresses at port, for a ticket: every up,
 // non-loopback interface address except container and VM bridges.
 func localHints(port int) []string {
-	ifs, _ := net.Interfaces()
+	ifs, _ := anet.Interfaces() // net's own fails on Android
 	var out []string
 	for _, ifc := range ifs {
 		if ifc.Flags&net.FlagUp == 0 || ifc.Flags&net.FlagLoopback != 0 || bridge(ifc.Name) {
 			continue
 		}
-		addrs, _ := ifc.Addrs()
+		addrs, _ := anet.InterfaceAddrsByInterface(&ifc)
 		for _, a := range addrs {
 			ip, ok := a.(*net.IPNet)
 			if !ok || ip.IP.IsLinkLocalUnicast() || ip.IP.IsLoopback() {

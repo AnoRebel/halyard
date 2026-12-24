@@ -26,6 +26,7 @@ import (
 	"github.com/AnoRebel/halyard/core/pkg/rendezvous"
 	"github.com/AnoRebel/halyard/core/pkg/secure"
 	"github.com/AnoRebel/halyard/core/pkg/themes"
+	"github.com/AnoRebel/halyard/core/pkg/transfer"
 	"github.com/AnoRebel/halyard/core/pkg/transport"
 )
 
@@ -67,6 +68,9 @@ type Config struct {
 	// allow it. Nil: the JSON-lines store in StateDir, or, for an anonymous
 	// engine, nothing (NewAnonymous passes its device's).
 	Stats *stats.Recorder
+	// OpenSource opens content:// paths given to send (Android). Nil:
+	// everything sent is a path in the file system.
+	OpenSource transfer.Opener
 }
 
 // Engine is one running instance of the transfer engine.

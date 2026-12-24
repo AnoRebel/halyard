@@ -78,6 +78,8 @@ type Sender struct {
 	// Seed, when set, makes this a seeding recipient: chunks come from its
 	// journal.
 	Seed *journal.Journal
+	// Open opens content:// sources (Options.Open).
+	Open Opener
 
 	once    sync.Once
 	offsets []int64
@@ -107,7 +109,7 @@ func (s *Sender) readChunk(i int) ([]byte, error) {
 	if !ok {
 		return nil, fmt.Errorf("transfer: no source for chunk %d", i)
 	}
-	f, err := os.Open(p)
+	f, err := s.Open.open(p)
 	if err != nil {
 		return nil, err
 	}
