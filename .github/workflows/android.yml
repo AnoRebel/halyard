@@ -1,7 +1,7 @@
 name: Android
 
 # Builds the Android app (apps/desktop/build/android) and tries it on an
-# emulator. Its artifacts: an APK signed with a throwaway debug key, to try on
+# emulator. Its artifacts: an APK signed with a throwaway key, to try on
 # a phone, and the emulator's screenshots. Not released.
 on:
   push:
@@ -34,12 +34,20 @@ jobs:
       - name: Go library and APK, for phones and for the emulator
         run: |
           go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
+          # A throwaway key, made the way the page on the Android app says.
+          export ANDROID_KEYSTORE_FILE=$RUNNER_TEMP/throwaway.p12 ANDROID_KEY_ALIAS=halyard
+          ANDROID_KEYSTORE_PASSWORD=$(openssl rand -hex 32); export ANDROID_KEYSTORE_PASSWORD
+          export ANDROID_KEY_PASSWORD=$ANDROID_KEYSTORE_PASSWORD
+          openssl req -x509 -newkey rsa:4096 -sha256 -days 30 -nodes -subj "/CN=Halyard test build" -keyout "$RUNNER_TEMP/k.pem" -out "$RUNNER_TEMP/c.pem"
+          openssl pkcs12 -export -inkey "$RUNNER_TEMP/k.pem" -in "$RUNNER_TEMP/c.pem" -name halyard -out "$ANDROID_KEYSTORE_FILE" -passout env:ANDROID_KEYSTORE_PASSWORD
           cd apps/desktop
           for arch in arm64 amd64; do
             rm -rf build/android/app/src/main/jniLibs
             wails3 task android:library ARCH=$arch
             wails3 task android:apk
             mv bin/halyard-android.apk bin/halyard-android-$arch.apk
+            "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs bin/halyard-android-$arch.apk | tee certs
+            grep -q "CN=Halyard test build" certs
           done
       - uses: actions/upload-artifact@v7
         with:

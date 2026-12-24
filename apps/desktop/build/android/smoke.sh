@@ -54,7 +54,7 @@ sees "Transfers" "starts"
 pid=$(adb shell pidof $app)
 
 adb shell "am start -W -a android.intent.action.VIEW -d 'halyard://receive?c=17-4821-7703&s=https://halyard.example.com' $app"
-sees "17-4821-7703 from halyard.example.com" "opens a link"
+sees "17-4821-7703, using halyard.example.com" "opens a link"
 
 adb shell "am start -W -n $main -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'hoist-the-sail'"
 sees "hoist-the-sail" "takes shared text"
