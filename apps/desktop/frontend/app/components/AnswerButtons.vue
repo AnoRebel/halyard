@@ -3,7 +3,7 @@
 // the Receive panel and on its row in Transfers, as a start page may show
 // only one of them.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
-import { ref, shallowRef } from "vue";
+import { ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
 import { Button } from "@crystal-neuo/vue";
 import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
@@ -11,6 +11,7 @@ import FileChooser from "@halyard/ui/app/components/FileChooser.vue";
 import { useBusy } from "@halyard/ui/app/composables/useBusy";
 import type { ChoosableFile, FileChoice } from "@halyard/ui/app/utils/choose-files";
 import { Service as Sessions } from "#bindings/core";
+import { useShellRequests } from "../composables/useShellRequests";
 import { sessionFiles, zipFiles } from "../utils/files";
 
 const props = defineProps<{
@@ -47,6 +48,17 @@ const pick = () =>
       error.value = said(e);
     }
   });
+// "Choose files" on its notification.
+const { choose: asked } = useShellRequests();
+watch(
+  asked,
+  (id) => {
+    if (id !== props.session) return;
+    asked.value = ""; // the first of the places that show these buttons
+    void pick();
+  },
+  { immediate: true },
+);
 async function take(choice: FileChoice, everything: boolean) {
   await (everything ? Sessions.Answer(props.session, true) : Sessions.AnswerChoice(props.session, choice));
   emit("answered");

@@ -7,11 +7,17 @@ import TransfersPanel from "../app/components/TransfersPanel.vue";
 const tab = vi.hoisted(() => ({ list: null as unknown }));
 vi.mock("~/composables/useCodeTransfer", () => {
   tab.list = ref([]);
-  return { tabTransfers: tab.list, formatBytes: (n: number) => `${n} B` };
+  const list = tab.list as { value: { id: number; stage: string }[] };
+  return {
+    tabTransfers: list,
+    formatBytes: (n: number) => `${n} B`,
+    ended: (t: { stage: string }) => ["done", "partial", "declined", "error"].includes(t.stage),
+    forget: (ids: number[]) => (list.value = list.value.filter((t) => !ids.includes(t.id))),
+  };
 });
 const list = () => tab.list as { value: unknown[] };
 const transfer = (id: number, stage: string, bytesPerSecond?: number) =>
-  reactive({ id, direction: "send", started: new Date(), stage, progress: { bytes: 10, total: 100 }, rate: { bytesPerSecond }, error: "", recipients: [] as unknown[] });
+  reactive({ id, direction: "send", names: [`report-${id}.pdf`], started: new Date(), stage, progress: { bytes: 10, total: 100 }, rate: { bytesPerSecond }, error: "", recipients: [] as unknown[] });
 
 afterEach(() => vi.useRealTimers());
 
@@ -76,5 +82,22 @@ describe("web Transfers panel", () => {
     expect(rows(0)[1]!.find('[data-testid="recipient-state"]').exists()).toBe(false);
     expect(rows(1)).toHaveLength(1);
     expect(rows(1)[0]!.get('[data-testid="path"]').text()).toBe("webrtc");
+  });
+
+  it("a long list can be searched, and cleared of what is over", async () => {
+    list().value = [...Array.from({ length: 6 }, (_, i) => transfer(i + 1, "done")), transfer(7, "transferring")];
+    const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
+    const w = mount(TransfersPanel, { global: { config: { globalProperties: { $t } } } });
+    const rows = () => w.findAll('[data-testid="tab-transfer"]').map((r) => r.text().match(/report-\d/)![0]);
+    expect(rows()).toHaveLength(7);
+    await w.get('[data-testid="list-search"] input, input[data-testid="list-search"]').setValue("report-3");
+    expect(rows()).toEqual(["report-3"]);
+    await w.get('[data-testid="forget"]').trigger("click");
+    await w.get('[data-testid="list-reset"]').trigger("click");
+    expect(rows()).toHaveLength(6);
+    await w.get('[data-testid="list-clear"]').trigger("click");
+    expect(rows()).toEqual(["report-7"]);
+    expect(w.find('[data-testid="transfer-tools"]').exists()).toBe(false); // a short list needs none
+    expect(w.find('[data-testid="forget"]').exists()).toBe(false); // it still runs
   });
 });

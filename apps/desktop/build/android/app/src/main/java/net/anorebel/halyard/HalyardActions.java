@@ -50,6 +50,7 @@ public class HalyardActions extends BroadcastReceiver {
                     press = open(c, session, what, folder);
                     break;
                 case "cancel":
+                case "choose":
                 case "retry":
                     press = open(c, session, what, "");
                     break;

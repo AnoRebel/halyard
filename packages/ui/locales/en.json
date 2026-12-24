@@ -15,7 +15,10 @@
     "left": "the page or panel was closed",
     "serverUp": "Connected to {host}",
     "serverDown": "Can't reach the server",
-    "failedShort": "Failed"
+    "failedShort": "Failed",
+    "andMore": "{name} and {n} more",
+    "remove": "Remove from the list",
+    "removeOne": "Remove {what} from the list"
   },
   "code": {
     "show": "Create a code",
@@ -38,7 +41,10 @@
     "preparing": "Preparing files…",
     "transferring": "Transferring…",
     "done": "Done.",
-    "uploading": "Uploading…"
+    "uploading": "Uploading…",
+    "asking": "Waiting for your answer",
+    "partial": "Done, some files left out.",
+    "declined": "Declined."
   },
   "send": {
     "title": "Send",
@@ -50,7 +56,18 @@
   "receive": {
     "title": "Receive",
     "files": "Received files",
-    "text": "Received text"
+    "text": "Received text",
+    "offer": "{n} file(s) for you, {size}",
+    "accept": "Accept",
+    "choose": "Choose files…",
+    "decline": "Decline",
+    "chooseTitle": "Choose what to receive",
+    "problem": "One file couldn't be unpacked. The others are fine.",
+    "left": "{n} file(s) left out.",
+    "getMore": "Get more files…",
+    "getMoreTip": "This works while both tabs stay open.",
+    "getMoreTitle": "Get more files",
+    "getThem": "Get them"
   },
   "common": {
     "encrypted": "Private: only you and the person you send to can open this. Received files stay in this tab until you download them.",
@@ -86,6 +103,7 @@
   "recipient": {
     "transferring": "sending",
     "done": "received",
+    "partial": "received some files",
     "failed": "failed"
   },
   "changelog": {
@@ -204,7 +222,7 @@
     },
     "receive-code": {
       "title": "Show a code",
-      "text": "Give this one-time code to the sender, and the transfer starts when they enter it."
+      "text": "Give this one-time code to the sender, and the transfer starts when they enter it. If they send several files, you choose which to take."
     },
     "receive-join": {
       "title": "Enter a code",

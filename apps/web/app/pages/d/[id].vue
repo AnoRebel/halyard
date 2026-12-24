@@ -46,13 +46,13 @@ const pct = computed(() => (progress.value?.total ? Math.floor((100 * progress.v
       <Button v-if="error && !busy" variant="secondary" class="self-start" @click="open">{{ $t("drop.retry") }}</Button>
     </section>
     <section v-if="got?.files.length" class="flex flex-col gap-2" :data-compressed="got.compressed">
-      <h2 class="font-semibold">{{ $t("receive.files") }}</h2>
+      <h2 class="text-lg font-semibold">{{ $t("receive.files") }}</h2>
       <a v-for="(f, i) in got.files" :key="f.path" :href="urls[i]" :download="f.path.split('/').pop()" class="underline" data-testid="download">
         {{ f.path }} ({{ formatBytes(f.size) }})
       </a>
     </section>
     <section v-if="got?.text" class="flex flex-col gap-2">
-      <h2 class="font-semibold">{{ $t("receive.text") }}</h2>
+      <h2 class="text-lg font-semibold">{{ $t("receive.text") }}</h2>
       <pre class="rounded-md border border-line bg-surface p-3 whitespace-pre-wrap" data-testid="received-text">{{ got.text.data }}</pre>
     </section>
     <div class="text-sm text-muted">

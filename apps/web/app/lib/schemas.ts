@@ -50,9 +50,9 @@ export const HsConfirm = v.looseObject({ sig: B64 });
 // ---- Session: control frames {"t": kind, "m": message} ----
 
 export const Control = v.looseObject({ t: v.pipe(v.string(), v.minLength(1)), m: v.optional(v.unknown()) });
-export const Offer = v.looseObject({ manifest: v.looseObject({}), sig: B64, key: v.optional(B64), zstd: v.optional(v.boolean(), false) });
-export const Accept = v.looseObject({ zstd: v.optional(v.boolean(), false), need: v.nullable(B64) });
-export const Need = v.looseObject({ need: v.nullable(B64) });
+export const Offer = v.looseObject({ manifest: v.looseObject({}), sig: B64, key: v.optional(B64), zstd: v.optional(v.boolean(), false), more: v.optional(v.boolean(), false) });
+export const Accept = v.looseObject({ zstd: v.optional(v.boolean(), false), need: v.nullable(B64), size: v.optional(Count) });
+export const Need = v.looseObject({ need: v.nullable(B64), size: v.optional(Count) });
 
 const Party = v.looseObject({ id: v.string(), key: B64 });
 export const Manifest = v.looseObject({

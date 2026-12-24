@@ -5,9 +5,9 @@
 // Usage: bun tests/e2e/code-transfer.ts
 // HALYARD_CHROMIUM=/path/to/chrome uses an installed browser instead of
 // Playwright's own (`bunx playwright install chromium-headless-shell`).
-import { spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -221,6 +221,109 @@ await check("browser → two devices with two codes", async () => {
     if (!readFileSync(join(d, "two.bin")).equals(data)) throw new Error("a device received different bytes");
   }
   await p.locator('[data-testid="recipient"][data-state="done"]').nth(1).waitFor({ timeout: 10000 });
+  await p.context().close();
+});
+
+// ---- Taking only some files ----
+
+/** A folder "trip" with two text files and a ZIP file far larger than what is taken from it. */
+function trip(name: string): string {
+  const dir = join(tmp, name, "trip");
+  mkdirSync(join(dir, "in/beach"), { recursive: true });
+  writeFileSync(join(dir, "a.txt"), "first");
+  writeFileSync(join(dir, "b.txt"), "second");
+  writeFileSync(join(dir, "in/big.bin"), randomBytes(6 << 20));
+  writeFileSync(join(dir, "in/beach/sun.txt"), "warm");
+  execFileSync("python3", ["-c", "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED);z.write(sys.argv[2]+'/big.bin','big.bin');z.write(sys.argv[2]+'/beach/sun.txt','beach/sun.txt')", join(dir, "photos.zip"), join(dir, "in")]);
+  rmSync(join(dir, "in"), { recursive: true });
+  return dir;
+}
+const downloaded = async (p: Page) => {
+  const out: Record<string, string> = {};
+  for (const a of await p.getByTestId("download").all()) {
+    const dl = p.waitForEvent("download", { timeout: 30000 });
+    await a.click();
+    out[(await a.textContent())!.trim().replace(/ \(.*$/, "")] = readFileSync((await (await dl).path())!, "utf8");
+  }
+  return out;
+};
+const same = (got: unknown, want: unknown) => {
+  if (JSON.stringify(got) !== JSON.stringify(want)) throw new Error(`got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`);
+};
+/** Unticks everything, then ticks the rows with these labels. */
+async function tickOnly(p: Page, labels: string[]) {
+  const w = p.getByTestId("file-chooser");
+  await w.getByLabel("Select all").click();
+  if (await w.getByLabel("Select all").isChecked()) await w.getByLabel("Select all").click();
+  for (const l of labels) await w.getByLabel(l, { exact: true }).click();
+}
+
+await check("Go → browser: some files, and one out of a ZIP file", async () => {
+  const p = await page("/receive");
+  await p.getByTestId("show-code").click();
+  const go = run("halyard", ["--state", join(tmp, "gsome"), "send", "--json", "--server", ws, "--join", await codeOn(p), trip("some")]);
+  await p.getByTestId("choose").click({ timeout: 60000 });
+  await p.getByRole("button", { name: "Look inside photos.zip" }).click();
+  await p.getByRole("button", { name: "Open beach" }).click({ timeout: 30000 });
+  await tickOnly(p, ["b.txt", "sun.txt"]);
+  await p.getByTestId("chooser-take").click();
+  await p.getByTestId("left").waitFor({ timeout: 30000 });
+  same(await downloaded(p), { "trip/b.txt": "second", "trip/photos/beach/sun.txt": "warm" });
+  if ((await go.done) !== 0) throw new Error("halyard send failed: " + go.err() + go.out());
+  if (await p.getByTestId("get-more").count()) throw new Error("offers more, though the sender ended");
+  await p.context().close();
+});
+
+await check("Go → browser: declined after a look into a ZIP file", async () => {
+  const p = await page("/receive");
+  await p.getByTestId("show-code").click();
+  const go = run("halyard", ["--state", join(tmp, "gno"), "send", "--json", "--server", ws, "--join", await codeOn(p), trip("no")]);
+  await p.getByTestId("choose").click({ timeout: 60000 });
+  await p.getByRole("button", { name: "Look inside photos.zip" }).click();
+  await p.getByRole("button", { name: "Open beach" }).waitFor({ timeout: 30000 });
+  await p.getByRole("button", { name: "Cancel" }).click();
+  await p.getByTestId("decline").click();
+  await p.getByTestId("status").filter({ hasText: "Declined" }).waitFor({ timeout: 10000 });
+  await go.done;
+  if (!/declined/.test(go.out() + go.err())) throw new Error("the sender doesn't say it was declined: " + go.out() + go.err());
+  await p.context().close();
+});
+
+await check("browser → browser: some files, then the rest", async () => {
+  const dir = trip("tabs");
+  const r = await page("/receive");
+  await r.getByTestId("show-code").click();
+  const s = await page("/send");
+  await s.getByTestId("files").setInputFiles(["a.txt", "b.txt", "photos.zip"].map((f) => join(dir, f)));
+  await s.getByTestId("code-input").fill(await codeOn(r));
+  await s.getByTestId("join").click();
+  await r.getByTestId("choose").click({ timeout: 60000 });
+  await tickOnly(r, ["a.txt"]);
+  await r.getByTestId("chooser-take").click();
+  await s.getByTestId("status").filter({ hasText: "some files left out" }).waitFor({ timeout: 30000 });
+  await r.getByTestId("get-more").click({ timeout: 30000 });
+  await r.getByTestId("file-chooser").getByLabel("b.txt", { exact: true }).click();
+  await r.getByTestId("chooser-take").click();
+  await r.getByTestId("download").nth(1).waitFor({ timeout: 30000 });
+  same(await downloaded(r), { "a.txt": "first", "b.txt": "second" });
+  await s.close({ runBeforeUnload: true }); // as a person closes a tab
+  await r.getByTestId("get-more").click();
+  await r.getByTestId("file-chooser").getByLabel("photos.zip", { exact: true }).click();
+  await r.getByTestId("chooser-take").click();
+  await r.getByTestId("file-chooser").getByTestId("problem").waitFor({ timeout: 10000 }); // the sender's tab is gone
+  await r.context().close();
+});
+
+await check("browser → Go: only some files, one out of a ZIP file", async () => {
+  const dir = trip("only");
+  const p = await page("/send");
+  await p.getByTestId("files").setInputFiles(["a.txt", "b.txt", "photos.zip"].map((f) => join(dir, f)));
+  await p.getByTestId("show-code").click();
+  const dest = mkdtempSync(join(tmp, "only-dest-"));
+  const go = run("halyard", ["--state", join(tmp, "gonly"), "recv", "--server", ws, "--join", await codeOn(p), "--dest", dest, "--only", "b.txt", "--only", "photos.zip/beach/*"]);
+  if ((await go.done) !== 0) throw new Error("halyard recv failed: " + go.err() + go.out());
+  same([readFileSync(join(dest, "b.txt"), "utf8"), readFileSync(join(dest, "photos/beach/sun.txt"), "utf8"), existsSync(join(dest, "a.txt"))], ["second", "warm", false]);
+  await p.getByTestId("status").filter({ hasText: "Done" }).waitFor({ timeout: 10000 });
   await p.context().close();
 });
 

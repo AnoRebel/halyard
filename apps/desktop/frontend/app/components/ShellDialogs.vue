@@ -21,7 +21,7 @@ const confirmQuit = ref(0); // running transfers; 0 = closed
 const missing = ref(""); // a screen this build doesn't have yet
 const changelogOpen = useChangelogOpen();
 const aboutOpen = useAboutOpen();
-const { session, cancel, checkUpdates, shared } = useShellRequests();
+const { session, cancel, choose, checkUpdates, shared } = useShellRequests();
 const changelog = useChangelog();
 
 // A screen the tray asks for shouldn't open behind something left open.
@@ -59,6 +59,11 @@ onMounted(() => {
       void router.push("/settings#updates");
     }),
     Events.On("halyard:open-session", (ev) => openSession(String(ev.data ?? ""))),
+    Events.On("halyard:choose-files", (ev) => {
+      const id = String(ev.data ?? "");
+      choose.value = id;
+      openSession(id);
+    }),
     Events.On("halyard:cancel-session", (ev) => {
       openSession(String(ev.data ?? ""));
       cancel.value = session.value;

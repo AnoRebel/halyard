@@ -7,7 +7,9 @@ import { b64, b64url, concat, equal, randomBytes, unb64, utf8 } from "./crypto/b
 import * as spake2 from "./crypto/spake2";
 import * as wc from "./crypto/webcrypto";
 import { hashChunk, merkleRoot } from "./hash";
+import type { ChoosableFile, FileChoice, ZipEntry } from "@halyard/ui/app/utils/choose-files";
 import type { Conn } from "./net";
+import { folderOf, Zip } from "./zip";
 import { Accept, CodeConfirm, CodeOffer, CodeReply, Control, HsConfirm, HsHello, HsReply, Line, Manifest as ManifestSchema, Need, Offer, check, type Manifest } from "./schemas";
 
 export type { Manifest };
@@ -251,16 +253,25 @@ export interface Progress {
 
 const bit = (bf: Uint8Array, i: number) => i >> 3 < bf.length && (bf[i >> 3]! & (1 << (i & 7))) !== 0;
 
-/** Serves a session to peer: offer, then the chunks it asks for. ck is the session's content key (one for all recipients). */
-export async function serve(c: Conn, peer: Peer, m: Manifest, signed: string, sig: Uint8Array, out: Outgoing, ck: Uint8Array, onProgress?: (p: Progress) => void) {
+/**
+ * Serves a session to peer: offer, then the chunks it asks for. ck is the
+ * session's content key (one for all recipients). A receiver that left files
+ * out may ask for them until the connection closes: onPartial says that it
+ * has what it chose, and serve ends with the connection.
+ */
+export async function serve(c: Conn, peer: Peer, m: Manifest, signed: string, sig: Uint8Array, out: Outgoing, ck: Uint8Array, onProgress?: (p: Progress) => void, onPartial?: () => void) {
   const sid = utf8(m.session_id);
   const key = b64(await wc.wrapContentKey(peer.pairKey, sid, ck));
-  await sendControl(c, "offer", `{"manifest":${signed},"sig":${JSON.stringify(b64(sig))},"key":${JSON.stringify(key)},"zstd":false}`);
+  await sendControl(c, "offer", `{"manifest":${signed},"sig":${JSON.stringify(b64(sig))},"key":${JSON.stringify(key)},"zstd":false,"more":true}`);
   const f = await recvFrame(c);
   if ("chunk" in f) throw new Error("unexpected chunk");
   if (f.kind === "decline") throw new Error("the recipient declined");
   if (f.kind !== "accept") throw new Error(`unexpected ${f.kind}`);
-  let need = unb64(check(Accept, f.m, "accept").need ?? "");
+  const acc = check(Accept, f.m, "accept");
+  let need = unb64(acc.need ?? "");
+  let total = m.total_size;
+  const resize = (n?: number) => n !== undefined && n <= m.total_size && (total = n);
+  resize(acc.size);
   const chunks = m.chunks ?? [];
   // Chunk i lives in the file whose range contains it.
   const owner = (i: number) => {
@@ -280,29 +291,67 @@ export async function serve(c: Conn, peer: Peer, m: Manifest, signed: string, si
         counted.add(i);
         sent += raw.length;
       }
-      onProgress?.({ bytes: sent, total: m.total_size });
+      onProgress?.({ bytes: sent, total: Math.max(total, sent) });
     }
     await sendControl(c, "sent", "{}");
-    const r = await recvFrame(c);
+    let r = await recvFrame(c);
+    if (!("chunk" in r) && r.kind === "partial") {
+      onPartial?.();
+      try {
+        r = await recvFrame(c);
+      } catch {
+        return; // it closed: that was all
+      }
+    }
     if ("chunk" in r) throw new Error("unexpected chunk");
     if (r.kind === "complete") return;
+    if (r.kind === "decline") throw new Error("the recipient declined"); // after a look into a ZIP file
     if (r.kind !== "need") throw new Error(`unexpected ${r.kind}`);
-    need = unb64(check(Need, r.m, "need").need ?? "");
+    const n = check(Need, r.m, "need");
+    need = unb64(n.need ?? "");
+    resize(n.size);
   }
 }
+
+export interface ReceivedFile {
+  path: string;
+  size: number;
+  blob: Blob;
+}
+/** An offered or partly received transfer's files, to choose among. */
+export interface Choosing {
+  manifest: Manifest;
+  files(): ChoosableFile[];
+  /** Looks into a ZIP file, fetching only what that takes. */
+  inside(file: number): Promise<readonly ZipEntry[]>;
+  /** Throws if a password doesn't open what was chosen. */
+  check(choice: FileChoice): Promise<void>;
+}
+/** Decides about an offer: a choice, "all", or null to decline. */
+export type Choose = (o: Choosing) => Promise<FileChoice | "all" | null>;
 
 export interface Received {
   manifest: Manifest;
   text?: { content_type: string; data: string };
-  files: { path: string; size: number; blob: Blob }[];
+  files: ReceivedFile[];
   /** Chunks that arrived zstd-compressed. */
   compressed: number;
+  /** Files that were left out. */
+  left?: number;
+  /** What couldn't be unpacked, and why. */
+  problems?: string[];
+  /** Set while the sender can still be asked for the rest: the caller ends it with close. */
+  more?: Choosing & { take(choice: FileChoice, onProgress?: (p: Progress) => void): Promise<Received>; close(): Promise<void> };
 }
 
 type Decompress = (b: Uint8Array, o?: { defaultHeapSize?: number }) => Uint8Array;
 
-/** Receives one session from peer, verifying every chunk and the Merkle root. */
-export async function receive(c: Conn, peer: Peer, zstd: Decompress | null, onProgress?: (p: Progress, m: Manifest) => void): Promise<Received> {
+/**
+ * Receives one session from peer, verifying every chunk and the Merkle root.
+ * With choose, the user decides what to take of several files or a ZIP file;
+ * null is the answer to a declined offer.
+ */
+export async function receive(c: Conn, peer: Peer, zstd: Decompress | null, onProgress?: (p: Progress, m: Manifest) => void, choose?: Choose): Promise<Received | null> {
   const f = await recvFrame(c);
   if ("chunk" in f || f.kind !== "offer") throw new Error("invalid offer");
   const signed = rawValue(f.body, "manifest");
@@ -321,57 +370,209 @@ export async function receive(c: Conn, peer: Peer, zstd: Decompress | null, onPr
     await sendControl(c, "complete", "{}");
     return { manifest: m, text: m.text, files: [], compressed: 0 };
   }
-  const chunks = m.chunks ?? [];
-  const hashes = chunks.map((x) => unb64(x.hash));
+  const hashes = (m.chunks ?? []).map((x) => unb64(x.hash));
   const root = await merkleRoot(hashes);
-  if (chunks.length && (!root || !equal(root, unb64(m.merkle_root)))) throw new Error("invalid offer: Merkle root does not match its chunks");
-  const got: (Uint8Array | undefined)[] = new Array(chunks.length);
-  const needOf = () => {
-    const bf = new Uint8Array((chunks.length + 7) >> 3);
-    for (let i = 0; i < chunks.length; i++) if (!got[i]) bf[i >> 3]! |= 1 << (i & 7);
-    return bf;
-  };
-  const useZstd = !!zstd && off.zstd;
-  await sendControl(c, "accept", `{"zstd":${useZstd},"need":${JSON.stringify(b64(needOf()))}}`);
-  let bytes = 0;
-  let compressed = 0;
-  let last = chunks.length + 1;
-  let stalls = 0;
-  for (;;) {
-    const fr = await recvFrame(c);
-    if ("chunk" in fr) {
+  if (hashes.length && (!root || !equal(root, unb64(m.merkle_root)))) throw new Error("invalid offer: Merkle root does not match its chunks");
+  if ((m.files ?? []).some((x) => x.first_chunk + x.chunk_count > hashes.length)) throw new Error("invalid offer: a file has chunks that aren't listed");
+  const inc = new Incoming(c, m, hashes, ck, off.zstd ? zstd : null);
+  const files = inc.files();
+  const choice = choose && (files.length > 1 || files[0]?.zip) ? await choose(inc) : "all";
+  if (!choice) {
+    await sendControl(c, "decline", '{"reason":"declined"}');
+    return null;
+  }
+  const report = (p: Progress) => onProgress?.(p, m);
+  return inc.take(choice, off.more, report);
+}
+
+/** One file session being received: its chunks, and what was taken of it. */
+class Incoming implements Choosing {
+  private got: (Uint8Array | undefined)[];
+  private zips = new Map<number, Promise<Zip>>();
+  private saved = new Map<number, Set<number> | "whole">(); // by file: the entries taken out, or all of it
+  private accepted = false;
+  private bytes = 0;
+  private compressed = 0;
+  private report: ((p: Progress) => void) | undefined;
+  private size = 0; // of what is being taken
+  private turn: Promise<unknown> = Promise.resolve(); // one request to the sender at a time
+
+  constructor(
+    private c: Conn,
+    readonly manifest: Manifest,
+    private hashes: Uint8Array[],
+    private ck: Uint8Array | null,
+    private zstd: Decompress | null,
+  ) {
+    this.got = new Array(hashes.length);
+  }
+
+  files(): ChoosableFile[] {
+    return (this.manifest.files ?? []).flatMap((x, index) =>
+      x.type === "file" ? [{ index, path: x.path, size: x.size, saved: this.saved.get(index) === "whole", zip: x.size > 0 && /\.zip$/i.test(x.path) }] : [],
+    );
+  }
+
+  async inside(file: number): Promise<readonly ZipEntry[]> {
+    const { entries } = await this.zip(file);
+    const saved = this.saved.get(file);
+    return entries.map((e) => ({ ...e, saved: saved === "whole" || !!saved?.has(e.index) }));
+  }
+
+  async check(choice: FileChoice): Promise<void> {
+    for (const { file, entries, password } of choice.zips ?? []) {
+      const z = await this.zip(file);
+      const locked = entries.filter((i) => z.entries[i]?.locked);
+      await this.fetch(z.ranges(locked, true).flatMap((r) => this.chunksIn(file, r.off, r.len)));
+      await z.checkPassword(locked, password ?? "");
+    }
+  }
+
+  private zip(file: number): Promise<Zip> {
+    const known = this.zips.get(file);
+    if (known) return known;
+    const x = this.manifest.files?.[file];
+    if (x?.type !== "file") return Promise.reject(new Error(`the transfer has no file ${file}`));
+    const z = Zip.open((off, len) => this.read(file, off, len), x.size);
+    this.zips.set(file, z);
+    z.catch(() => this.zips.delete(file)); // may work the next time
+    return z;
+  }
+
+  private chunksIn(file: number, off: number, len: number): number[] {
+    const x = this.manifest.files![file]!;
+    const out: number[] = [];
+    for (let i = x.first_chunk, at = 0; i < x.first_chunk + x.chunk_count && at < off + len; i++) {
+      const next = at + this.manifest.chunks![i]!.size;
+      if (next > off) out.push(i);
+      at = next;
+    }
+    return out;
+  }
+
+  /** Part of a file, fetched if it isn't there. */
+  private async read(file: number, off: number, len: number): Promise<Uint8Array> {
+    if (!len) return new Uint8Array(0);
+    const idx = this.chunksIn(file, off, len);
+    await this.fetch(idx);
+    let at = 0;
+    for (let i = this.manifest.files![file]!.first_chunk; i < idx[0]!; i++) at += this.manifest.chunks![i]!.size;
+    const all = concat(...idx.map((i) => this.got[i]!));
+    if (all.length < off - at + len) throw new Error("the file is shorter than it says");
+    return all.subarray(off - at, off - at + len);
+  }
+
+  /** Gets chunks from the sender; size tells it how much is taken in all. */
+  private fetch(chunks: readonly number[], size?: number, always = false): Promise<void> {
+    const run = this.turn.then(async () => {
+      let last = Infinity;
+      for (let stalls = 0; ; ) {
+        const missing = chunks.filter((i) => !this.got[i]);
+        if (!missing.length && !(always && !this.accepted)) return;
+        if (missing.length < last) stalls = 0;
+        else if (++stalls >= 3) throw new Error("no progress after 3 rounds (chunks keep failing verification)");
+        last = missing.length;
+        const need = new Uint8Array((this.hashes.length + 7) >> 3);
+        for (const i of missing) need[i >> 3]! |= 1 << (i & 7);
+        const m = { need: b64(need), ...(size === undefined ? {} : { size }) };
+        if (this.accepted) await sendControl(this.c, "need", JSON.stringify(m));
+        else await sendControl(this.c, "accept", JSON.stringify({ zstd: !!this.zstd, ...m }));
+        this.accepted = true;
+        await this.round();
+      }
+    });
+    this.turn = run.catch(() => {});
+    return run;
+  }
+
+  /** Stores what arrives until the sender says that is all. */
+  private async round(): Promise<void> {
+    const chunks = this.manifest.chunks ?? [];
+    for (;;) {
+      const fr = await recvFrame(this.c);
+      if (!("chunk" in fr)) {
+        if (fr.kind !== "sent") throw new Error(`unexpected ${fr.kind}`);
+        return;
+      }
       const { index: i, flags, payload } = fr.chunk;
       if (i < 0 || i >= chunks.length) throw new Error(`chunk index ${i} out of range`);
       try {
-        let raw = ck ? await wc.openChunk(ck, sid, i, flags, payload) : payload;
+        let raw = this.ck ? await wc.openChunk(this.ck, utf8(this.manifest.session_id), i, flags, payload) : payload;
         if (flags & wc.FLAG_COMPRESSED) {
-          if (!useZstd) throw new Error("compressed chunk without zstd");
-          raw = zstd!(raw, { defaultHeapSize: chunks[i]!.size });
-          compressed++;
+          if (!this.zstd) continue; // not asked for: stays missing
+          raw = this.zstd(raw, { defaultHeapSize: chunks[i]!.size });
+          this.compressed++;
         }
-        if (raw.length !== chunks[i]!.size || !equal(await hashChunk(raw), hashes[i]!)) continue; // corrupt: asked for again
-        if (!got[i]) bytes += raw.length;
-        got[i] = raw;
-        onProgress?.({ bytes, total: m.total_size }, m);
+        if (raw.length !== chunks[i]!.size || !equal(await hashChunk(raw), this.hashes[i]!)) continue; // corrupt: asked for again
+        if (!this.got[i]) this.bytes += raw.length;
+        this.got[i] = raw;
+        this.report?.({ bytes: this.bytes, total: Math.max(this.size, this.bytes) });
       } catch {
         continue; // fails authentication or decompression: stays missing
       }
-      continue;
     }
-    if (fr.kind !== "sent") throw new Error(`unexpected ${fr.kind}`);
-    let missing = 0;
-    for (let i = 0; i < chunks.length; i++) if (!got[i]) missing++;
-    if (missing === 0) break;
-    if (missing < last) {
-      last = missing;
-      stalls = 0;
-    }
-    else if (++stalls >= 3) throw new Error("no progress after 3 rounds (chunks keep failing verification)");
-    await sendControl(c, "need", `{"need":${JSON.stringify(b64(needOf()))}}`);
   }
-  await sendControl(c, "complete", "{}");
-  const files = (m.files ?? [])
-    .filter((x) => x.type === "file")
-    .map((x) => ({ path: x.path, size: x.size, blob: new Blob(got.slice(x.first_chunk, x.first_chunk + x.chunk_count) as BlobPart[]) }));
-  return { manifest: m, files, compressed };
+
+  /** Gets what was chosen and tells the sender how it ended. more: it goes on answering after that. */
+  async take(choice: FileChoice | "all", more: boolean, report?: (p: Progress) => void): Promise<Received> {
+    const all = this.files();
+    const pick: FileChoice = choice === "all" ? { files: all.map((x) => x.index) } : choice;
+    const wanted = new Set<number>();
+    for (const i of pick.files) {
+      const x = this.manifest.files?.[i];
+      if (x?.type !== "file") throw new Error(`the transfer has no file ${i}`);
+      for (let k = 0; k < x.chunk_count; k++) wanted.add(x.first_chunk + k);
+    }
+    const problems: string[] = [];
+    const fail = (what: string, e: unknown) => problems.push(`${what}: ${e instanceof Error ? e.message : String(e)}`);
+    for (const { file, entries } of pick.zips ?? []) {
+      for (const r of (await this.zip(file)).ranges(entries)) for (const i of this.chunksIn(file, r.off, r.len)) wanted.add(i);
+    }
+    this.report = report;
+    this.size = this.hashes.reduce((n, _, i) => (this.got[i] || wanted.has(i) ? n + this.manifest.chunks![i]!.size : n), 0);
+    await this.fetch([...wanted], this.size < this.manifest.total_size ? this.size : undefined, true);
+
+    const files: ReceivedFile[] = pick.files.map((i) => {
+      const x = this.manifest.files![i]!;
+      this.saved.set(i, "whole");
+      return { path: x.path, size: x.size, blob: new Blob(this.got.slice(x.first_chunk, x.first_chunk + x.chunk_count) as BlobPart[]) };
+    });
+    for (const { file, entries, password } of pick.zips ?? []) {
+      const z = await this.zip(file);
+      const before = this.saved.get(file);
+      const saved = before instanceof Set ? before : new Set<number>();
+      for (const i of entries) {
+        const e = z.entries[i]!;
+        try {
+          files.push({ path: `${folderOf(this.manifest.files![file]!.path)}/${e.path}`, size: e.size, blob: await z.unpack(i, password) });
+          saved.add(i);
+        } catch (err) {
+          fail(e.path, err);
+        }
+      }
+      this.saved.set(file, saved.size === z.entries.length ? "whole" : saved);
+    }
+    const left = this.files().filter((x) => !x.saved).length;
+    const goesOn = left > 0 && more;
+    await sendControl(this.c, goesOn ? "partial" : "complete", goesOn ? JSON.stringify({ left }) : "{}");
+    return {
+      manifest: this.manifest,
+      files,
+      compressed: this.compressed,
+      left,
+      problems,
+      ...(goesOn
+        ? {
+            more: {
+              manifest: this.manifest,
+              files: () => this.files(),
+              inside: (i) => this.inside(i),
+              check: (ch) => this.check(ch),
+              take: (ch, rep) => this.take(ch, true, rep),
+              close: () => this.c.close(),
+            },
+          }
+        : {}),
+    };
+  }
 }

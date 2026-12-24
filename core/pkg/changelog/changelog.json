@@ -16,7 +16,7 @@
         {
           "type": "added",
           "component": "desktop",
-          "text": "An experimental Android app can be built from the source code. It isn't released yet. **Settings → Running in the background** asks the phone to let long transfers finish with the screen off, and notifications show progress and have buttons to pause, resume, cancel, try again, open the folder, and accept or decline."
+          "text": "An experimental Android app can be built from the source code. It isn't released yet. **Settings → Running in the background** asks the phone to let long transfers finish with the screen off, and notifications show progress and have buttons to pause, resume, cancel, try again, open the folder, accept or decline, and choose files."
         },
         {
           "type": "added",
@@ -47,6 +47,16 @@
           "type": "added",
           "component": "desktop",
           "text": "With more than five transfers, **Transfers** gets search, filters, sorting, and actions for several at once. Finished ones can be taken off the list."
+        },
+        {
+          "type": "added",
+          "component": "web",
+          "text": "When several files or a ZIP file arrive, the browser asks before it takes them: accept, decline, or **Choose files…** to take only some, also from inside a ZIP file. **Get more files…** gets others later from another browser, while both tabs are open."
+        },
+        {
+          "type": "added",
+          "component": "web",
+          "text": "With more than five transfers, **Transfers** gets search, filters, sorting and **Clear finished**."
         },
         {
           "type": "added",
@@ -137,6 +147,16 @@
           "type": "fixed",
           "component": "desktop",
           "text": "Transfers you are receiving have no **Pause** button any more, as only the sender can pause one and go on with it. The message of a failed one says what to do."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "Transfers are listed by the names of their files, and earlier ones keep how they ended. They changed along with the newest one."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "A transfer notices at once when the other side closes its tab."
         },
         {
           "type": "fixed",

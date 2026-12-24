@@ -23,6 +23,7 @@
     "nuxt": "catalog:vue",
     "vue": "catalog:vue",
     "vue-router": "catalog:vue",
+    "@noble/ciphers": "^2.5.0",
     "@noble/curves": "^2.5.1",
     "hash-wasm": "^4.13.0",
     "@bokuweb/zstd-wasm": "^0.0.28",

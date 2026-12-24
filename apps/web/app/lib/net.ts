@@ -191,11 +191,17 @@ class DataChannelConn implements Conn {
       this.queued += b.length;
       this.wake?.();
     };
-    dc.onclose = () => {
-      this.eof = true;
-      this.wake?.();
-    };
+    dc.onclose = this.ended;
+    // The channel itself doesn't close when the other side is just gone.
+    pc.addEventListener("connectionstatechange", () => pc.connectionState === "failed" && this.ended());
+    globalThis.addEventListener?.("pagehide", this.leave);
   }
+  private ended = () => {
+    this.eof = true;
+    this.wake?.();
+  };
+  /** This tab closes: tell the other side now, instead of letting it find out. */
+  private leave = () => this.pc.close();
 
   async read(n: number): Promise<Uint8Array> {
     while (this.queued < n) {
@@ -233,6 +239,7 @@ class DataChannelConn implements Conn {
 
   /** Waits (≤ 3 s) for queued data to leave, then closes. */
   async close(): Promise<void> {
+    globalThis.removeEventListener?.("pagehide", this.leave);
     const until = Date.now() + 3000;
     while (this.dc.bufferedAmount > 0 && this.dc.readyState === "open" && Date.now() < until) {
       await new Promise((r) => setTimeout(r, 5));

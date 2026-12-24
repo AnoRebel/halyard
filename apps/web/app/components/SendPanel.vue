@@ -41,7 +41,7 @@ async function start(mode: "show" | "join", code = "") {
   busy.value = true;
   dropLink.value = "";
   try {
-    const tr = await t.pair(mode, code);
+    const tr = await t.pair(mode, code, "files" in out ? out.files.map((f) => f.path.split("/").pop()!) : []);
     if (tr) await tr.send(out, t.onProgress, tr.peers.length > 1 ? t.track : undefined);
   } catch (e) {
     t.fail(e);

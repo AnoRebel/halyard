@@ -54,6 +54,12 @@ func TestDecide(t *testing.T) {
 		{"asked first", events.Event{Kind: events.Requested},
 			engine.SessionInfo{ID: "s", State: engine.StateAsking, Direction: "receive", TotalBytes: 3 << 20, Peers: []engine.PeerState{peer("desk", "asking")}},
 			"desk wants to send you 3.1 MB", "Open Halyard to accept or decline."},
+		{"received some files", events.Event{Kind: events.Partial},
+			engine.SessionInfo{State: engine.StatePartial, Direction: "receive", TotalBytes: 6, Paths: []string{"/d/b.txt"}, Peers: []engine.PeerState{peer("desk", "partial")}},
+			"Received from desk", "b.txt (6 B)"},
+		{"sent some files", events.Event{Kind: events.Partial},
+			engine.SessionInfo{State: engine.StatePartial, Direction: "send", Peers: []engine.PeerState{peer("desk", "partial")}},
+			"Sent to desk", "Some files were left out."},
 		{"answered before the notice", events.Event{Kind: events.Requested},
 			engine.SessionInfo{State: engine.StateRunning, Direction: "receive", Peers: []engine.PeerState{peer("desk", "running")}}, "", ""},
 		{"receive failed", events.Event{Kind: events.Failed},
@@ -70,6 +76,29 @@ func TestDecide(t *testing.T) {
 		}
 		if !ok || n.Title != c.title || (c.body != "" && n.Body != c.body) {
 			t.Errorf("%s: got %+v %v, want %q / %q", c.name, n, ok, c.title, c.body)
+		}
+	}
+}
+
+// Choosing is offered only where there is something to choose.
+func TestRequestActions(t *testing.T) {
+	for _, c := range []struct {
+		s    engine.SessionInfo
+		want string
+	}{
+		{engine.SessionInfo{Files: 1, Names: []string{"a.pdf"}}, "accept decline"},
+		{engine.SessionInfo{Files: 1, Names: []string{"Photos.ZIP"}}, "accept choose decline"},
+		{engine.SessionInfo{Files: 9, Names: []string{"trip"}}, "accept choose decline"},
+		{engine.SessionInfo{Text: &manifest.InlineText{Data: "x"}}, "accept decline"},
+	} {
+		c.s.State = engine.StateAsking
+		n, _ := Decide(events.Event{Kind: events.Requested}, c.s)
+		var got []string
+		for _, a := range n.Actions {
+			got = append(got, a.Do)
+		}
+		if strings.Join(got, " ") != c.want {
+			t.Errorf("%v: %v, want %s", c.s.Names, got, c.want)
 		}
 	}
 }

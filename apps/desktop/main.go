@@ -367,8 +367,11 @@ func main() {
 					openLink(o.Link)
 				case o.Session != "":
 					ev := shell.EventOpenSession
-					if o.Do == notify.DoCancel {
+					switch o.Do {
+					case notify.DoCancel:
 						ev = shell.EventCancelSession
+					case notify.DoChoose:
+						ev = shell.EventChooseFiles
 					}
 					app.Event.Emit(ev, o.Session)
 					if c := sessions.Core(); c != nil && o.Do == notify.DoRetry {

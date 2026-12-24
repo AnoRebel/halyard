@@ -12,13 +12,15 @@ go under "Action required", which comes first in a version.
 
 - (desktop) Settings → Appearance → **See-through window** lets a little of what is behind Halyard show through its background, from the next start. **Blur what is behind** asks the system to blur it (on Linux, where the compositor supports it) and **Background opacity** sets how much shows. Off by default; high contrast and the system's reduced transparency setting keep the background solid.
 - (desktop) **About Halyard**, in the tray and the Help menu, shows the version and license, with links to the changelog and the source code. The tray's item used to open the start page only.
-- (desktop) An experimental Android app can be built from the source code. It isn't released yet. **Settings → Running in the background** asks the phone to let long transfers finish with the screen off, and notifications show progress and have buttons to pause, resume, cancel, try again, open the folder, and accept or decline.
+- (desktop) An experimental Android app can be built from the source code. It isn't released yet. **Settings → Running in the background** asks the phone to let long transfers finish with the screen off, and notifications show progress and have buttons to pause, resume, cancel, try again, open the folder, accept or decline, and choose files.
 - (core) Three transfers run at once in each direction, and the rest wait their turn. A transfer can have a high, normal or low priority: higher ones start first, and a high one pauses a lower one being sent, which goes on afterwards by itself. Devices that are away don't hold up others.
 - (cli) `halyard limits` shows and sets how many transfers run at once, `halyard send --priority` and `halyard priority` say which go first, and `halyard priority --top` moves a waiting one up.
 - (core) A receiver can take only some files of a transfer, and get others later: a paired sender keeps them for 7 days. It can also take single files out of a ZIP file, password protected ones included, and only the needed parts are transferred.
 - (desktop) **Choose files…** on an incoming transfer takes only some of its files, also from inside a ZIP file. **Get more files…** gets others later.
 - (desktop) In **Transfers**, a waiting or running transfer can get a high or low priority or move to the top. **Settings → Receiving** says how many run at once.
 - (desktop) With more than five transfers, **Transfers** gets search, filters, sorting, and actions for several at once. Finished ones can be taken off the list.
+- (web) When several files or a ZIP file arrive, the browser asks before it takes them: accept, decline, or **Choose files…** to take only some, also from inside a ZIP file. **Get more files…** gets others later from another browser, while both tabs are open.
+- (web) With more than five transfers, **Transfers** gets search, filters, sorting and **Clear finished**.
 - (cli) `halyard recv --only` takes just the files matching a pattern, and `halyard files` lists a transfer's files and gets more of them.
 - (core) Programs that embed the engine can send from sources that aren't files on disk, such as Android documents, with `engine.Config.OpenSource`.
 
@@ -43,6 +45,8 @@ go under "Action required", which comes first in a version.
 - (desktop) Transfers are listed by the names of their files. Sent ones showed only their size.
 - (desktop) Transfers are listed with the newest first and stay in place. They changed places every second.
 - (desktop) Transfers you are receiving have no **Pause** button any more, as only the sender can pause one and go on with it. The message of a failed one says what to do.
+- (web) Transfers are listed by the names of their files, and earlier ones keep how they ended. They changed along with the newest one.
+- (web) A transfer notices at once when the other side closes its tab.
 - (desktop) Notifications show sizes in the same units as the window.
 - (desktop) Menus, popups, cards and other raised parts have their shadows back in most looks.
 - (web) Menus, popups, cards and other raised parts have their shadows back in most looks.

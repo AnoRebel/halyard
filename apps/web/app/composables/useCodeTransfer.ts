@@ -8,6 +8,7 @@ import { RateMeter, type Rate } from "@halyard/ui/app/utils/rate";
 export interface TabTransfer {
   id: number;
   direction: "send" | "receive";
+  names: string[]; // its files, once known
   started: Date;
   stage: Stage | "idle" | "error";
   progress: Progress | null;
@@ -18,6 +19,9 @@ export interface TabTransfer {
 // This tab's transfers, newest first (module state: the web app is client-only).
 export const tabTransfers = ref<TabTransfer[]>([]);
 let nextId = 1;
+/** Whether it is over: what "Clear finished" and the × take off the list. */
+export const ended = (t: TabTransfer) => ["done", "partial", "declined", "error"].includes(t.stage);
+export const forget = (ids: readonly number[]) => (tabTransfers.value = tabTransfers.value.filter((t) => !ids.includes(t.id)));
 
 /** The code steps both pages share: connect, show or join a code, report. */
 export function useCodeTransfer(counterpart: "send" | "receive") {
@@ -28,12 +32,16 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
   const meter = new RateMeter();
   const error = ref("");
   const recipients = ref<Recipient[]>([]);
+  const names = ref<string[]>([]);
   const link = computed(() => (code.value ? `${location.origin}/${counterpart}#c=${code.value}` : ""));
   let t: CodeTransfer | null = null;
+  let entry = 0; // the running transfer's id in tabTransfers
   const { $t } = useI18n();
 
-  /** Clears what a previous transfer or drop left behind. */
+  /** Clears what a previous transfer or drop left behind. Its entry in the list keeps how it ended. */
   function reset() {
+    tabTransfers.value = tabTransfers.value.map((x) => (x.id === entry ? { ...x } : x)); // no longer follows the refs
+    entry = 0;
     stage.value = "idle"; // nothing of the last transfer shows while the next starts
     code.value = "";
     error.value = "";
@@ -41,6 +49,7 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
     meter.reset();
     rate.value = {};
     recipients.value = [];
+    names.value = [];
   }
 
   /** Records one recipient's state (a send to several). */
@@ -59,10 +68,12 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
   }
 
   /** Runs the code exchange; returns the transfer, or null after an error. */
-  async function pair(mode: "show" | "join", joinCode = ""): Promise<CodeTransfer | null> {
+  async function pair(mode: "show" | "join", joinCode = "", files: string[] = []): Promise<CodeTransfer | null> {
     reset();
+    names.value = files;
     // reactive() unwraps the refs, so the entry follows this transfer live.
-    tabTransfers.value.unshift(reactive({ id: nextId++, direction: counterpart === "receive" ? "send" : "receive", started: new Date(), stage, progress, rate, error, recipients }) as TabTransfer);
+    entry = nextId++;
+    tabTransfers.value.unshift(reactive({ id: entry, direction: counterpart === "receive" ? "send" : "receive", names, started: new Date(), stage, progress, rate, error, recipients }) as TabTransfer);
     try {
       stage.value = "connecting";
       t = await CodeTransfer.open();
@@ -90,17 +101,17 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
     if (p && s === "transferring") {
       meter.add(now, p.bytes);
       rate.value = meter.read(now, p.total);
-    } else if (s === "done") {
+    } else if (s === "done" || s === "partial") {
       rate.value = { averageBytesPerSecond: meter.average(now) };
     }
   };
 
   // Leaving the page or panel ends the transfer: say so in the Transfers panel.
   onBeforeUnmount(() => {
-    if (stage.value === "idle" || stage.value === "done" || stage.value === "error") return t?.close();
+    if (["idle", "done", "partial", "declined", "error"].includes(stage.value)) return t?.close();
     fail(new Error(String($t("home.left"))));
   });
-  return { stage, code, link, progress, rate, error, recipients, reset, track, pair, fail, onProgress, done: () => t?.close() };
+  return { stage, code, link, progress, rate, error, recipients, names, reset, track, pair, fail, onProgress, done: () => t?.close() };
 }
 
 /** The code from a link (#c=CODE). */

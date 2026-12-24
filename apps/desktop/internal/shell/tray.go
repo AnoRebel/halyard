@@ -27,6 +27,7 @@ const (
 	EventNavigate      = "halyard:navigate"       // show a screen (route)
 	EventOpenSession   = "halyard:open-session"   // show a transfer (session ID)
 	EventCancelSession = "halyard:cancel-session" // show it and ask whether to cancel it
+	EventChooseFiles   = "halyard:choose-files"   // show it and list its files to choose from
 	EventVisibility    = "halyard:visibility"     // the tray changed visibility
 	EventUpdates       = "halyard:updates"        // show Settings → Updates and look for one
 	EventAbout         = "halyard:about"          // show the About dialog

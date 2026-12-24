@@ -6,7 +6,7 @@
 import { equal, randomBytes, utf8 } from "./crypto/bytes";
 import * as wc from "./crypto/webcrypto";
 import { accept, dial, Rendezvous, ServerError, type PeerInfo } from "./net";
-import { acceptWithCode, buildManifest, initiate, joinWithCode, receive, respond, serve, type Outgoing, type Progress, type Received } from "./session";
+import { acceptWithCode, buildManifest, initiate, joinWithCode, receive, respond, serve, type Choose, type Outgoing, type Progress, type Received } from "./session";
 import { PeerReply, Ticket, checkServer } from "./schemas";
 import { loadZstd } from "./zstd";
 
@@ -38,12 +38,12 @@ function secretDigits(): string {
   }
 }
 
-export type Stage = "connecting" | "waiting" | "exchanging" | "preparing" | "transferring" | "done";
+export type Stage = "connecting" | "waiting" | "exchanging" | "preparing" | "asking" | "transferring" | "done" | "partial" | "declined";
 
 /** One recipient of a browser send; each has its own connection and progress. */
 export interface Recipient {
   id: string;
-  state: "transferring" | "done" | "failed";
+  state: "transferring" | "done" | "partial" | "failed"; // partial: it left files out
   progress: Progress;
   error?: string;
 }
@@ -112,46 +112,67 @@ export class CodeTransfer {
     const sig = await this.id.sign(utf8(wc.MANIFEST_SIG_CONTEXT + signed));
     const ck = randomBytes(32);
     const sent = new Map<string, number>();
-    const total = m.total_size * this.peers.length;
-    onProgress("transferring", { bytes: 0, total });
+    const totals = new Map(this.peers.map((p) => [p.id, m.total_size])); // less for one that leaves files out
+    const sum = (x: Map<string, number>) => [...x.values()].reduce((a, b) => a + b, 0);
+    onProgress("transferring", { bytes: 0, total: sum(totals) });
     const results = await Promise.allSettled(
       this.peers.map(async ({ key, id }) => {
         const report = (r: Omit<Recipient, "id">) => onRecipient?.({ id, ...r });
         const conn = await dial(this.rv, id);
+        let partial = false;
         try {
           const peer = await initiate(conn, this.id, utf8(m.session_id), key);
           report({ state: "transferring", progress: { bytes: 0, total: m.total_size } });
-          await serve(conn, peer, m, signed, sig, out, ck, (p) => {
-            sent.set(id, p.bytes);
-            report({ state: "transferring", progress: p });
-            onProgress("transferring", { bytes: [...sent.values()].reduce((a, b) => a + b, 0), total });
+          await new Promise<void>((ok, fail) => {
+            const each = (p: Progress) => {
+              if (partial) return; // more of what it left out: this transfer is over for the user
+              sent.set(id, p.bytes);
+              totals.set(id, p.total);
+              report({ state: "transferring", progress: p });
+              onProgress("transferring", { bytes: sum(sent), total: sum(totals) });
+            };
+            // It may ask for the rest while this tab is open, so the connection stays.
+            const rest = () => {
+              partial = true;
+              ok();
+            };
+            serve(conn, peer, m, signed, sig, out, ck, each, rest)
+              .finally(() => partial && conn.close())
+              .then(ok, fail);
           });
-          report({ state: "done", progress: { bytes: m.total_size, total: m.total_size } });
+          const bytes = partial ? (sent.get(id) ?? 0) : m.total_size;
+          report({ state: partial ? "partial" : "done", progress: { bytes, total: bytes } });
+          return partial;
         } catch (e) {
           report({ state: "failed", progress: { bytes: sent.get(id) ?? 0, total: m.total_size }, error: e instanceof Error ? e.message : String(e) });
           throw e;
         } finally {
-          await conn.close();
+          if (!partial) await conn.close();
         }
       }),
     );
     const failed = results.filter((r) => r.status === "rejected").length;
     if (failed) throw new Error(failed === results.length ? (results[0] as PromiseRejectedResult).reason?.message : `${failed} of ${results.length} recipients did not receive it`);
-    onProgress("done");
+    onProgress(results.some((r) => r.status === "fulfilled" && r.value) ? "partial" : "done");
   }
 
-  /** Receives one session from the peer of the exchange. */
-  async receive(onProgress: (stage: Stage, p?: Progress) => void): Promise<Received> {
+  /**
+   * Receives one session from the peer of the exchange; null if choose
+   * declined it. While the result has more, the caller closes that.
+   */
+  async receive(onProgress: (stage: Stage, p?: Progress) => void, choose?: Choose): Promise<Received | null> {
     const zstd = await loadZstd();
     const from = this.peers[0]!;
     const { conn } = await accept(this.rv, from.id, CODE_TTL_MS);
+    let r: Received | null = null;
     try {
       const { peer } = await respond(conn, this.id, (k) => equal(k, from.key));
-      const r = await receive(conn, peer, zstd, (p) => onProgress("transferring", p));
-      onProgress("done");
+      const asked: Choose | undefined = choose && ((o) => (onProgress("asking"), choose(o)));
+      r = await receive(conn, peer, zstd, (p) => onProgress("transferring", p), asked);
+      onProgress(!r ? "declined" : r.left ? "partial" : "done");
       return r;
     } finally {
-      await conn.close();
+      if (!r?.more) await conn.close();
     }
   }
 

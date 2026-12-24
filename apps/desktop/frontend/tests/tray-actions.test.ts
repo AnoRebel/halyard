@@ -20,7 +20,7 @@ const links = vi.hoisted(() => ({ TakeShared: vi.fn() }));
 vi.mock("#bindings/links", () => ({ Service: links }));
 vi.mock("#bindings/shell", () => ({ Shell: { AnswerClose: vi.fn(), Quit: vi.fn() } }));
 vi.mock("#bindings/about", () => ({ Service: { Version: async () => "1.2.3" } }));
-const core = vi.hoisted(() => ({ Status: vi.fn(), Sessions: vi.fn() }));
+const core = vi.hoisted(() => ({ Status: vi.fn(), Sessions: vi.fn(), Files: vi.fn() }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 const up = vi.hoisted(() => ({ UpdateState: vi.fn(), UpdateSettings: vi.fn(), CheckForUpdate: vi.fn() }));
 vi.mock("#bindings/updater", () => ({ Service: up }));
@@ -115,6 +115,20 @@ describe("tray actions", () => {
     await flushPromises();
     expect(document.querySelector("dialog[open]")?.textContent).toContain("desktop.transfers.cancelTitle");
     expect(useShellRequests().cancel.value).toBe("");
+    panel.unmount();
+    w.unmount();
+  });
+
+  it("Choose files on a notification lists the files of that transfer", async () => {
+    core.Files.mockResolvedValue([{ index: 0, path: "a", size: 1 }, { index: 1, path: "b", size: 1 }]);
+    core.Sessions.mockResolvedValue(["x", "a"].map((id) => ({ id, direction: "receive", state: "asking", mode: "e2e", total_bytes: 2, files: 2, names: ["a", "b"], peers: [] })));
+    const w = mount(ShellDialogs, { attachTo: document.body, global });
+    await fire("halyard:choose-files", "a");
+    const panel = mount(DesktopTransfersPanel, { attachTo: document.body, global });
+    await flushPromises();
+    expect(core.Files.mock.calls).toEqual([["a"]]);
+    expect(document.querySelector('dialog[open] [data-testid="chooser-row"]')).not.toBeNull();
+    expect(useShellRequests().choose.value).toBe("");
     panel.unmount();
     w.unmount();
   });

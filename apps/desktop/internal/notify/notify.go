@@ -42,6 +42,7 @@ const (
 	DoRetry   = "retry"  // opens Halyard and sends again
 	DoFolder  = "folder"
 	DoAccept  = "accept"
+	DoChoose  = "choose" // opens Halyard at the list of files
 	DoDecline = "decline"
 )
 
@@ -54,9 +55,14 @@ func Decide(ev events.Event, s engine.SessionInfo) (Notice, bool) {
 		if s.State != engine.StateAsking {
 			return Notice{}, false // already answered
 		}
-		return Notice{Session: s.ID, Title: Names(s.Peers) + " wants to send you " + Size(s.TotalBytes),
-			Body: "Open Halyard to accept or decline.", Actions: []Action{{DoAccept, "Accept"}, {DoDecline, "Decline"}}}, true
-	case events.Completed, events.Failed, events.Declined:
+		n := Notice{Session: s.ID, Title: Names(s.Peers) + " wants to send you " + Size(s.TotalBytes), Body: "Open Halyard to accept or decline."}
+		n.Actions = []Action{{DoAccept, "Accept"}}
+		if choosable(s) {
+			n.Actions = append(n.Actions, Action{DoChoose, "Choose files"})
+		}
+		n.Actions = append(n.Actions, Action{DoDecline, "Decline"})
+		return n, true
+	case events.Completed, events.Partial, events.Failed, events.Declined:
 	default:
 		return Notice{}, false // started, progress, paused (the user paused it)
 	}
@@ -69,7 +75,7 @@ func Decide(ev events.Event, s engine.SessionInfo) (Notice, bool) {
 	n := Notice{Session: s.ID}
 	who := Names(s.Peers)
 	switch {
-	case s.Direction == "receive" && s.State == engine.StateCompleted:
+	case s.Direction == "receive" && (s.State == engine.StateCompleted || s.State == engine.StatePartial):
 		n.Title = "Received from " + who
 		n.Body = what(s)
 		if len(s.Paths) > 0 {
@@ -84,6 +90,9 @@ func Decide(ev events.Event, s engine.SessionInfo) (Notice, bool) {
 		if s.Text != nil {
 			n.Body = firstLine(s.Text.Data, "Text")
 		}
+	case s.State == engine.StatePartial:
+		n.Title = "Sent to " + who
+		n.Body = "Some files were left out."
 	case s.State == engine.StateDeclined:
 		n.Title = who + " declined the transfer"
 	default: // failed, or some recipients didn't finish
@@ -92,6 +101,12 @@ func Decide(ev events.Event, s engine.SessionInfo) (Notice, bool) {
 		n.Actions = []Action{{DoRetry, "Try again"}}
 	}
 	return n, true
+}
+
+// choosable reports whether there is something to choose: several files, or
+// a ZIP file to take from.
+func choosable(s engine.SessionInfo) bool {
+	return s.Text == nil && (s.Files > 1 || len(s.Names) == 1 && strings.EqualFold(filepath.Ext(s.Names[0]), ".zip"))
 }
 
 // Names lists the devices of a transfer, as a notification names them.
@@ -208,6 +223,9 @@ func Run(ctx context.Context, src Source, q *Quiet, show func(Notice)) {
 	Follow(ctx, src, func(ev events.Event) {
 		if ev.Session == "" {
 			return
+		}
+		if ev.Kind == events.Started { // more of what was left out is news again
+			delete(seen, ev.Session+"/"+engine.StatePartial)
 		}
 		s, err := src.Session(ctx, ev.Session)
 		if err != nil {

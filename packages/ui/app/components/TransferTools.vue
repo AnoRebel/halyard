@@ -33,7 +33,7 @@ const all = computed(() => props.list.matching.length > 0 && props.list.selected
 <template>
   <div class="transfer-tools flex flex-col gap-3" data-testid="transfer-tools">
     <div class="flex flex-wrap items-end gap-2">
-      <Input v-model="list.view.query" type="search" size="sm" class="min-w-40 flex-1" :label="t('search')" data-testid="list-search" />
+      <div class="min-w-48 flex-1"><Input v-model="list.view.query" type="search" size="sm" :label="t('search')" data-testid="list-search" /></div>
       <Button variant="ghost" size="sm" :aria-expanded="open" data-testid="list-filters" @click="open = !open">
         <SlidersHorizontal :size="14" :stroke-width="1.75" aria-hidden="true" />{{ on ? $t("transferList.filtersOn", { n: on }) : t("filters") }}
       </Button>

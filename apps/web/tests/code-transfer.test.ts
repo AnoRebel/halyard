@@ -27,4 +27,17 @@ describe("code transfer", () => {
     expect(t.stage.value).toBe("idle");
     expect(t.link.value).toBe("");
   });
+
+  it("leaves the last transfer's entry as it ended", async () => {
+    let t!: ReturnType<typeof useCodeTransfer>;
+    mount(defineComponent({ setup: () => ((t = useCodeTransfer("send")), () => h("div")) }));
+    void t.pair("show", "", ["first.txt"]);
+    t.onProgress("transferring", { bytes: 5, total: 5 });
+    t.onProgress("done");
+    void t.pair("show", "", ["second.txt"]);
+    await nextTick();
+    const [now, before] = tabTransfers.value;
+    expect([now!.names, now!.stage]).toEqual([["second.txt"], "connecting"]);
+    expect([before!.names, before!.stage, before!.progress?.bytes]).toEqual([["first.txt"], "done", 5]);
+  });
 });
