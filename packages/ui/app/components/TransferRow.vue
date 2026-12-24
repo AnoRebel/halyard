@@ -45,6 +45,7 @@ const shows = (r: RowRecipient) => r.total > 0 && r.state !== "failed" && r.stat
 <template>
   <div class="transfer-row flex flex-col gap-2">
     <div class="flex items-center gap-2 text-sm">
+      <slot name="lead" />
       <component :is="direction === 'send' ? ArrowUpRight : ArrowDownLeft" :size="16" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
       <span class="min-w-0 truncate font-medium">{{ what }}</span>
       <span v-if="when" class="shrink-0 text-muted">{{ when }}</span>

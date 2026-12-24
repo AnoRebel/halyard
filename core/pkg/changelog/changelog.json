@@ -35,6 +35,21 @@
         },
         {
           "type": "added",
+          "component": "desktop",
+          "text": "**Choose files…** on an incoming transfer takes only some of its files, also from inside a ZIP file. **Get more files…** gets others later."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "In **Transfers**, a waiting or running transfer can get a high or low priority or move to the top. **Settings → Receiving** says how many run at once."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "With more than five transfers, **Transfers** gets search, filters, sorting, and actions for several at once. Finished ones can be taken off the list."
+        },
+        {
+          "type": "added",
           "component": "cli",
           "text": "`halyard recv --only` takes just the files matching a pattern, and `halyard files` lists a transfer's files and gets more of them."
         },
@@ -102,6 +117,16 @@
           "type": "fixed",
           "component": "core",
           "text": "Cancelling a transfer on the device that receives it stops the sender too. The sender used to reconnect and start again from the beginning."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "A transfer that waits for your answer can be accepted or declined in **Transfers**, too. Some start pages, such as Station, didn't show the question."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "Transfers are listed by the names of their files. Sent ones showed only their size."
         },
         {
           "type": "fixed",

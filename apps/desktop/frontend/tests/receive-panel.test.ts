@@ -4,7 +4,7 @@ import DesktopReceivePanel from "../app/components/DesktopReceivePanel.vue";
 import ReceiveSettings from "../app/components/ReceiveSettings.vue";
 
 const core = vi.hoisted(() => ({
-  Requests: vi.fn(), Answer: vi.fn(), Status: vi.fn(),
+  Requests: vi.fn(), Answer: vi.fn(), Status: vi.fn(), Capabilities: vi.fn(), Files: vi.fn(), LookInside: vi.fn(), AnswerChoice: vi.fn(),
   ReceiveSettings: vi.fn(), SetReceiveSettings: vi.fn(), ChooseFolder: vi.fn(),
 }));
 vi.mock("#bindings/core", () => ({ Service: core }));
@@ -18,6 +18,7 @@ const mountPanel = () => mount(DesktopReceivePanel, { global: { stubs: { DeviceM
 beforeEach(() => {
   vi.clearAllMocks();
   core.Requests.mockResolvedValue([]);
+  core.Capabilities.mockResolvedValue(["choose"]);
   core.Status.mockResolvedValue({ mode: "in-process", stateDir: "/s" });
   core.ReceiveSettings.mockResolvedValue({ dest: "/home/u/Downloads/Halyard", ask_paired: false });
   core.SetReceiveSettings.mockImplementation(async (s: { dest: string; ask_paired: boolean }) => ({ ...s, dest: s.dest || "/home/u/Downloads/Halyard" }));
@@ -59,6 +60,29 @@ describe("desktop Receive panel", () => {
     await flushPromises();
     expect(core.Answer).toHaveBeenCalledWith("s1", true);
     expect(core.Answer).toHaveBeenCalledWith("s2", false);
+    w.unmount();
+  });
+
+  it("takes only some files, or plainly accepts when all are ticked", async () => {
+    core.Requests.mockResolvedValue([req({ names: ["trip"], files: 2 }), req({ session: "s2" })]);
+    core.Files.mockResolvedValue([{ index: 1, path: "trip/a", size: 1 }, { index: 2, path: "trip/b", size: 1 }]);
+    const w = mountPanel();
+    await flushPromises();
+    expect(w.findAll('[data-testid="choose"]')).toHaveLength(1); // one plain file: nothing to choose
+    const go = async () => {
+      await w.get('[data-testid="file-chooser"] form').trigger("submit");
+      await flushPromises();
+    };
+    await w.get('[data-testid="choose"]').trigger("click");
+    await flushPromises();
+    await go();
+    expect(core.Answer).toHaveBeenCalledWith("s1", true);
+    await w.get('[data-testid="choose"]').trigger("click");
+    await flushPromises();
+    await w.get('[data-key="f:1"] input').setValue(false);
+    await flushPromises();
+    await go();
+    expect(core.AnswerChoice).toHaveBeenCalledWith("s1", { files: [2] });
     w.unmount();
   });
 

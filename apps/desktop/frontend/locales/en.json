@@ -89,7 +89,8 @@
         "declined": "Declined",
         "asking": "Waiting for your answer",
         "queued": "Waiting for its turn",
-        "held": "Waiting for the other device to answer"
+        "held": "Waiting for the other device to answer",
+        "partial": "Done, some files left out"
       },
       "failedHint": "Not delivered. Press Resume to try again.",
       "failedReceiveHint": "What arrived is kept. It goes on when the other device sends again.",
@@ -101,7 +102,29 @@
       "cancelConfirm": "Cancel transfer",
       "keep": "Keep it",
       "anonymous": "anonymous",
-      "anonymousHint": "Sent or received with a temporary identity, so the other side doesn't learn which device this is. It leaves this list after a while, and can't be resumed once Halyard closes."
+      "anonymousHint": "Sent or received with a temporary identity, so the other side doesn't learn which device this is. It leaves this list after a while, and can't be resumed once Halyard closes.",
+      "andMore": "{name} and {n} more",
+      "remove": "Remove from the list",
+      "removeHint": "Remove from this list. The files stay.",
+      "cancelMany": "Cancel {n} transfers?",
+      "cancelBoth": "They can't be resumed. Unfinished downloads are deleted; files that arrived in full stay, on this device and the others.",
+      "left": "{n} file(s) left out.",
+      "leftBySome": "The other device left out {n} file(s).",
+      "getMore": "Get more files…",
+      "getMoreTitle": "Get more files",
+      "getThem": "Get them",
+      "priority": {
+        "title": "Priority",
+        "high": "High",
+        "normal": "Normal",
+        "low": "Low",
+        "top": "Move to top",
+        "is": {
+          "high": "High priority",
+          "low": "Low priority"
+        }
+      },
+      "interrupted": "Paused for a more urgent transfer. It goes on by itself."
     },
     "updatesTitle": "Updates",
     "send": {
@@ -236,7 +259,9 @@
       "settingsTitle": "Receiving",
       "askPaired": "Ask me before receiving from paired devices",
       "settingsHint": "Halyard always asks when someone uses a one-time code or link. Nothing is saved until you accept.",
-      "fileOf": "{name} ({size})"
+      "fileOf": "{name} ({size})",
+      "choose": "Choose files…",
+      "chooseTitle": "Choose files from {name}"
     },
     "background": {
       "title": "Running in the background",
@@ -498,6 +523,13 @@
       "sendTo": "Send to {name}",
       "connections": "Connections",
       "measureFailed": "Couldn't check the connection. {error}"
+    },
+    "limits": {
+      "title": "Several at once",
+      "sends": "Send at the same time",
+      "receives": "Receive at the same time",
+      "hint": "The rest wait for their turn. 0 means no limit.",
+      "tip": "Text, synced folders and shared folders don't count. In Transfers you can say which one goes first."
     }
   }
 }

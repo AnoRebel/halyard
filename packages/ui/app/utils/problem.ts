@@ -5,6 +5,7 @@
 // (components/ErrorMessage.vue). First match wins.
 // ponytail: matches on wording; error codes from the engine if this drifts.
 const KINDS: [RegExp, string][] = [
+  [/wrong password for the ZIP/i, "password"],
   [/no space left|disk (is )?full|not enough space|quota ?exceeded/i, "space"],
   [/update: .*(signature|signed|match|key)|release signature/i, "updateUnsafe"],
   [/looks like 17-|is not a code/i, "codeFormat"],

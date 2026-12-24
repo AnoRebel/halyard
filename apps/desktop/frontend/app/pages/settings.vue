@@ -57,6 +57,7 @@ const panels = computed(() => [...["send", "receive", "transfers"].map((id) => (
       </template>
       <template #receiving>
         <ReceiveSettings />
+        <LimitSettings />
         <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.visibility.title") }}</h3>
         <VisibilitySettings />
       </template>

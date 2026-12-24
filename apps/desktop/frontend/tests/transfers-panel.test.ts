@@ -203,3 +203,91 @@ describe("desktop Transfers panel", () => {
     expect(w.findAll("[data-testid=toggle]")).toHaveLength(2); // both can be paused
   });
 });
+
+describe("many transfers, priorities and files left out", () => {
+  const caps = { ...core, Capabilities: vi.fn(), SetPriority: vi.fn(), Forget: vi.fn(), Files: vi.fn(), LookInside: vi.fn(), FetchMore: vi.fn() };
+  beforeEach(() => {
+    Object.assign(core, caps);
+    caps.Capabilities.mockResolvedValue(["queue", "choose"]);
+    caps.SetPriority.mockResolvedValue({});
+    caps.Forget.mockResolvedValue(undefined);
+  });
+  const queued = { ...paused, id: "q", state: "queued", priority: "normal", names: ["movie.mp4", "b", "c"] };
+  const menuItem = (label: string) => [...document.querySelectorAll<HTMLElement>('[role^="menuitem"]')].find((b) => b.textContent?.includes(label));
+
+  it("changes a waiting one's priority and moves it up; an older core offers neither", async () => {
+    core.Sessions.mockResolvedValue([queued, { ...queued, id: "i", interrupted: true }]);
+    const w = panel();
+    await flushPromises();
+    expect(w.text()).toContain('desktop.transfers.andMore {"name":"movie.mp4","n":2}');
+    expect(w.findAll('[data-testid="interrupted"]')).toHaveLength(1);
+    menuItem("priority.high")!.click();
+    await flushPromises();
+    menuItem("priority.top")!.click();
+    await flushPromises();
+    expect(caps.SetPriority.mock.calls).toEqual([["q", "high", false], ["q", "", true]]);
+    w.unmount();
+    caps.Capabilities.mockResolvedValue([]);
+    const old = panel();
+    await flushPromises();
+    expect(old.find('[data-testid="priority"]').exists()).toBe(false);
+    old.unmount();
+  });
+
+  it("answers a waiting transfer on its own row", async () => {
+    const answer = Object.assign(core, { Answer: vi.fn().mockResolvedValue(undefined) }).Answer;
+    core.Sessions.mockResolvedValue([{ ...paused, id: "ask", direction: "receive", state: "asking", names: ["Trip"], files: 4 }]);
+    const w = panel();
+    await flushPromises();
+    expect(w.find('[data-testid="cancel"]').exists()).toBe(false);
+    expect(w.find('[data-testid="choose"]').exists()).toBe(true);
+    await w.get('[data-testid="accept"]').trigger("click");
+    await flushPromises();
+    expect(answer).toHaveBeenCalledWith("ask", true);
+    w.unmount();
+  });
+
+  it("takes a finished one off the list, and gets files that were left out", async () => {
+    const left = { ...done, id: "p", direction: "receive", state: "partial", left: 2, can_fetch: true, error: "x.txt: wrong password for the ZIP file" };
+    core.Sessions.mockResolvedValue([left]);
+    caps.Files.mockResolvedValue([{ index: 0, path: "a.txt", size: 1, saved: true }, { index: 1, path: "b.txt", size: 2 }]);
+    caps.FetchMore.mockResolvedValue(undefined);
+    const w = panel();
+    await flushPromises();
+    expect(w.get('[data-testid="left"]').text()).toContain('desktop.transfers.left {"n":2}');
+    expect(w.get('[data-testid="problems"]').text()).toContain("problem.password");
+    await w.get('[data-testid="get-more"]').trigger("click");
+    await flushPromises();
+    const box = document.querySelector<HTMLInputElement>('[data-key="f:1"] input')!;
+    box.click();
+    await flushPromises();
+    document.querySelector<HTMLFormElement>('[data-testid="file-chooser"] form')!.requestSubmit();
+    await flushPromises();
+    expect(caps.FetchMore).toHaveBeenCalledWith("p", { files: [1] });
+    await w.get('[data-testid="forget"]').trigger("click");
+    await flushPromises();
+    expect(caps.Forget).toHaveBeenCalledWith("p");
+    w.unmount();
+  });
+
+  it("shows the tools for more than five, and cancels the selected ones after asking once", async () => {
+    core.Cancel.mockResolvedValue(undefined); // the list stays as it is
+    core.Sessions.mockResolvedValue([queued, { ...paused, id: "x" }, ...["1", "2", "3", "4"].map((id) => ({ ...done, id }))]);
+    const w = panel();
+    await flushPromises();
+    await w.get('[data-testid="list-select"]').trigger("click");
+    await w.get('[data-testid="list-all"]').setValue(true);
+    await flushPromises();
+    expect(w.get('[data-testid="all-forget"]').text()).toContain('"n":4');
+    await w.get('[data-testid="all-cancel"]').trigger("click");
+    expect(document.body.textContent).toContain('desktop.transfers.cancelMany {"n":2}');
+    button("cancelConfirm")!.click();
+    await flushPromises();
+    expect(core.Cancel.mock.calls.map((c) => c[0])).toEqual(["q", "x"]);
+    core.Cancel.mockClear();
+    await w.get('[data-testid="list-clear"]').trigger("click");
+    await flushPromises();
+    expect(caps.Forget).toHaveBeenLastCalledWith("");
+    w.unmount();
+  });
+});
