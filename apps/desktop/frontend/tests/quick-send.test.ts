@@ -7,7 +7,7 @@ import { goBack } from "../app/utils/back";
 const core = vi.hoisted(() => ({ Peers: vi.fn(), SavedPeers: vi.fn(async (): Promise<unknown> => []), Send: vi.fn(), Sessions: vi.fn(), Resume: vi.fn(), PickFiles: vi.fn() }));
 const quick = vi.hoisted(() => ({ Take: vi.fn() }));
 const links = vi.hoisted(() => ({ TakeShared: vi.fn() }));
-const phoneApp = vi.hoisted(() => ({ Panel: vi.fn(async () => true), Leave: vi.fn(async () => {}), Targets: vi.fn(async () => {}) }));
+const phoneApp = vi.hoisted(() => ({ Panel: vi.fn(async () => 24), Leave: vi.fn(async () => {}), Targets: vi.fn(async () => {}) }));
 const wails = vi.hoisted(() => ({ on: {} as Record<string, undefined | (() => void)>, Close: vi.fn() }));
 vi.mock("#bindings/links", () => ({ Service: links }));
 vi.mock("#bindings/mobile", () => ({ Background: phoneApp }));
@@ -134,6 +134,7 @@ describe("quick send", () => {
       await open();
       expect(phoneApp.Panel).toHaveBeenCalledWith(true);
       expect(document.documentElement.classList.contains("over-app")).toBe(true);
+      expect(w.get(".quick-panel").attributes("style")).toContain("24px");
       expect(get("quick-file").text()).toContain("a.jpg");
       expect(get("quick-send").attributes("disabled")).toBeUndefined();
       expect(phoneApp.Targets).toHaveBeenCalledWith([{ id: phone.id, name: "phone" }, { id: lab.id, name: "lab" }]);

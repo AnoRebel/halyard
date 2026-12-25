@@ -49,9 +49,11 @@ export function OpenSettings(): $CancellablePromise<void> {
 
 /**
  * Panel makes the window see-through, for quick send as a panel over the app
- * it was opened from, or solid again. False where the phone can't.
+ * it was opened from, or solid again. It returns the height of the navigation
+ * bar at the bottom, which the page then has to leave free itself, and an
+ * error where the phone can't.
  */
-export function Panel(on: boolean): $CancellablePromise<boolean> {
+export function Panel(on: boolean): $CancellablePromise<number> {
     return $Call.ByID(3454908913, on);
 }
 

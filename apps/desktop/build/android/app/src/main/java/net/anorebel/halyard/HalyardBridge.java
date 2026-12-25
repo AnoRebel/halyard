@@ -117,7 +117,7 @@ class HalyardBridge extends WailsBridge {
                 activity.runOnUiThread(() -> settings(screen));
                 return out;
             case "panel":
-                return out.put("panel", panel(req.getBoolean("on")));
+                return out.put("bar", panel(req.getBoolean("on")));
             case "leave":
                 activity.runOnUiThread(() -> activity.moveTaskToBack(true));
                 return out;
@@ -204,14 +204,15 @@ class HalyardBridge extends WailsBridge {
     // --- Quick send ---------------------------------------------------------
 
     /** Quick send as a panel over the app it was opened from, or the usual window. */
-    private boolean panel(boolean on) throws InterruptedException {
-        boolean[] done = {false};
+    private int panel(boolean on) throws InterruptedException {
+        int[] bar = {-1};
         CountDownLatch latch = new CountDownLatch(1);
         activity.runOnUiThread(() -> {
-            done[0] = activity.panel(on);
+            bar[0] = activity.panel(on);
             latch.countDown();
         });
-        return latch.await(2, TimeUnit.SECONDS) && done[0];
+        if (!latch.await(2, TimeUnit.SECONDS) || bar[0] < 0) throw new IllegalStateException("the window can't be see-through");
+        return bar[0];
     }
 
     // --- Opened with --------------------------------------------------------

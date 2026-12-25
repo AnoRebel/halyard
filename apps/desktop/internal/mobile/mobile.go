@@ -511,14 +511,16 @@ func (b *Background) Ask() error { return b.open("battery") }
 func (b *Background) OpenSettings() error { return b.open("app") }
 
 // Panel makes the window see-through, for quick send as a panel over the app
-// it was opened from, or solid again. False where the phone can't.
-func (b *Background) Panel(on bool) (bool, error) {
+// it was opened from, or solid again. It returns the height of the navigation
+// bar at the bottom, which the page then has to leave free itself, and an
+// error where the phone can't.
+func (b *Background) Panel(on bool) (int, error) {
 	if b.d == nil {
-		return false, nil
+		return 0, errors.ErrUnsupported
 	}
-	var r struct{ Panel bool }
+	var r struct{ Bar int }
 	err := b.d.do("panel", map[string]any{"on": on}, &r)
-	return r.Panel, err
+	return r.Bar, err
 }
 
 // Leave puts Halyard behind the app it was opened from; it goes on running.

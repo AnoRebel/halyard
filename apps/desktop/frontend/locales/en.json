@@ -156,6 +156,7 @@
       "shortcutSuggested": "Your desktop has the last word on the keys, and may not support this. If nothing happens, add a shortcut in your system's keyboard settings that runs this command:",
       "title": "Send with Halyard",
       "drop": "Drop files or folders here, or choose them.",
+      "choose": "What do you want to send?",
       "textLabel": "Or type text or paste a link",
       "more": "and {n} more",
       "here": "Ready now",

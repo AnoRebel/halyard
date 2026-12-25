@@ -20,12 +20,14 @@ import { isHere, usePeerSearch } from "../composables/usePeerSearch";
 import { useSessionRow } from "../composables/useSessionRow";
 import { useShellRequests } from "../composables/useShellRequests";
 import { fileName } from "../utils/files";
+import { onAndroid } from "../utils/platform";
 import type { SessionInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 const SHOWN = 4; // files listed by name; the rest are counted
 const CLOSE_AFTER = 2500;
 
 const emit = defineEmits<{ close: [] }>();
+const android = onAndroid();
 const { $t } = useI18n();
 const routeName = useRouteName();
 const { peers, looking, error: searchError, look } = usePeerSearch();
@@ -192,7 +194,7 @@ function again() {
           </li>
           <li v-if="files.length > SHOWN" class="text-sm text-muted">{{ $t("desktop.quick.more", { n: files.length - SHOWN }) }}</li>
         </ul>
-        <p v-else class="m-0 text-sm text-muted">{{ $t("desktop.quick.drop") }}</p>
+        <p v-else class="m-0 text-sm text-muted">{{ $t(android ? "desktop.quick.choose" : "desktop.quick.drop") }}</p>
         <Button type="button" variant="secondary" size="sm" class="self-start" data-testid="quick-pick" @click="pick">
           <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.send.choose") }}
         </Button>

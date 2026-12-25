@@ -46,6 +46,8 @@ public class HalyardActivity extends MainActivity {
     private HalyardBridge bridge;
     private WifiManager.MulticastLock multicast;
     private PermissionRequest camera; // the page's, waiting for the user
+    private boolean panel; // the window is see-through, for quick send
+    private int bar; // the navigation bar's height
 
     @Override
     protected WailsBridge createBridge() {
@@ -70,7 +72,10 @@ public class HalyardActivity extends MainActivity {
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
             Insets i = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
-            v.setPadding(i.left, i.top, i.right, i.bottom);
+            // Under quick send's panel the page leaves room for the bar itself,
+            // so the panel reaches the edge of the screen.
+            bar = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom;
+            v.setPadding(i.left, i.top, i.right, panel ? insets.getInsets(WindowInsetsCompat.Type.ime()).bottom : i.bottom);
             return WindowInsetsCompat.CONSUMED;
         });
 
@@ -207,15 +212,18 @@ public class HalyardActivity extends MainActivity {
 
     /**
      * Lets the app underneath show, dimmed, around quick send's panel, or
-     * makes the window solid again. False if Android refuses.
+     * makes the window solid again. Returns the height of the navigation bar
+     * in the page's pixels, or -1 if Android refuses.
      */
-    boolean panel(boolean on) {
+    int panel(boolean on) {
         WebView web = findViewById(R.id.webview);
-        if (web == null || !setTranslucent(on)) return false;
+        if (web == null || !setTranslucent(on)) return -1;
+        panel = on;
+        ViewCompat.requestApplyInsets(findViewById(R.id.main_container));
         getWindow().setFormat(on ? PixelFormat.TRANSLUCENT : PixelFormat.OPAQUE);
         getWindow().setBackgroundDrawable(new ColorDrawable(on ? 0x99000000 : getColor(R.color.window_background)));
         web.setBackgroundColor(on ? Color.TRANSPARENT : getColor(R.color.window_background));
-        return true;
+        return Math.round(bar / getResources().getDisplayMetrics().density);
     }
 
     /** Opens the system's file picker; the bridge gets the choice. */

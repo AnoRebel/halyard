@@ -7,7 +7,8 @@ import { onKeyStroke } from "@vueuse/core";
 import { X } from "@lucide/vue";
 import { Button } from "@crystal-neuo/vue";
 import { Events, Window } from "@wailsio/runtime";
-import { onBeforeUnmount, onMounted } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
+import { holdTours } from "@halyard/ui/app/utils/tour";
 import { Background } from "#bindings/mobile";
 import QuickSend from "../components/QuickSend.vue";
 import { useShellRequests } from "../composables/useShellRequests";
@@ -16,6 +17,7 @@ import { onAndroid } from "../utils/platform";
 const { $t } = useI18n();
 const { session, choose } = useShellRequests();
 const android = onAndroid();
+const bar = ref(0); // the height of Android's navigation bar, which the panel covers
 
 async function close() {
   if (!android) return void Window.Close();
@@ -38,11 +40,16 @@ onMounted(async () => {
     }),
     Events.On("halyard:cancel-session", (ev) => show(ev.data)),
   ];
-  if (await Background.Panel(true).catch(() => false)) document.documentElement.classList.add("over-app");
+  holdTours(true); // the start page's, which can still be open
+  const height = await Background.Panel(true).catch(() => -1);
+  if (height < 0) return;
+  bar.value = height;
+  document.documentElement.classList.add("over-app");
 });
 onBeforeUnmount(() => {
   if (!android) return;
   offs.forEach((off) => off());
+  holdTours(false);
   document.documentElement.classList.remove("over-app");
   void Background.Panel(false).catch(() => {});
 });
@@ -52,7 +59,7 @@ onKeyStroke("Escape", close);
 <template>
   <div v-if="android" class="flex h-dvh flex-col justify-end">
     <div class="min-h-12 flex-1" aria-hidden="true" @click="close" />
-    <main class="quick-panel flex min-h-0 flex-col gap-3 rounded-t-2xl p-4">
+    <main class="quick-panel flex min-h-0 flex-col gap-3 rounded-t-2xl p-4" :style="{ paddingBottom: `calc(1rem + ${bar}px)` }">
       <header class="flex items-center gap-2">
         <h1 class="m-0 text-base font-semibold">{{ $t("desktop.quick.title") }}</h1>
         <Button variant="ghost" size="sm" class="ml-auto" data-back data-testid="quick-leave" @click="close">
