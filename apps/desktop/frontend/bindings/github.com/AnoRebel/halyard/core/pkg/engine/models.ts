@@ -501,6 +501,14 @@ export class SessionInfo {
     "error"?: string;
 
     /**
+     * StartedAt is when data first moved, after the receiver accepted; it
+     * stays through pauses and restarts. EndedAt is when the session ended,
+     * in whatever way; a paused one hasn't.
+     */
+    "started_at"?: string;
+    "ended_at"?: string;
+
+    /**
      * Anonymous: the session ran on a throwaway identity (Config.Anonymous).
      */
     "anonymous"?: boolean;
@@ -560,7 +568,7 @@ export class SessionInfo {
         const $$createField6_0 = $$createType10;
         const $$createField7_0 = $$createType4;
         const $$createField8_0 = $$createType12;
-        const $$createField14_0 = $$createType4;
+        const $$createField16_0 = $$createType4;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("peers" in $$parsedSource) {
             $$parsedSource["peers"] = $$createField6_0($$parsedSource["peers"]);
@@ -572,7 +580,7 @@ export class SessionInfo {
             $$parsedSource["text"] = $$createField8_0($$parsedSource["text"]);
         }
         if ("names" in $$parsedSource) {
-            $$parsedSource["names"] = $$createField14_0($$parsedSource["names"]);
+            $$parsedSource["names"] = $$createField16_0($$parsedSource["names"]);
         }
         return new SessionInfo($$parsedSource as Partial<SessionInfo>);
     }

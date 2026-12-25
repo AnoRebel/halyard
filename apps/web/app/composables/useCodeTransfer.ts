@@ -8,7 +8,8 @@ export interface TabTransfer {
   id: number;
   direction: "send" | "receive";
   names: string[]; // its files, once known
-  started: Date;
+  started: Date | null; // when data first moved
+  ended: Date | null;
   stage: Stage | "idle" | "error";
   progress: Progress | null;
   rate: Rate;
@@ -36,6 +37,8 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
   const error = ref("");
   const recipients = ref<Recipient[]>([]);
   const names = ref<string[]>([]);
+  const started = ref<Date | null>(null);
+  const finished = ref<Date | null>(null);
   const link = computed(() => (code.value ? `${location.origin}/${counterpart}#c=${code.value}` : ""));
   let t: CodeTransfer | null = null;
   let entry = 0; // the running transfer's id in tabTransfers
@@ -52,6 +55,7 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
     rate.value = {};
     recipients.value = [];
     names.value = [];
+    started.value = finished.value = null;
   }
 
   /** Records one recipient's state (a send to several). */
@@ -63,6 +67,7 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
 
   function fail(e: unknown) {
     stage.value = "error";
+    finished.value = new Date();
     meter.reset();
     rate.value = {};
     error.value = e instanceof Error ? e.message : String(e);
@@ -75,7 +80,7 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
     names.value = files;
     // reactive() unwraps the refs, so the entry follows this transfer live.
     entry = nextId++;
-    tabTransfers.value.unshift(reactive({ id: entry, direction: counterpart === "receive" ? "send" : "receive", names, started: new Date(), stage, progress, rate, error, recipients }) as TabTransfer);
+    tabTransfers.value.unshift(reactive({ id: entry, direction: counterpart === "receive" ? "send" : "receive", names, started, ended: finished, stage, progress, rate, error, recipients }) as TabTransfer);
     try {
       stage.value = "connecting";
       t = await CodeTransfer.open();
@@ -99,6 +104,8 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
   const onProgress = (s: Stage, p?: Progress) => {
     stage.value = s;
     if (p) progress.value = p;
+    if (s === "transferring") started.value ??= new Date();
+    if (s === "done" || s === "partial" || s === "declined") finished.value = new Date();
     const now = performance.now();
     if (p && s === "transferring") {
       meter.add(now, p.bytes);

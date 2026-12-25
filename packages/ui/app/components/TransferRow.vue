@@ -9,6 +9,7 @@ import { ArrowDownLeft, ArrowUpRight } from "@lucide/vue";
 import DeviceMark from "./DeviceMark.vue";
 import SpeedLine from "./SpeedLine.vue";
 import TransferRate from "./TransferRate.vue";
+import TransferTime from "./TransferTime.vue";
 import { useRouteName } from "../composables/useRouteName";
 import { formatBytes } from "../utils/bytes";
 import type { Rate } from "../utils/rate";
@@ -30,7 +31,8 @@ export interface RowRecipient {
 defineProps<{
   direction: "send" | "receive";
   what: string;
-  when?: string;
+  started?: Date | string | null; // when data first moved
+  ended?: Date | string | null;
   state: string;
   stateLabel: string;
   recipients: RowRecipient[];
@@ -48,7 +50,6 @@ const shows = (r: RowRecipient) => r.total > 0 && r.state !== "failed" && r.stat
       <slot name="lead" />
       <component :is="direction === 'send' ? ArrowUpRight : ArrowDownLeft" :size="16" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
       <span class="min-w-0 truncate font-medium">{{ what }}</span>
-      <span v-if="when" class="shrink-0 text-muted">{{ when }}</span>
       <slot name="meta" />
       <span class="ml-auto flex shrink-0 items-center gap-2 text-muted">
         <SpeedLine v-if="state === 'running' && samples" :samples="samples" />
@@ -74,6 +75,7 @@ const shows = (r: RowRecipient) => r.total > 0 && r.state !== "failed" && r.stat
         </template>
       </li>
     </ul>
+    <div v-if="started" class="-mt-1 text-xs"><TransferTime :started="started" :ended="ended" /></div>
     <slot />
   </div>
 </template>

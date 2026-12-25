@@ -31,7 +31,7 @@ func OutboxFile(state, sid, name string) string { return filepath.Join(outboxDir
 // SaveOutbox persists s so it can be served again after a restart.
 func SaveOutbox(state string, s *Sender) error {
 	sid := s.Manifest.SessionID
-	if !validSID(sid) {
+	if !ValidSID(sid) {
 		return errors.New("transfer: unsafe session id")
 	}
 	dir := outboxDir(state, sid)
@@ -57,7 +57,7 @@ func SaveOutbox(state string, s *Sender) error {
 
 // LoadOutbox restores a saved session.
 func LoadOutbox(state, sid string, codec *chunkcodec.Codec) (*Sender, error) {
-	if !validSID(sid) {
+	if !ValidSID(sid) {
 		return nil, errors.New("transfer: unsafe session id")
 	}
 	dir := outboxDir(state, sid)
@@ -110,7 +110,7 @@ func ListOutbox(state string) ([]string, error) {
 	}
 	var out []string
 	for _, e := range ents {
-		if e.IsDir() && validSID(e.Name()) {
+		if e.IsDir() && ValidSID(e.Name()) {
 			out = append(out, e.Name())
 		}
 	}
@@ -120,13 +120,15 @@ func ListOutbox(state string) ([]string, error) {
 
 // RemoveOutbox deletes a saved session (completed or cancelled).
 func RemoveOutbox(state, sid string) error {
-	if !validSID(sid) {
+	if !ValidSID(sid) {
 		return errors.New("transfer: unsafe session id")
 	}
 	return os.RemoveAll(outboxDir(state, sid))
 }
 
-func validSID(s string) bool {
+// ValidSID reports whether s is a session ID, and so safe in a path: the
+// sending device chooses it.
+func ValidSID(s string) bool {
 	if len(s) == 0 || len(s) > 128 {
 		return false
 	}

@@ -21,6 +21,9 @@ go under "Action required", which comes first in a version.
 - (desktop) In **Transfers**, a waiting or running transfer can get a high or low priority or move to the top. **Settings → Receiving** says how many run at once.
 - (desktop) With more than five transfers, **Transfers** gets search, filters, sorting, and actions for several at once. Finished ones can be taken off the list.
 - (web) When several files or a ZIP file arrive, the browser asks before it takes them: accept, decline, or **Choose files…** to take only some, also from inside a ZIP file. **Get more files…** gets others later from another browser, while both tabs are open.
+- (web) **Transfers** says how long each transfer took. Point at it or tap it to see when it started and ended.
+- (desktop) **Transfers** says how long each transfer took, pauses included. Point at it or tap it to see when it started and ended.
+- (cli) A finished transfer's summary says how long it took, and `--json` has `started_at` and `ended_at`.
 - (web) The logo is animated: its sails go up when Halyard opens, and it rocks while something is being transferred. It stays still if your system asks for less motion.
 - (desktop) The logo is animated: its sails go up when Halyard opens, and it rocks while something is being transferred. It stays still if your system asks for less motion.
 - (web) With more than five transfers, **Transfers** gets search, filters, sorting and **Clear finished**.
@@ -53,6 +56,7 @@ go under "Action required", which comes first in a version.
 - (desktop) Files and text you chose to send stay when you resize the window or choose another start page.
 - (web) In **Signal log** the Send button is no longer cut off, and code fields keep their width in narrow panels.
 - (desktop) In **Signal log** the Send button is no longer cut off. A transfer waiting for your answer shows at the top in Station and in narrow windows.
+- (web) The window for scanning a code has a **Close** button.
 - (web) A transfer notices at once when the other side closes its tab.
 - (desktop) Notifications and the tray show sizes in the same units as the window.
 - (desktop) Menus, popups, cards and other raised parts have their shadows back in most looks.

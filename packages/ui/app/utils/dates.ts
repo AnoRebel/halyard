@@ -2,7 +2,7 @@
 // device's time zone unless one is given, with the 12- or 24-hour clock from
 // Settings → Appearance ("system" follows the system's locale). A missing or
 // invalid date (it may come from the other device) formats as "".
-import { addMilliseconds, differenceInMilliseconds, format, isPast, isValid } from "date-fns";
+import { addMilliseconds, differenceInMilliseconds, format, formatDuration, intervalToDuration, isPast, isValid } from "date-fns";
 import { tz } from "@date-fns/tz";
 import { enUS, type Locale } from "date-fns/locale";
 import * as v from "valibot";
@@ -57,6 +57,16 @@ export const formatDayKeyLong = (key: string, o: Opts = {}) => fmt(localDay(key)
 function localDay(key: string): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12) : null;
+}
+
+/** The date and time to the second, to tell two moments of one transfer apart. */
+export const formatMoment = (d: When | null | undefined, o: Opts = {}) => fmt(d, `PP, ${time(o).replace("mm", "mm:ss")}`, o);
+/** How long it was from start to end, in its two largest units ("1 minute 5 seconds"); "" for less than a second. */
+export function formatTaken(start: When, end: When, o: Opts = {}): string {
+  const s = Math.max(0, Math.round(differenceInMilliseconds(end, start) / 1000)) * 1000;
+  const d = intervalToDuration({ start: 0, end: s });
+  const units = (["years", "months", "days", "hours", "minutes", "seconds"] as const).filter((u) => d[u]);
+  return formatDuration(d, { format: units.slice(0, 2), locale: ctx(o).locale });
 }
 
 /** The moment ms from now (or from `from`). */

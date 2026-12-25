@@ -518,6 +518,12 @@
     "average": "Average {speed}/s",
     "progress": "{done} of {total} ({pct}%)"
   },
+  "times": {
+    "took": "Took {time}",
+    "instant": "less than a second",
+    "started": "Started {time}",
+    "ended": "Ended {time}"
+  },
   "pager": {
     "nav": "Pages",
     "first": "First page",
@@ -528,6 +534,7 @@
   },
   "scan": {
     "button": "Scan",
+    "close": "Close",
     "title": "Scan a code",
     "hint": "Point the camera at the QR code on the other screen.",
     "denied": "Halyard can't use the camera. Type the code instead, or allow the camera in your browser's settings for this site.",

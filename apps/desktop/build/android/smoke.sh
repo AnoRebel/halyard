@@ -114,11 +114,11 @@ opens "Scan a QR code" "permission_deny" "asks for the camera"
 button=$(grep -oE 'permission_deny[a-z_]*button' "$out/screen.xml" | head -1)
 label=$(tr '>' '\n' < "$out/screen.xml" | grep "$button" | sed -n 's/.* text="\([^"]*\)".*/\1/p' | head -1)
 taps "$label"
-sees "Allow it in the phone" "says how to allow the camera"
+sleep 4
+adb exec-out screencap -p > "$out/camera-refused.png" # the emulator can't read the text under a closed permission window
 adb shell input keyevent KEYCODE_BACK
+sees "Scan a QR code" "Back closes the scanner, not the app"
 adb shell pm grant $app android.permission.CAMERA
-adb shell am start -W -n $main
-sees "Transfers" "goes on after the scanner"
 opens "Scan a QR code" "Point the camera" "opens the scanner"
 sleep 3
 adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1
@@ -127,7 +127,7 @@ adb exec-out screencap -p > "$out/scanning.png"
 if grep -qE "use the camera|No camera is available|read QR codes in Halyard" "$out/screen.xml"; then echo "FAIL: the camera was allowed, but scanning doesn't work"; exit 1; fi
 echo "ok   scans once allowed"
 adb shell input keyevent KEYCODE_BACK
-adb shell am start -W -n $main
+sees "Transfers" "goes on after the scanner"
 
 # Android rebuilds the window when the look of the system changes, here the
 # navigation buttons. Halyard goes on in the new one.

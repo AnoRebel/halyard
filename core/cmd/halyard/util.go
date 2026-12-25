@@ -90,7 +90,11 @@ func clock(s int64) string {
 
 // printSession prints a final session summary.
 func printSession(w io.Writer, i engine.SessionInfo) {
-	fmt.Fprintf(w, "Session %s (%s, %s, %s): %s\n", i.ID, i.Direction, i.Mode, units.Format(i.TotalBytes), i.State)
+	took := ""
+	if !i.StartedAt.IsZero() && !i.EndedAt.IsZero() {
+		took = ", took " + clock(int64(i.EndedAt.Sub(i.StartedAt).Round(time.Second).Seconds()))
+	}
+	fmt.Fprintf(w, "Session %s (%s, %s, %s): %s%s\n", i.ID, i.Direction, i.Mode, units.Format(i.TotalBytes), i.State, took)
 	for _, p := range i.Peers {
 		line := fmt.Sprintf("  %-24s %-10s %s%s", peerLabel(p), p.State, units.Format(p.Bytes),
 			speedText(p.BytesPerSecond, p.ETASeconds, p.AverageBytesPerSecond))

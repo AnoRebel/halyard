@@ -61,6 +61,21 @@
         {
           "type": "added",
           "component": "web",
+          "text": "**Transfers** says how long each transfer took. Point at it or tap it to see when it started and ended."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "**Transfers** says how long each transfer took, pauses included. Point at it or tap it to see when it started and ended."
+        },
+        {
+          "type": "added",
+          "component": "cli",
+          "text": "A finished transfer's summary says how long it took, and `--json` has `started_at` and `ended_at`."
+        },
+        {
+          "type": "added",
+          "component": "web",
           "text": "The logo is animated: its sails go up when Halyard opens, and it rocks while something is being transferred. It stays still if your system asks for less motion."
         },
         {
@@ -187,6 +202,11 @@
           "type": "fixed",
           "component": "desktop",
           "text": "In **Signal log** the Send button is no longer cut off. A transfer waiting for your answer shows at the top in Station and in narrow windows."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "The window for scanning a code has a **Close** button."
         },
         {
           "type": "fixed",

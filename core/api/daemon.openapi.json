@@ -1148,6 +1148,8 @@
           "bytes_per_second": { "type": "number", "description": "Sum of the running peers' rolling speeds" },
           "eta_seconds": { "type": "integer", "description": "The longest of the running peers' times left" },
           "error": { "type": "string" },
+          "started_at": { "type": "string", "format": "date-time", "description": "When data first moved, after the receiver accepted; kept through pauses and restarts" },
+          "ended_at": { "type": "string", "format": "date-time", "description": "When the session ended (completed, partial, failed or declined)" },
           "anonymous": { "type": "boolean", "description": "The session runs on a throwaway identity" },
           "priority": { "$ref": "#/components/schemas/Priority" },
           "interrupted": { "type": "boolean", "description": "Queued because a transfer of a higher priority took its place; it goes on by itself" },

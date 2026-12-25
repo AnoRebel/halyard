@@ -89,6 +89,10 @@ type Journal struct {
 
 func sessionsDir(state string) string { return filepath.Join(state, "sessions") }
 
+// File is a file kept with a session's journal and deleted with it. sid must
+// be valid.
+func File(state, sid, name string) string { return filepath.Join(sessionsDir(state), sid, name) }
+
 // Create starts a journal for manifest m, receiving into dest.
 func Create(state, dest string, m *manifest.Manifest) (*Journal, error) {
 	if !sidRE.MatchString(m.SessionID) {

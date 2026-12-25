@@ -142,15 +142,26 @@ public class HalyardActivity extends MainActivity {
         }
     }
 
-    /** Back leaves a page, then the app, which goes on in the background. */
+    /**
+     * Back closes what is open on top of the page (a window, a menu, the
+     * tour), then leaves the page, then the app, which goes on in the
+     * background.
+     */
     @Override
     public void onBackPressed() {
         WebView web = findViewById(R.id.webview);
-        if (web != null && web.canGoBack()) {
-            web.goBack();
-        } else {
+        if (web == null) {
             moveTaskToBack(true);
+            return;
         }
+        web.evaluateJavascript("window.halyardBack ? window.halyardBack() : false", closed -> {
+            if ("true".equals(closed)) return;
+            if (web.canGoBack()) {
+                web.goBack();
+            } else {
+                moveTaskToBack(true);
+            }
+        });
     }
 
     /** The page may use the camera, to scan QR codes, once the user allows it; nothing else. */

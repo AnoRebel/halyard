@@ -5,7 +5,7 @@
 // are never kept. Imports are explicit so Vitest can mount it.
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "#imports";
-import { Alert, Modal } from "@crystal-neuo/vue";
+import { Alert, Button, Modal } from "@crystal-neuo/vue";
 import { useIntervalFn } from "@vueuse/core";
 import { qrDetector } from "../utils/qr-detector";
 
@@ -79,9 +79,11 @@ onBeforeUnmount(stop);
 <template>
   <Modal v-model:open="open" :title="String($t('scan.title'))" data-testid="scanner">
     <div class="flex flex-col gap-3">
-      <video ref="video" class="aspect-square w-full rounded-md bg-black object-cover" playsinline muted aria-hidden="true" />
+      <!-- A see-through poster: Android draws a large play sign otherwise. -->
+      <video ref="video" poster="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==" class="aspect-square w-full rounded-md bg-black object-cover" playsinline muted aria-hidden="true" />
       <p class="text-sm text-muted">{{ $t("scan.hint") }}</p>
       <Alert v-if="error" variant="warning" live data-testid="scan-error">{{ error }}</Alert>
+      <Button variant="secondary" class="self-start" data-testid="scan-close" @click="open = false">{{ $t("scan.close") }}</Button>
     </div>
   </Modal>
 </template>

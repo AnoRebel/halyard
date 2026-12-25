@@ -115,7 +115,7 @@ await check("browser → Go (files)", async () => {
   await p.getByTestId("show-code").click();
   const code = await codeOn(p);
   const dest = mkdtempSync(join(tmp, "dest-"));
-  const go = run("halyard", ["--state", join(tmp, "gr"), "recv", "--server", ws, "--join", code, "--dest", dest]);
+  const go = run("halyard", ["--state", join(tmp, "gr"), "recv", "--listen", "127.0.0.1:0", "--server", ws, "--join", code, "--dest", dest]);
   if ((await go.done) !== 0) throw new Error("halyard recv failed: " + go.err() + go.out());
   const got = readFileSync(join(dest, "from-browser.bin"));
   if (!got.equals(data)) throw new Error(`received ${got.length} bytes, want ${data.length} identical`);
@@ -340,7 +340,7 @@ await check("browser → Go: only some files, one out of a ZIP file", async () =
   await p.getByTestId("files").setInputFiles(["a.txt", "b.txt", "photos.zip"].map((f) => join(dir, f)));
   await p.getByTestId("show-code").click();
   const dest = mkdtempSync(join(tmp, "only-dest-"));
-  const go = run("halyard", ["--state", join(tmp, "gonly"), "recv", "--server", ws, "--join", await codeOn(p), "--dest", dest, "--only", "b.txt", "--only", "photos.zip/beach/*"]);
+  const go = run("halyard", ["--state", join(tmp, "gonly"), "recv", "--listen", "127.0.0.1:0", "--server", ws, "--join", await codeOn(p), "--dest", dest, "--only", "b.txt", "--only", "photos.zip/beach/*"]);
   if ((await go.done) !== 0) throw new Error("halyard recv failed: " + go.err() + go.out());
   same([readFileSync(join(dest, "b.txt"), "utf8"), readFileSync(join(dest, "photos/beach/sun.txt"), "utf8"), existsSync(join(dest, "a.txt"))], ["second", "warm", false]);
   await p.getByTestId("status").filter({ hasText: "Done" }).waitFor({ timeout: 10000 });

@@ -234,6 +234,11 @@ type SessionInfo struct {
 	BytesPerSecond float64 `json:"bytes_per_second,omitempty"`
 	ETASeconds     int64   `json:"eta_seconds,omitempty"`
 	Error          string  `json:"error,omitempty"`
+	// StartedAt is when data first moved, after the receiver accepted; it
+	// stays through pauses and restarts. EndedAt is when the session ended,
+	// in whatever way; a paused one hasn't.
+	StartedAt time.Time `json:"started_at,omitzero"`
+	EndedAt   time.Time `json:"ended_at,omitzero"`
 	// Anonymous: the session ran on a throwaway identity (Config.Anonymous).
 	Anonymous bool `json:"anonymous,omitempty"`
 	// Priority is high, normal or low (queue.go).
@@ -281,12 +286,17 @@ func (s *session) peer(id string) *PeerState {
 // the goroutine that emitted the event, so a session's state (its average
 // speed included) is complete before the code that emitted moves on.
 func (e *Engine) track(ev events.Event) {
+	var first *SessionInfo
 	e.mu.Lock()
 	if s := e.sessions[ev.Session]; s != nil && ev.Peer != "" {
 		p := s.peer(ev.Peer)
 		p.Bytes, p.Chunks = max(p.Bytes, ev.Bytes), max(p.Chunks, ev.Chunks)
 		if (ev.Kind == events.Started || ev.Kind == events.Progress) && len(s.info.Peers) == 1 && ev.TotalBytes > 0 {
 			s.info.TotalBytes = ev.TotalBytes // less when only some files are taken
+		}
+		if (ev.Kind == events.Started || ev.Kind == events.Progress) && s.info.StartedAt.IsZero() {
+			s.info.StartedAt = ev.Time
+			first = &SessionInfo{ID: s.info.ID, Direction: s.info.Direction}
 		}
 		switch ev.Kind {
 		case events.Completed:
@@ -318,7 +328,34 @@ func (e *Engine) track(ev events.Event) {
 		ev.BytesPerSecond, ev.AverageBytesPerSecond, ev.ETASeconds = p.BytesPerSecond, p.AverageBytesPerSecond, p.ETASeconds
 	}
 	e.mu.Unlock()
+	if first != nil {
+		e.saveStart(*first, ev.Time)
+	}
 	e.events.Emit(ev)
+}
+
+// startFile holds a session's StartedAt beside its other saved files, so
+// they are deleted together.
+func (e *Engine) startFile(i SessionInfo) string {
+	if !transfer.ValidSID(i.ID) {
+		return "" // no such file: reading and writing it fail
+	}
+	if i.Direction == "send" {
+		return transfer.OutboxFile(e.cfg.StateDir, i.ID, "started")
+	}
+	return journal.File(e.cfg.StateDir, i.ID, "started")
+}
+
+// saveStart is best effort: without it, a resumed session after a restart
+// counts from its resume.
+func (e *Engine) saveStart(i SessionInfo, at time.Time) {
+	os.WriteFile(e.startFile(i), []byte(at.Format(time.RFC3339Nano)), 0o600)
+}
+
+func (e *Engine) savedStart(i SessionInfo) time.Time {
+	b, _ := os.ReadFile(e.startFile(i))
+	t, _ := time.Parse(time.RFC3339Nano, string(b))
+	return t
 }
 
 // measureRate records p's progress at now and updates its speed and ETA,
@@ -383,6 +420,7 @@ func (e *Engine) register(info SessionInfo, cancel context.CancelFunc) (*session
 		}
 		s.cancel() // it only waited, and its sender connected again
 	}
+	info.StartedAt = e.savedStart(info)
 	info.Anonymous = e.cfg.Anonymous
 	info.Priority = cmp.Or(info.Priority, PriorityNormal)
 	e.arrivals++
@@ -395,6 +433,9 @@ func (e *Engine) register(info SessionInfo, cancel context.CancelFunc) (*session
 func (e *Engine) finish(s *session, f func(*SessionInfo)) {
 	e.mu.Lock()
 	f(&s.info)
+	if endKinds[s.info.State] != "" && s.info.State != StatePaused {
+		s.info.EndedAt = time.Now()
+	}
 	i := s.info
 	i.Peers = slices.Clone(i.Peers) // track keeps writing the session's own slice
 	replaced := e.sessions[i.ID] != s
@@ -402,6 +443,9 @@ func (e *Engine) finish(s *session, f func(*SessionInfo)) {
 	if replaced { // its sender connected again: the new session reports
 		close(s.done)
 		return
+	}
+	if i.State == StatePartial {
+		os.Remove(e.startFile(i)) // getting more files later is a run of its own
 	}
 	e.record(i, s.started) // before Wait returns, so callers see the row
 	close(s.done)
@@ -809,6 +853,7 @@ func (e *Engine) Sessions() []SessionInfo {
 			continue
 		}
 		info := SessionInfo{ID: id, Direction: "send", State: StatePaused, Priority: e.savedPriority(id)}
+		info.StartedAt = e.savedStart(info)
 		if s, err := transfer.LoadOutbox(e.cfg.StateDir, id, e.codec); err == nil {
 			info.Mode, info.TotalBytes, info.Text = s.Manifest.Mode, s.Manifest.TotalSize, s.Manifest.Text
 			info.Names, info.Files = contents(s.Manifest)
@@ -832,6 +877,7 @@ func (e *Engine) Sessions() []SessionInfo {
 			continue
 		}
 		info := SessionInfo{ID: id, Direction: "receive", State: StatePaused, Priority: PriorityNormal}
+		info.StartedAt = e.savedStart(info)
 		if s, err := journal.Load(e.cfg.StateDir, id); err == nil {
 			m := s.Manifest
 			if s.Undecided { // left by a program that stopped; the sender asks again

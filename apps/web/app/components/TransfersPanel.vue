@@ -14,7 +14,6 @@ import { Button, Checkbox } from "@crystal-neuo/vue";
 import { X } from "@lucide/vue";
 import { computed } from "vue";
 import { ended, forget, tabTransfers, type TabTransfer } from "~/composables/useCodeTransfer";
-import { formatTime } from "@halyard/ui/app/utils/dates";
 
 const { $t } = useI18n();
 const problem = useProblem();
@@ -68,7 +67,8 @@ function recipients(t: TabTransfer): RowRecipient[] {
       <TransferRow
         :direction="t.direction"
         :what="what(t)"
-        :when="formatTime(t.started)"
+        :started="t.started"
+        :ended="ended(t) ? t.ended : null"
         :state="state(t.stage)"
         :state-label="stateLabel(t)"
         :recipients="recipients(t)"

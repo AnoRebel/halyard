@@ -246,6 +246,8 @@ const chooseMore = (s: SessionInfo) =>
         :state-label="String($t(`desktop.transfers.state.${stateOf(s)}`))"
         :recipients="recipients(s)"
         :samples="trails[s.id] ?? []"
+        :started="s.started_at"
+        :ended="s.ended_at"
       >
         <template v-if="tools.many && tools.selecting" #lead>
           <Checkbox size="sm" class="pick" :label="String($t('transferList.pick', { what: what(s) }))" :checked="tools.picked.has(s.id)" data-testid="pick" @update:checked="(on) => tools.select(s.id, on)" />
