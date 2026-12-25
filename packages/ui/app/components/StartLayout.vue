@@ -3,8 +3,9 @@
 // panels (send, receive, transfers) and a status strip:
 // - Hoist: sending first, large, with Receive and the status beside it and
 //   Transfers below.
-// - Signal log: Send and Receive side by side (as high as Send needs, a long
-//   Receive scrolls) over a full-width transfer ledger.
+// - Signal log: Send and Receive side by side (both as high as Send needs:
+//   h-0 with min-h-full fills the row without growing it, so a long Receive
+//   scrolls) over a full-width transfer ledger.
 // Narrow screens get one column. Imports are explicit so Vitest can mount it.
 import { computed } from "vue";
 import type { PanelDef } from "../composables/useWorkspace";
@@ -29,7 +30,7 @@ const transfers = computed(() => by.value.get("transfers"));
   <div v-else class="flex flex-col gap-3" data-testid="layout-log">
     <div class="grid gap-3 lg:grid-cols-12">
       <WorkspacePanel v-if="send" :panel="send" narrow solo class="lg:col-span-7" />
-      <WorkspacePanel v-if="receive" :panel="receive" narrow solo class="lg:col-span-5 lg:max-h-[32rem]" />
+      <WorkspacePanel v-if="receive" :panel="receive" narrow solo class="lg:col-span-5 lg:h-0 lg:min-h-full" />
     </div>
     <StatusStrip :items="status" />
     <WorkspacePanel v-if="transfers" :panel="transfers" narrow solo class="min-h-[50dvh]" />
