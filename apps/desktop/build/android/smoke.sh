@@ -232,6 +232,10 @@ if [ -n "$newer" ]; then
   done
   [ -n "${updated:-}" ] || { echo "FAIL: the newer version was not installed"; exit 1; }
   echo "ok   updates itself"
+  # Android knows the version a moment before the app may start: it ends one
+  # that starts while the old files go. The installer says when it is done.
+  for _ in $(seq 20); do adb shell dumpsys activity activities | grep -q "InstallSuccess" && break; sleep 1; done
+  sleep 5
   adb shell am start -W -n $main
   sees "Transfers" "starts after the update"
 fi
