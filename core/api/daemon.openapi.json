@@ -914,7 +914,8 @@
           "part_size": { "type": "integer", "minimum": 0, "description": "Split into parts of about this many bytes" },
           "seeding": { "type": "boolean", "description": "Recipients may serve chunks to each other" },
           "no_compression": { "type": "boolean" },
-          "priority": { "$ref": "#/components/schemas/Priority" }
+          "priority": { "$ref": "#/components/schemas/Priority" },
+          "wait": { "type": "boolean", "description": "Keep trying a recipient that can't be reached until it is back" }
         }
       },
       "PeerConnections": {

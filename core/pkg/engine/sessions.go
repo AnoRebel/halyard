@@ -166,7 +166,7 @@ func (e *Engine) deliver(ctx context.Context, sess *session, s *transfer.Sender,
 				continue
 			}
 		}
-		if !e.cfg.AutoResume && (deadline.IsZero() || time.Now().After(deadline)) {
+		if !e.cfg.AutoResume && !t.Wait && (deadline.IsZero() || time.Now().After(deadline)) {
 			return err
 		}
 		e.setPeerState(sess, id, StateWaiting, err)
@@ -509,12 +509,16 @@ type SendRequest struct {
 	Seeding       bool              `json:"seeding,omitempty"`
 	NoCompression bool              `json:"no_compression,omitempty"`
 	Priority      string            `json:"priority,omitempty"` // high | normal (default) | low
+	// Wait keeps trying a recipient that can't be reached until it is back,
+	// as Config.AutoResume does for every send.
+	Wait bool `json:"wait,omitempty"`
 }
 
 type targetState struct {
 	Addrs []string `json:"addrs"`           // tried in transport preference order
 	Fixed bool     `json:"fixed,omitempty"` // the user chose the address or connection
 	Done  bool     `json:"done"`
+	Wait  bool     `json:"wait,omitempty"` // SendRequest.Wait
 	// Partial is when the recipient took only some of the files.
 	Partial time.Time `json:"partial,omitzero"`
 }
@@ -560,7 +564,7 @@ func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error)
 		case t.Addr == "":
 			addrs = e.candidates(ctx, p)
 		}
-		targets[p.ID] = targetState{Addrs: addrs, Fixed: t.Via != "" || t.Addr != ""}
+		targets[p.ID] = targetState{Addrs: addrs, Fixed: t.Via != "" || t.Addr != "", Wait: req.Wait}
 		o.Recipients = append(o.Recipients, manifest.Party{ID: p.ID, Key: p.Key})
 	}
 	var m *manifest.Manifest

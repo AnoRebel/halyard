@@ -1,10 +1,12 @@
 package engine
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/discovery"
@@ -109,20 +111,20 @@ func (e *Engine) Peers(ctx context.Context, o PeersOptions) ([]PeerView, error) 
 			}
 		}
 	}
+	var lan discovery.LAN
+	var browsing sync.WaitGroup // while the overlays are asked
 	if o.want(discovery.SourceLAN) {
-		wait := o.LANWait
-		if wait == 0 {
-			wait = DefaultLANWait
-		}
-		var lan discovery.LAN
-		bctx, cancel := context.WithTimeout(ctx, wait)
-		lan.Browse(bctx) // no multicast interface: nothing found, like any empty LAN
-		cancel()
-		for _, p := range lan.Peers() {
-			add(p)
-		}
+		browsing.Go(func() {
+			bctx, cancel := context.WithTimeout(ctx, cmp.Or(o.LANWait, DefaultLANWait))
+			defer cancel()
+			lan.Browse(bctx) // no multicast interface: nothing found, like any empty LAN
+		})
 	}
 	ops, err := e.overlayPeers(ctx, o.want)
+	browsing.Wait()
+	for _, p := range lan.Peers() {
+		add(p)
+	}
 	if err != nil {
 		return nil, err
 	}

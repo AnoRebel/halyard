@@ -142,8 +142,13 @@ func TestCutPathResumes(t *testing.T) {
 // With AutoResume, a recipient that is unreachable from the start waits
 // (state "waiting") and the session completes once a path returns.
 func TestAutoResumeWhenPathReturns(t *testing.T) {
+	t.Run("engine setting", func(t *testing.T) { whenPathReturns(t, true, false) })
+	t.Run("one send", func(t *testing.T) { whenPathReturns(t, false, true) })
+}
+
+func whenPathReturns(t *testing.T, autoResume, wait bool) {
 	f := &flaky{}
-	a, b := flakyEngine(t, f, true), newEngine(t)
+	a, b := flakyEngine(t, f, autoResume), newEngine(t)
 	pair(t, a, b)
 	f.set(true)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -151,7 +156,7 @@ func TestAutoResumeWhenPathReturns(t *testing.T) {
 	ln, _ := b.Listen(ctx, "")
 	got := make(chan SessionInfo, 1)
 	go func() { i, _ := b.ReceiveOnce(ctx, ln, ReceiveOptions{Dest: t.TempDir()}); got <- i }()
-	info, err := a.Send(ctx, SendRequest{Text: "hello", To: []Target{{Peer: "b", Addr: ln.Addr().String()}}})
+	info, err := a.Send(ctx, SendRequest{Text: "hello", Wait: wait, To: []Target{{Peer: "b", Addr: ln.Addr().String()}}})
 	if err != nil {
 		t.Fatal(err)
 	}
