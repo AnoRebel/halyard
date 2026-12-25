@@ -4,6 +4,7 @@ go 1.27.5
 
 require (
 	github.com/AnoRebel/halyard/core v0.0.0
+	github.com/godbus/dbus/v5 v5.2.2
 	github.com/wailsapp/wails/v3 v3.2.0
 	golang.org/x/sys v0.51.0
 )
@@ -17,7 +18,6 @@ require (
 	github.com/enbility/zeroconf/v3 v3.0.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/go-ole/go-ole v1.3.0 // indirect
-	github.com/godbus/dbus/v5 v5.2.2
 	github.com/google/uuid v1.6.0 // indirect
 	github.com/klauspost/compress v1.21.0 // indirect
 	github.com/miekg/dns v1.1.74 // indirect
