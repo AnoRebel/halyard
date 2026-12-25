@@ -308,11 +308,26 @@ func TestReceiverWaitsWhileSenderIsPaused(t *testing.T) {
 		t.Fatalf("stopped receiving: %+v", i)
 	case <-time.After(100 * time.Millisecond):
 	}
-	if _, err := a.Resume(ctx, info.ID); err != nil {
-		t.Fatal(err)
+	before := a.Sessions()[0].Peers[0].Bytes
+	go func() {
+		if _, err := a.Resume(ctx, info.ID); err != nil {
+			t.Error(err)
+		}
+	}()
+	// Progress goes on from what the receiver has, and reaches the total.
+	for ev := range evs {
+		if ev.Peer != "" && ev.Kind == events.Started {
+			if ev.Bytes == 0 || ev.Bytes > before {
+				t.Errorf("goes on from %d; it had sent %d", ev.Bytes, before)
+			}
+			break
+		}
 	}
-	if i := <-end; i.State != StateCompleted {
+	if i := <-end; i.State != StateCompleted || i.Peers[0].Bytes != int64(len(data)) {
 		t.Fatalf("receiver: %+v", i)
+	}
+	if f, _ := a.Wait(ctx, info.ID); f.State != StateCompleted || f.Peers[0].Bytes != int64(len(data)) {
+		t.Fatalf("sender: %+v", f)
 	}
 	if out, _ := os.ReadFile(filepath.Join(dest, "big.bin")); !bytes.Equal(out, data) {
 		t.Fatal("received file differs")

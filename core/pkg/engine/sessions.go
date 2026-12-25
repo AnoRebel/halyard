@@ -260,6 +260,7 @@ type session struct {
 	info    SessionInfo
 	started time.Time        // this run
 	rates   map[string]*rate // by peer ID
+	base    map[string]int64 // bytes a peer had before this run
 	cancel  context.CancelFunc
 	done    chan struct{}
 }
@@ -291,6 +292,15 @@ func (e *Engine) track(ev events.Event) {
 	if s := e.sessions[ev.Session]; s != nil && ev.Peer != "" {
 		p := s.peer(ev.Peer)
 		p.Bytes, p.Chunks = max(p.Bytes, ev.Bytes), max(p.Chunks, ev.Chunks)
+		if ev.Kind == events.Started {
+			p.Bytes = ev.Bytes // what the receiver has
+			if s.base == nil {
+				s.base = map[string]int64{}
+			}
+			if _, ok := s.base[p.ID]; !ok {
+				s.base[p.ID] = ev.Bytes
+			}
+		}
 		if (ev.Kind == events.Started || ev.Kind == events.Progress) && len(s.info.Peers) == 1 && ev.TotalBytes > 0 {
 			s.info.TotalBytes = ev.TotalBytes // less when only some files are taken
 		}
@@ -425,6 +435,15 @@ func (e *Engine) register(info SessionInfo, cancel context.CancelFunc) (*session
 	info.Priority = cmp.Or(info.Priority, PriorityNormal)
 	e.arrivals++
 	e.forgetFinished(maxFinished)
+	if old := e.sessions[info.ID]; old != nil { // shown until the receiver says what it has
+		for i := range info.Peers {
+			for _, p := range old.info.Peers {
+				if p.ID == info.Peers[i].ID {
+					info.Peers[i].Bytes = p.Bytes
+				}
+			}
+		}
+	}
 	s := &session{info: info, place: place{rank: priorityRank(info.Priority), order: e.arrivals}, started: time.Now(), cancel: cancel, done: make(chan struct{})}
 	e.sessions[info.ID] = s
 	return s, nil
@@ -439,6 +458,7 @@ func (e *Engine) finish(s *session, f func(*SessionInfo)) {
 	i := s.info
 	i.Peers = slices.Clone(i.Peers) // track keeps writing the session's own slice
 	replaced := e.sessions[i.ID] != s
+	base := maps.Clone(s.base)
 	e.mu.Unlock()
 	if replaced { // its sender connected again: the new session reports
 		close(s.done)
@@ -447,7 +467,7 @@ func (e *Engine) finish(s *session, f func(*SessionInfo)) {
 	if i.State == StatePartial {
 		os.Remove(e.startFile(i)) // getting more files later is a run of its own
 	}
-	e.record(i, s.started) // before Wait returns, so callers see the row
+	e.record(i, s.started, base) // before Wait returns, so callers see the row
 	close(s.done)
 	// The session's own last event, without a peer: per-peer events arrive
 	// before the session's state settles, so followers learn the outcome here.

@@ -121,6 +121,11 @@
         {
           "type": "changed",
           "component": "desktop",
+          "text": "When Halyard opens at sign-in, it starts in the tray without a window, unless you turn that off in **Settings → General**."
+        },
+        {
+          "type": "changed",
+          "component": "desktop",
           "text": "(web) Drop-down lists follow your look on Android, on Windows and in Chrome-based browsers, instead of using the system's own list."
         },
         {
@@ -167,6 +172,36 @@
           "type": "fixed",
           "component": "core",
           "text": "Sending to a device that paired by opening this one's link works without naming a connection. Halyard now looks for the device on the network when it has no saved address; before, it tried only this device."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "A resumed transfer's progress goes on from what is already there, with the right time left. It used to start again from zero, although nothing was sent twice."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "Opening at sign-in works for the Linux AppImage. It used to register a temporary path that was gone after a restart. Turned on before, it is repaired the next time you open Halyard."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "On macOS 13 and later, a start at sign-in can stay in the tray. It used to always open the window."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "On Linux desktops without a tray, closing the window quits Halyard instead of leaving it running unseen."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "A transfer that can't reach the other device says so, also when a Halyard server was tried. It used to blame the server."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "Scanning a code from a server without https says so, instead of calling the QR code incomplete."
         },
         {
           "type": "fixed",

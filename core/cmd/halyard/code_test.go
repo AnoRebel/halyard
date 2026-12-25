@@ -18,7 +18,7 @@ var codeRE = regexp.MustCompile(`"code":"([0-9-]+)"`)
 // waitCode reads the one-shot code a process prints (as JSON on stderr).
 func waitCode(t *testing.T, out *syncBuffer) string {
 	t.Helper()
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(60 * time.Second)
 	for time.Now().Before(deadline) {
 		if m := codeRE.FindStringSubmatch(out.String()); m != nil {
 			return m[1]

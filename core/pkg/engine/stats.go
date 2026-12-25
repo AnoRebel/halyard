@@ -14,8 +14,9 @@ import (
 // own).
 var ErrNoStats = errors.New("this engine keeps no statistics")
 
-// record adds a finished run to the stats, if they are on.
-func (e *Engine) record(i SessionInfo, started time.Time) {
+// record adds a finished run to the stats, if they are on: what it moved, not
+// what the peers had before it (base).
+func (e *Engine) record(i SessionInfo, started time.Time, base map[string]int64) {
 	if e.cfg.Stats == nil {
 		return
 	}
@@ -34,7 +35,7 @@ func (e *Engine) record(i SessionInfo, started time.Time) {
 		r.Recipients = len(i.Peers)
 	}
 	for _, p := range i.Peers {
-		r.Bytes += p.Bytes
+		r.Bytes += max(0, p.Bytes-base[p.ID])
 		r.Chunks += p.Chunks
 		if r.Path == "" {
 			r.Path = p.Path

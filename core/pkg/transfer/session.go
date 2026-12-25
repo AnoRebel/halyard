@@ -60,6 +60,8 @@ type acceptMsg struct {
 	// Size is how many bytes the receiver takes when it chose only some of
 	// the files.
 	Size *int64 `json:"size,omitempty"`
+	// Have is how much of that is there already: progress goes on from it.
+	Have int64 `json:"have,omitempty"`
 }
 
 type partialMsg struct {
@@ -70,6 +72,7 @@ type needMsg struct {
 	Need []byte `json:"need"`
 	// Size replaces the one in accept, once files were chosen after it.
 	Size *int64 `json:"size,omitempty"`
+	Have int64  `json:"have,omitempty"` // as in accept
 }
 
 type declineMsg struct {
@@ -220,6 +223,12 @@ func (s *Sender) Serve(ctx context.Context, l Link) error {
 		}
 	}
 	resize(acc.Size)
+	has := func(n int64) {
+		if n <= ev.TotalBytes {
+			ev.Bytes = max(ev.Bytes, n)
+		}
+	}
+	has(acc.Have)
 	emit(events.Started, nil)
 	compress := off.Zstd && acc.Zstd
 	need := acc.Need
@@ -274,6 +283,7 @@ func (s *Sender) Serve(ctx context.Context, l Link) error {
 			need = n.Need
 			evMu.Lock()
 			resize(n.Size)
+			has(n.Have)
 			evMu.Unlock()
 		case "decline": // after a look into a ZIP file
 			emit(events.Declined, nil)
@@ -578,15 +588,16 @@ func (in *incoming) store(ch *wire.Chunk) error {
 }
 
 // ask requests chunks: the first time by accepting the offer. size is how
-// much the receiver takes in all, if it is known and not everything.
-func (in *incoming) ask(need []byte, size *int64) error {
+// much the receiver takes in all, if it is known and not everything, and have
+// how much of it is there.
+func (in *incoming) ask(need []byte, size *int64, have int64) error {
 	if in.accepted {
-		if err := in.c.Send("need", needMsg{Need: need, Size: size}); err != nil {
+		if err := in.c.Send("need", needMsg{Need: need, Size: size, Have: have}); err != nil {
 			return interrupted(err)
 		}
 		return nil
 	}
-	acc := acceptMsg{Zstd: in.r.Zstd, Need: need, Size: size}
+	acc := acceptMsg{Zstd: in.r.Zstd, Need: need, Size: size, Have: have}
 	if in.r.Lanes != nil && in.offered.Lanes > 0 {
 		acc.Lanes = min(in.offered.Lanes, MaxLanes)
 		in.leave = in.r.Lanes(in.lanes.join)
@@ -641,7 +652,7 @@ func (in *incoming) fetch(chunks []int) error {
 		if try == 3 {
 			return errStalled
 		}
-		if err := in.ask(bf, nil); err != nil {
+		if err := in.ask(bf, nil, 0); err != nil {
 			return err
 		}
 		if err := in.round(); err != nil {
@@ -721,7 +732,7 @@ func (in *incoming) receive(ctx context.Context, choice Choice, res *Result) (*R
 		}
 		size := in.resized(res)
 		if !in.accepted || bytes.Count(bf, []byte{0}) != len(bf) {
-			if err := in.ask(bf, size); err != nil {
+			if err := in.ask(bf, size, in.there()); err != nil {
 				return fail(err)
 			}
 			if err := in.round(); err != nil {
@@ -758,6 +769,20 @@ func (in *incoming) receive(ctx context.Context, choice Choice, res *Result) (*R
 		res.Paths = paths
 		return res, in.end(res)
 	}
+}
+
+// there is how many of the bytes to receive arrived already, also before this
+// connection. This side's progress goes on from it, too.
+func (in *incoming) there() int64 {
+	_, n := in.j.Due()
+	for _, i := range in.j.Missing() {
+		n -= int64(in.m.Chunks[i].Size)
+	}
+	n = max(n, 0)
+	in.evMu.Lock()
+	defer in.evMu.Unlock()
+	in.ev.Bytes = max(in.ev.Bytes, n)
+	return n
 }
 
 func (in *incoming) have() (n int) {

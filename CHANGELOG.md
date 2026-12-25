@@ -36,6 +36,7 @@ go under "Action required", which comes first in a version.
 ### Changed
 
 - (desktop) When a transfer waits for your answer and Halyard is open, the question pops up on whatever screen you are on. **Not now** leaves it in the Receive panel.
+- (desktop) When Halyard opens at sign-in, it starts in the tray without a window, unless you turn that off in **Settings → General**.
 - (desktop) (web) Drop-down lists follow your look on Android, on Windows and in Chrome-based browsers, instead of using the system's own list.
 - (core) Transfers on a local network, Tailscale or NetBird use up to four connections at once, which is much faster on Wi-Fi that loses packets. Both devices need this version; with an older one, one connection is used.
 - (desktop) Opening a pairing link shows a popup that asks before it pairs, instead of a banner at the top of the start page. A tour that is running makes way for it.
@@ -49,6 +50,12 @@ go under "Action required", which comes first in a version.
 ### Fixed
 
 - (core) Sending to a device that paired by opening this one's link works without naming a connection. Halyard now looks for the device on the network when it has no saved address; before, it tried only this device.
+- (core) A resumed transfer's progress goes on from what is already there, with the right time left. It used to start again from zero, although nothing was sent twice.
+- (desktop) Opening at sign-in works for the Linux AppImage. It used to register a temporary path that was gone after a restart. Turned on before, it is repaired the next time you open Halyard.
+- (desktop) On macOS 13 and later, a start at sign-in can stay in the tray. It used to always open the window.
+- (desktop) On Linux desktops without a tray, closing the window quits Halyard instead of leaving it running unseen.
+- (desktop) A transfer that can't reach the other device says so, also when a Halyard server was tried. It used to blame the server.
+- (desktop) Scanning a code from a server without https says so, instead of calling the QR code incomplete.
 - (core) When a sender pauses or the connection is lost, the receiver shows the transfer as paused instead of failed. What arrived is kept, and it goes on when the sender resumes.
 - (cli) `halyard recv` goes on waiting after an interrupted transfer, until the sender resumes it. It used to stop, so resuming failed.
 - (core) A transfer that couldn't be delivered says why, for example that the other device can't be reached, instead of only that it did not finish.
