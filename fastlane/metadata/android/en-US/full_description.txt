@@ -1,0 +1,13 @@
+Halyard sends files, folders and text between your own devices, and to other people, without an account.
+
+- Share to Halyard from any app: a small panel opens over it, you pick a device, and you are back where you were.
+- Transfers are end-to-end encrypted by default. A server that passes them on can't read them.
+- Interrupted transfers go on from where they stopped.
+- Works on your local network without internet, and across the internet with a Halyard server.
+- Scan a QR code to pair a device or to receive with a one-time code.
+- Choose which files of a transfer to take, look inside ZIP files, and rename things before they are saved.
+- Goes on in the background, with progress and buttons in the notification.
+
+Halyard also runs on Linux, Windows and macOS, in the terminal, and in a browser. The Android app is new and still marked experimental. It has no ads and no tracking. Statistics are off unless you turn them on, and stay on your phone.
+
+It needs Android 11 or later and an up-to-date Android System WebView.

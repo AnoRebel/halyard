@@ -2,6 +2,21 @@ plugins {
     id 'com.android.application'
 }
 
+def halyardVersion = System.getenv("HALYARD_VERSION") ?: "0.0.0-dev"
+
+// Android only installs a higher number over a lower one: 0.2.0-beta.1 is
+// 20001, 0.2.0 is 20099, 0.2.1 is 20199. Two digits each, so parts stay below 100.
+static int versionCodeOf(String version) {
+    def parts = version.split("-", 2)
+    def (major, minor, patch) = parts[0].split("\\.").collect { it.toInteger() }
+    def last = 99
+    if (parts.length > 1) {
+        def number = parts[1] =~ /(\d+)$/
+        last = number.find() ? Math.min(98, number.group(1).toInteger()) : 0
+    }
+    return Math.max(1, ((major * 100 + minor) * 100 + patch) * 100 + last)
+}
+
 android {
     namespace = 'com.wails.app' // Wails' classes: the Go library looks them up by this name
     // What the AndroidX libraries need to build; phones only have to meet minSdk.
@@ -17,9 +32,8 @@ android {
         applicationId = "net.anorebel.halyard"
         minSdk = 30 // received files go to Download without a permission from Android 11
         targetSdk = 36
-        // Set by build/android/Taskfile.yml.
-        versionCode = (System.getenv("HALYARD_VERSION_CODE") ?: "1").toInteger()
-        versionName = System.getenv("HALYARD_VERSION") ?: "0.0.0-dev"
+        versionCode = versionCodeOf(halyardVersion) // the version is set by build/android/Taskfile.yml
+        versionName = halyardVersion
 
         // Configure supported ABIs
         ndk {
@@ -72,6 +86,9 @@ android {
 
     // Packaging options
     packagingOptions {
+        // Compressed in the APK: a third of the download, for more room once installed.
+        jniLibs { useLegacyPackaging = true }
+        dex { useLegacyPackaging = true }
         // Don't strip Go symbols in debug builds
         doNotStrip '*/arm64-v8a/libwails.so'
         doNotStrip '*/x86_64/libwails.so'

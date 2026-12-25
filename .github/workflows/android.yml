@@ -2,7 +2,8 @@ name: Android
 
 # Builds the Android app (apps/desktop/build/android) and tries it on an
 # emulator. Its artifacts: an APK signed with a throwaway key, to try on
-# a phone, and the emulator's screenshots. Not released.
+# a phone, and the emulator's screenshots. The Release workflow builds the
+# published one.
 on:
   push:
     branches: [main, dev]

@@ -43,7 +43,7 @@ tasks:
         # Android, and the library that replaces it (wlynxg/anet) reaches into
         # package net to do so.
         go build -buildmode=c-shared -tags production -trimpath \
-          -ldflags="-s -w -checklinkname=0 -X github.com/AnoRebel/halyard/core/pkg/version.Version={{.VERSION}}" \
+          -ldflags="-s -w -checklinkname=0 -X github.com/AnoRebel/halyard/core/pkg/version.Version={{.VERSION}} ${HALYARD_LDFLAGS:-}" \
           -o "build/android/app/src/main/jniLibs/$abi/libwails.so" .
         rm -f "build/android/app/src/main/jniLibs/$abi/libwails.h"
 

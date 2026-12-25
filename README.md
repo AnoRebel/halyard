@@ -64,14 +64,14 @@ for the rendezvous, relay and web app.
 ## Compared with other tools
 
 From each project's public documentation, as of December 2026; "No" means not
-offered, or not in its documentation. Halyard is new (0.1.0 is its first release), and its
-Android app is experimental and not released yet. The [comparison page](apps/docs/content/1.user-guide/19.compared.md) cites a source for each tool's less obvious cells and says where the others fit better.
+offered, or not in its documentation. Halyard is new, and its
+Android app is experimental. The [comparison page](apps/docs/content/1.user-guide/19.compared.md) cites a source for each tool's less obvious cells and says where the others fit better.
 
 | | Halyard | LocalSend | croc | magic-wormhole | PairDrop | Syncthing | Taildrop |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Command line | Yes | No | Yes | Yes | No | Yes | Yes (`tailscale file`) |
 | Desktop app | Yes | Yes | Third-party | Third-party | Browser or PWA | Web interface | Yes |
-| Phone apps | Android: experimental, not released | Yes | Third-party | Third-party | Browser or PWA | Android (community fork), iOS third-party | Yes |
+| Phone apps | Android (experimental) | Yes | Third-party | Third-party | Browser or PWA | Android (community fork), iOS third-party | Yes |
 | In a browser, nothing to install | Yes | Yes | Yes | No | Yes | No | No |
 | Local network without internet | Yes | Yes | Yes | Yes, with a local server | Yes | Yes | Over your tailnet |
 | Across the internet | Yes: direct when possible, else relay | No | Yes, through a relay | Yes, direct or relay | Yes, through a TURN relay | Yes, direct or relay | Over your tailnet |
