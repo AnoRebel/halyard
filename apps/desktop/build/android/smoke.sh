@@ -179,7 +179,8 @@ adb shell am start -W -a android.settings.SETTINGS > /dev/null
 adb shell "am start -W -n $main -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'cast-off'"
 sees "cast-off" "takes shared text at the start"
 
-if adb logcat -d | grep -E "FATAL EXCEPTION|^panic:|Fatal signal|ANR in $app"; then
+# Halyard's crashes only: uiautomator, which reads the screen here, can crash too.
+if adb logcat -d | grep -E "AndroidRuntime: Process: $app|: panic: |Fatal signal .*halyard|ANR in $app"; then
   echo "FAIL: a crash in the log"
   exit 1
 fi
