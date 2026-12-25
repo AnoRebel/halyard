@@ -53,7 +53,7 @@ taps() {
   for _ in $(seq 15); do
     adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
     adb exec-out cat /sdcard/screen.xml > "$out/screen.xml" 2>/dev/null || true
-    b=$(tr '>' '\n' < "$out/screen.xml" | grep -F -e "text=\"$1\"" -e "content-desc=\"$1\"" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1)
+    b=$(tr '>' '\n' < "$out/screen.xml" | grep -F -e "text=\"$1\"" -e "content-desc=\"$1\"" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1 || true)
     if [ -n "$b" ]; then
       read -r x1 y1 x2 y2 <<< "$b"
       if [ $((y2 - y1)) -gt 40 ]; then adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); return; fi
@@ -214,7 +214,7 @@ if [ -n "$newer" ]; then
   opens "Download" "Android asks you before" "downloads and checks it"
   # What a person allows the first time, on the page Android shows for it.
   adb shell appops set $app REQUEST_INSTALL_PACKAGES allow
-  opens "Install" "A newer test version." "shows what changes first"
+  opens "Install" "Update from 0.0.1 to 0.0.2" "shows what changes first"
   taps "Update now"
   for _ in $(seq 20); do
     sleep 2
