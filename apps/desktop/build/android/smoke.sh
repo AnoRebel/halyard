@@ -52,12 +52,25 @@ taps() {
       read -r x1 y1 x2 y2 <<< "$b"
       if [ $((y2 - y1)) -gt 40 ]; then adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); return; fi
     fi
-    [ "${2:-}" = maybe ] && return
     adb shell input swipe 540 1500 540 900 300
     sleep 1
   done
   echo "FAIL: nothing to tap with the text \"$1\""
   exit 1
+}
+
+# opens BUTTON TEXT WHAT: taps BUTTON until TEXT is on screen. The first tap
+# may only close the tour, which covers the page on the first start.
+opens() {
+  for _ in 1 2 3 4; do
+    taps "$1"
+    for _ in 1 2 3; do
+      sleep 2
+      adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+      if adb exec-out cat /sdcard/screen.xml | grep -F "$2" > /dev/null; then sees "$2" "$3"; return; fi
+    done
+  done
+  sees "$2" "$3"
 }
 
 adb logcat -c
@@ -97,9 +110,7 @@ sees "Transfers" "comes back"
 [ "$(adb shell pidof $app)" = "$pid" ] || { echo "FAIL: Halyard restarted during the test"; exit 1; }
 
 # Scanning asks for the camera. Refused, it says what to do; allowed, it scans.
-taps "Close the tour" maybe
-taps "Scan a QR code"
-sees "Allow" "asks for the camera"
+opens "Scan a QR code" "permission_deny" "asks for the camera"
 button=$(grep -oE 'permission_deny[a-z_]*button' "$out/screen.xml" | head -1)
 label=$(tr '>' '\n' < "$out/screen.xml" | grep "$button" | sed -n 's/.* text="\([^"]*\)".*/\1/p' | head -1)
 taps "$label"
@@ -108,8 +119,7 @@ adb shell input keyevent KEYCODE_BACK
 adb shell pm grant $app android.permission.CAMERA
 adb shell am start -W -n $main
 sees "Transfers" "goes on after the scanner"
-taps "Scan a QR code"
-sees "Point the camera" "opens the scanner"
+opens "Scan a QR code" "Point the camera" "opens the scanner"
 sleep 3
 adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1
 adb exec-out cat /sdcard/screen.xml > "$out/screen.xml"
