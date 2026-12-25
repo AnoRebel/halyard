@@ -4,10 +4,10 @@ import { Select } from "@crystal-neuo/vue";
 import DesktopSendPanel from "../app/components/DesktopSendPanel.vue";
 import { usePairing } from "../app/composables/usePairing";
 import { useSendDraft } from "../app/composables/useSendDraft";
-import { useShellRequests } from "../app/composables/useShellRequests";
 
 const core = vi.hoisted(() => ({ Peers: vi.fn(), SavedPeers: vi.fn(async (): Promise<unknown> => []), Send: vi.fn(), PickFiles: vi.fn(), Size: vi.fn() }));
 const drop = vi.hoisted(() => ({ handler: undefined as undefined | ((ev: { data: unknown }) => void) }));
+vi.mock("#bindings/mobile", () => ({ Background: { Targets: async () => {} } }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 vi.mock("@wailsio/runtime", () => ({
   Events: {
@@ -49,23 +49,6 @@ describe("desktop Send panel", () => {
     await flushPromises();
     expect(next.get("textarea").element.value).toBe("hi");
     expect(sendButton(next).attributes("disabled")).toBeUndefined();
-    next.unmount();
-  });
-
-  it("takes what another app shares, showing a document by its name", async () => {
-    core.Size.mockResolvedValue(5);
-    const w = panel();
-    await flushPromises();
-    useShellRequests().shared.value = { files: ["content://media/5#a%20%231.jpg"], text: "" };
-    await flushPromises();
-    expect(w.text()).toContain("a #1.jpg");
-    expect(w.text()).not.toContain("content://");
-    expect(useShellRequests().shared.value).toBeUndefined();
-    w.unmount();
-    useShellRequests().shared.value = { files: [], text: "hello" }; // shared before the panel is there
-    const next = panel();
-    await flushPromises();
-    expect(next.get("textarea").element.value).toBe("hello");
     next.unmount();
   });
 

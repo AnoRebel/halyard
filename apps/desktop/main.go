@@ -408,7 +408,7 @@ func main() {
 						mobile.Act(ctx, c, map[string]string{"do": o.Do, "session": o.Session})
 					}
 				default:
-					linkSvc.Share(links.Shared{Files: o.Sources, Text: o.Text})
+					linkSvc.Share(links.Shared{Files: o.Sources, Text: o.Text, To: o.To})
 					app.Event.Emit(eventShared)
 				}
 			}

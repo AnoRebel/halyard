@@ -40,6 +40,8 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Halyard's own calls from Go (internal/mobile). Wails has no way to add one,
@@ -113,6 +115,14 @@ class HalyardBridge extends WailsBridge {
             case "settings":
                 String screen = req.getString("screen");
                 activity.runOnUiThread(() -> settings(screen));
+                return out;
+            case "panel":
+                return out.put("panel", panel(req.getBoolean("on")));
+            case "leave":
+                activity.runOnUiThread(() -> activity.moveTaskToBack(true));
+                return out;
+            case "targets":
+                HalyardQuick.targets(activity, req.getJSONArray("devices"));
                 return out;
             default:
                 throw new IllegalArgumentException("unknown request " + op);
@@ -191,6 +201,19 @@ class HalyardBridge extends WailsBridge {
         }).start();
     }
 
+    // --- Quick send ---------------------------------------------------------
+
+    /** Quick send as a panel over the app it was opened from, or the usual window. */
+    private boolean panel(boolean on) throws InterruptedException {
+        boolean[] done = {false};
+        CountDownLatch latch = new CountDownLatch(1);
+        activity.runOnUiThread(() -> {
+            done[0] = activity.panel(on);
+            latch.countDown();
+        });
+        return latch.await(2, TimeUnit.SECONDS) && done[0];
+    }
+
     // --- Opened with --------------------------------------------------------
 
     /** Keeps what Halyard was opened with until Go asks (intents). */
@@ -220,6 +243,9 @@ class HalyardBridge extends WailsBridge {
                     } else if (text != null) {
                         o.put("text", text.toString());
                     }
+                    if (o.length() > 0) HalyardQuick.to(in, o);
+                } else if (HalyardQuick.OPEN.equals(action)) {
+                    HalyardQuick.to(in, o.put("quick", true));
                 }
                 if (o.length() == 0) return;
                 synchronized (intents) {

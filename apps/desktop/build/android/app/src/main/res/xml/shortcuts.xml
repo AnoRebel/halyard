@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="send"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/quick_send">
+        <intent
+            android:action="net.anorebel.halyard.QUICK"
+            android:targetPackage="net.anorebel.halyard"
+            android:targetClass="net.anorebel.halyard.HalyardActivity" />
+    </shortcut>
+    <!-- Paired devices (HalyardQuick.targets) in the share menu -->
+    <share-target android:targetClass="net.anorebel.halyard.HalyardActivity">
+        <data android:mimeType="*/*" />
+        <category android:name="net.anorebel.halyard.DEVICE" />
+    </share-target>
+</shortcuts>

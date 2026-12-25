@@ -1,14 +1,20 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import QuickSend from "../app/components/QuickSend.vue";
+import QuickPage from "../app/pages/quick.vue";
+import { useShellRequests } from "../app/composables/useShellRequests";
+import { goBack } from "../app/utils/back";
 
 const core = vi.hoisted(() => ({ Peers: vi.fn(), SavedPeers: vi.fn(async (): Promise<unknown> => []), Send: vi.fn(), Sessions: vi.fn(), Resume: vi.fn(), PickFiles: vi.fn() }));
 const quick = vi.hoisted(() => ({ Take: vi.fn() }));
-const wails = vi.hoisted(() => ({ added: undefined as undefined | (() => void), Close: vi.fn() }));
+const links = vi.hoisted(() => ({ TakeShared: vi.fn() }));
+const phoneApp = vi.hoisted(() => ({ Panel: vi.fn(async () => true), Leave: vi.fn(async () => {}), Targets: vi.fn(async () => {}) }));
+const wails = vi.hoisted(() => ({ on: {} as Record<string, undefined | (() => void)>, Close: vi.fn() }));
+vi.mock("#bindings/links", () => ({ Service: links }));
+vi.mock("#bindings/mobile", () => ({ Background: phoneApp }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 vi.mock("#bindings/quick", () => ({ Service: quick }));
 vi.mock("@wailsio/runtime", () => ({
-  Events: { On: (_: string, fn: () => void) => ((wails.added = fn), () => (wails.added = undefined)) },
+  Events: { On: (name: string, fn: () => void) => ((wails.on[name] = fn), () => (wails.on[name] = undefined)) },
   Window: { Close: wails.Close },
 }));
 
@@ -19,7 +25,7 @@ const sent = (state: string, more = {}) => ({ id: "s1", direction: "send", state
 
 let w: ReturnType<typeof mount>;
 async function open() {
-  w = mount(QuickSend, { global: { stubs: { DeviceMark: true } }, attachTo: document.body });
+  w = mount(QuickPage, { global: { stubs: { DeviceMark: true } }, attachTo: document.body });
   await flushPromises();
 }
 const get = (id: string) => w.get(`[data-testid="${id}"]`);
@@ -99,7 +105,7 @@ describe("quick send", () => {
     await get("quick-form").trigger("submit");
     await flushPromises();
     quick.Take.mockResolvedValueOnce(["/tmp/b.txt"]);
-    wails.added!();
+    wails.on["halyard:quick"]!();
     await flushPromises();
     expect(w.findAll('[data-testid="quick-file"]').map((f) => f.text())).toEqual([expect.stringContaining("b.txt")]);
     expect(w.findAll('[aria-pressed="true"]')).toHaveLength(0); // the last recipient isn't kept
@@ -113,5 +119,47 @@ describe("quick send", () => {
     core.Sessions.mockResolvedValue([sent("running", { peers: [{ id: lab.id, state: "completed", bytes: 10 }, { id: phone.id, state: "waiting", bytes: 0 }] })]);
     await vi.advanceTimersByTimeAsync(600);
     expect(get("quick-waiting").text()).toBe('desktop.quick.wait {"name":"phone"}');
+  });
+
+  describe("on Android", () => {
+    beforeEach(() => {
+      vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Linux; Android 15");
+      quick.Take.mockReset().mockResolvedValue([]);
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it("is a panel over the other app, with what was shared and the chosen device", async () => {
+      core.SavedPeers.mockResolvedValueOnce([phone, lab]);
+      useShellRequests().shared.value = { files: ["content://m/1#a.jpg"], text: "", to: lab.id };
+      await open();
+      expect(phoneApp.Panel).toHaveBeenCalledWith(true);
+      expect(document.documentElement.classList.contains("over-app")).toBe(true);
+      expect(get("quick-file").text()).toContain("a.jpg");
+      expect(get("quick-send").attributes("disabled")).toBeUndefined();
+      expect(phoneApp.Targets).toHaveBeenCalledWith([{ id: phone.id, name: "phone" }, { id: lab.id, name: "lab" }]);
+      expect(goBack()).toBe(true); // Android's Back
+      await flushPromises();
+      expect(phoneApp.Leave).toHaveBeenCalledOnce();
+      expect(wails.Close).not.toHaveBeenCalled();
+      w.unmount();
+      expect(phoneApp.Panel).toHaveBeenLastCalledWith(false);
+      expect(document.documentElement.classList.contains("over-app")).toBe(false);
+    });
+
+    it("doesn't send to a device that isn't paired, whoever names it", async () => {
+      core.SavedPeers.mockResolvedValueOnce([phone, lab]);
+      useShellRequests().shared.value = { files: ["content://m/1#a.jpg"], text: "", to: "unknown" };
+      await open();
+      await get("quick-form").trigger("submit");
+      expect(core.Send).not.toHaveBeenCalled();
+    });
+
+    it("takes more while it is open", async () => {
+      await open();
+      links.TakeShared.mockResolvedValueOnce({ files: null, text: "hello", to: "", quick: true });
+      wails.on["halyard:shared"]!();
+      await flushPromises();
+      expect(w.get("textarea").element.value).toBe("hello");
+    });
   });
 });

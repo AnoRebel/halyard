@@ -74,18 +74,19 @@ describe("tray actions", () => {
     w.unmount();
   });
 
-  it("what another app shares goes to Send, at the start and while running", async () => {
-    links.TakeShared.mockResolvedValueOnce({ files: ["content://m/1#a.jpg"], text: "" });
+  it("what another app shares goes to quick send, at the start and while running", async () => {
+    links.TakeShared.mockResolvedValueOnce({ files: ["content://m/1#a.jpg"], text: "", to: "lab", quick: true });
     const w = mount(ShellDialogs, { attachTo: document.body, global });
     await flushPromises();
-    expect(useShellRequests().shared.value).toEqual({ files: ["content://m/1#a.jpg"], text: "" });
-    expect(router.push).toHaveBeenCalledWith(expect.stringMatching(/^\/\?panel=send&at=/));
-    links.TakeShared.mockResolvedValueOnce({ files: null, text: "hello" });
+    expect(useShellRequests().shared.value).toEqual({ files: ["content://m/1#a.jpg"], text: "", to: "lab" });
+    expect(router.push).toHaveBeenCalledWith("/quick");
+    links.TakeShared.mockResolvedValueOnce({ files: null, text: "", to: "", quick: true }); // the widget: nothing in it yet
     useAboutOpen().value = true;
     await fire("halyard:shared");
-    expect(useShellRequests().shared.value).toEqual({ files: [], text: "hello" });
+    expect(useShellRequests().shared.value).toEqual({ files: [], text: "", to: "" });
     expect(useAboutOpen().value).toBe(false);
     router.push.mockClear();
+    links.TakeShared.mockResolvedValueOnce({ files: null, text: "", to: "", quick: false });
     await fire("halyard:shared"); // already taken
     expect(router.push).not.toHaveBeenCalled();
     w.unmount();

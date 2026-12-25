@@ -5,3 +5,4 @@ export const useI18n = () => ({
   $has: () => false,
 });
 export const useRouter = () => ({ resolve: () => ({ matched: [] }), push: async () => {}, currentRoute: { value: { path: "/" } } });
+export const navigateTo = async (_to: unknown, _o?: unknown) => {};

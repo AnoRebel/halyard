@@ -4,6 +4,8 @@
 import { ref, shallowRef } from "vue";
 import { Service as Sessions } from "#bindings/core";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
+import { Background } from "#bindings/mobile";
+import { onAndroid } from "../utils/platform";
 import { useMeasureSettings } from "./useMeasureSettings";
 
 // Found on a network, or answered a measurement. A saved address ("manual")
@@ -16,6 +18,7 @@ export function usePeerSearch() {
   const looking = ref(true);
   const error = ref("");
   let run = 0;
+  const android = onAndroid();
   async function look() {
     const id = ++run;
     looking.value = true;
@@ -26,6 +29,7 @@ export function usePeerSearch() {
         if (id !== run) return; // a later search took over
         peers.value = found;
         error.value = "";
+        if (android) void Background.Targets(found.map((p) => ({ id: p.id, name: p.name || p.id.slice(0, 9) }))).catch(() => {}); // Android's share menu
       }
     } catch (e) {
       if (id === run) error.value = e instanceof Error ? e.message : String(e);

@@ -5,3 +5,7 @@ import * as Background from "./background.js";
 export {
     Background
 };
+
+export {
+    Target
+} from "./models.js";

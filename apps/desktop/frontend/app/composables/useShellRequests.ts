@@ -8,6 +8,6 @@ const session = ref(""); // a transfer to show in Transfers
 const cancel = ref(""); // a transfer to ask about cancelling
 const choose = ref(""); // a waiting transfer to list the files of
 const checkUpdates = ref(false); // look for an update once Updates is open
-const shared = ref<{ files: string[]; text: string }>(); // from another app, to send
+const shared = ref<{ files: string[]; text: string; to: string }>(); // from another app, for quick send
 const link = ref<Link>(); // scanned, for the start page to ask about
 export const useShellRequests = () => ({ link, session, cancel, choose, checkUpdates, shared });

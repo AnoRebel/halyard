@@ -35,6 +35,7 @@ go under "Action required", which comes first in a version.
 - (desktop) A small **quick send** window sends files or text without opening the rest of Halyard: **Send…** in the tray, or `halyard-desktop --send FILE`. It can also send to a device that is off right now: it goes out when the device is back.
 - (core) A send can wait for a device that can't be reached (`wait` in the daemon API's send request), without turning on automatic resuming for everything.
 - (desktop) **Send with Halyard** can be in your file manager's right-click menu on Linux and Windows, and a keyboard shortcut can open quick send from any program. Both are off until you turn them on in **Settings → General**. On macOS, Halyard is under **Open With** in Finder.
+- (desktop) In the Android app, sharing opens quick send as a small panel over the app you are in, and brings you back there. It also opens from a quick settings button, a widget, and the menu of Halyard's icon, and your devices can be in the share menu.
 
 ### Changed
 

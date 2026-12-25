@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">Halyard</string>
     <string name="share_label">Send with Halyard</string>
+    <string name="quick_send">Send</string>
+    <string name="widget_description">Send files or text to your devices</string>
     <string name="channel_transfers">Transfers</string>
     <string name="channel_running">Running transfers</string>
     <string name="running_title">Transferring files</string>

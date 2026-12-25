@@ -4,7 +4,7 @@
 // A device that isn't found can be chosen too: the core then waits for it.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
-import { onKeyStroke, useIntervalFn, useTimeoutFn } from "@vueuse/core";
+import { useIntervalFn, useTimeoutFn } from "@vueuse/core";
 import { useI18n } from "#imports";
 import { Button, Textarea } from "@crystal-neuo/vue";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
@@ -12,17 +12,20 @@ import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import TransferRow from "@halyard/ui/app/components/TransferRow.vue";
 import { useRouteName } from "@halyard/ui/app/composables/useRouteName";
 import { Check, File, FolderOpen, RefreshCw, X } from "@lucide/vue";
-import { Events, Window } from "@wailsio/runtime";
+import { Events } from "@wailsio/runtime";
 import { Service as Sessions } from "#bindings/core";
+import { Service as Links } from "#bindings/links";
 import { Service as Quick } from "#bindings/quick";
 import { isHere, usePeerSearch } from "../composables/usePeerSearch";
 import { useSessionRow } from "../composables/useSessionRow";
+import { useShellRequests } from "../composables/useShellRequests";
 import { fileName } from "../utils/files";
 import type { SessionInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 const SHOWN = 4; // files listed by name; the rest are counted
 const CLOSE_AFTER = 2500;
 
+const emit = defineEmits<{ close: [] }>();
 const { $t } = useI18n();
 const routeName = useRouteName();
 const { peers, looking, error: searchError, look } = usePeerSearch();
@@ -49,13 +52,33 @@ async function pick() {
     error.value = message(e);
   }
 }
-let off: (() => void) | undefined;
+// On Android: what was shared, before the page opened or while it is open.
+const { shared } = useShellRequests();
+function takeShared() {
+  const s = shared.value;
+  if (!s) return;
+  shared.value = undefined;
+  if (session.value) again();
+  if (s.text && !s.files.length) files.value = []; // files would go instead of the text
+  add(s.files);
+  if (s.text) text.value = s.text;
+  if (s.to) to.value = [s.to];
+}
+let offs: (() => void)[] = [];
 onMounted(() => {
-  off = Events.On("halyard:quick", take);
+  offs = [
+    Events.On("halyard:quick", take),
+    Events.On("halyard:shared", async () => {
+      const s = await Links.TakeShared().catch(() => null);
+      if (s?.quick) shared.value = { files: s.files ?? [], text: s.text, to: s.to };
+      takeShared();
+    }),
+  ];
+  takeShared();
   void take();
   void look();
 });
-onBeforeUnmount(() => off?.());
+onBeforeUnmount(() => offs.forEach((off) => off()));
 
 const groups = computed(() =>
   [
@@ -65,13 +88,15 @@ const groups = computed(() =>
 );
 // With one device there is nothing to choose.
 const only = () => (peers.value.length === 1 ? [peers.value[0]!.id] : []);
+const known = (id: string) => peers.value.some((p) => p.id === id);
 watch(peers, () => {
+  to.value = to.value.filter(known); // another app can name any device
   if (!to.value.length) to.value = only();
 });
 const nameOf = (id: string) => peers.value.find((p) => p.id === id)?.name || id.slice(0, 9);
 const toggle = (id: string) => (to.value = to.value.includes(id) ? to.value.filter((x) => x !== id) : [...to.value, id]);
 const away = computed(() => to.value.filter((id) => !groups.value.some((g) => g.key === "here" && g.list.some((p) => p.id === id))));
-const ready = computed(() => (files.value.length > 0 || !!text.value.trim()) && to.value.length > 0 && !busy.value);
+const ready = computed(() => (files.value.length > 0 || !!text.value.trim()) && to.value.length > 0 && to.value.every(known) && !busy.value);
 const label = computed(() =>
   String(
     !looking.value && away.value.length && away.value.length === to.value.length
@@ -106,7 +131,7 @@ useIntervalFn(async () => {
 }, 500);
 const waitsFor = computed(() => (session.value && stateOf(session.value) === "waiting" ? session.value.peers.filter((p) => p.state === "waiting") : []));
 const state = computed(() => session.value?.state ?? "");
-const close = () => void Window.Close();
+const close = () => emit("close");
 const { start, stop } = useTimeoutFn(close, CLOSE_AFTER, { immediate: false });
 watch(state, (s) => (s === "completed" ? start() : stop()));
 const ended = computed(() => ["completed", "partial", "declined", "failed", "paused"].includes(state.value));
@@ -127,7 +152,6 @@ function again() {
   to.value = only(); // not the last ones: this may be for someone else
   text.value = error.value = "";
 }
-onKeyStroke("Escape", close);
 </script>
 
 <template>

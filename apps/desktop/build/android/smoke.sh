@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs the app on the connected emulator or phone and checks that it
-# starts, and takes a link, text and a file from other apps.
+# starts, takes a link, text and a file from other apps, and scans.
 #   smoke.sh APK [folder for screenshots and logs]
 set -euo pipefail
 apk=$1 out=${2:-smoke}
@@ -92,8 +92,20 @@ pid=$(adb shell pidof $app)
 adb shell "am start -W -a android.intent.action.VIEW -d 'halyard://receive?c=17-4821-7703&s=https://halyard.example.com' $app"
 sees "17-4821-7703, using halyard.example.com" "opens a link"
 
+# Sharing opens a panel over the other app, here Android's settings, and
+# leaving it goes back there.
+in_front() { adb shell dumpsys activity activities | grep -m1 -E "(topR|mR)esumedActivity" || true; }
+leaves() {
+  adb shell input keyevent KEYCODE_BACK
+  for _ in $(seq 10); do in_front | grep -qF "$app" || { echo "ok   $1"; running "$1"; return; }; sleep 1; done
+  echo "FAIL $1: Halyard is still in front"
+  exit 1
+}
+adb shell am start -W -a android.settings.SETTINGS > /dev/null
 adb shell "am start -W -n $main -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'hoist-the-sail'"
 sees "hoist-the-sail" "takes shared text"
+if grep -qF 'text="Transfers"' "$out/screen.xml"; then echo "FAIL: shared text opened the whole app, not the panel"; exit 1; fi
+leaves "Back leaves the panel for the other app"
 
 # A picture-like document of the shell's, shared the way other apps do it.
 name=smoke-file.txt
@@ -104,6 +116,23 @@ id=$(adb shell "content query --uri content://media/external/file --projection _
 # -d too: am grants reading only for the data, where a real share grants the extra.
 adb shell "am start -W -n $main -a android.intent.action.SEND -d content://media/external/file/$id -t text/plain --eu android.intent.extra.STREAM content://media/external/file/$id --grant-read-uri-permission"
 sees "$name" "takes a shared file"
+leaves "Back leaves it again"
+
+# The other ways to quick send: a quick settings button, the icon's menu, a widget.
+tile=$app/$app.HalyardTile
+adb shell cmd statusbar add-tile $tile
+adb shell cmd statusbar expand-settings
+sleep 3
+adb shell cmd statusbar click-tile $tile
+sees "Send with Halyard" "opens from the quick settings"
+leaves "Back leaves it for what was there"
+adb shell cmd statusbar remove-tile $tile
+adb shell cmd statusbar collapse
+adb shell dumpsys shortcut > "$out/shortcuts.txt"
+grep -qF "$app.QUICK" "$out/shortcuts.txt" || { echo "FAIL: the icon has no Send shortcut"; exit 1; }
+adb shell dumpsys appwidget > "$out/widgets.txt"
+grep -qF "$app.HalyardQuick" "$out/widgets.txt" || { echo "FAIL: there is no widget"; exit 1; }
+echo "ok   has a shortcut and a widget"
 
 # Back leaves the app running, and it comes back as it was.
 adb shell input keyevent KEYCODE_HOME
@@ -143,6 +172,12 @@ for _ in $(seq 15); do [ "$(windows)" -gt "$before" ] && break; sleep 1; done
 sleep 3 # a second start of the app would end it about now
 sees "Transfers" "survives a rebuilt window"
 [ "$(adb shell pidof $app)" = "$pid" ] || { echo "FAIL: Halyard restarted when its window was rebuilt"; exit 1; }
+
+# Shared while Halyard isn't running.
+adb shell am force-stop $app
+adb shell am start -W -a android.settings.SETTINGS > /dev/null
+adb shell "am start -W -n $main -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'cast-off'"
+sees "cast-off" "takes shared text at the start"
 
 if adb logcat -d | grep -E "FATAL EXCEPTION|^panic:|Fatal signal|ANR in $app"; then
   echo "FAIL: a crash in the log"

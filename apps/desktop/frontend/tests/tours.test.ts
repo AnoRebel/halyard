@@ -8,6 +8,7 @@ import DesktopDevicesPanel from "../app/components/DesktopDevicesPanel.vue";
 import DesktopReceivePanel from "../app/components/DesktopReceivePanel.vue";
 import HelpMenu from "../app/components/HelpMenu.vue";
 
+vi.mock("#bindings/mobile", () => ({ Background: { Targets: async () => {} } }));
 vi.mock("#bindings/links", () => ({ Service: {} }));
 vi.mock("#bindings/core", () => ({ Service: { Peers: vi.fn(async () => []), Send: vi.fn(), PickFiles: vi.fn(), Size: vi.fn(), TestPeer: vi.fn(),
   Requests: vi.fn(async () => []), Status: vi.fn(async () => ({})), ReceiveSettings: vi.fn(async () => ({ dest: "/d", ask_paired: false })) } }));

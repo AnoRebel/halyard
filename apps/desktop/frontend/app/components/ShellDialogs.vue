@@ -29,14 +29,14 @@ const changelog = useChangelog();
 function clear() {
   aboutOpen.value = changelogOpen.value = false;
 }
-// Files or text another app shared (Android): to the Send panel. Asked for
-// at the start too, as sharing may be what started Halyard.
+// Files or text another app shared (Android), or nothing yet: to quick send.
+// Asked for at the start too, as sharing may be what started Halyard.
 async function takeShared() {
   const s = await Links.TakeShared().catch(() => null);
-  if (!s || (!s.files?.length && !s.text)) return;
+  if (!s?.quick) return;
   clear();
-  shared.value = { files: s.files ?? [], text: s.text };
-  void router.push(`/?panel=send&at=${Date.now()}`);
+  shared.value = { files: s.files ?? [], text: s.text, to: s.to };
+  void router.push("/quick");
 }
 function openSession(id: string) {
   clear();

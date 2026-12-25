@@ -19,7 +19,6 @@ import { Service as Sessions } from "#bindings/core";
 import { usePeerSearch } from "../composables/usePeerSearch";
 import { usePairing } from "../composables/usePairing";
 import { useSendDraft } from "../composables/useSendDraft";
-import { useShellRequests } from "../composables/useShellRequests";
 import { fileName } from "../utils/files";
 import { onAndroid } from "../utils/platform";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
@@ -59,21 +58,6 @@ function remove(f: string) {
   names.value = Object.fromEntries(Object.entries(names.value).filter(([k]) => k !== f));
 }
 const add = (paths: string[]) => (files.value = [...new Set([...files.value, ...paths])]);
-// What another app shared with Halyard.
-const { shared } = useShellRequests();
-watch(
-  shared,
-  (s) => {
-    if (!s) return;
-    shared.value = undefined;
-    if (s.files.length) add(s.files);
-    else {
-      files.value = []; // files would go instead of the text
-      text.value = s.text;
-    }
-  },
-  { immediate: true },
-);
 async function pick() {
   add(((await Sessions.PickFiles()) ?? []).filter(Boolean));
 }

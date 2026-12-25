@@ -45,7 +45,7 @@ export function Scan(text: string): $CancellablePromise<$models.Scanned> {
 }
 
 /**
- * Share keeps sh for the Send panel, after what it hasn't taken yet.
+ * Share keeps sh for quick send, after what it hasn't taken yet.
  */
 export function Share(sh: $models.Shared): $CancellablePromise<void> {
     return $Call.ByID(609409408, sh);

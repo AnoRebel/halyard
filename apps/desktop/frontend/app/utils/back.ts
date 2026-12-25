@@ -7,5 +7,7 @@ export function goBack(doc: Document = document): boolean {
   if (dialog) return (dialog.dispatchEvent(new Event("cancel", { cancelable: true })), true); // as Escape does
   const popover = [...doc.querySelectorAll<HTMLElement>("[popover]")].filter((p) => p.matches(":popover-open")).pop();
   if (popover) return (popover.hidePopover(), true);
+  const leave = doc.querySelector<HTMLElement>("[data-back]"); // a page that is left as a whole
+  if (leave) return (leave.click(), true);
   return false;
 }

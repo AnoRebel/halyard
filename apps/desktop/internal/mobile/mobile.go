@@ -213,7 +213,8 @@ type Opened struct {
 	Do      string   `json:"do"` // the button pressed on its notification, if any
 	Files   []Doc    `json:"files"`
 	Text    string   `json:"text"`
-	Sources []string `json:"-"` // Files, as paths to send
+	To      string   `json:"to"` // the device chosen in the share menu, if any
+	Sources []string `json:"-"`  // Files, as paths to send
 }
 
 // Intents returns what Halyard was opened with since the last call.
@@ -482,8 +483,9 @@ func Act(ctx context.Context, c Controls, data any) {
 	}
 }
 
-// Background is the window's side of Android's battery settings: whether
-// Halyard may keep going in the background, and the screens to allow it.
+// Background is the window's side of Android: whether Halyard may keep going
+// in the background and the screens to allow it, quick send as a panel over
+// other apps, and the share menu.
 type Background struct{ d *Device }
 
 // NewBackground returns the service; d is nil where the app isn't on Android.
@@ -507,6 +509,39 @@ func (b *Background) Ask() error { return b.open("battery") }
 // OpenSettings shows Android's page about Halyard, where some phones keep
 // background settings of their own.
 func (b *Background) OpenSettings() error { return b.open("app") }
+
+// Panel makes the window see-through, for quick send as a panel over the app
+// it was opened from, or solid again. False where the phone can't.
+func (b *Background) Panel(on bool) (bool, error) {
+	if b.d == nil {
+		return false, nil
+	}
+	var r struct{ Panel bool }
+	err := b.d.do("panel", map[string]any{"on": on}, &r)
+	return r.Panel, err
+}
+
+// Leave puts Halyard behind the app it was opened from; it goes on running.
+func (b *Background) Leave() error {
+	if b.d == nil {
+		return errors.ErrUnsupported
+	}
+	return b.d.do("leave", nil, nil)
+}
+
+// Target is a paired device in Android's share menu.
+type Target struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// Targets puts devices in Android's share menu, in place of those before.
+func (b *Background) Targets(devices []Target) error {
+	if b.d == nil {
+		return errors.ErrUnsupported
+	}
+	return b.d.do("targets", map[string]any{"devices": devices}, nil)
+}
 
 func (b *Background) open(screen string) error {
 	if b.d == nil {

@@ -5,6 +5,7 @@ import MeasureSettings from "../app/components/MeasureSettings.vue";
 import { useMeasureSettings } from "../app/composables/useMeasureSettings";
 
 const core = vi.hoisted(() => ({ SavedPeers: vi.fn(async () => []), Peers: vi.fn(), TestPeer: vi.fn(), RemovePeer: vi.fn(), PeerHistory: vi.fn() }));
+vi.mock("#bindings/mobile", () => ({ Background: { Targets: async () => {} } }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 
 const lab = {

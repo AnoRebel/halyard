@@ -129,6 +129,11 @@
           "text": "**Send with Halyard** can be in your file manager's right-click menu on Linux and Windows, and a keyboard shortcut can open quick send from any program. Both are off until you turn them on in **Settings → General**. On macOS, Halyard is under **Open With** in Finder."
         },
         {
+          "type": "added",
+          "component": "desktop",
+          "text": "In the Android app, sharing opens quick send as a small panel over the app you are in, and brings you back there. It also opens from a quick settings button, a widget, and the menu of Halyard's icon, and your devices can be in the share menu."
+        },
+        {
           "type": "changed",
           "component": "desktop",
           "text": "The tray's **Send files…** and **Send text…** are now one item, **Send…**, which opens the quick send window."

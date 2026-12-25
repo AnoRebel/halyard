@@ -104,11 +104,17 @@ export class Scanned {
 
 /**
  * Shared is what another app gave Halyard to send: files (as Send takes
- * them), or text.
+ * them), or text. Quick alone opens quick send with nothing in it yet.
  */
 export class Shared {
     "files": string[];
     "text": string;
+
+    /**
+     * the paired device it was shared to, if one was chosen
+     */
+    "to": string;
+    "quick": boolean;
 
     /** Creates a new Shared instance. */
     constructor($$source: Partial<Shared> = {}) {
@@ -117,6 +123,12 @@ export class Shared {
         }
         if (!("text" in $$source)) {
             this["text"] = "";
+        }
+        if (!("to" in $$source)) {
+            this["to"] = "";
+        }
+        if (!("quick" in $$source)) {
+            this["quick"] = false;
         }
 
         Object.assign(this, $$source);

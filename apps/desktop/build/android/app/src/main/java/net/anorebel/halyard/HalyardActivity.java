@@ -6,6 +6,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
@@ -200,6 +203,19 @@ public class HalyardActivity extends MainActivity {
             camera.deny();
         }
         camera = null;
+    }
+
+    /**
+     * Lets the app underneath show, dimmed, around quick send's panel, or
+     * makes the window solid again. False if Android refuses.
+     */
+    boolean panel(boolean on) {
+        WebView web = findViewById(R.id.webview);
+        if (web == null || !setTranslucent(on)) return false;
+        getWindow().setFormat(on ? PixelFormat.TRANSLUCENT : PixelFormat.OPAQUE);
+        getWindow().setBackgroundDrawable(new ColorDrawable(on ? 0x99000000 : getColor(R.color.window_background)));
+        web.setBackgroundColor(on ? Color.TRANSPARENT : getColor(R.color.window_background));
+        return true;
     }
 
     /** Opens the system's file picker; the bridge gets the choice. */
