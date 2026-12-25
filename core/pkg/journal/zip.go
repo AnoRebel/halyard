@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/atomicfile"
@@ -145,7 +146,11 @@ func (j *Journal) Unpack(fi, entry int, name string, modified time.Time, policy 
 			}
 		}
 	}
-	folder := zipview.Folder(j.m.Files[fi].Path)
+	j.mu.Lock()
+	names, zip := j.meta.Names, j.m.Files[fi].Path
+	j.mu.Unlock()
+	folder := zipview.Folder(names.Apply(zip))
+	name = strings.SplitN(names.Apply(zip+"/"+name), "/", strings.Count(zip, "/")+2)[strings.Count(zip, "/")+1]
 	if st, err := j.dest.Lstat(folder); err == nil && !st.IsDir() {
 		folder = freeName(j.dest, folder)
 	}

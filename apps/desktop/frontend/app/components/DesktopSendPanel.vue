@@ -8,6 +8,8 @@ import { useI18n } from "#imports";
 import InfoTip from "@halyard/ui/app/components/InfoTip.vue";
 import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
+import RenameField from "@halyard/ui/app/components/RenameField.vue";
+import { badName } from "@halyard/ui/app/utils/names";
 import { useRouteName } from "@halyard/ui/app/composables/useRouteName";
 import { Button, Dialog, SegmentedControl, Select, Textarea } from "@crystal-neuo/vue";
 import { formatClock } from "@halyard/ui/app/utils/rate";
@@ -27,7 +29,7 @@ const { $t } = useI18n();
 const { latency } = useMeasureSettings(); // recipients: latency per the setting, never a speed test
 const peers = shallowRef<PeerConnections[]>([]);
 const looking = ref(true);
-const { files, text, to, mode, via } = useSendDraft();
+const { files, names, text, to, mode, via } = useSendDraft();
 const size = ref<number | null>(null); // bytes to send, for the estimate
 const confirm = ref(false);
 const busy = ref(false);
@@ -59,6 +61,15 @@ watch(
   { immediate: true },
 );
 
+const nameTo = (f: string) => names.value[f] ?? base(f);
+function checkName(f: string, name: string): string {
+  if (badName(name)) return String($t("rename.bad"));
+  return files.value.some((x) => x !== f && nameTo(x).toLowerCase() === name.toLowerCase()) ? String($t("rename.taken")) : "";
+}
+function remove(f: string) {
+  files.value = files.value.filter((x) => x !== f);
+  names.value = Object.fromEntries(Object.entries(names.value).filter(([k]) => k !== f));
+}
 const add = (paths: string[]) => (files.value = [...new Set([...files.value, ...paths])]);
 // What another app shared with Halyard.
 const { shared } = useShellRequests();
@@ -131,9 +142,10 @@ async function send(unencrypted = false) {
   busy.value = true;
   error.value = sent.value = "";
   try {
-    await Sessions.Send({ paths: files.value, text: files.value.length ? "" : text.value, to: to.value, mode: mode.value, unencrypted, via: via.value });
+    await Sessions.Send({ paths: files.value, names: names.value, text: files.value.length ? "" : text.value, to: to.value, mode: mode.value, unencrypted, via: via.value });
     sent.value = String(to.value.length === 1 ? $t("desktop.send.sendingTo", { name: nameOf(to.value[0]!) }) : $t("desktop.send.sendingToMany", { n: to.value.length }));
     files.value = [];
+    names.value = {};
     text.value = "";
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
@@ -149,9 +161,11 @@ async function send(unencrypted = false) {
       <div v-if="files.length" class="flex flex-col gap-1">
         <div v-for="f in files" :key="f" class="flex items-center gap-2 text-sm">
           <File :size="16" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
-          <span class="min-w-0 truncate font-medium" :title="f">{{ base(f) }}</span>
-          <Button variant="ghost" size="sm" class="ml-auto" @click="files = files.filter((x) => x !== f)">
-            <X :size="14" :stroke-width="1.75" aria-hidden="true" /><span class="sr-only">{{ $t("desktop.send.remove", { name: base(f) }) }}</span>
+          <RenameField :name="nameTo(f)" :disabled="busy" :check="(n) => checkName(f, n)" @rename="(n) => (names = { ...names, [f]: n })">
+            <span class="min-w-0 truncate font-medium" :title="f">{{ nameTo(f) }}</span>
+          </RenameField>
+          <Button variant="ghost" size="sm" class="ml-auto" @click="remove(f)">
+            <X :size="14" :stroke-width="1.75" aria-hidden="true" /><span class="sr-only">{{ $t("desktop.send.remove", { name: nameTo(f) }) }}</span>
           </Button>
         </div>
       </div>

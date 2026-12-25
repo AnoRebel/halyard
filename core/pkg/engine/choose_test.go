@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/journal"
+	"github.com/AnoRebel/halyard/core/pkg/manifest"
 	"github.com/AnoRebel/halyard/core/pkg/transfer"
 	"github.com/AnoRebel/halyard/core/pkg/zipview"
 )
@@ -377,4 +378,77 @@ func TestLookIsNotAcceptance(t *testing.T) {
 	}
 	c.until("declined", func() bool { return c.state(c.a, sid).State == StateDeclined })
 	c.until("nothing left behind", func() bool { ents, _ := os.ReadDir(c.dest); return len(ents) == 0 })
+}
+
+// Both sides may rename: the sender what it picks, the receiver anything in
+// the transfer, in ZIP files too. New names stay for files fetched later,
+// after a restart as well.
+func TestRename(t *testing.T) {
+	zip, err := os.ReadFile("../zipview/testdata/locked/zipcrypto-infozip.zip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := newChooseBed(t)
+	box := filepath.Join(t.TempDir(), "IMG_box")
+	os.MkdirAll(filepath.Join(box, "in"), 0o755)
+	os.WriteFile(filepath.Join(box, "one.txt"), []byte("one"), 0o644)
+	os.WriteFile(filepath.Join(box, "in", "two.txt"), []byte("two"), 0o644)
+	os.WriteFile(filepath.Join(box, "in", "three.txt"), []byte("three"), 0o644)
+	os.WriteFile(filepath.Join(box, "z.zip"), zip, 0o644)
+	send := func(name string) (SessionInfo, error) {
+		return c.a.Send(c.ctx, SendRequest{Paths: []string{box}, Names: map[string]string{box: name}, To: []Target{{Peer: "b", Addr: c.addr}}})
+	}
+	if _, err := send("../up"); err == nil {
+		t.Fatal("sent under an unsafe name")
+	}
+	i, err := send("box")
+	if err != nil || i.Names[0] != "box" {
+		t.Fatalf("%+v, %v", i, err)
+	}
+	sid := i.ID
+	c.until("b asks", func() bool { return len(c.b.Requests()) == 1 })
+	one, two, three, z := c.file(sid, "one.txt"), c.file(sid, "in/two.txt"), c.file(sid, "in/three.txt"), c.file(sid, "z.zip")
+	for _, bad := range []manifest.Names{{"box": ".."}, {"box/one.txt": "a/b"}, {"box/in/two.txt": "three.txt"}, {"box/one.txt": "IN"}} {
+		if c.b.AnswerChoice(c.ctx, sid, transfer.Choice{Files: []int{one}, Names: bad}) == nil {
+			t.Fatalf("took %v", bad)
+		}
+	}
+	err = c.b.AnswerChoice(c.ctx, sid, transfer.Choice{Files: []int{one, two},
+		Zips:  []transfer.ZipChoice{{File: z, Entries: []int{0}, Password: "fungua-hii"}},
+		Names: manifest.Names{"box": "Trip", "box/one.txt": "first.txt", "box/in": "days", "box/z.zip": "papers.zip", "box/z.zip/a.txt": "letter.txt"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.until("partial", func() bool {
+		return c.state(c.a, sid).State == StatePartial && c.state(c.b, sid).State == StatePartial
+	})
+	has := func(p, want string) {
+		t.Helper()
+		if b, err := os.ReadFile(filepath.Join(c.dest, p)); err != nil || string(b) != want {
+			t.Errorf("%s: %q, %v", p, b, err)
+		}
+	}
+	has("Trip/first.txt", "one")
+	has("Trip/days/two.txt", "two")
+	has("Trip/papers/letter.txt", "hello from a locked file\n")
+	if s := c.state(c.b, sid); s.Names[0] != "Trip" || s.Error != "" {
+		t.Errorf("%+v", s)
+	}
+	s, err := journal.Load(c.b.StateDir(), sid) // what a restart reads
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range sessionFiles(s.Manifest, s.Names, func(int) bool { return true }) {
+		if f.Index == three && f.SaveAs != "Trip/days/three.txt" {
+			t.Errorf("%+v", f)
+		}
+	}
+	if err := c.b.FetchMore(c.ctx, sid, transfer.Choice{Files: []int{three}, Names: manifest.Names{"box/in/three.txt": "3.txt"}}); err != nil {
+		t.Fatal(err)
+	}
+	c.until("the third", func() bool { _, err := os.Stat(filepath.Join(c.dest, "Trip/days/3.txt")); return err == nil })
+	has("Trip/days/3.txt", "three")
+	if _, err := os.Stat(filepath.Join(c.dest, "box")); err == nil {
+		t.Error("the old folder is there, too")
+	}
 }

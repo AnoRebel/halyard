@@ -69,7 +69,7 @@ describe("desktop Receive panel", () => {
     core.Files.mockResolvedValue([{ index: 1, path: "trip/a", size: 1 }, { index: 2, path: "trip/b", size: 1 }]);
     const w = mountPanel();
     await flushPromises();
-    expect(w.findAll('[data-testid="choose"]')).toHaveLength(1); // one plain file: nothing to choose
+    expect(w.findAll('[data-testid="choose"]').map((b) => b.text())).toEqual(["desktop.receive.choose", "desktop.receive.rename"]); // one plain file: only its name
     const go = async () => {
       await w.get('[data-testid="file-chooser"] form').trigger("submit");
       await flushPromises();

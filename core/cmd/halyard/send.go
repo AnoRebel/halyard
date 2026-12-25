@@ -29,6 +29,7 @@ func newSend(a *app) *cobra.Command {
 		via          string
 		code         bool
 		join         []string
+		rename       []string
 	)
 	c := &cobra.Command{
 		Use:   "send [paths...]",
@@ -100,6 +101,15 @@ Use "-" as the only path to send standard input as text.`,
 			}
 			req := engine.SendRequest{Paths: args, Text: text, ContentType: ctype, Mode: string(m),
 				Parts: parts, Seeding: seeding, NoCompression: noCompress, Priority: priority}
+			names, err := parseRenames(rename)
+			if err != nil {
+				return err
+			}
+			if len(names) > 0 {
+				if req.Names, err = sendNames(req.Paths, names); err != nil {
+					return err
+				}
+			}
 			if partSize != "" {
 				if req.PartSize, err = units.ParseSize(partSize); err != nil {
 					return usageError{err}
@@ -158,6 +168,7 @@ Use "-" as the only path to send standard input as text.`,
 	f.StringVar(&ctype, "content-type", "", "content type of --text (default text/plain; charset=utf-8)")
 	f.StringVar(&mode, "encrypt", "e2e", "encryption: e2e (end-to-end), transport (TLS/QUIC only), or none")
 	f.BoolVar(&yesPlaintext, "yes-unencrypted", false, "confirm --encrypt=none without a prompt")
+	f.StringArrayVar(&rename, "rename", nil, "send a file or folder under another name: OLD=NEW (repeatable)")
 	f.IntVar(&parts, "parts", 0, "split into N parts that can be received separately")
 	f.StringVar(&partSize, "part-size", "", "split into parts of about this size (e.g. 500MB, 2GiB)")
 	f.StringVar(&priority, "priority", "normal", "high, normal or low: which transfer goes first when a daemon or the desktop app runs as many as it may (see \"halyard limits\")")

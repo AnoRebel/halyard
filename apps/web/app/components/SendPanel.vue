@@ -6,6 +6,8 @@ import { useSending } from "~/composables/useSending";
 import { pendingUpload } from "~/lib/drop";
 import { Button, Card, FileUpload, Textarea } from "@crystal-neuo/vue";
 import QrCode from "@halyard/ui/app/components/QrCode.vue";
+import RenameField from "@halyard/ui/app/components/RenameField.vue";
+import { badName } from "@halyard/ui/app/utils/names";
 import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
 
@@ -26,6 +28,14 @@ onMounted(() => {
   if (!busy.value) pending.value = !!pendingUpload();
 });
 
+// A file is sent under another name by giving it that name here.
+function checkName(f: File, name: string): string {
+  if (badName(name)) return String($t("rename.bad"));
+  return files.value.some((x) => x !== f && x.name.toLowerCase() === name.toLowerCase()) ? String($t("rename.taken")) : "";
+}
+const rename = (f: File, name: string) =>
+  form.setFieldValue("files", values.value.files.map((x) => (x === f ? new File([f], name, { type: f.type, lastModified: f.lastModified }) : x)));
+
 const total = computed(() => files.value.reduce((n, f) => n + f.size, 0));
 const ready = computed(() => ok(values.value));
 </script>
@@ -36,7 +46,12 @@ const ready = computed(() => ok(values.value));
       <div data-tour="files"><FileUpload :files="field.state.value" :label="String($t('send.files'))" multiple :disabled="busy" data-testid="files" @update:files="field.handleChange" /></div>
     </form.Field>
     <p v-if="files.length" class="text-sm text-muted">{{ $t("send.chosen", { n: files.length, size: formatBytes(total) }) }}</p>
-    <form.Field v-else v-slot="{ field }" name="text">
+    <ul v-if="files.length" class="-mx-1 -mt-3 mb-0 flex max-h-60 list-none flex-col overflow-y-auto px-1 py-0 text-sm" :aria-label="String($t('send.files'))">
+      <li v-for="f in files" :key="`${f.name} ${f.size} ${f.lastModified}`" class="flex min-h-9 items-center" data-testid="to-send">
+        <RenameField :name="f.name" :disabled="busy" :check="(n) => checkName(f, n)" @rename="(n) => rename(f, n)"><span class="min-w-0 truncate" :title="f.name">{{ f.name }}</span></RenameField>
+      </li>
+    </ul>
+    <form.Field v-if="!files.length" v-slot="{ field }" name="text">
       <Textarea :model-value="field.state.value" :label="String($t('send.text'))" :rows="4" :disabled="busy" data-testid="text" @update:model-value="field.handleChange" @blur="field.handleBlur" />
     </form.Field>
     <p class="text-sm text-muted">{{ $t("send.several") }}</p>

@@ -18,7 +18,7 @@ import (
 type recvFlags struct {
 	listen, dest, conflict, join             string
 	allowNone, keep, code, hidden, anonymous bool
-	only                                     []string
+	only, rename                             []string
 }
 
 func (f *recvFlags) register(c *cobra.Command) {
@@ -49,11 +49,18 @@ func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
 		return err
 	}
 	o.Only = only
+	names, err := parseRenames(f.rename)
+	if err != nil {
+		return err
+	}
+	if len(f.only) == 0 && len(names) > 0 {
+		f.only = []string{"*"}
+	}
 	if len(f.only) > 0 {
 		if err := checkPatterns(f.only); err != nil {
 			return err
 		}
-		o.Choose = chooseOnly(a, f.only)
+		o.Choose = chooseOnly(a, f.only, names)
 	}
 	a.hidden = f.hidden
 	if f.anonymous && !f.code && f.join == "" {
@@ -159,6 +166,7 @@ file; only what that needs is transferred. A paired sender keeps the rest for
   halyard recv --server wss://halyard.example.com/v1/ws --join 17-4821-7703
   halyard recv --keep --on-conflict skip
   halyard recv --only '*.pdf' --only 'photos.zip/2026/*'
+  halyard recv --rename 'IMG_2041.jpg=beach.jpg' --rename 'trip=Holiday'
   halyard recv --listen lan:0.0.0.0:47474   # accept from other machines (QUIC)`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return receive(a, cmd, &f, "") },
@@ -167,6 +175,7 @@ file; only what that needs is transferred. A paired sender keeps the rest for
 	c.Flags().BoolVar(&f.anonymous, "anonymous", false, anonymousHelp)
 	c.Flags().BoolVar(&f.keep, "keep", false, "keep receiving after the first session")
 	c.Flags().StringArrayVar(&f.only, "only", nil, "take only the files matching this pattern, ZIP contents included (repeatable)")
+	c.Flags().StringArrayVar(&f.rename, "rename", nil, "save a file or folder under another name: OLD=NEW (repeatable)")
 	c.Flags().BoolVar(&f.code, "code", false, "show a one-shot code for a sender that is not paired (needs --server)")
 	c.Flags().StringVar(&f.join, "join", "", "receive from the sender that shows this one-shot code (needs --server)")
 	c.MarkFlagsMutuallyExclusive("code", "join")

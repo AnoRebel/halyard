@@ -32,3 +32,10 @@ export class InlineText {
         return new InlineText($$parsedSource as Partial<InlineText>);
     }
 }
+
+/**
+ * Names are new names a receiver gives to files and folders of a transfer:
+ * by path as sent ("trip/a.jpg", "trip"), the name to save it under. A new
+ * name for a folder counts for everything in it.
+ */
+export type Names = { [_ in string]?: string };

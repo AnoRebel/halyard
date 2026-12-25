@@ -905,6 +905,7 @@
         "description": "Either paths or text.",
         "properties": {
           "paths": { "type": "array", "items": { "type": "string" }, "description": "Files and folders, absolute paths on the daemon's machine" },
+          "names": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Other names to send some of paths under, by path as given: {\"/home/me/IMG_1.jpg\": \"beach.jpg\"}" },
           "text": { "type": "string", "description": "Text to send instead of files (at most 1 MiB)" },
           "content_type": { "type": "string", "description": "Content type of text, default text/plain; charset=utf-8" },
           "to": { "type": "array", "minItems": 1, "items": { "$ref": "#/components/schemas/Target" } },
@@ -1166,7 +1167,8 @@
           "path": { "type": "string" },
           "size": { "type": "integer" },
           "saved": { "type": "boolean", "description": "Received already" },
-          "zip": { "type": "boolean", "description": "Its contents can be listed" }
+          "zip": { "type": "boolean", "description": "Its contents can be listed" },
+          "save_as": { "type": "string", "description": "Its path with the new names given to it and its folders, if there are any" }
         }
       },
       "ZipFile": {
@@ -1191,7 +1193,8 @@
               "file": { "type": "integer", "description": "The ZIP file's index" },
               "entries": { "type": "array", "items": { "type": "integer" }, "description": "Files in it, by index. They are saved unpacked in a folder named after the ZIP file." },
               "password": { "type": "string", "description": "For protected files. It is kept in memory only." }
-            } } }
+            } } },
+          "names": { "type": "object", "additionalProperties": { "type": "string" }, "description": "New names for files and folders, by path as sent: {\"trip\": \"Holiday\", \"trip/a.jpg\": \"beach.jpg\"} saves Holiday/beach.jpg. A folder's counts for everything in it. In a ZIP file, a path starts with the ZIP file's own. Names stay for files fetched later." }
         }
       },
       "Priority": { "type": "string", "enum": ["high", "normal", "low"], "default": "normal", "description": "Which waiting transfer starts first. A high one also interrupts a running send of a lower priority, which goes on afterwards." },

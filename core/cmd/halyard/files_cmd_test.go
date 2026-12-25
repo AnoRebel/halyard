@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/AnoRebel/halyard/core/pkg/engine"
+	"github.com/AnoRebel/halyard/core/pkg/manifest"
 	"github.com/AnoRebel/halyard/core/pkg/transfer"
 	"github.com/AnoRebel/halyard/core/pkg/zipview"
 )
@@ -50,5 +51,28 @@ func TestPick(t *testing.T) {
 	}
 	if checkPatterns([]string{"[a"}) == nil || checkPatterns([]string{""}) == nil {
 		t.Error("took a broken pattern")
+	}
+}
+
+func TestRenameFlags(t *testing.T) {
+	for _, bad := range []string{"a", "=b", "a=", "a=../b", "a=b/c"} {
+		if _, err := parseRenames([]string{bad}); err == nil {
+			t.Errorf("took %q", bad)
+		}
+	}
+	n, err := parseRenames([]string{"IMG_1.jpg=beach.jpg", "trip/x=1.txt=x.txt"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := renames([]engine.SessionFile{{Path: "trip/IMG_1.jpg"}, {Path: "trip/x=1.txt"}}, n)
+	if got.Apply("trip/IMG_1.jpg") != "trip/beach.jpg" || got.Apply("trip/x=1.txt") != "trip/x.txt" {
+		t.Errorf("%v", got)
+	}
+	paths := []string{"/a/IMG_1.jpg", "/a/other"}
+	if to, err := sendNames(paths, manifest.Names{"IMG_1.jpg": "beach.jpg"}); err != nil || to["/a/IMG_1.jpg"] != "beach.jpg" || len(to) != 1 {
+		t.Errorf("%v, %v", to, err)
+	}
+	if _, err := sendNames(paths, manifest.Names{"nope": "x"}); err == nil {
+		t.Error("renamed what isn't sent")
 	}
 }

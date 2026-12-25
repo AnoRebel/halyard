@@ -5,6 +5,10 @@
 // @ts-ignore: Unused imports
 import { Create as $Create } from "@wailsio/runtime";
 
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
+import * as manifest$0 from "../manifest/models.js";
+
 /**
  * Choice is which files of a transfer to receive. The zero value keeps an
  * earlier choice, or takes everything.
@@ -15,6 +19,12 @@ export class Choice {
      */
     "files": number[];
     "zips"?: ZipChoice[];
+
+    /**
+     * Names are new names for files and folders. In a ZIP file, a path
+     * starts with the ZIP file's own: "photos.zip/beach".
+     */
+    "names"?: manifest$0.Names;
 
     /** Creates a new Choice instance. */
     constructor($$source: Partial<Choice> = {}) {
@@ -31,12 +41,16 @@ export class Choice {
     static createFrom($$source: any = {}): Choice {
         const $$createField0_0 = $$createType0;
         const $$createField1_0 = $$createType2;
+        const $$createField2_0 = $$createType3;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("files" in $$parsedSource) {
             $$parsedSource["files"] = $$createField0_0($$parsedSource["files"]);
         }
         if ("zips" in $$parsedSource) {
             $$parsedSource["zips"] = $$createField1_0($$parsedSource["zips"]);
+        }
+        if ("names" in $$parsedSource) {
+            $$parsedSource["names"] = $$createField2_0($$parsedSource["names"]);
         }
         return new Choice($$parsedSource as Partial<Choice>);
     }
@@ -91,3 +105,10 @@ export class ZipChoice {
 const $$createType0 = $Create.Array($Create.Any);
 const $$createType1 = ZipChoice.createFrom;
 const $$createType2 = $Create.Array($$createType1);
+var $$createType3 = (function $$initCreateType3(...args: any[]): any {
+    if ($$createType3 === $$initCreateType3) {
+        $$createType3 = $$createType4;
+    }
+    return $$createType3(...args);
+});
+const $$createType4 = $Create.Map($Create.Any, $Create.Any);

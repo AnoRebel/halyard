@@ -188,6 +188,15 @@ func contents(m *manifest.Manifest) (names []string, files int) {
 	return names, files
 }
 
+// renamed returns the names of contents as they are saved.
+func renamed(top []string, names manifest.Names) []string {
+	out := make([]string, len(top))
+	for i, n := range top {
+		out[i] = names.Apply(n)
+	}
+	return out
+}
+
 // ask holds a transfer until it is answered, ctx ends, or askTimeout.
 func (e *Engine) ask(ctx context.Context, sess *session, m *manifest.Manifest, in transfer.Inside, paired bool) (a answer) {
 	r := Request{Session: m.SessionID, Peer: sess.info.Peers[0].ID, PeerName: sess.info.Peers[0].Name,

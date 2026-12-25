@@ -4,3 +4,7 @@
 export {
     InlineText
 } from "./models.js";
+
+export type {
+    Names
+} from "./models.js";

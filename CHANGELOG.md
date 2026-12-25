@@ -21,6 +21,9 @@ go under "Action required", which comes first in a version.
 - (desktop) In **Transfers**, a waiting or running transfer can get a high or low priority or move to the top. **Settings → Receiving** says how many run at once.
 - (desktop) With more than five transfers, **Transfers** gets search, filters, sorting, and actions for several at once. Finished ones can be taken off the list.
 - (web) When several files or a ZIP file arrive, the browser asks before it takes them: accept, decline, or **Choose files…** to take only some, also from inside a ZIP file. **Get more files…** gets others later from another browser, while both tabs are open.
+- (desktop) Files and folders can get another name before they are saved, with the pencil in the list of an incoming transfer (**Choose files…**, or **Rename…** for a single file). Files you send can get one, too.
+- (web) A pencil gives files another name: before you send them, before you accept them, and before you download them.
+- (cli) `halyard recv --rename OLD=NEW`, `halyard files --get --rename` and `halyard send --rename` save or send files and folders under another name.
 - (web) **Transfers** says how long each transfer took. Point at it or tap it to see when it started and ended.
 - (desktop) **Transfers** says how long each transfer took, pauses included. Point at it or tap it to see when it started and ended.
 - (cli) A finished transfer's summary says how long it took, and `--json` has `started_at` and `ended_at`.

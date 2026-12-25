@@ -518,6 +518,13 @@
     "average": "Average {speed}/s",
     "progress": "{done} of {total} ({pct}%)"
   },
+  "rename": {
+    "button": "Rename {name}",
+    "field": "New name for {name}",
+    "was": "Sent as {name}",
+    "bad": "Use another name: it can't be empty, end with a dot or contain / \\ : * ? \" < > |",
+    "taken": "There is already something with this name here."
+  },
   "times": {
     "took": "Took {time}",
     "instant": "less than a second",

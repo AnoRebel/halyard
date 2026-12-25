@@ -24,6 +24,10 @@ export const useReceiving = createGlobalState(() => {
     files.value = [...files.value, ...r.files.map((f) => ({ path: f.path, size: f.size, url: URL.createObjectURL(f.blob) }))];
     problems.value = r.problems ?? [];
   }
+  /** The name a file is saved under when its link is pressed. */
+  function rename(url: string, name: string) {
+    files.value = files.value.map((f) => (f.url === url ? { ...f, path: [...f.path.split("/").slice(0, -1), name].join("/") } : f));
+  }
   function clear() {
     files.value.forEach((f) => URL.revokeObjectURL(f.url));
     files.value = [];
@@ -85,5 +89,5 @@ export const useReceiving = createGlobalState(() => {
     return code;
   }
 
-  return { busy, t, files, got, problems, offer, offered, more, start, take, takeMore, joinFromLink };
+  return { busy, t, files, got, problems, offer, offered, more, start, take, takeMore, joinFromLink, rename };
 });

@@ -40,6 +40,11 @@ export class Core {
  */
 export class SendInput {
     "paths": string[];
+
+    /**
+     * Names sends some of Paths under another name (path → name).
+     */
+    "names"?: { [_ in string]?: string };
     "text": string;
     "to": string[];
 
@@ -90,17 +95,21 @@ export class SendInput {
      */
     static createFrom($$source: any = {}): SendInput {
         const $$createField0_0 = $$createType0;
-        const $$createField2_0 = $$createType0;
-        const $$createField6_0 = $$createType1;
+        const $$createField1_0 = $$createType1;
+        const $$createField3_0 = $$createType0;
+        const $$createField7_0 = $$createType1;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("paths" in $$parsedSource) {
             $$parsedSource["paths"] = $$createField0_0($$parsedSource["paths"]);
         }
+        if ("names" in $$parsedSource) {
+            $$parsedSource["names"] = $$createField1_0($$parsedSource["names"]);
+        }
         if ("to" in $$parsedSource) {
-            $$parsedSource["to"] = $$createField2_0($$parsedSource["to"]);
+            $$parsedSource["to"] = $$createField3_0($$parsedSource["to"]);
         }
         if ("via" in $$parsedSource) {
-            $$parsedSource["via"] = $$createField6_0($$parsedSource["via"]);
+            $$parsedSource["via"] = $$createField7_0($$parsedSource["via"]);
         }
         return new SendInput($$parsedSource as Partial<SendInput>);
     }

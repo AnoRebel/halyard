@@ -1,12 +1,15 @@
 // Choosing among the files of a transfer: the folder tree, and what a set
 // of ticks means as the core's choice. A ZIP file can be taken whole, or
 // opened and taken from; ticks are keys, so both apps and tests share this.
+import type { Names } from "./names";
+
 export interface ChoosableFile {
   index: number;
   path: string;
   size: number;
   saved?: boolean;
   zip?: boolean;
+  save_as?: string; // its path with new names given before
 }
 export interface ZipEntry {
   index: number;
@@ -19,6 +22,7 @@ export interface ZipEntry {
 export interface FileChoice {
   files: number[];
   zips?: { file: number; entries: number[]; password?: string }[];
+  names?: Names;
 }
 
 export interface FileNode {
@@ -193,4 +197,29 @@ export function fileRows(tree: readonly FileNode[], open: ReadonlySet<string>, q
       return !(words.length || open.has(n.key)) || walk(n.children, depth + 1, n.kind === "zip" ? n : zip);
     });
   return { more: !walk(tree, 0), rows };
+}
+
+/** The new names given before, as the files' save_as shows them. */
+export function namesOf(files: readonly ChoosableFile[]): Names {
+  const names: Names = {};
+  for (const f of files) {
+    const from = f.path.split("/");
+    f.save_as?.split("/").forEach((to, i) => {
+      if (to !== from[i]) names[from.slice(0, i + 1).join("/")] = to;
+    });
+  }
+  return names;
+}
+
+/** Whether something else in n's folder has this name, as systems that ignore case see it. */
+export function nameTaken(tree: readonly FileNode[], n: FileNode, name: string, nameOf: (n: FileNode) => string): boolean {
+  const same = (a: FileNode) => a !== n && nameOf(a).toLowerCase() === name.toLowerCase();
+  const beside = (nodes: readonly FileNode[]): boolean | undefined => {
+    if (nodes.includes(n)) return nodes.some(same);
+    for (const c of nodes) {
+      const r = beside(c.children);
+      if (r !== undefined) return r;
+    }
+  };
+  return beside(tree) ?? false;
 }

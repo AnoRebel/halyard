@@ -8,6 +8,7 @@ import * as spake2 from "./crypto/spake2";
 import * as wc from "./crypto/webcrypto";
 import { hashChunk, merkleRoot } from "./hash";
 import type { ChoosableFile, FileChoice, ZipEntry } from "@halyard/ui/app/utils/choose-files";
+import { saveAs, type Names } from "@halyard/ui/app/utils/names";
 import type { Conn } from "./net";
 import { folderOf, Zip } from "./zip";
 import { Accept, CodeConfirm, CodeOffer, CodeReply, Control, HsConfirm, HsHello, HsReply, Line, Manifest as ManifestSchema, Need, Offer, check, type Manifest } from "./schemas";
@@ -395,6 +396,7 @@ class Incoming implements Choosing {
   private compressed = 0;
   private report: ((p: Progress) => void) | undefined;
   private size = 0; // of what is being taken
+  private names: Names = {}; // new names given to files and folders
   private turn: Promise<unknown> = Promise.resolve(); // one request to the sender at a time
 
   constructor(
@@ -409,7 +411,7 @@ class Incoming implements Choosing {
 
   files(): ChoosableFile[] {
     return (this.manifest.files ?? []).flatMap((x, index) =>
-      x.type === "file" ? [{ index, path: x.path, size: x.size, saved: this.saved.get(index) === "whole", zip: x.size > 0 && /\.zip$/i.test(x.path) }] : [],
+      x.type === "file" ? [{ index, path: x.path, save_as: saveAs(x.path, this.names), size: x.size, saved: this.saved.get(index) === "whole", zip: x.size > 0 && /\.zip$/i.test(x.path) }] : [],
     );
   }
 
@@ -517,6 +519,7 @@ class Incoming implements Choosing {
   async take(choice: FileChoice | "all", more: boolean, report?: (p: Progress) => void): Promise<Received> {
     const all = this.files();
     const pick: FileChoice = choice === "all" ? { files: all.map((x) => x.index) } : choice;
+    this.names = { ...this.names, ...pick.names };
     const wanted = new Set<number>();
     for (const i of pick.files) {
       const x = this.manifest.files?.[i];
@@ -535,7 +538,7 @@ class Incoming implements Choosing {
     const files: ReceivedFile[] = pick.files.map((i) => {
       const x = this.manifest.files![i]!;
       this.saved.set(i, "whole");
-      return { path: x.path, size: x.size, blob: new Blob(this.got.slice(x.first_chunk, x.first_chunk + x.chunk_count) as BlobPart[]) };
+      return { path: saveAs(x.path, this.names), size: x.size, blob: new Blob(this.got.slice(x.first_chunk, x.first_chunk + x.chunk_count) as BlobPart[]) };
     });
     for (const { file, entries, password } of pick.zips ?? []) {
       const z = await this.zip(file);
@@ -544,7 +547,10 @@ class Incoming implements Choosing {
       for (const i of entries) {
         const e = z.entries[i]!;
         try {
-          files.push({ path: `${folderOf(this.manifest.files![file]!.path)}/${e.path}`, size: e.size, blob: await z.unpack(i, password) });
+          const zip = this.manifest.files![file]!.path;
+          const depth = zip.split("/").length;
+          const to = saveAs(`${zip}/${e.path}`, this.names).split("/");
+          files.push({ path: [folderOf(to.slice(0, depth).join("/")), ...to.slice(depth)].join("/"), size: e.size, blob: await z.unpack(i, password) });
           saved.add(i);
         } catch (err) {
           fail(e.path, err);

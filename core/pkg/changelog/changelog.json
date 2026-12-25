@@ -60,6 +60,21 @@
         },
         {
           "type": "added",
+          "component": "desktop",
+          "text": "Files and folders can get another name before they are saved, with the pencil in the list of an incoming transfer (**Choose files…**, or **Rename…** for a single file). Files you send can get one, too."
+        },
+        {
+          "type": "added",
+          "component": "web",
+          "text": "A pencil gives files another name: before you send them, before you accept them, and before you download them."
+        },
+        {
+          "type": "added",
+          "component": "cli",
+          "text": "`halyard recv --rename OLD=NEW`, `halyard files --get --rename` and `halyard send --rename` save or send files and folders under another name."
+        },
+        {
+          "type": "added",
           "component": "web",
           "text": "**Transfers** says how long each transfer took. Point at it or tap it to see when it started and ended."
         },

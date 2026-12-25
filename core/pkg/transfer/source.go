@@ -68,7 +68,7 @@ func (o Opener) stat(source string) (fs.FileInfo, error) {
 // Size is the total size of the files under inputs.
 func (o Opener) Size(inputs []string) (int64, error) {
 	var n int64
-	err := walk(inputs, o, func(_, _ string, info fs.FileInfo) error {
+	err := walk(inputs, nil, o, func(_, _ string, info fs.FileInfo) error {
 		if info.Mode().IsRegular() {
 			n += info.Size()
 		}

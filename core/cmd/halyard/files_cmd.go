@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path"
+	"path/filepath"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -87,6 +88,61 @@ func pick(files []engine.SessionFile, patterns []string, list func(file int) ([]
 	return c, nil
 }
 
+// parseRenames reads --rename OLD=NEW flags.
+func parseRenames(flags []string) (manifest.Names, error) {
+	n := manifest.Names{}
+	for _, f := range flags {
+		i := strings.LastIndex(f, "=")
+		if i <= 0 || i == len(f)-1 {
+			return nil, usagef("--rename takes OLD=NEW, like 'trip/IMG_1.jpg=beach.jpg', not %q", f)
+		}
+		n[strings.Trim(f[:i], "/")] = f[i+1:]
+	}
+	return n, n.Check(nil)
+}
+
+// sendNames makes paths absolute and says under which name to send the ones
+// that names has, as given or by their own name.
+func sendNames(paths []string, names manifest.Names) (map[string]string, error) {
+	out, used := map[string]string{}, 0
+	for i, p := range paths {
+		abs, err := filepath.Abs(p)
+		if err != nil {
+			return nil, err
+		}
+		for _, old := range []string{filepath.Base(abs), strings.Trim(p, "/")} {
+			if to, ok := names[old]; ok {
+				out[abs] = to
+			}
+		}
+		if out[abs] != "" {
+			used++
+		}
+		paths[i] = abs
+	}
+	if used < len(names) {
+		return nil, usagef("--rename: OLD has to be one of the files or folders you send")
+	}
+	return out, nil
+}
+
+// renames turns the names asked for into ones for this transfer: without a
+// folder, OLD is any file or folder called that.
+func renames(files []engine.SessionFile, asked manifest.Names) manifest.Names {
+	out := manifest.Names{}
+	for old, to := range asked {
+		out[old] = to
+		for _, f := range files {
+			for p := f.Path; p != "." && !strings.Contains(old, "/"); p = path.Dir(p) {
+				if path.Base(p) == old {
+					out[p] = to
+				}
+			}
+		}
+	}
+	return out
+}
+
 // zipPassword asks once for the password of protected ZIP files, or takes
 // it from the environment: on the command line others could see it.
 func zipPassword(a *app) func() (string, error) {
@@ -109,11 +165,18 @@ func zipPassword(a *app) func() (string, error) {
 	}
 }
 
-// chooseOnly is ReceiveOptions.Choose for recv --only.
-func chooseOnly(a *app, patterns []string) func(*manifest.Manifest, transfer.Inside) (transfer.Choice, error) {
+// chooseOnly is ReceiveOptions.Choose for recv --only and --rename.
+func chooseOnly(a *app, patterns []string, names manifest.Names) func(*manifest.Manifest, transfer.Inside) (transfer.Choice, error) {
 	password := zipPassword(a)
 	return func(m *manifest.Manifest, in transfer.Inside) (transfer.Choice, error) {
+		if m.Text != nil {
+			return transfer.Choice{}, nil
+		}
 		c, err := pick(engine.FilesOf(m), patterns, in.List, password)
+		if len(names) > 0 {
+			c.Names = renames(engine.FilesOf(m), names)
+			err = errors.Join(err, c.Names.Check(m.Files))
+		}
 		for _, z := range c.Zips {
 			if err == nil {
 				err = in.CheckPassword(z)
@@ -127,7 +190,7 @@ func chooseOnly(a *app, patterns []string) func(*manifest.Manifest, transfer.Ins
 }
 
 func newFiles(a *app) *cobra.Command {
-	var get []string
+	var get, rename []string
 	c := &cobra.Command{
 		Use:   "files <session-id> [zip-file]",
 		Short: "List a received transfer's files, or get ones that were left out",
@@ -150,6 +213,13 @@ password when asked.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := checkPatterns(get); err != nil {
 				return err
+			}
+			names, err := parseRenames(rename)
+			if err != nil {
+				return err
+			}
+			if len(names) > 0 && len(get) == 0 {
+				return usagef("--rename goes with --get")
 			}
 			c, err := a.client(cmd.Context())
 			if err != nil {
@@ -181,6 +251,7 @@ password when asked.`,
 				if err != nil {
 					return err
 				}
+				ch.Names = renames(fs, names)
 				if err := c.FetchMore(cmd.Context(), args[0], ch); err != nil {
 					return err
 				}
@@ -223,6 +294,7 @@ password when asked.`,
 		},
 	}
 	c.Flags().StringArrayVar(&get, "get", nil, "get the files matching this pattern from the sender (repeatable)")
+	c.Flags().StringArrayVar(&rename, "rename", nil, "with --get, save a file or folder under another name: OLD=NEW (repeatable)")
 	return c
 }
 

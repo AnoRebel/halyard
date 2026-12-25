@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/AnoRebel/halyard/core/pkg/journal"
+	"github.com/AnoRebel/halyard/core/pkg/manifest"
 	"github.com/AnoRebel/halyard/core/pkg/zipview"
 )
 
@@ -15,6 +16,9 @@ import (
 type Choice struct {
 	Files []int       `json:"files"` // indexes in the manifest
 	Zips  []ZipChoice `json:"zips,omitempty"`
+	// Names are new names for files and folders. In a ZIP file, a path
+	// starts with the ZIP file's own: "photos.zip/beach".
+	Names manifest.Names `json:"names,omitempty"`
 }
 
 // ZipChoice takes only some files out of a ZIP file; they are saved

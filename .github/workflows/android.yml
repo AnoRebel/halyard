@@ -26,6 +26,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle # Maven Central refuses runners that ask too often
       - run: bun install --frozen-lockfile
       - name: Documentation, for the app's Help
         run: NUXT_APP_BASE_URL=/docs/ bun run build:docs && bun run embed:docs

@@ -8,9 +8,11 @@ import { useI18n } from "#imports";
 import { Button, Checkbox, Input, Modal } from "@crystal-neuo/vue";
 import { ChevronRight, File, FileArchive, Folder, Lock } from "@lucide/vue";
 import ErrorMessage from "./ErrorMessage.vue";
+import RenameField from "./RenameField.vue";
 import { useBusy } from "../composables/useBusy";
 import { formatBytes } from "../utils/bytes";
-import { chosen, fileRows, fileTree, tickOf, toggle, type ChoosableFile, type FileChoice, type FileRow, type ZipEntry } from "../utils/choose-files";
+import { chosen, fileRows, fileTree, namesOf, nameTaken, tickOf, toggle, type ChoosableFile, type FileChoice, type FileNode, type FileRow, type ZipEntry } from "../utils/choose-files";
+import { badName, saveAs, type Names } from "../utils/names";
 
 const props = defineProps<{
   title: string;
@@ -31,6 +33,7 @@ const unfolded = shallowRef<ReadonlySet<string>>(new Set());
 const query = ref("");
 const limit = ref(PAGE);
 const passwords = ref(new Map<number, string>());
+const names = shallowRef<Names>({}); // given now
 const error = ref("");
 const zipErrors = ref(new Map<number, string>());
 
@@ -48,6 +51,7 @@ watch(
     contents.value = new Map();
     passwords.value = new Map();
     zipErrors.value = new Map();
+    names.value = {};
     query.value = error.value = "";
     limit.value = PAGE;
     let t: ReadonlySet<string> = new Set();
@@ -57,6 +61,18 @@ watch(
   },
   { immediate: true },
 );
+
+// New names: what was given before, then now.
+const before = computed(() => namesOf(props.files));
+const given = computed<Names>(() => ({ ...before.value, ...names.value }));
+const nameOf = (n: FileNode) => (Object.hasOwn(given.value, n.path) ? given.value[n.path]! : n.name);
+const labelOf = (n: FileNode) => (query.value.trim() ? saveAs(n.path, given.value) : nameOf(n));
+const renamable = (n: FileNode) => !n.saved && !n.refused && busy.value !== "take";
+function checkName(n: FileNode, name: string): string {
+  if (badName(name)) return String($t("rename.bad"));
+  return nameTaken(tree.value, n, name, nameOf) ? String($t("rename.taken")) : "";
+}
+const rename = (n: FileNode, name: string) => (names.value = { ...names.value, [n.path]: name });
 
 async function unfold(r: FileRow) {
   const next = new Set(unfolded.value);
@@ -96,7 +112,8 @@ async function confirm() {
   await run("take", async () => {
     error.value = "";
     try {
-      await props.take(sum.value.choice, sum.value.everything);
+      const named = Object.keys(names.value).length > 0;
+      await props.take({ ...sum.value.choice, ...(named ? { names: names.value } : {}) }, sum.value.everything && !named);
       open.value = false;
     } catch (e) {
       error.value = e instanceof Error ? e.message : String(e);
@@ -127,7 +144,7 @@ async function confirm() {
               type="button"
               class="fold grid size-7 shrink-0 cursor-pointer place-items-center rounded-md text-muted"
               :aria-expanded="unfolded.has(r.node.key)"
-              :aria-label="String($t(r.node.kind === 'zip' ? 'chooser.lookInside' : 'chooser.unfold', { name: r.node.name }))"
+              :aria-label="String($t(r.node.kind === 'zip' ? 'chooser.lookInside' : 'chooser.unfold', { name: nameOf(r.node) }))"
               :disabled="!!busy"
               @click="unfold(r)"
             >
@@ -135,23 +152,26 @@ async function confirm() {
             </button>
             <span v-else class="size-7 shrink-0" aria-hidden="true" />
             <component :is="icon(r)" :size="16" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
-            <Checkbox
-              size="sm"
-              class="min-w-0 flex-1"
-              :label="query.trim() ? r.node.path : r.node.name"
-              :checked="stateOf(r) === 'on'"
-              :indeterminate="stateOf(r) === 'some'"
-              :disabled="r.node.saved || !!r.node.refused || busy === 'take'"
-              @update:checked="(on) => tick(r, on)"
-            />
+            <RenameField :name="nameOf(r.node)" :disabled="!renamable(r.node)" :check="(name) => checkName(r.node, name)" @rename="(name) => rename(r.node, name)">
+              <Checkbox
+                size="sm"
+                class="min-w-0"
+                :label="labelOf(r.node)"
+                :checked="stateOf(r) === 'on'"
+                :indeterminate="stateOf(r) === 'some'"
+                :disabled="r.node.saved || !!r.node.refused || busy === 'take'"
+                @update:checked="(on) => tick(r, on)"
+              />
+            </RenameField>
             <Lock v-if="r.node.locked" :size="14" :stroke-width="1.75" class="shrink-0 text-muted" role="img" :aria-label="String($t('chooser.locked'))" />
             <span v-if="r.node.saved" class="shrink-0 text-xs text-muted">{{ $t("chooser.saved") }}</span>
             <span v-else-if="r.node.refused" class="shrink-0 text-xs text-muted">{{ $t(`chooser.refused.${r.node.refused}`) }}</span>
             <span class="shrink-0 text-xs text-muted tabular-nums">{{ formatBytes(r.node.size) }}</span>
           </div>
+          <p v-if="nameOf(r.node) !== r.node.name" class="m-0 pb-1 pl-16 text-xs break-words text-muted" data-testid="was">{{ $t("rename.was", { name: r.node.name }) }}</p>
           <p v-if="r.node.kind === 'zip' && busy === `zip:${r.node.file}`" class="m-0 pb-2 pl-9 text-xs text-muted" role="status">{{ $t("chooser.looking") }}</p>
           <ErrorMessage v-else-if="r.node.kind === 'zip' && zipErrors.has(r.node.file!)" class="pb-2 pl-9" plain :text="String($t('chooser.cantLook'))" :error="zipErrors.get(r.node.file!)!" data-testid="chooser-zip-error" />
-          <p v-else-if="r.node.kind === 'zip' && unfolded.has(r.node.key)" class="m-0 pb-2 pl-9 text-xs text-muted">{{ $t("chooser.unpacked", { name: r.node.name.replace(/\.zip$/i, "") }) }}</p>
+          <p v-else-if="r.node.kind === 'zip' && unfolded.has(r.node.key)" class="m-0 pb-2 pl-9 text-xs text-muted">{{ $t("chooser.unpacked", { name: nameOf(r.node).replace(/\.zip$/i, "") }) }}</p>
         </li>
         <li v-if="!rows.rows.length" class="text-sm text-muted">{{ $t("chooser.none") }}</li>
         <li v-if="rows.more"><Button variant="ghost" size="sm" type="button" data-testid="chooser-more" @click="limit += PAGE">{{ $t("transferList.more") }}</Button></li>

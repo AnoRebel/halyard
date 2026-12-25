@@ -683,6 +683,11 @@ func (in *incoming) receive(ctx context.Context, choice Choice, res *Result) (*R
 	if err := in.j.SetUndecided(false); err != nil {
 		return nil, err
 	}
+	if len(choice.Names) > 0 {
+		if err := in.j.Rename(choice.Names); err != nil {
+			return nil, err
+		}
+	}
 	if !choice.Empty() {
 		zips := map[int][]int{}
 		for _, z := range choice.Zips {

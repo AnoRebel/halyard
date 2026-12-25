@@ -5,5 +5,5 @@ import type { ChoosableFile, ZipEntry } from "@halyard/ui/app/utils/choose-files
 export const sessionFiles = async (id: string): Promise<ChoosableFile[]> => ((await Sessions.Files(id)) ?? []).filter(Boolean);
 export const zipFiles = async (id: string, file: number): Promise<ZipEntry[]> => ((await Sessions.LookInside(id, file)) ?? []).filter(Boolean);
 
-/** Whether there is something to choose: not in text or a single file, unless that is a ZIP file. */
-export const choosable = (t: { files?: number; names?: string[] | null; text?: unknown }) => !t.text && ((t.files ?? 0) > 1 || !!t.names?.[0]?.toLowerCase().endsWith(".zip"));
+/** What the list of files is for: choosing among several or in a ZIP file, only renaming a single one, nothing for text. */
+export const choosable = (t: { files?: number; names?: string[] | null; text?: unknown }) => (t.text ? undefined : (t.files ?? 0) > 1 || t.names?.[0]?.toLowerCase().endsWith(".zip") ? "choose" : "rename");

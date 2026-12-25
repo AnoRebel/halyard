@@ -279,6 +279,9 @@ List a received transfer's files, or get ones that were left out
 .RS 4
 \fB--get\fP
 get the files matching this pattern from the sender (repeatable)
+.TP
+\fB--rename\fP
+with --get, save a file or folder under another name: OLD=NEW (repeatable)
 .RE
 .TP
 \fBEXAMPLES\fP
@@ -667,6 +670,9 @@ when a file exists: rename, overwrite, or skip
 .TP
 \fB--only\fP
 take only the files matching this pattern, ZIP contents included (repeatable)
+.TP
+\fB--rename\fP
+save a file or folder under another name: OLD=NEW (repeatable)
 .RE
 .TP
 \fBEXAMPLES\fP
@@ -682,6 +688,8 @@ take only the files matching this pattern, ZIP contents included (repeatable)
   halyard recv --keep --on-conflict skip
 .PP
   halyard recv --only '*\&.pdf' --only 'photos\&.zip/2026/*'
+.PP
+  halyard recv --rename 'IMG_2041\&.jpg=beach\&.jpg' --rename 'trip=Holiday'
 .PP
   halyard recv --listen lan:0\&.0\&.0\&.0:47474   # accept from other machines (QUIC)
 .RE
@@ -873,6 +881,9 @@ recipient: NAME or device ID, optionally NAME@ADDRESS where ADDRESS is HOST:PORT
 .TP
 \fB--priority\fP
 high, normal or low: which transfer goes first when a daemon or the desktop app runs as many as it may (see "halyard limits")
+.TP
+\fB--rename\fP
+send a file or folder under another name: OLD=NEW (repeatable)
 .TP
 \fB--seeding\fP
 let recipients serve verified chunks to each other

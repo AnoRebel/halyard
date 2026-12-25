@@ -446,6 +446,11 @@ export class SessionFile {
      */
     "zip"?: boolean;
 
+    /**
+     * SaveAs is its path with the new names given to it and its folders, if any.
+     */
+    "save_as"?: string;
+
     /** Creates a new SessionFile instance. */
     constructor($$source: Partial<SessionFile> = {}) {
         if (!("index" in $$source)) {

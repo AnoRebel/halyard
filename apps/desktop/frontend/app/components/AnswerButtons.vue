@@ -17,7 +17,7 @@ import { sessionFiles, zipFiles } from "../utils/files";
 const props = defineProps<{
   session: string;
   name: string; // the sender
-  choose?: boolean; // offer to take only some files
+  choose?: "choose" | "rename" | false; // offer to take only some files, or to rename the only one
 }>();
 const emit = defineEmits<{ answered: [] }>();
 const { $t } = useI18n();
@@ -69,7 +69,7 @@ async function take(choice: FileChoice, everything: boolean) {
   <div class="flex flex-col gap-2">
     <div class="flex flex-wrap gap-2">
       <Button size="sm" :loading="busy === 'accept'" :disabled="!!busy" data-testid="accept" @click="answer(true)">{{ $t("desktop.receive.accept") }}</Button>
-      <Button v-if="choose" variant="secondary" size="sm" :loading="busy === 'choose'" :disabled="!!busy" data-testid="choose" @click="pick">{{ $t("desktop.receive.choose") }}</Button>
+      <Button v-if="choose" variant="secondary" size="sm" :loading="busy === 'choose'" :disabled="!!busy" data-testid="choose" @click="pick">{{ $t(`desktop.receive.${choose}`) }}</Button>
       <Button variant="ghost" size="sm" :loading="busy === 'decline'" :disabled="!!busy" data-testid="decline" @click="answer(false)">{{ $t("desktop.receive.decline") }}</Button>
     </div>
     <ErrorMessage v-if="error" :error="error" />

@@ -31,6 +31,8 @@ type Options struct {
 	Params      chunk.Params // zero value means chunk.Default
 	Parts       int          // split into N parts (0 = no split)
 	MaxPartSize int64        // or split into parts of about this size
+	// Names sends inputs (as given) under another name than their own.
+	Names map[string]string
 	// Keep, when set, picks the files to send by their path in the
 	// transfer (folders are always kept). See List.
 	Keep func(rel string) bool
@@ -140,7 +142,7 @@ func Prepare(inputs []string, o Options) (m *manifest.Manifest, src Sources, ski
 		m.TotalSize += f.Size
 		return nil
 	}
-	if err := walk(inputs, o.Open, func(abs, rel string, info fs.FileInfo) error {
+	if err := walk(inputs, o.Names, o.Open, func(abs, rel string, info fs.FileInfo) error {
 		if info.Mode()&fs.ModeSymlink != 0 {
 			skipped = append(skipped, abs)
 			return nil
@@ -199,8 +201,8 @@ func SplitParts(chunks []manifest.Chunk, n int, maxSize int64) ([]manifest.Part,
 }
 
 // walk visits every input and what's under it, with its path in the
-// transfer (the input's base name, then slash-separated).
-func walk(inputs []string, open Opener, f func(abs, rel string, info fs.FileInfo) error) error {
+// transfer (the input's base name or the one in names, then slash-separated).
+func walk(inputs []string, names map[string]string, open Opener, f func(abs, rel string, info fs.FileInfo) error) error {
 	tops := map[string]bool{}
 	for _, in := range inputs {
 		abs, base := in, SourceName(in)
@@ -210,6 +212,12 @@ func walk(inputs []string, open Opener, f func(abs, rel string, info fs.FileInfo
 				return err
 			}
 			base = filepath.Base(abs)
+		}
+		if to, ok := names[in]; ok {
+			if err := manifest.ValidName(to); err != nil {
+				return err
+			}
+			base = to
 		}
 		if tops[base] {
 			return fmt.Errorf("transfer: two inputs named %q", base)
@@ -245,10 +253,10 @@ type Listed struct {
 }
 
 // List returns the regular files Prepare would send for inputs, without
-// reading them.
-func List(inputs []string) ([]Listed, error) {
+// reading them. names is Options.Names.
+func List(inputs []string, names map[string]string) ([]Listed, error) {
 	var out []Listed
-	err := walk(inputs, nil, func(_, rel string, info fs.FileInfo) error {
+	err := walk(inputs, names, nil, func(_, rel string, info fs.FileInfo) error {
 		if info.Mode().IsRegular() {
 			out = append(out, Listed{rel, info.Size()})
 		}

@@ -111,7 +111,7 @@ describe("desktop Send panel", () => {
     expect(sendButton(w).text()).toContain('desktop.send.to {"name":"lab"}');
     await sendButton(w).trigger("click");
     await flushPromises();
-    expect(core.Send).toHaveBeenCalledWith({ paths: [], text: "meet at 6", to: [lab.id], mode: "e2e", unencrypted: false, via: {} });
+    expect(core.Send).toHaveBeenCalledWith({ paths: [], names: {}, text: "meet at 6", to: [lab.id], mode: "e2e", unencrypted: false, via: {} });
     expect(w.get('[role="status"]').text()).toContain("desktop.send.sendingTo");
   });
 

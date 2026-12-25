@@ -49,19 +49,25 @@ type SessionFile struct {
 	Size  int64  `json:"size"`
 	Saved bool   `json:"saved,omitempty"`
 	Zip   bool   `json:"zip,omitempty"` // LookInside may list its contents
+	// SaveAs is its path with the new names given to it and its folders, if any.
+	SaveAs string `json:"save_as,omitempty"`
 }
 
 // FilesOf lists the files of an offered transfer.
 func FilesOf(m *manifest.Manifest) []SessionFile {
-	return sessionFiles(m, func(int) bool { return true })
+	return sessionFiles(m, nil, func(int) bool { return true })
 }
 
-func sessionFiles(m *manifest.Manifest, left func(int) bool) []SessionFile {
+func sessionFiles(m *manifest.Manifest, names manifest.Names, left func(int) bool) []SessionFile {
 	out := []SessionFile{}
 	for i, f := range m.Files {
 		if f.Type != "dir" {
-			out = append(out, SessionFile{Index: i, Path: f.Path, Size: f.Size, Saved: !left(i),
-				Zip: strings.EqualFold(path.Ext(f.Path), ".zip")})
+			sf := SessionFile{Index: i, Path: f.Path, Size: f.Size, Saved: !left(i),
+				Zip: strings.EqualFold(path.Ext(f.Path), ".zip")}
+			if to := names.Apply(f.Path); to != f.Path {
+				sf.SaveAs = to
+			}
+			out = append(out, sf)
 		}
 	}
 	return out
@@ -80,7 +86,7 @@ func (e *Engine) Files(sid string) ([]SessionFile, error) {
 	if err != nil {
 		return nil, fmt.Errorf("no files are waiting in session %s", sid)
 	}
-	return sessionFiles(s.Manifest, func(i int) bool { return slices.Contains(s.Left, i) }), nil
+	return sessionFiles(s.Manifest, s.Names, func(i int) bool { return slices.Contains(s.Left, i) }), nil
 }
 
 // checkChoice refuses a choice of nothing, or of what m doesn't have.
@@ -100,7 +106,7 @@ func checkChoice(m *manifest.Manifest, c transfer.Choice) error {
 			return fmt.Errorf("the transfer has no file %d", i)
 		}
 	}
-	return nil
+	return c.Names.Check(m.Files)
 }
 
 // look is something to find out about a ZIP file of a transfer from its
@@ -324,7 +330,7 @@ func (e *Engine) FetchMore(ctx context.Context, sid string, c transfer.Choice) e
 	for _, z := range c.Zips {
 		zips[z.File] = z.Entries
 	}
-	before, err := e.rechoose(sid, c.Files, zips)
+	before, err := e.rechoose(sid, c.Files, zips, c.Names)
 	if err != nil {
 		return err
 	}
@@ -335,18 +341,23 @@ func (e *Engine) FetchMore(ctx context.Context, sid string, c transfer.Choice) e
 		e.mu.Lock()
 		delete(e.choices, sid)
 		e.mu.Unlock()
-		_, undo := e.rechoose(sid, before, nil)
+		_, undo := e.rechoose(sid, before, nil, nil) // new names may stay: they are shown the next time
 		return errors.Join(err, undo)
 	}
 	return nil
 }
 
-func (e *Engine) rechoose(sid string, files []int, zips map[int][]int) (before []int, err error) {
+func (e *Engine) rechoose(sid string, files []int, zips map[int][]int, names manifest.Names) (before []int, err error) {
 	j, err := journal.Open(e.cfg.StateDir, sid)
 	if err != nil {
 		return nil, err
 	}
 	defer j.Close()
+	if len(names) > 0 {
+		if err := j.Rename(names); err != nil {
+			return nil, err
+		}
+	}
 	return j.Chosen(), j.Choose(files, zips)
 }
 

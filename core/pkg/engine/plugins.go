@@ -67,7 +67,7 @@ func (e *Engine) pluginAllows(ctx context.Context, id, name string) bool {
 // pluginTransform runs the manifest transforms over what would be sent:
 // which files to keep (nil: all) and metadata. A failing transform is
 // skipped (and counted against its plugin); the send goes on.
-func (e *Engine) pluginTransform(ctx context.Context, paths []string) (func(string) bool, map[string]string) {
+func (e *Engine) pluginTransform(ctx context.Context, paths []string, names map[string]string) (func(string) bool, map[string]string) {
 	r := e.pluginReg()
 	if r == nil {
 		return nil, nil
@@ -76,7 +76,7 @@ func (e *Engine) pluginTransform(ctx context.Context, paths []string) (func(stri
 	if len(ps) == 0 {
 		return nil, nil
 	}
-	listed, err := transferList(paths)
+	listed, err := transferList(paths, names)
 	if err != nil {
 		return nil, nil // Prepare will report it
 	}

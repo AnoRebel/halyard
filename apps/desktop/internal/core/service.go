@@ -161,9 +161,11 @@ func (s *Service) RemovePeer(ctx context.Context, peer string) error {
 // devices (names or IDs), in an encryption mode.
 type SendInput struct {
 	Paths []string `json:"paths"`
-	Text  string   `json:"text"`
-	To    []string `json:"to"`
-	Mode  string   `json:"mode"` // e2e (default) | transport | none
+	// Names sends some of Paths under another name (path → name).
+	Names map[string]string `json:"names,omitempty"`
+	Text  string            `json:"text"`
+	To    []string          `json:"to"`
+	Mode  string            `json:"mode"` // e2e (default) | transport | none
 	// Unencrypted must be set to send with mode none: the window asks first.
 	Unencrypted bool   `json:"unencrypted"`
 	Priority    string `json:"priority,omitempty"` // high | normal (default) | low
@@ -182,7 +184,7 @@ func (s *Service) Send(ctx context.Context, in SendInput) (engine.SessionInfo, e
 	if in.Mode == "none" && !in.Unencrypted {
 		return engine.SessionInfo{}, errUnconfirmed
 	}
-	req := engine.SendRequest{Paths: in.Paths, Text: in.Text, Mode: in.Mode, Priority: in.Priority}
+	req := engine.SendRequest{Paths: in.Paths, Names: in.Names, Text: in.Text, Mode: in.Mode, Priority: in.Priority}
 	for _, p := range in.To {
 		req.To = append(req.To, engine.Target{Peer: p, Via: in.Via[p]})
 	}

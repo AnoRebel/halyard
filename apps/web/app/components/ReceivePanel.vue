@@ -4,9 +4,11 @@
 import { formatBytes } from "~/composables/useCodeTransfer";
 import { useReceiving } from "~/composables/useReceiving";
 import { Button, Card } from "@crystal-neuo/vue";
+import RenameField from "@halyard/ui/app/components/RenameField.vue";
+import { badName } from "@halyard/ui/app/utils/names";
 
 const { $t } = useI18n();
-const { busy, t, files, got, problems, offer, offered, more, start, take, takeMore, joinFromLink } = useReceiving();
+const { busy, t, files, got, problems, offer, offered, more, start, take, takeMore, joinFromLink, rename } = useReceiving();
 const choosing = ref(false);
 const initial = ref("");
 onMounted(() => (initial.value = joinFromLink()));
@@ -37,9 +39,9 @@ onMounted(() => (initial.value = joinFromLink()));
     <CodeStatus v-bind="{ stage: t.stage.value, code: t.code.value, link: t.link.value, progress: t.progress.value, error: t.error.value }" other="halyard send --join CODE FILE" />
     <section v-if="files.length" class="flex flex-col gap-2" :data-compressed="got?.compressed">
       <h2 class="text-lg font-semibold">{{ $t("receive.files") }}</h2>
-      <a v-for="f in files" :key="f.path" :href="f.url" :download="f.path.split('/').pop()" class="underline" data-testid="download">
-        {{ f.path }} ({{ formatBytes(f.size) }})
-      </a>
+      <RenameField v-for="f in files" :key="f.url" :name="f.path.split('/').pop()!" :check="(n) => (badName(n) ? String($t('rename.bad')) : '')" @rename="(n) => rename(f.url, n)">
+        <a :href="f.url" :download="f.path.split('/').pop()" class="min-w-0 break-words underline" data-testid="download">{{ f.path }} ({{ formatBytes(f.size) }})</a>
+      </RenameField>
     </section>
     <ErrorMessage v-for="p in problems" :key="p" :text="String($t('receive.problem'))" :error="p" data-testid="unpack-problem" />
     <div v-if="got?.left" class="flex flex-wrap items-center gap-2 text-sm text-muted" data-testid="left">

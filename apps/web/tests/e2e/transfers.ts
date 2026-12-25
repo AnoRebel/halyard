@@ -274,6 +274,39 @@ await check("Go → browser: some files, and one out of a ZIP file", async () =>
   await p.context().close();
 });
 
+/** Gives the row or file called name a new name. */
+const rename = async (p: Page, name: string, to: string) => {
+  await p.getByRole("button", { name: `Rename ${name}`, exact: true }).click();
+  await p.getByLabel(`New name for ${name}`, { exact: true }).fill(to);
+  await p.keyboard.press("Enter");
+};
+
+await check("Go → browser: renamed before it is saved, folders and ZIP contents too", async () => {
+  const p = await page("/receive");
+  await p.getByTestId("show-code").click();
+  const go = run("halyard", ["--state", join(tmp, "gren"), "send", "--json", "--server", ws, "--join", await codeOn(p), "--rename", "trip=IMG", trip("ren")]);
+  await p.getByTestId("choose").click({ timeout: 60000 });
+  await p.getByRole("button", { name: "Look inside photos.zip" }).click();
+  await p.getByRole("button", { name: "Open beach" }).click({ timeout: 30000 });
+  await tickOnly(p, ["b.txt", "sun.txt"]);
+  await rename(p, "IMG", "Holiday");
+  await rename(p, "b.txt", "a.txt");
+  await p.getByText("already something with this name").waitFor(); // a.txt is there
+  await p.keyboard.press("Escape");
+  if (!(await p.getByTestId("chooser-take").isVisible())) throw new Error("Escape closed the window, not only the field");
+  await rename(p, "b.txt", "second.txt");
+  await rename(p, "photos.zip", "pictures.zip");
+  await rename(p, "sun.txt", "sunny.txt");
+  await p.getByTestId("chooser-take").click();
+  await p.getByTestId("left").waitFor({ timeout: 30000 });
+  same(await downloaded(p), { "Holiday/second.txt": "second", "Holiday/pictures/beach/sunny.txt": "warm" });
+  await go.done;
+  // And once more when it is here.
+  await rename(p, "second.txt", "last.txt");
+  if ((await p.getByTestId("download").first().getAttribute("download")) !== "last.txt") throw new Error("the link saves it under the old name");
+  await p.context().close();
+});
+
 await check("Go → browser: declined after a look into a ZIP file", async () => {
   const p = await page("/receive");
   await p.getByTestId("show-code").click();
@@ -315,17 +348,18 @@ await check("browser → browser: some files, then the rest", async () => {
   await r.getByTestId("show-code").click();
   const s = await page("/send");
   await s.getByTestId("files").setInputFiles(["a.txt", "b.txt", "photos.zip"].map((f) => join(dir, f)));
+  await rename(s, "a.txt", "first.txt");
   await s.getByTestId("code-input").fill(await codeOn(r));
   await s.getByTestId("join").click();
   await r.getByTestId("choose").click({ timeout: 60000 });
-  await tickOnly(r, ["a.txt"]);
+  await tickOnly(r, ["first.txt"]);
   await r.getByTestId("chooser-take").click();
   await s.getByTestId("status").filter({ hasText: "some files left out" }).waitFor({ timeout: 30000 });
   await r.getByTestId("get-more").click({ timeout: 30000 });
   await r.getByTestId("file-chooser").getByLabel("b.txt", { exact: true }).click();
   await r.getByTestId("chooser-take").click();
   await r.getByTestId("download").nth(1).waitFor({ timeout: 30000 });
-  same(await downloaded(r), { "a.txt": "first", "b.txt": "second" });
+  same(await downloaded(r), { "first.txt": "first", "b.txt": "second" });
   await s.close({ runBeforeUnload: true }); // as a person closes a tab
   await r.getByTestId("get-more").click();
   await r.getByTestId("file-chooser").getByLabel("photos.zip", { exact: true }).click();

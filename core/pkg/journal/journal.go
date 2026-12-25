@@ -66,6 +66,8 @@ type meta struct {
 	Zips     map[int][]int `json:"zips,omitempty"`
 	Unpacked map[int][]int `json:"unpacked,omitempty"`
 	Extra    int64         `json:"extra,omitempty"`
+	// Names are new names for files and folders.
+	Names manifest.Names `json:"names,omitempty"`
 	// Undecided: only looked into so far, nobody accepted the transfer.
 	Undecided bool `json:"undecided,omitempty"`
 }
@@ -84,7 +86,8 @@ type Journal struct {
 	offset  []int64 // chunk -> offset within its file
 	files   map[int]*os.File
 	meta    meta
-	extra   map[int]bool // chunks wanted besides those of chosen files
+	extra   map[int]bool    // chunks wanted besides those of chosen files
+	placed  map[string]bool // where files were saved just now, in lower case
 }
 
 func sessionsDir(state string) string { return filepath.Join(state, "sessions") }
@@ -249,6 +252,19 @@ func (j *Journal) Choose(files []int, zips map[int][]int) error {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.meta.Chosen, j.meta.Zips = slices.Compact(chosen), zips
+	return j.saveMeta()
+}
+
+// Rename has files and folders that aren't saved yet saved under new names.
+// Earlier ones stay, unless names has others for them.
+func (j *Journal) Rename(names manifest.Names) error {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	all := j.meta.Names.With(names)
+	if err := all.Check(j.m.Files); err != nil {
+		return err
+	}
+	j.meta.Names = all
 	return j.saveMeta()
 }
 
@@ -494,10 +510,10 @@ func (j *Journal) Finalize(policy Collision) ([]string, error) {
 	}
 	for fi, f := range j.m.Files {
 		if f.Type == "dir" { // the empty ones, too, once everything is there
-			if err := j.dest.MkdirAll(f.Path, 0o755); err != nil {
+			out[fi] = j.meta.Names.Apply(f.Path)
+			if err := j.dest.MkdirAll(out[fi], 0o755); err != nil {
 				return nil, err
 			}
-			out[fi] = f.Path
 		}
 	}
 	return out, j.discard()
@@ -525,7 +541,7 @@ func (j *Journal) finish(fi int, policy Collision) (string, error) {
 	if err := j.dest.Chtimes(part, mt, mt); err != nil && runtime.GOOS != "android" {
 		return "", err
 	}
-	return j.place(part, f.Path, policy)
+	return j.place(part, j.meta.Names.Apply(f.Path), policy)
 }
 
 // dropData deletes the partial data of files that were left out, so that
@@ -594,6 +610,9 @@ func (j *Journal) place(part, want string, policy Collision) (string, error) {
 	}
 	final := want
 	if _, err := j.dest.Lstat(want); err == nil {
+		if j.placed[strings.ToLower(want)] {
+			policy = CollisionRename // two files of this transfer, renamed alike: keep both
+		}
 		switch policy {
 		case CollisionSkip:
 			return "", j.dest.Remove(part)
@@ -609,6 +628,10 @@ func (j *Journal) place(part, want string, policy Collision) (string, error) {
 		d.Sync() // persist the rename; unsupported on some platforms
 		d.Close()
 	}
+	if j.placed == nil {
+		j.placed = map[string]bool{}
+	}
+	j.placed[strings.ToLower(final)] = true
 	return final, nil
 }
 
@@ -660,13 +683,14 @@ func (j *Journal) ReadChunk(i int) ([]byte, error) {
 type Saved struct {
 	Manifest  *manifest.Manifest
 	Dest      string
-	Bytes     int64     // stored, saved files included
-	Wanted    int64     // size of the chosen files, saved ones included
-	Left      []int     // files not in the destination
-	Undecided bool      // nobody accepted the transfer yet
-	Chose     bool      // some files were chosen, not all
-	Partial   bool      // every chosen file is saved, others were left out
-	Changed   time.Time // when files were last chosen or saved
+	Bytes     int64          // stored, saved files included
+	Wanted    int64          // size of the chosen files, saved ones included
+	Left      []int          // files not in the destination
+	Names     manifest.Names // new names given to files and folders
+	Undecided bool           // nobody accepted the transfer yet
+	Chose     bool           // some files were chosen, not all
+	Partial   bool           // every chosen file is saved, others were left out
+	Changed   time.Time      // when files were last chosen or saved
 }
 
 // Load reads what a journaled session holds.
@@ -695,7 +719,7 @@ func Load(state, sid string) (*Saved, error) {
 	if err := json.Unmarshal(b, &mt); err != nil {
 		return nil, err
 	}
-	s := &Saved{Manifest: m, Dest: mt.Dest, Left: mt.left(m), Chose: mt.Chosen != nil, Undecided: mt.Undecided}
+	s := &Saved{Manifest: m, Dest: mt.Dest, Left: mt.left(m), Chose: mt.Chosen != nil, Names: mt.Names, Undecided: mt.Undecided}
 	if fi, err := os.Stat(filepath.Join(dir, "meta.json")); err == nil {
 		s.Changed = fi.ModTime()
 	}

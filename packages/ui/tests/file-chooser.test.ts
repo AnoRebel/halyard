@@ -79,4 +79,26 @@ describe("FileChooser", () => {
     expect(box(w, "f:0").element.checked).toBe(false);
     w.unmount();
   });
+
+  it("gives new names to folders and files, and refuses one that is taken", async () => {
+    const take = vi.fn(async () => {});
+    const w = chooser({ take, files: [{ ...files[0]!, save_as: "trip/first.txt" }, files[1]!, files[2]!] });
+    await flushPromises();
+    expect(row(w, "f:0").text()).toContain("first.txt"); // from before
+    const rename = async (key: string, name: string) => {
+      await row(w, key).get('[data-testid="rename"]').trigger("click");
+      await row(w, key).get('[data-testid="rename-field"] input, input[data-testid="rename-field"]').setValue(name);
+      await row(w, key).get('[data-testid="rename-field"]').trigger("keydown", { key: "Enter" });
+      await flushPromises();
+    };
+    await rename("f:2", "FIRST.txt");
+    expect(row(w, "f:2").text()).toContain("rename.taken");
+    await row(w, "f:2").get('[data-testid="rename-field"]').trigger("keydown", { key: "Escape" });
+    await rename("d:/trip", "Holiday");
+    expect(row(w, "d:/trip").text()).toContain('rename.was {"name":"trip"}');
+    await w.get("form").trigger("submit");
+    await flushPromises();
+    expect(take).toHaveBeenCalledWith({ files: [0, 2, 1], names: { trip: "Holiday" } }, false);
+    w.unmount();
+  });
 });

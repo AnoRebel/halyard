@@ -273,6 +273,7 @@
       "settingsHint": "Halyard always asks when someone uses a one-time code or link. Nothing is saved until you accept.",
       "fileOf": "{name} ({size})",
       "choose": "Choose files…",
+      "rename": "Rename…",
       "chooseTitle": "Choose files from {name}"
     },
     "background": {

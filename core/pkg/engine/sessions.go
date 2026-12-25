@@ -477,16 +477,18 @@ type Target struct {
 
 // SendRequest describes a new outgoing session.
 type SendRequest struct {
-	Paths         []string `json:"paths,omitempty"`
-	Text          string   `json:"text,omitempty"`
-	ContentType   string   `json:"content_type,omitempty"`
-	To            []Target `json:"to"`
-	Mode          string   `json:"mode,omitempty"` // e2e (default) | transport | none
-	Parts         int      `json:"parts,omitempty"`
-	PartSize      int64    `json:"part_size,omitempty"`
-	Seeding       bool     `json:"seeding,omitempty"`
-	NoCompression bool     `json:"no_compression,omitempty"`
-	Priority      string   `json:"priority,omitempty"` // high | normal (default) | low
+	Paths []string `json:"paths,omitempty"`
+	// Names sends some of Paths (as given there) under another name.
+	Names         map[string]string `json:"names,omitempty"`
+	Text          string            `json:"text,omitempty"`
+	ContentType   string            `json:"content_type,omitempty"`
+	To            []Target          `json:"to"`
+	Mode          string            `json:"mode,omitempty"` // e2e (default) | transport | none
+	Parts         int               `json:"parts,omitempty"`
+	PartSize      int64             `json:"part_size,omitempty"`
+	Seeding       bool              `json:"seeding,omitempty"`
+	NoCompression bool              `json:"no_compression,omitempty"`
+	Priority      string            `json:"priority,omitempty"` // high | normal (default) | low
 }
 
 type targetState struct {
@@ -520,7 +522,7 @@ func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error)
 	targets := map[string]targetState{}
 	o := transfer.Options{Sender: manifest.Party{ID: e.id.ID(), Key: e.id.Public()}, Mode: string(mode),
 		Compression: !req.NoCompression, Seeding: req.Seeding, Params: e.cfg.Chunking,
-		Parts: req.Parts, MaxPartSize: req.PartSize, Open: e.cfg.OpenSource}
+		Parts: req.Parts, MaxPartSize: req.PartSize, Open: e.cfg.OpenSource, Names: req.Names}
 	for _, t := range to {
 		p, err := e.peers.Find(t.Peer)
 		if err != nil {
@@ -547,7 +549,7 @@ func (e *Engine) Send(ctx context.Context, req SendRequest) (SessionInfo, error)
 	if req.Text != "" {
 		m, err = transfer.PrepareText(req.Text, req.ContentType, o)
 	} else {
-		o.Keep, meta = e.pluginTransform(ctx, req.Paths)
+		o.Keep, meta = e.pluginTransform(ctx, req.Paths, req.Names)
 		m, src, _, err = transfer.Prepare(req.Paths, o)
 	}
 	if err != nil {
@@ -893,6 +895,7 @@ func (e *Engine) Sessions() []SessionInfo {
 			}
 			info.Mode, info.TotalBytes = m.Mode, s.Wanted
 			info.Names, info.Files = contents(m)
+			info.Names = renamed(info.Names, s.Names)
 			info.Peers = []PeerState{{ID: m.Sender.ID, Name: e.peerName(m.Sender.ID), State: info.State, Bytes: s.Bytes}}
 		}
 		out = append(out, info)
@@ -1135,7 +1138,12 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 				}
 				return c, ok
 			}
+			names := c.Names
+			if s, err := journal.Load(e.cfg.StateDir, m.SessionID); err == nil { // given before
+				names = s.Names.With(names)
+			}
 			e.mu.Lock()
+			sess.info.Names = renamed(sess.info.Names, names)
 			full := e.held() >= maxHeld
 			e.mu.Unlock()
 			if full {
