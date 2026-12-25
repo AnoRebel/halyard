@@ -7,7 +7,6 @@
     <string name="channel_transfers">Transfers</string>
     <string name="channel_running">Running transfers</string>
     <string name="running_title">Transferring files</string>
-    <string name="update_failed">Halyard could not be updated. The version you have still works.</string>
     <string name="webview_title">Update needed</string>
     <string name="webview_text">Halyard uses a part of Android called Android System WebView, and the one on this phone is too old. Update it, then open Halyard again.</string>
     <string name="webview_update">Update</string>

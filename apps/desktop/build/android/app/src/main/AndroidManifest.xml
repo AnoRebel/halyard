@@ -85,12 +85,16 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
-        <receiver
-            android:name="net.anorebel.halyard.HalyardActions"
-            android:exported="false" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.update"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update" />
+        </provider>
 
         <receiver
-            android:name="net.anorebel.halyard.HalyardUpdate"
+            android:name="net.anorebel.halyard.HalyardActions"
             android:exported="false" />
     </application>
 

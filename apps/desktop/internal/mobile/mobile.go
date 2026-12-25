@@ -564,13 +564,14 @@ func (d *Device) Source() (installer string, store bool, err error) {
 	return r.Installer, r.Store, err
 }
 
-// Install shows Android's installer for the APK at path. The user decides
-// there; Halyard ends if it goes ahead.
+// Install shows Android's installer for the APK at path, which must be in
+// UpdateDir. The user decides there; Halyard ends if it goes ahead.
 func (d *Device) Install(path string) error {
 	return d.do("install", map[string]any{"path": path}, nil)
 }
 
-// UpdateDir is where a downloaded update waits. state is Halyard's state folder.
+// UpdateDir is the one folder of the app's own that Android's installer may
+// read (res/xml/update.xml). state is Halyard's state folder.
 func UpdateDir(state string) string { return filepath.Join(state, "update") }
 
 // Reply unwraps what the Java side answered: {"value": …} or {"error": …}.
