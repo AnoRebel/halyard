@@ -49,6 +49,10 @@ type Service struct {
 	mu    sync.Mutex
 	w     *wails.Updater
 	state State
+
+	phone *Phone // set on Android only
+	dl    sync.Mutex
+	apk   string // the verified download there
 }
 
 // NewService builds the updater for the version running now. manifestURL
@@ -253,7 +257,12 @@ func (s *Service) DownloadUpdate(ctx context.Context) State {
 	if w == nil {
 		return s.fail(why)
 	}
-	err := w.DownloadAndInstall(ctx)
+	var err error
+	if s.phone != nil {
+		err = s.downloadAPK(ctx)
+	} else {
+		err = w.DownloadAndInstall(ctx)
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch {
@@ -277,15 +286,21 @@ func (s *Service) InstallUpdate(ctx context.Context) error {
 	if !s.UpdateState().Ready {
 		return errors.New("download the update first")
 	}
+	if s.phone != nil {
+		return s.installAPK()
+	}
 	return w.Restart(ctx)
 }
 
 // DiscardUpdate deletes a downloaded update; the running version carries on.
 func (s *Service) DiscardUpdate() {
 	s.mu.Lock()
-	w := s.w
-	s.state.Ready = false
+	w, apk := s.w, s.apk
+	s.state.Ready, s.apk = false, ""
 	s.mu.Unlock()
+	if apk != "" {
+		os.Remove(apk)
+	}
 	if w != nil {
 		if dir := stagingDir(w.DownloadedPath()); dir != "" {
 			os.RemoveAll(dir)

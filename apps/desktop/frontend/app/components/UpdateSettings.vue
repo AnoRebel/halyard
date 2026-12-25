@@ -8,7 +8,7 @@ import { useI18n } from "#imports";
 import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import { formatDateTime } from "@halyard/ui/app/utils/dates";
 import { Button, Checkbox, Select } from "@crystal-neuo/vue";
-import { openURL } from "../utils/platform";
+import { onAndroid, openURL } from "../utils/platform";
 import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
 import { Service as Updates } from "#bindings/updater";
@@ -18,6 +18,7 @@ import ChangelogModal from "@halyard/ui/app/components/ChangelogModal.vue";
 import type { Changelog } from "@halyard/ui/app/utils/changelog";
 
 const { $t } = useI18n();
+const phone = onAndroid(); // Android's own installer takes over there
 const state = ref<State | null>(null);
 const settings = ref<Settings | null>(null);
 const busy = ref<"" | "check" | "download" | "review" | "install">("");
@@ -78,10 +79,12 @@ async function install() {
   error.value = "";
   try {
     await Updates.InstallUpdate(); // quits; the new version starts
+    if (!phone) return;
+    previewOpen.value = false; // still here if the user says no to Android
   } catch (e) {
     error.value = e instanceof Error ? e.message : String(e);
-    busy.value = "";
   }
+  busy.value = "";
 }
 async function discard() {
   await Updates.DiscardUpdate();
@@ -141,7 +144,7 @@ const channels = computed(() => CHANNELS.map((v) => ({ value: v, label: String($
   <div v-if="state && settings" class="flex flex-col gap-4" data-testid="update-settings" :data-step="step">
     <p class="m-0 text-sm" data-testid="update-status" aria-live="polite">
       <template v-if="step === 'unavailable'">{{ $t("desktop.updates.unavailable", { version: state.current }) }}</template>
-      <template v-else-if="step === 'ready'">{{ $t("desktop.updates.ready", { version: state.available ?? "" }) }}</template>
+      <template v-else-if="step === 'ready'">{{ $t(phone ? "desktop.updates.readyPhone" : "desktop.updates.ready", { version: state.available ?? "" }) }}</template>
       <template v-else-if="step === 'available' || step === 'manual'">
         {{ $t("desktop.updates.available", { version: state.available ?? "", current: state.current }) }}
       </template>
@@ -150,11 +153,13 @@ const channels = computed(() => CHANNELS.map((v) => ({ value: v, label: String($
       <template v-else>{{ $t("desktop.updates.notChecked", { version: state.current }) }}</template>
     </p>
 
-    <ErrorMessage v-if="step === 'manual'" plain class="text-sm" :error="state.notSelf ?? ''" :text="String($t('desktop.updates.manual'))" data-testid="not-self" />
+    <ErrorMessage v-if="step === 'manual'" plain class="text-sm" :error="state.notSelf ?? ''" :text="String($t(phone ? 'desktop.updates.manualPhone' : 'desktop.updates.manual'))" data-testid="not-self" />
+
+    <p v-if="phone && step === 'ready'" class="m-0 text-sm text-muted" data-testid="install-note">{{ $t("desktop.updates.installNote") }}</p>
 
     <div v-if="step !== 'unavailable'" class="flex flex-wrap gap-2">
       <template v-if="step === 'ready'">
-        <Button :loading="busy === 'install' || busy === 'review'" data-testid="install" @click="review">{{ $t("desktop.updates.install") }}</Button>
+        <Button :loading="busy === 'install' || busy === 'review'" data-testid="install" @click="review">{{ $t(phone ? "desktop.updates.installPhone" : "desktop.updates.install") }}</Button>
         <Button variant="secondary" :disabled="!!busy" data-testid="discard" @click="discard">{{ $t("desktop.updates.discard") }}</Button>
       </template>
       <Button
@@ -166,7 +171,7 @@ const channels = computed(() => CHANNELS.map((v) => ({ value: v, label: String($
         {{ $t("desktop.updates.download") }}
       </Button>
       <Button
-        v-else-if="step === 'manual' && state.releaseUrl"
+        v-else-if="step === 'manual' && state.releaseUrl && !phone"
         data-testid="release-page"
         @click="openURL(state.releaseUrl!)"
       >
@@ -188,7 +193,7 @@ const channels = computed(() => CHANNELS.map((v) => ({ value: v, label: String($
 
     <div v-if="step === 'ready' && changes && !changes.verified" class="flex flex-col items-start gap-2" data-testid="unverified">
       <ErrorMessage variant="warning" :error="changes.problem ?? ''" :text="String($t('desktop.updates.unverified'))" />
-      <Button variant="secondary" :disabled="!!busy" data-testid="install-anyway" @click="install">{{ $t("desktop.updates.installAnyway") }}</Button>
+      <Button variant="secondary" :disabled="!!busy" data-testid="install-anyway" @click="install">{{ $t(phone ? "desktop.updates.installAnywayPhone" : "desktop.updates.installAnyway") }}</Button>
     </div>
     <ChangelogModal
       v-if="changes?.verified && changes.changelog"
@@ -208,7 +213,7 @@ const channels = computed(() => CHANNELS.map((v) => ({ value: v, label: String($
       <prefs.Field v-slot="{ field }" name="channel" :listeners="{ onChange: ({ value }: { value: unknown }) => change('channel', value) }">
         <Select :model-value="field.state.value" :label="String($t('desktop.updates.channelLabel'))" :options="channels" data-testid="update-channel" @update:model-value="field.handleChange" />
       </prefs.Field>
-      <prefs.Field v-slot="{ field }" name="download" :listeners="{ onChange: ({ value }: { value: unknown }) => change('download', value) }">
+      <prefs.Field v-if="state.selfUpdate" v-slot="{ field }" name="download" :listeners="{ onChange: ({ value }: { value: unknown }) => change('download', value) }">
         <Checkbox :checked="field.state.value" :disabled="off" :label="String($t('desktop.updates.autoDownload'))" data-testid="auto-download" @update:checked="field.handleChange" />
       </prefs.Field>
     </template>

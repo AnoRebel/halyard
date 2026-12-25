@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://github.com/AnoRebel/halyard/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/AnoRebel/halyard/ci.yml?branch=main&label=CI"></a>
   <a href="https://github.com/AnoRebel/halyard/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/AnoRebel/halyard?sort=semver"></a>
+  <a href="apps/docs/content/1.user-guide/20.android-app.md"><img alt="Android 11 or later" src="https://img.shields.io/badge/Android-11%2B-3ddc84?logo=android&logoColor=white"></a>
   <a href="https://github.com/AnoRebel/halyard/pkgs/container/halyard%2Fhalyard-server"><img alt="Server image on ghcr.io" src="https://img.shields.io/badge/image-ghcr.io-blue?logo=docker&logoColor=white"></a>
   <a href="core/go.mod"><img alt="Go version" src="https://img.shields.io/github/go-mod/go-version/AnoRebel/halyard?filename=core%2Fgo.mod"></a>
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/github/license/AnoRebel/halyard"></a>
@@ -99,7 +100,7 @@ Set `V` to the latest version, and use `arm64` on ARM machines.
 **Linux**
 
 ```sh
-V=0.1.0; base=https://github.com/AnoRebel/halyard/releases/download/v$V
+V=0.2.0; base=https://github.com/AnoRebel/halyard/releases/download/v$V
 curl -fLO "$base/halyard-$V-linux-amd64" -fLO "$base/SHA256SUMS"
 sha256sum --ignore-missing -c SHA256SUMS
 install -Dm755 "halyard-$V-linux-amd64" ~/.local/bin/halyard
@@ -110,7 +111,7 @@ curl -fLO "$base/halyard-desktop-$V-linux-amd64.deb" && sudo apt install "./haly
 **macOS**
 
 ```sh
-V=0.1.0; base=https://github.com/AnoRebel/halyard/releases/download/v$V
+V=0.2.0; base=https://github.com/AnoRebel/halyard/releases/download/v$V
 curl -fLO "$base/halyard-$V-darwin-arm64" -fLO "$base/SHA256SUMS"
 shasum -a 256 --ignore-missing -c SHA256SUMS
 chmod +x "halyard-$V-darwin-arm64" && sudo mv "halyard-$V-darwin-arm64" /usr/local/bin/halyard
@@ -121,7 +122,7 @@ curl -fLO "$base/halyard-desktop-$V-darwin-arm64.app.zip" && ditto -x -k "halyar
 **Windows** (PowerShell)
 
 ```powershell
-$V = "0.1.0"; $dir = "$env:LOCALAPPDATA\Programs\Halyard"
+$V = "0.2.0"; $dir = "$env:LOCALAPPDATA\Programs\Halyard"
 New-Item -ItemType Directory -Force $dir | Out-Null
 Invoke-WebRequest "https://github.com/AnoRebel/halyard/releases/download/v$V/halyard-$V-windows-amd64.exe" -OutFile "$dir\halyard.exe"
 [Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";$dir", "User")

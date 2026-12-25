@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Installs the app on the connected emulator or phone and checks that it
-# starts, takes a link, text and a file from other apps, and scans.
-#   smoke.sh APK [folder for screenshots and logs]
+# starts, takes a link, text and a file from other apps, scans, and updates.
+#   smoke.sh APK [folder for screenshots and logs] [folder with a newer version]
+# The Android workflow's artifact has an APK and the newer version for it.
 set -euo pipefail
-apk=$1 out=${2:-smoke}
+apk=$1 out=${2:-smoke} newer=${3:-}
 app=net.anorebel.halyard
 main=$app/$app.HalyardActivity
 mkdir -p "$out"
 
 finish() {
   code=$?
+  [ -z "${feed:-}" ] || kill "$feed" 2>/dev/null || true
   adb exec-out screencap -p > "$out/last.png" || true
   adb logcat -d > "$out/logcat.txt" || true
   if [ $code -ne 0 ]; then
@@ -178,6 +180,49 @@ adb shell am force-stop $app
 adb shell am start -W -a android.settings.SETTINGS > /dev/null
 adb shell "am start -W -n $main -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'cast-off'"
 sees "cast-off" "takes shared text at the start"
+
+# Updating: Halyard finds the newer version, downloads and checks it, and
+# Android's installer puts it in. The app looks on its own port 47800, which
+# adb leads to this computer.
+if [ -n "$newer" ]; then
+  python3 -I -m http.server 47800 --bind 127.0.0.1 --directory "$newer" > "$out/feed.log" 2>&1 & feed=$!
+  adb reverse tcp:47800 tcp:47800
+  adb shell am force-stop $app
+  adb shell am start -W -n $main
+  sees "Transfers" "opens to update"
+  opens "Settings" "Section" "opens Settings"
+  # The list is Android's own in older web views. In newer ones it is the
+  # page's, which can't be read from here, so type its first letters.
+  taps "Appearance"
+  sleep 2
+  adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+  if adb exec-out cat /sdcard/screen.xml | grep -F 'text="Updates"' > /dev/null; then taps "Updates"; else adb shell input text Upd; adb shell input keyevent KEYCODE_ENTER; fi
+  sees "Check for updates" "has Updates in Settings"
+  opens "Check for updates" "Halyard 0.0.2 is available" "finds a newer version"
+  opens "Download" "Android asks you before" "downloads and checks it"
+  # What a person allows the first time, on the page Android shows for it.
+  adb shell appops set $app REQUEST_INSTALL_PACKAGES allow
+  opens "Install" "A newer test version." "shows what changes first"
+  taps "Update now"
+  for _ in $(seq 20); do
+    sleep 2
+    adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+    adb exec-out cat /sdcard/screen.xml > "$out/screen.xml" 2>/dev/null || true
+    adb exec-out screencap -p > "$out/android-asks.png"
+    if grep -qiE 'package="[a-z.]*packageinstaller"' "$out/screen.xml"; then break; fi
+  done
+  label=$(tr '>' '\n' < "$out/screen.xml" | grep -iE 'text="(update|install)"' | sed -n 's/.* text="\([^"]*\)".*/\1/p' | head -1)
+  [ -n "$label" ] || { echo "FAIL: Android's installer did not ask"; exit 1; }
+  taps "$label"
+  for _ in $(seq 30); do
+    if adb shell dumpsys package $app | grep -q "versionName=0.0.2"; then updated=1; break; fi
+    sleep 2
+  done
+  [ -n "${updated:-}" ] || { echo "FAIL: the newer version was not installed"; exit 1; }
+  echo "ok   updates itself"
+  adb shell am start -W -n $main
+  sees "Transfers" "starts after the update"
+fi
 
 # Halyard's crashes only: uiautomator, which reads the screen here, can crash too.
 if adb logcat -d | grep -E "AndroidRuntime: Process: $app|: panic: |Fatal signal .*halyard|ANR in $app"; then

@@ -1,9 +1,9 @@
 name: Android
 
 # Builds the Android app (apps/desktop/build/android) and tries it on an
-# emulator. Its artifacts: an APK signed with a throwaway key, to try on
-# a phone, and the emulator's screenshots. The Release workflow builds the
-# published one.
+# emulator. Its artifacts: for phones, an APK signed with a throwaway key and
+# a newer version for it to update to (smoke.sh says how), and the emulator's
+# screenshots. The Release workflow builds the published app.
 on:
   push:
     branches: [main, dev]
@@ -42,25 +42,39 @@ jobs:
           export ANDROID_KEY_PASSWORD=$ANDROID_KEYSTORE_PASSWORD
           openssl req -x509 -newkey rsa:4096 -sha256 -days 30 -nodes -subj "/CN=Halyard test build" -keyout "$RUNNER_TEMP/k.pem" -out "$RUNNER_TEMP/c.pem"
           openssl pkcs12 -export -inkey "$RUNNER_TEMP/k.pem" -in "$RUNNER_TEMP/c.pem" -name halyard -out "$ANDROID_KEYSTORE_FILE" -passout env:ANDROID_KEYSTORE_PASSWORD
+          # Version 0.0.1 updates to 0.0.2, both signed with a throwaway
+          # release key; it looks for it on the computer it is connected to.
+          key=$(cd core && go run ./cmd/halyard-release keygen -out "$RUNNER_TEMP/release.key" | grep -oE '[A-Za-z0-9+/]{43}=' | head -1)
+          test -n "$key"
+          HALYARD_RELEASE_KEY=$(cat "$RUNNER_TEMP/release.key"); export HALYARD_RELEASE_KEY
+          feed=http://127.0.0.1:47800
+          export HALYARD_LDFLAGS="-X main.updateKey=$key -X main.updateManifest=$feed/{{channel}}.json"
+          echo '{"versions":[{"version":"0.0.2","actions":[],"entries":[{"type":"added","text":"A newer test version."}]}]}' > "$RUNNER_TEMP/changelog.json"
           cd apps/desktop
           for arch in arm64 amd64; do
-            rm -rf build/android/app/src/main/jniLibs
-            wails3 task android:library ARCH=$arch
-            wails3 task android:apk
-            mv bin/halyard-android.apk bin/halyard-android-$arch.apk
-            "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs bin/halyard-android-$arch.apk | tee certs
-            grep -q "CN=Halyard test build" certs
+            out=$RUNNER_TEMP/$arch; mkdir -p "$out/newer"
+            for v in 0.0.1 0.0.2; do
+              rm -rf build/android/app/src/main/jniLibs
+              wails3 task android:library ARCH=$arch VERSION=$v
+              wails3 task android:apk VERSION=$v
+              "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs bin/halyard-android.apk | tee certs
+              grep -q "CN=Halyard test build" certs
+              if [ $v = 0.0.1 ]; then mv bin/halyard-android.apk "$out/halyard.apk"; else mv bin/halyard-android.apk "$out/newer/halyard.apk"; fi
+            done
+            cp "$RUNNER_TEMP/changelog.json" "$out/newer/"
+            (cd ../../core && go run ./cmd/halyard-release manifest -version 0.0.2 -channel stable -url-prefix "$feed/" \
+              -changelog "$out/newer/changelog.json" -out "$out/newer/stable.json" "android/$arch=$out/newer/halyard.apk")
           done
       - uses: actions/upload-artifact@v7
         with:
           name: halyard-android-arm64
-          path: apps/desktop/bin/halyard-android-arm64.apk
+          path: ${{ runner.temp }}/arm64
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@v7
         with:
           name: emulator-apk
-          path: apps/desktop/bin/halyard-android-amd64.apk
+          path: ${{ runner.temp }}/amd64
           if-no-files-found: error
           retention-days: 1
 
@@ -90,7 +104,7 @@ jobs:
           profile: pixel_6
           # The action's own options, and a made-up camera to scan with.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
-          script: apps/desktop/build/android/smoke.sh halyard-android-amd64.apk smoke
+          script: apps/desktop/build/android/smoke.sh halyard.apk smoke newer
       - uses: actions/upload-artifact@v7
         if: always()
         with:

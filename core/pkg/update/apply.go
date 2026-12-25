@@ -114,33 +114,51 @@ func PackageManaged(target string) (bool, string) {
 // beside target, so the swap is a rename on one filesystem; if anything
 // fails, target is left as it was.
 func Apply(ctx context.Context, client *http.Client, manifestURL string, a Artifact, pub ed25519.PublicKey, target string) error {
-	if a.Signature == "" {
-		return ErrUnsigned // before downloading anything
-	}
-	base, err := url.Parse(manifestURL)
-	if err != nil {
-		return err
-	}
-	ref, err := url.Parse(a.URL)
-	if err != nil {
-		return err
-	}
-	resp, err := get(ctx, client, base.ResolveReference(ref).String())
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
 	info, err := os.Stat(target)
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(target), ".halyard-update-*")
+	staged, err := Download(ctx, client, manifestURL, a, pub, filepath.Dir(target))
 	if err != nil {
 		return err
 	}
-	staged := tmp.Name()
 	defer os.Remove(staged) // a no-op once renamed into place
+	if err := os.Chmod(staged, info.Mode().Perm()); err != nil {
+		return err
+	}
+	return swap(staged, target)
+}
+
+// Download fetches artifact a (its URL relative to manifestURL) into a new
+// file in dir and verifies it with the pinned key. Nothing is left behind
+// unless it verified; the file is then the caller's.
+func Download(ctx context.Context, client *http.Client, manifestURL string, a Artifact, pub ed25519.PublicKey, dir string) (staged string, err error) {
+	if a.Signature == "" {
+		return "", ErrUnsigned // before downloading anything
+	}
+	base, err := url.Parse(manifestURL)
+	if err != nil {
+		return "", err
+	}
+	ref, err := url.Parse(a.URL)
+	if err != nil {
+		return "", err
+	}
+	resp, err := get(ctx, client, base.ResolveReference(ref).String())
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+
+	tmp, err := os.CreateTemp(dir, ".halyard-update-*")
+	if err != nil {
+		return "", err
+	}
+	defer func() {
+		if err != nil {
+			os.Remove(tmp.Name())
+		}
+	}()
 	limit := int64(maxDownload)
 	if a.Size > 0 {
 		limit = a.Size + 1 // Verify rejects anything longer
@@ -150,21 +168,17 @@ func Apply(ctx context.Context, client *http.Client, manifestURL string, a Artif
 		err = cerr
 	}
 	if err != nil {
-		return err
+		return "", err
 	}
-	f, err := os.Open(staged)
+	f, err := os.Open(tmp.Name())
 	if err != nil {
-		return err
+		return "", err
 	}
-	err = Verify(pub, a, f)
-	f.Close()
-	if err != nil {
-		return err
+	defer f.Close()
+	if err := Verify(pub, a, f); err != nil {
+		return "", err
 	}
-	if err := os.Chmod(staged, info.Mode().Perm()); err != nil {
-		return err
-	}
-	return swap(staged, target)
+	return tmp.Name(), nil
 }
 
 // swap puts staged in place of target. Unix renames over it atomically,

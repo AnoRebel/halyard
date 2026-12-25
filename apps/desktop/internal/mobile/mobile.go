@@ -14,6 +14,7 @@ import (
 	"log"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -551,6 +552,27 @@ func (b *Background) open(screen string) error {
 	}
 	return b.d.do("settings", map[string]any{"screen": screen}, nil)
 }
+
+// Source names the app that installed Halyard ("" when Android doesn't
+// know, as with a computer), and whether that app calls itself a store.
+func (d *Device) Source() (installer string, store bool, err error) {
+	var r struct {
+		Installer string
+		Store     bool
+	}
+	err = d.do("source", nil, &r)
+	return r.Installer, r.Store, err
+}
+
+// Install shows Android's installer for the APK at path, which must be in
+// UpdateDir. The user decides there; Halyard ends if it goes ahead.
+func (d *Device) Install(path string) error {
+	return d.do("install", map[string]any{"path": path}, nil)
+}
+
+// UpdateDir is the one folder of the app's own that Android's installer may
+// read (res/xml/update.xml). state is Halyard's state folder.
+func UpdateDir(state string) string { return filepath.Join(state, "update") }
 
 // Reply unwraps what the Java side answered: {"value": …} or {"error": …}.
 func Reply(s string) (string, error) {

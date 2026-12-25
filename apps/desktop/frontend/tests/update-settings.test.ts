@@ -137,6 +137,28 @@ describe("desktop update settings", () => {
     expect(browser.OpenURL).toHaveBeenCalledWith("https://example.invalid/r");
   });
 
+  it("on Android: installs through Android's installer, and leaves updating to a store", async () => {
+    const agent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Linux; Android 15; Pixel)");
+    try {
+      const w = await panel({ available: "1.1.0", ready: true });
+      expect(w.get('[data-testid="update-status"]').text()).toContain("desktop.updates.readyPhone");
+      expect(has(w, "install-note")).toBe(true);
+      up.UpdateChanges.mockResolvedValue({ verified: false, problem: "none" });
+      await w.get('[data-testid="install"]').trigger("click");
+      await flushPromises();
+      await w.get('[data-testid="install-anyway"]').trigger("click");
+      await flushPromises();
+      expect(up.InstallUpdate).toHaveBeenCalledOnce();
+      expect(w.get('[data-testid="install"]').attributes("disabled")).toBeUndefined(); // the user may have said no
+
+      const store = await panel({ available: "1.1.0", selfUpdate: false, notSelf: "installed with F-Droid, which updates it", releaseUrl: "https://example.invalid/r" });
+      expect(store.get('[data-testid="not-self"]').text()).toContain("F-Droid");
+      expect(has(store, "download") || has(store, "release-page") || has(store, "auto-download")).toBe(false);
+    } finally {
+      agent.mockRestore();
+    }
+  });
+
   it("shows why a check or download failed", async () => {
     const w = await panel({ problem: "https://u/stable/latest.json: not found" });
     expect(w.get('[data-testid="update-problem"]').text()).toContain("not found");

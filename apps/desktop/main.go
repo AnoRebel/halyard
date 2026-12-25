@@ -169,6 +169,9 @@ func main() {
 		pinned = k
 	}
 	updates := updater.NewService(manifest, pinned, version.Version, releasePage, filepath.Join(state, "updates.json"))
+	if dev != nil {
+		updater.UsePhone(updates, updater.Phone{Dir: mobile.UpdateDir(state), Source: dev.Source, Install: dev.Install})
+	}
 
 	var window application.Window
 	var app *application.App

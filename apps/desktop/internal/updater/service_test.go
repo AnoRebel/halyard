@@ -241,3 +241,74 @@ func TestUpdateChanges(t *testing.T) {
 		t.Fatalf("a tampered changelog was shown: %+v", c)
 	}
 }
+
+// On Android the app downloads the update itself and hands it to Android's
+// installer; a copy from a store leaves updating to the store.
+func TestPhoneUpdate(t *testing.T) {
+	f := newFeed(t, map[string]string{"stable": "1.1.0", "beta": "1.2.0-beta.1"})
+	ctx := context.Background()
+	phone := func(key ed25519.PublicKey, installer string, store bool) (*Service, *[]string, string) {
+		dir, installed := filepath.Join(t.TempDir(), "update"), &[]string{}
+		path := filepath.Join(t.TempDir(), "updates.json")
+		OpenStore(path).Save(Settings{Every: Manual, Channel: Stable})
+		svc := NewService(f.srv.URL+"/{{channel}}/latest.json", key, "1.0.0", "https://example.invalid/releases", path)
+		UsePhone(svc, Phone{Dir: dir, Source: func() (string, bool, error) { return installer, store, nil },
+			Install: func(p string) error { *installed = append(*installed, p); return nil }})
+		if err := Use(svc, wails.New(host{})); err != nil {
+			t.Fatal(err)
+		}
+		return svc, installed, dir
+	}
+	left := func(dir string) int { e, _ := os.ReadDir(dir); return len(e) }
+
+	svc, installed, dir := phone(f.pub, "com.google.android.packageinstaller", false)
+	if st := svc.DownloadUpdate(ctx); st.Ready || st.Problem == "" {
+		t.Fatalf("downloaded before a check: %+v", st)
+	}
+	svc.CheckForUpdate(ctx)
+	if err := svc.InstallUpdate(ctx); err == nil {
+		t.Fatal("installed without a download")
+	}
+	if st := svc.DownloadUpdate(ctx); !st.Ready || st.Problem != "" {
+		t.Fatalf("download: %+v", st)
+	}
+	if err := svc.InstallUpdate(ctx); err != nil || len(*installed) != 1 {
+		t.Fatalf("install: %v, handed over %v", err, *installed)
+	}
+	if b, _ := os.ReadFile((*installed)[0]); string(b) != "new build" || filepath.Dir((*installed)[0]) != dir {
+		t.Fatalf("handed over %q from %s", b, (*installed)[0])
+	}
+	// Android ended the app before it installed: nothing is fetched again.
+	again, _, _ := phone(f.pub, "", false)
+	again.phone.Dir = dir
+	again.CheckForUpdate(ctx)
+	fetched := f.count("/stable/halyard-desktop")
+	if st := again.DownloadUpdate(ctx); !st.Ready || f.count("/stable/halyard-desktop") != fetched {
+		t.Fatalf("the finished download was not used: %+v", st)
+	}
+	os.WriteFile(filepath.Join(dir, "halyard.apk"), []byte("something else"), 0o600)
+	again.phone, again.state.Ready = &Phone{Dir: dir, Install: again.phone.Install}, false
+	if st := again.DownloadUpdate(ctx); !st.Ready || f.count("/stable/halyard-desktop") != fetched+1 {
+		t.Fatalf("a changed file was kept: %+v", st)
+	}
+	svc.DiscardUpdate()
+	if left(dir) != 0 || svc.InstallUpdate(ctx) == nil {
+		t.Fatal("a discarded update stayed")
+	}
+
+	other, _, _ := ed25519.GenerateKey(rand.Reader)
+	svc, installed, dir = phone(other, "", false)
+	svc.CheckForUpdate(ctx)
+	if st := svc.DownloadUpdate(ctx); st.Ready || st.Problem == "" || left(dir) != 0 || svc.InstallUpdate(ctx) == nil || len(*installed) != 0 {
+		t.Fatalf("an update signed with another key got through: %+v", st)
+	}
+
+	svc, _, dir = phone(f.pub, "org.fdroid.fdroid", false)
+	svc.CheckForUpdate(ctx)
+	if st := svc.DownloadUpdate(ctx); st.Ready || st.Available != "1.1.0" || !strings.Contains(st.NotSelf, "F-Droid") || left(dir) != 0 {
+		t.Fatalf("a store's copy: %+v", st)
+	}
+	if ok, why := PhoneEligibility("com.example.shop", true); ok || !strings.Contains(why, "com.example.shop") {
+		t.Fatalf("an unknown store: %v %q", ok, why)
+	}
+}

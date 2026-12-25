@@ -8,6 +8,8 @@ import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.pm.InstallSourceInfo;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
@@ -24,6 +26,7 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.FileProvider;
 
 import com.wails.app.R;
 import com.wails.app.WailsBridge;
@@ -123,6 +126,19 @@ class HalyardBridge extends WailsBridge {
                 return out;
             case "targets":
                 HalyardQuick.targets(activity, req.getJSONArray("devices"));
+                return out;
+            case "source":
+                InstallSourceInfo from = activity.getPackageManager().getInstallSourceInfo(activity.getPackageName());
+                return out.put("installer", from.getInstallingPackageName()).put("store",
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                && from.getPackageSource() == PackageInstaller.PACKAGE_SOURCE_STORE);
+            case "install":
+                // Only what res/xml/update.xml names; anything else throws.
+                Uri apk = FileProvider.getUriForFile(activity, activity.getPackageName() + ".update",
+                        new File(req.getString("path")));
+                activity.startActivity(new Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(apk, "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
                 return out;
             default:
                 throw new IllegalArgumentException("unknown request " + op);

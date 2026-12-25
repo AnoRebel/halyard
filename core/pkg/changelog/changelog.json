@@ -16,7 +16,7 @@
         {
           "type": "added",
           "component": "desktop",
-          "text": "An experimental **Android app**, for Android 11 and later: `halyard-android-VERSION-arm64.apk` on the releases page, which apps such as Obtainium can keep up to date. **Settings → Running in the background** asks the phone to let long transfers finish with the screen off, and notifications show progress and have buttons to pause, resume, cancel, try again, open the folder, accept or decline, and choose files."
+          "text": "An experimental **Android app**, for Android 11 and later: `halyard-android-VERSION-arm64.apk` on the releases page, which keeps itself up to date (**Settings → Updates**) unless a store or an app such as Obtainium installed it. **Settings → Running in the background** asks the phone to let long transfers finish with the screen off, and notifications show progress and have buttons to pause, resume, cancel, try again, open the folder, accept or decline, and choose files."
         },
         {
           "type": "added",

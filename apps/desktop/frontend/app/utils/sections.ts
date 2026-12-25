@@ -20,7 +20,7 @@ export const GROUPS: { id: string; sections: Section[] }[] = [
       { id: "general", title: "desktop.settings.general", icon: Power, desktop: true },
       { id: "appearance", title: "desktop.appearance", icon: Palette },
       { id: "workspace", title: "settings.workspace", icon: LayoutDashboard },
-      { id: "updates", title: "desktop.updatesTitle", icon: RefreshCw, desktop: true },
+      { id: "updates", title: "desktop.updatesTitle", icon: RefreshCw },
     ],
   },
   {
