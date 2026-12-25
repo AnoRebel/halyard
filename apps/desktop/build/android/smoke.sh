@@ -193,12 +193,15 @@ if [ -n "$newer" ]; then
   adb shell am start -W -n $main
   sees "Transfers" "opens to update"
   opens "Settings" "Section" "opens Settings"
-  # The list is Android's own in older web views. In newer ones it is the
-  # page's, which can't be read from here, so type its first letters.
-  taps "Appearance"
+  # The list sits right below its label. It is Android's own in older web
+  # views; in newer ones it is the page's, which can't be read from here, so
+  # go down to Updates, the third.
+  read -r x y <<< "$(tr '>' '\n' < "$out/screen.xml" | grep -F 'text="Section"' | sed -n 's/.*bounds="\[\([0-9]*\),[0-9]*\]\[[0-9]*,\([0-9]*\)\]".*/\1 \2/p' | head -1)"
+  adb shell input tap $((x + 300)) $((y + 65))
   sleep 2
   adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
-  if adb exec-out cat /sdcard/screen.xml | grep -F 'text="Updates"' > /dev/null; then taps "Updates"; else adb shell input text Upd; adb shell input keyevent KEYCODE_ENTER; fi
+  adb exec-out screencap -p > "$out/settings-list.png"
+  if adb exec-out cat /sdcard/screen.xml | grep -F 'text="Updates"' > /dev/null; then taps "Updates"; else adb shell input keyevent KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_ENTER; fi
   sees "Check for updates" "has Updates in Settings"
   opens "Check for updates" "Halyard 0.0.2 is available" "finds a newer version"
   opens "Download" "Android asks you before" "downloads and checks it"
