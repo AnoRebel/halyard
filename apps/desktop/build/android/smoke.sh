@@ -39,6 +39,9 @@ sees() {
   exit 1
 }
 
+# A slow emulator's own home screen can stop responding, and its dialog would
+# cover Halyard. Crashes and hangs of Halyard are found in the log below.
+case $(adb get-serialno) in emulator-*) adb shell settings put global hide_error_dialogs 1 ;; esac
 adb logcat -c
 adb install -r "$apk"
 adb shell am start -W -n $main
@@ -88,7 +91,7 @@ sleep 3 # a second start of the app would end it about now
 sees "Transfers" "survives a rebuilt window"
 [ "$(adb shell pidof $app)" = "$pid" ] || { echo "FAIL: Halyard restarted when its window was rebuilt"; exit 1; }
 
-if adb logcat -d | grep -E "FATAL EXCEPTION|^panic:|Fatal signal"; then
+if adb logcat -d | grep -E "FATAL EXCEPTION|^panic:|Fatal signal|ANR in $app"; then
   echo "FAIL: a crash in the log"
   exit 1
 fi
