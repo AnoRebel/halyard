@@ -20,6 +20,7 @@ describe("what an error tells people", () => {
     ["chunk 3 does not decrypt (wrong link key or damaged drop)", "linkBroken"],
     ["transfer: recipient declined", "declined"],
     ["no transport path reached the peer", "unreachable"],
+    ["cannot reach adptdfprn (lan: timeout: no recent network activity; relay: rendezvous: dial tcp: connection refused): no transport path reached the peer", "unreachable"],
     ["could not reach the device at any address in the ticket: timeout: no recent network activity", "unreachable"],
     ["WebRTC: no connection (a firewall may block it)", "unreachable"],
     ["the connection closed", "lost"],

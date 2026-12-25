@@ -142,8 +142,22 @@ func TestTomorrow(t *testing.T) {
 
 func TestSettingsRoundTrip(t *testing.T) {
 	dir := t.TempDir()
-	if s, err := LoadSettings(dir); err != nil || s.Close != CloseAsk {
+	if s, err := LoadSettings(dir); err != nil || s.Close != CloseAsk || !s.StartInTray {
 		t.Fatalf("defaults: %+v %v", s, err)
+	}
+	// Started at sign-in: the tray only, unless that was turned off. Any
+	// other start opens the window.
+	for _, c := range []struct {
+		tray   bool
+		args   []string
+		hidden bool
+	}{{true, []string{"x", AtLoginArg}, true}, {false, []string{"x", AtLoginArg}, false}, {true, []string{"x"}, false}} {
+		if err := (Settings{StartInTray: c.tray}).Save(dir); err != nil {
+			t.Fatal(err)
+		}
+		if got := StartHidden(dir, c.args); got != c.hidden {
+			t.Fatalf("%+v: hidden %v", c, got)
+		}
 	}
 	until := time.Date(2026, 12, 22, 8, 0, 0, 0, time.UTC)
 	if err := (Settings{Close: CloseTray, StartInTray: true, MutedUntil: until}).Save(dir); err != nil {

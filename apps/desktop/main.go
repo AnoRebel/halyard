@@ -289,7 +289,9 @@ func main() {
 		src = c
 	}
 	sh := shell.New(ctx, app, window, tray, state, appID, src, quiet)
-	if !shell.StartHidden(state, os.Args) {
+	if shell.StartHidden(state, os.Args) {
+		shell.ShowWithoutTray(sh, 20*time.Second)
+	} else {
 		shell.RevealWhenPainted(sh, revealFallback)
 	}
 	app.RegisterService(application.NewService(sh))
@@ -309,6 +311,7 @@ func main() {
 			if err := scheme.Register(); err != nil {
 				log.Printf("halyard:// links: %v", err)
 			}
+			shell.RefreshLogin(sh)
 		}()
 	}
 	if runtime.GOOS == "darwin" {

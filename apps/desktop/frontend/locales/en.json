@@ -10,7 +10,8 @@
       "button": "Scan a QR code",
       "foreign": "That isn't one of Halyard's QR codes.",
       "sending": "That device is waiting to receive. Open its link in a browser to send to it.",
-      "damaged": "That QR code is incomplete or no longer right. Create a new one on the other device."
+      "damaged": "That QR code is incomplete or no longer right. Create a new one on the other device.",
+      "insecure": "That QR code uses a server without a secure (https) address, so Halyard won't connect to it."
     },
     "tagline": "Send files and text between your devices, privately.",
     "version": "Version {version}",

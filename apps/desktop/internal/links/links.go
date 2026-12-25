@@ -89,6 +89,8 @@ func Parse(raw string) (Link, error) {
 	return Link{}, fmt.Errorf("halyard://%s links are not supported (pair, receive, and drop are)", kind)
 }
 
+var errInsecure = errors.New("must use https")
+
 // checkServer allows https, and plain http only to this machine.
 func checkServer(s string) error {
 	u, err := url.Parse(s)
@@ -103,5 +105,5 @@ func checkServer(s string) error {
 			return nil
 		}
 	}
-	return fmt.Errorf("server %s must use https", u.Host)
+	return fmt.Errorf("server %s: %w", u.Host, errInsecure)
 }

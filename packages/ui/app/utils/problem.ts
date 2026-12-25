@@ -5,6 +5,7 @@
 // (components/ErrorMessage.vue). First match wins.
 // ponytail: matches on wording; error codes from the engine if this drifts.
 const KINDS: [RegExp, string][] = [
+  [/^cannot reach (?!the Halyard server)/i, "unreachable"], // lists each way it tried, a server's too
   [/wrong password for the ZIP/i, "password"],
   [/no space left|disk (is )?full|not enough space|quota ?exceeded/i, "space"],
   [/update: .*(signature|signed|match|key)|release signature/i, "updateUnsafe"],

@@ -30,7 +30,7 @@ func TestCommands(t *testing.T) {
 		"/home/u/My Apps/Hal$ard 100%.AppImage": `"/home/u/My Apps/Hal\\$ard 100%%.AppImage"`,
 		`/home/u/a"b\c`:                         `"/home/u/a\\"b\\\\c"`,
 	} {
-		if got := execQuote(in); got != want {
+		if got := ExecQuote(in); got != want {
 			t.Errorf("exec %q: %s, want %s", in, got, want)
 		}
 	}

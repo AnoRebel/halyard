@@ -3,6 +3,7 @@ package shell
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"runtime"
@@ -14,6 +15,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 
+	"github.com/AnoRebel/halyard/apps/desktop/internal/login"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/notify"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	corevents "github.com/AnoRebel/halyard/core/pkg/events"
@@ -80,11 +82,11 @@ type Shell struct {
 // the result as a service: the window calls its exported methods.
 func New(ctx context.Context, app *application.App, win application.Window, tray *application.SystemTray, state, appID string, core Sessions, quiet *notify.Quiet) *Shell {
 	s := &Shell{app: app, win: win, tray: tray, state: state, appID: appID, core: core, quiet: quiet, live: map[string]*Transfer{}}
-	if st, err := LoadSettings(state); err != nil {
+	st, err := LoadSettings(state)
+	if err != nil {
 		log.Printf("desktop settings: %v (using defaults)", err)
-	} else {
-		s.settings = st
 	}
+	s.settings = st
 	s.translucent, s.sharp = s.settings.Translucent, s.settings.Sharp
 	quiet.Until(s.settings.MutedUntil)
 	s.expireMuteLater()
@@ -464,7 +466,7 @@ func (s *Shell) onClose(e *application.WindowEvent) {
 		return
 	}
 	e.Cancel()
-	switch decide(closeAs, true, s.running()) {
+	switch decide(closeAs, trayHost(), s.running()) {
 	case Hide:
 		s.hide()
 	case Ask:
@@ -504,7 +506,7 @@ func (s *Shell) Settings() View {
 	s.mu.Lock()
 	v := View{Close: s.settings.Close, StartInTray: s.settings.StartInTray, Translucent: s.settings.Translucent, Blur: !s.settings.Sharp, Opacity: s.settings.Opacity}
 	s.mu.Unlock()
-	on, err := s.app.Autostart.IsEnabled()
+	on, err := s.openAtLogin()
 	v.OpenAtLogin = on && err == nil
 	if err != nil {
 		v.LoginError = err.Error()
@@ -643,8 +645,47 @@ func (s *Shell) SetStartInTray(on bool) error {
 	return s.save(func(st *Settings) { st.StartInTray = on })
 }
 
+func (s *Shell) openAtLogin() (bool, error) {
+	if own, ok := login.For(s.appID, AtLoginArg); ok && own.Enabled() {
+		return true, nil
+	}
+	return s.app.Autostart.IsEnabled()
+}
+
+// RefreshLogin points a login item at this copy, in case it was moved or an
+// earlier version registered one that doesn't work. A function, not a
+// method, so the page can't call it.
+func RefreshLogin(s *Shell) {
+	if on, err := s.openAtLogin(); err != nil || !on {
+		return
+	}
+	if err := s.SetOpenAtLogin(true); err != nil {
+		log.Printf("opening at login: %v", err)
+	}
+}
+
+// ShowWithoutTray opens the window after wait if nothing shows tray icons:
+// a start without a window would leave no sign of Halyard. The wait lets the
+// desktop's panel start at sign-in.
+func ShowWithoutTray(s *Shell, wait time.Duration) {
+	time.AfterFunc(wait, func() {
+		if !trayHost() && !s.win.IsVisible() {
+			s.show()
+		}
+	})
+}
+
 // SetOpenAtLogin registers or removes the login item.
 func (s *Shell) SetOpenAtLogin(on bool) error {
+	if own, ok := login.For(s.appID, AtLoginArg); ok {
+		// First, or macOS would open Halyard twice. It also takes away what
+		// an earlier version registered.
+		err := s.app.Autostart.Disable()
+		if !on {
+			return errors.Join(err, own.Disable())
+		}
+		return own.Enable()
+	}
 	if !on {
 		return s.app.Autostart.Disable()
 	}

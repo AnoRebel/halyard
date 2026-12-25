@@ -36,7 +36,7 @@ func TestScan(t *testing.T) {
 		"WIFI:S:home;T:WPA;P:secret;;":         Foreign,
 		"https://h.example/send#c=1-2345-6789": Sending,
 		"https://h.example/receive#c=1":        Damaged,
-		"http://h.example/receive#c=17-4821-7703": Damaged, // no https
+		"http://h.example/receive#c=17-4821-7703": Insecure,
 		"https://h.example/d/abc123#short":        Damaged,
 		"halyard://pair?t=halyard1:nope":          Damaged,
 		"halyard://format-disk":                   Damaged,

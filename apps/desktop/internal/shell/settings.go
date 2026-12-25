@@ -27,7 +27,7 @@ const (
 // platform instead, so a registration removed by hand shows as off.
 type Settings struct {
 	Close       string    `json:"close,omitempty"`
-	StartInTray bool      `json:"start_in_tray,omitempty"` // when opened at login
+	StartInTray bool      `json:"start_in_tray"` // when opened at login; on unless turned off
 	MutedUntil  time.Time `json:"muted_until,omitzero"`
 	// Canvas is the active look's page background (#rrggbb), the window's
 	// colour before the page paints, so a light look doesn't flash dark.
@@ -83,7 +83,7 @@ func validCanvas(hex string) bool {
 
 // LoadSettings reads the settings; a missing file is the defaults.
 func LoadSettings(stateDir string) (Settings, error) {
-	var s Settings
+	s := Settings{StartInTray: true}
 	b, err := os.ReadFile(filepath.Join(stateDir, SettingsFile))
 	if errors.Is(err, os.ErrNotExist) {
 		return s, nil
@@ -92,7 +92,7 @@ func LoadSettings(stateDir string) (Settings, error) {
 		return s, err
 	}
 	if err := json.Unmarshal(b, &s); err != nil {
-		return Settings{}, err
+		return Settings{StartInTray: true}, err
 	}
 	if s.Close != CloseTray && s.Close != CloseQuit {
 		s.Close = CloseAsk // anything unknown is not a choice anyone made

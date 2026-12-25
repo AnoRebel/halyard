@@ -67,7 +67,7 @@ func desktopEntry(appImage string) string {
 		"Type=Application\n" +
 		"Name=Halyard\n" +
 		"Comment=Opens halyard:// links in Halyard.\n" +
-		"Exec=" + execQuote(appImage) + " %u\n" +
+		"Exec=" + ExecQuote(appImage) + " %u\n" +
 		"Icon=net.anorebel.halyard\n" +
 		"Terminal=false\n" +
 		"NoDisplay=true\n" +
@@ -75,10 +75,10 @@ func desktopEntry(appImage string) string {
 		"StartupWMClass=net.anorebel.halyard\n"
 }
 
-// execQuote quotes a path for an Exec line (Desktop Entry Specification):
+// ExecQuote quotes a path for an Exec line (Desktop Entry Specification):
 // inside double quotes, `"`, "`", "$" and "\" take a backslash; "%" is
 // doubled (field codes); then the value's own escaping doubles every "\".
-func execQuote(p string) string {
+func ExecQuote(p string) string {
 	var b strings.Builder
 	for _, r := range p {
 		switch r {

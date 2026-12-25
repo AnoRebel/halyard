@@ -1,6 +1,7 @@
 package links
 
 import (
+	"errors"
 	"net/url"
 	"path"
 	"strings"
@@ -8,9 +9,10 @@ import (
 
 // Why scanned text can't be used, for the window to put in words.
 const (
-	Foreign = "foreign" // not one of Halyard's QR codes
-	Sending = "sending" // a code of a device that waits to receive
-	Damaged = "damaged" // Halyard's, but incomplete, wrong, or without https
+	Foreign  = "foreign"  // not one of Halyard's QR codes
+	Sending  = "sending"  // a code of a device that waits to receive
+	Damaged  = "damaged"  // Halyard's, but incomplete or wrong
+	Insecure = "insecure" // through a server without https
 )
 
 // Scanned is what a QR code stands for, or why it can't be used.
@@ -47,6 +49,9 @@ func (s *Service) Scan(text string) Scanned {
 		return Scanned{Problem: Foreign}
 	}
 	l, err := Parse(raw)
+	if errors.Is(err, errInsecure) {
+		return Scanned{Problem: Insecure}
+	}
 	if err != nil {
 		return Scanned{Problem: Damaged}
 	}
