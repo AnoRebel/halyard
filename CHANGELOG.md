@@ -21,6 +21,8 @@ go under "Action required", which comes first in a version.
 - (desktop) In **Transfers**, a waiting or running transfer can get a high or low priority or move to the top. **Settings → Receiving** says how many run at once.
 - (desktop) With more than five transfers, **Transfers** gets search, filters, sorting, and actions for several at once. Finished ones can be taken off the list.
 - (web) When several files or a ZIP file arrive, the browser asks before it takes them: accept, decline, or **Choose files…** to take only some, also from inside a ZIP file. **Get more files…** gets others later from another browser, while both tabs are open.
+- (web) The logo is animated: its sails go up when Halyard opens, and it rocks while something is being transferred. It stays still if your system asks for less motion.
+- (desktop) The logo is animated: its sails go up when Halyard opens, and it rocks while something is being transferred. It stays still if your system asks for less motion.
 - (web) With more than five transfers, **Transfers** gets search, filters, sorting and **Clear finished**.
 - (cli) `halyard recv --only` takes just the files matching a pattern, and `halyard files` lists a transfer's files and gets more of them.
 - (core) Programs that embed the engine can send from sources that aren't files on disk, such as Android documents, with `engine.Config.OpenSource`.

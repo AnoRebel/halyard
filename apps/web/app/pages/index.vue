@@ -24,14 +24,13 @@ const layoutTour = (l: string) => (shown = l) !== "panels" && tour(`layout-${l}`
 
 const { reachable } = useServerInfo();
 const routeName = useRouteName();
+const running = computed(() => tabTransfers.value.filter((t) => t.stage === "transferring"));
 const status = computed(() =>
   statusItems(
     $t,
     routeName,
     String(reachable.value ? $t("home.serverUp", { host: new URL(serverBase()).host }) : $t("home.serverDown")),
-    tabTransfers.value
-      .filter((t) => t.stage === "transferring")
-      .map((t) => ({ routes: ["webrtc"], bytesPerSecond: t.rate.bytesPerSecond, etaSeconds: t.rate.etaSeconds })),
+    running.value.map((t) => ({ routes: ["webrtc"], bytesPerSecond: t.rate.bytesPerSecond, etaSeconds: t.rate.etaSeconds })),
   ),
 );
 
@@ -47,7 +46,7 @@ const panels = computed<PanelDef[]>(() => [
     <Workspace app="web" :panels="panels" :layouts="[...layouts]" @ready="startTour" @layout="layoutTour">
       <template #title>
         <header class="flex min-w-0 items-center gap-3 text-sail-text">
-          <HalyardMark :size="28" />
+          <HalyardMark :size="28" :moving="running.length > 0" />
           <h1 class="m-0 text-xl font-semibold">{{ $t("app.name") }}</h1>
           <p class="m-0 hidden truncate text-sm text-muted lg:block">{{ $t("app.tagline") }}</p>
         </header>

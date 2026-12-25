@@ -56,7 +56,7 @@ const panels = computed<PanelDef[]>(() => [
     <Workspace app="desktop" :panels="panels" :show="show" :layouts="[...layouts]" @ready="tour('workspace')" @layout="layoutTour">
       <template #title>
         <header class="flex min-w-0 items-center gap-3 text-sail-text">
-          <HalyardMark :size="28" class="shrink-0" />
+          <HalyardMark :size="28" :moving="running.length > 0" class="shrink-0" />
           <h1 class="sr-only m-0 shrink-0 text-xl font-semibold sm:not-sr-only">{{ $t("app.name") }}</h1>
           <p class="m-0 hidden truncate text-sm text-muted lg:block" data-testid="engine" :title="version ? String($t('desktop.version', { version })) : undefined">{{ engine }}</p>
         </header>

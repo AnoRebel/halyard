@@ -61,6 +61,16 @@
         {
           "type": "added",
           "component": "web",
+          "text": "The logo is animated: its sails go up when Halyard opens, and it rocks while something is being transferred. It stays still if your system asks for less motion."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "The logo is animated: its sails go up when Halyard opens, and it rocks while something is being transferred. It stays still if your system asks for less motion."
+        },
+        {
+          "type": "added",
+          "component": "web",
           "text": "With more than five transfers, **Transfers** gets search, filters, sorting and **Clear finished**."
         },
         {
