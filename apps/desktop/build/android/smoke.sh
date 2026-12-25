@@ -26,7 +26,9 @@ running() { adb shell pidof $app > /dev/null || { echo "FAIL: Halyard is not run
 
 # sees TEXT WHAT: waits until TEXT is on screen.
 sees() {
-  for _ in $(seq 30); do
+  for n in $(seq 30); do
+    # What uiautomator reads can stay behind what is on screen until the page moves.
+    if [ $((n % 8)) -eq 0 ]; then adb shell input swipe 540 1500 540 1200 300; fi
     adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
     adb exec-out cat /sdcard/screen.xml > "$out/screen.xml" 2>/dev/null || true
     if grep -qF "$1" "$out/screen.xml"; then

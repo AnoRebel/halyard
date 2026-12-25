@@ -14,7 +14,7 @@
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",
     "test:e2e": "bun tests/e2e/transfers.ts && bun tests/e2e/app.ts && bun tests/e2e/looks.ts",
-    "screenshots": "HALYARD_DOC_SHOTS=1 bun tests/e2e/looks.ts"
+    "screenshots": "HALYARD_DOC_SHOTS=1 bun tests/e2e/looks.ts && HALYARD_DOC_SHOTS=1 bun tests/e2e/transfers.ts"
   },
   "dependencies": {
     "@halyard/types": "workspace:*",

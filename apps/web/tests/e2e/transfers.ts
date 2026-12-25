@@ -266,6 +266,7 @@ await check("Go → browser: some files, and one out of a ZIP file", async () =>
   await p.getByRole("button", { name: "Look inside photos.zip" }).click();
   await p.getByRole("button", { name: "Open beach" }).click({ timeout: 30000 });
   await tickOnly(p, ["b.txt", "sun.txt"]);
+  if (process.env.HALYARD_DOC_SHOTS === "1") await p.screenshot({ path: join(root, "apps/docs/public/images/web-choose-files.png") }); // the docs' picture
   await p.getByTestId("chooser-take").click();
   await p.getByTestId("left").waitFor({ timeout: 30000 });
   same(await downloaded(p), { "trip/b.txt": "second", "trip/photos/beach/sun.txt": "warm" });
