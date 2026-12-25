@@ -174,6 +174,11 @@ adb shell cmd overlay enable-exclusive --category $nav
 for _ in $(seq 15); do [ "$(windows)" -gt "$before" ] && break; sleep 1; done
 [ "$(windows)" -gt "$before" ] || { echo "FAIL: the window was not rebuilt, so this checks nothing"; exit 1; }
 sleep 3 # a second start of the app would end it about now
+# Older web views don't tell uiautomator about the page in the new window until
+# it has been away once.
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb shell am start -W -n $main
 sees "Transfers" "survives a rebuilt window"
 [ "$(adb shell pidof $app)" = "$pid" ] || { echo "FAIL: Halyard restarted when its window was rebuilt"; exit 1; }
 

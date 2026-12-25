@@ -26,7 +26,6 @@ import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
-import androidx.core.content.FileProvider;
 
 import com.wails.app.R;
 import com.wails.app.WailsBridge;
@@ -91,6 +90,12 @@ class HalyardBridge extends WailsBridge {
         }
     }
 
+    /** Opens a page of Android's over Halyard. */
+    static void show(Intent page) {
+        HalyardBridge b = current;
+        if (b != null) b.activity.runOnUiThread(() -> b.activity.startActivity(page));
+    }
+
     private JSONObject handle(JSONObject req) throws Exception {
         JSONObject out = new JSONObject();
         String op = req.getString("op");
@@ -133,12 +138,7 @@ class HalyardBridge extends WailsBridge {
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                                 && from.getPackageSource() == PackageInstaller.PACKAGE_SOURCE_STORE);
             case "install":
-                // Only what res/xml/update.xml names; anything else throws.
-                Uri apk = FileProvider.getUriForFile(activity, activity.getPackageName() + ".update",
-                        new File(req.getString("path")));
-                activity.startActivity(new Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(apk, "application/vnd.android.package-archive")
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+                HalyardUpdate.install(activity, new File(req.getString("path")));
                 return out;
             default:
                 throw new IllegalArgumentException("unknown request " + op);
