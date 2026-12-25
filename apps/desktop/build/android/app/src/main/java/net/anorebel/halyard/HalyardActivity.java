@@ -1,13 +1,16 @@
 package net.anorebel.halyard;
 
+import android.Manifest;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
 import android.view.View;
+import android.webkit.PermissionRequest;
 import android.webkit.WebView;
 
 import androidx.annotation.Nullable;
@@ -21,6 +24,7 @@ import com.wails.app.R;
 import com.wails.app.WailsBridge;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -32,9 +36,13 @@ import java.util.List;
 public class HalyardActivity extends MainActivity {
     static final String EXTRA_SESSION = "net.anorebel.halyard.SESSION";
     private static final int PICK_REQUEST = 7101;
+    private static final int CAMERA_REQUEST = 7102;
+
+    private static final String[] CAMERA_ONLY = {PermissionRequest.RESOURCE_VIDEO_CAPTURE};
 
     private HalyardBridge bridge;
     private WifiManager.MulticastLock multicast;
+    private PermissionRequest camera; // the page's, waiting for the user
 
     @Override
     protected WailsBridge createBridge() {
@@ -143,6 +151,44 @@ public class HalyardActivity extends MainActivity {
         } else {
             moveTaskToBack(true);
         }
+    }
+
+    /** The page may use the camera, to scan QR codes, once the user allows it; nothing else. */
+    @Override
+    protected void onWebPermission(PermissionRequest request) {
+        Uri from = request.getOrigin();
+        boolean ours = "https".equals(from.getScheme()) && "wails.localhost".equals(from.getHost());
+        if (!ours || !Arrays.equals(request.getResources(), CAMERA_ONLY)) {
+            request.deny();
+        } else if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            request.grant(CAMERA_ONLY);
+        } else {
+            if (camera != null) camera.deny();
+            camera = request;
+            requestPermissions(new String[]{Manifest.permission.CAMERA}, CAMERA_REQUEST);
+        }
+    }
+
+    @Override
+    protected void onWebPermissionCanceled(PermissionRequest request) {
+        if (camera == request) camera = null;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode != CAMERA_REQUEST) {
+            super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+            return;
+        }
+        if (camera == null) return;
+        // Asked again rather than read from the result, which is empty when
+        // the question was interrupted.
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            camera.grant(CAMERA_ONLY);
+        } else {
+            camera.deny();
+        }
+        camera = null;
     }
 
     /** Opens the system's file picker; the bridge gets the choice. */

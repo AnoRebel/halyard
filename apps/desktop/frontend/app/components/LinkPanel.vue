@@ -8,7 +8,7 @@
 // Receive and drop links can run anonymously: on a throwaway identity, not
 // this device's, with nothing kept about them afterwards.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { nextTick, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useClipboard, useTimeoutFn } from "@vueuse/core";
 import { useI18n } from "#imports";
 import InfoTip from "@halyard/ui/app/components/InfoTip.vue";
@@ -22,6 +22,7 @@ import { Service as Links } from "#bindings/links";
 import type { Opened } from "#bindings/links";
 import { Service as Core } from "#bindings/core";
 import { usePairing } from "../composables/usePairing";
+import { useShellRequests } from "../composables/useShellRequests";
 import { onAndroid } from "../utils/platform";
 
 const opened = ref<Opened | null>(null);
@@ -30,6 +31,19 @@ function take(o: Opened | null) {
   if (o?.link?.kind === "pair") pairing.show("use", o.link.ticket ?? "");
   else opened.value = o;
 }
+const { link: scanned } = useShellRequests();
+const panel = useTemplateRef<{ $el: HTMLElement }>("panel");
+watch(
+  scanned,
+  async (l) => {
+    if (!l) return;
+    scanned.value = undefined;
+    opened.value = { link: l };
+    await nextTick();
+    panel.value?.$el.scrollIntoView?.({ block: "start" }); // the Scan button is further down the page
+  },
+  { immediate: true },
+);
 const busy = ref(false);
 const failed = ref(""); // why the receive link didn't work
 const otherServer = ref(false); // Halyard uses another server than the link's
@@ -140,7 +154,7 @@ onBeforeUnmount(() => off?.());
 </script>
 
 <template>
-  <Card v-if="opened" size="sm" data-testid="link-panel">
+  <Card v-if="opened" ref="panel" size="sm" data-testid="link-panel">
     <ErrorMessage v-if="opened.error" :title="String($t('desktop.link.error'))" :error="opened.error" data-testid="link-error" />
     <template v-else-if="opened.link">
       <p class="font-semibold" data-testid="link-ask">

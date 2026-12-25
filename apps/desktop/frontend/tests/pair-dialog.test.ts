@@ -6,6 +6,7 @@ import { usePairing } from "../app/composables/usePairing";
 const core = vi.hoisted(() => ({ IssueTicket: vi.fn(), WaitPaired: vi.fn(), PairTicket: vi.fn() }));
 const clip = vi.hoisted(() => ({ SetText: vi.fn() }));
 const CancelError = vi.hoisted(() => class CancelError extends Error {});
+vi.mock("#bindings/links", () => ({ Service: {} }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 vi.mock("@wailsio/runtime", () => ({ Clipboard: clip, CancelError }));
 

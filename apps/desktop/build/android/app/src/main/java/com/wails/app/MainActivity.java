@@ -274,11 +274,19 @@ public class MainActivity extends AppCompatActivity {
         // A WebChromeClient is required for HTML <input type="file"> elements to
         // work; without onShowFileChooser the WebView silently ignores clicks on
         // file inputs. It also forwards JS console messages to logcat for
-        // debugging. Note: in-page permission prompts (geolocation, getUserMedia)
-        // require an onPermissionRequest override which is not provided here;
-        // those requests will be denied by the default implementation until a
-        // scoped permissions handler is added.
+        // debugging. What the page asks for (the camera) goes to
+        // onWebPermission, which refuses unless a subclass allows it.
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(android.webkit.PermissionRequest request) {
+                onWebPermission(request);
+            }
+
+            @Override
+            public void onPermissionRequestCanceled(android.webkit.PermissionRequest request) {
+                onWebPermissionCanceled(request);
+            }
+
             @Override
             public boolean onConsoleMessage(ConsoleMessage msg) {
                 if (DEBUG) {
@@ -309,6 +317,15 @@ public class MainActivity extends AppCompatActivity {
                 return true;
             }
         });
+    }
+
+    /** The page asks for a device feature. Refused here; a subclass may allow it. */
+    protected void onWebPermission(android.webkit.PermissionRequest request) {
+        request.deny();
+    }
+
+    /** The page no longer waits for an answer to request. */
+    protected void onWebPermissionCanceled(android.webkit.PermissionRequest request) {
     }
 
     private void loadApplication() {

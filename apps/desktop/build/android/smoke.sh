@@ -42,6 +42,24 @@ sees() {
 # A slow emulator's own home screen can stop responding, and its dialog would
 # cover Halyard. Crashes and hangs of Halyard are found in the log below.
 case $(adb get-serialno) in emulator-*) adb shell settings put global hide_error_dialogs 1 ;; esac
+# taps TEXT: presses what has exactly this text, scrolling down to it.
+taps() {
+  for _ in $(seq 15); do
+    adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+    adb exec-out cat /sdcard/screen.xml > "$out/screen.xml" 2>/dev/null || true
+    b=$(tr '>' '\n' < "$out/screen.xml" | grep -F -e "text=\"$1\"" -e "content-desc=\"$1\"" | sed -n 's/.*bounds="\[\([0-9]*\),\([0-9]*\)\]\[\([0-9]*\),\([0-9]*\)\]".*/\1 \2 \3 \4/p' | head -1)
+    if [ -n "$b" ]; then
+      read -r x1 y1 x2 y2 <<< "$b"
+      if [ $((y2 - y1)) -gt 40 ]; then adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); return; fi
+    fi
+    [ "${2:-}" = maybe ] && return
+    adb shell input swipe 540 1500 540 900 300
+    sleep 1
+  done
+  echo "FAIL: nothing to tap with the text \"$1\""
+  exit 1
+}
+
 adb logcat -c
 adb install -r "$apk"
 adb shell am start -W -n $main
@@ -77,6 +95,29 @@ adb shell input keyevent KEYCODE_HOME
 adb shell am start -W -n $main
 sees "Transfers" "comes back"
 [ "$(adb shell pidof $app)" = "$pid" ] || { echo "FAIL: Halyard restarted during the test"; exit 1; }
+
+# Scanning asks for the camera. Refused, it says what to do; allowed, it scans.
+taps "Close the tour" maybe
+taps "Scan a QR code"
+sees "Allow" "asks for the camera"
+button=$(grep -oE 'permission_deny[a-z_]*button' "$out/screen.xml" | head -1)
+label=$(tr '>' '\n' < "$out/screen.xml" | grep "$button" | sed -n 's/.* text="\([^"]*\)".*/\1/p' | head -1)
+taps "$label"
+sees "Allow it in the phone" "says how to allow the camera"
+adb shell input keyevent KEYCODE_BACK
+adb shell pm grant $app android.permission.CAMERA
+adb shell am start -W -n $main
+sees "Transfers" "goes on after the scanner"
+taps "Scan a QR code"
+sees "Point the camera" "opens the scanner"
+sleep 3
+adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1
+adb exec-out cat /sdcard/screen.xml > "$out/screen.xml"
+adb exec-out screencap -p > "$out/scanning.png"
+if grep -qE "use the camera|No camera is available|read QR codes in Halyard" "$out/screen.xml"; then echo "FAIL: the camera was allowed, but scanning doesn't work"; exit 1; fi
+echo "ok   scans once allowed"
+adb shell input keyevent KEYCODE_BACK
+adb shell am start -W -n $main
 
 # Android rebuilds the window when the look of the system changes, here the
 # navigation buttons. Halyard goes on in the new one.

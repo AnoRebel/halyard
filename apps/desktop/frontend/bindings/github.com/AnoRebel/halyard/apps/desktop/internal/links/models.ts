@@ -77,6 +77,32 @@ export class Opened {
 }
 
 /**
+ * Scanned is what a QR code stands for, or why it can't be used.
+ */
+export class Scanned {
+    "link"?: Link | null;
+    "problem"?: string;
+
+    /** Creates a new Scanned instance. */
+    constructor($$source: Partial<Scanned> = {}) {
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Scanned instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Scanned {
+        const $$createField0_0 = $$createType1;
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("link" in $$parsedSource) {
+            $$parsedSource["link"] = $$createField0_0($$parsedSource["link"]);
+        }
+        return new Scanned($$parsedSource as Partial<Scanned>);
+    }
+}
+
+/**
  * Shared is what another app gave Halyard to send: files (as Send takes
  * them), or text.
  */

@@ -16,6 +16,7 @@ import { holdTours } from "@halyard/ui/app/utils/tour";
 import { fieldError, submitWith } from "@halyard/ui/app/utils/forms";
 import { Service as Core } from "#bindings/core";
 import { usePairing } from "../composables/usePairing";
+import ScanButton from "./ScanButton.vue";
 
 const { $t } = useI18n();
 const { open, mode, ticket, paired } = usePairing();
@@ -140,6 +141,7 @@ async function copy() {
           {{ $t("desktop.pair.useHint") }}
           <InfoTip :about="String($t('desktop.pair.use'))" :text="String($t('desktop.pair.useTip'))" />
         </div>
+        <ScanButton v-if="!ticket" />
         <form class="flex flex-col gap-4" novalidate data-testid="pair-join-form" @submit="submitJoin">
           <join.Field v-if="!ticket" v-slot="{ field }" name="ticket" :validators="{ onChange: Ticket }">
             <Textarea

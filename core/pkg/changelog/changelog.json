@@ -20,6 +20,11 @@
         },
         {
           "type": "added",
+          "component": "desktop",
+          "text": "The Android app scans Halyard's QR codes with the camera: to pair, to receive with a one-time code, or to open a drop link. It always asks before it does anything."
+        },
+        {
+          "type": "added",
           "component": "core",
           "text": "Three transfers run at once in each direction, and the rest wait their turn. A transfer can have a high, normal or low priority: higher ones start first, and a high one pauses a lower one being sent, which goes on afterwards by itself. Devices that are away don't hold up others."
         },

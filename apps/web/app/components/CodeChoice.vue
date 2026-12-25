@@ -7,8 +7,9 @@ import { Button, Input } from "@crystal-neuo/vue";
 import { useForm } from "@tanstack/vue-form";
 import * as v from "valibot";
 import { fieldError, submitWith } from "@halyard/ui/app/utils/forms";
-import QrScanner from "./QrScanner.vue";
-import { isCode, keepReaderOffline } from "~/lib/scan";
+import QrScanner from "@halyard/ui/app/components/QrScanner.vue";
+import { keepReaderOffline } from "@halyard/ui/app/utils/qr-detector";
+import { codeFromScan, isCode } from "~/lib/scan";
 
 const props = defineProps<{ disabled?: boolean; initial?: string }>();
 const emit = defineEmits<{ show: []; join: [code: string] }>();
@@ -31,9 +32,12 @@ const submit = submitWith(form);
 watch(() => props.initial, (c) => c && form.setFieldValue("code", c));
 const scanning = ref(false);
 const canScan = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia;
-function scanned(code: string) {
+function scanned(text: string) {
+  const code = codeFromScan(text);
+  if (!code) return String($t("scan.notCode"));
   const now = form.getFieldValue("code").trim();
   form.setFieldValue("code", now && !now.split(/[\s,]+/).includes(code) ? `${now} ${code}` : code);
+  return "";
 }
 </script>
 
@@ -64,6 +68,6 @@ function scanned(code: string) {
         <Button v-if="canScan" variant="ghost" type="button" :disabled="disabled" data-testid="scan" @click="scanning = true">{{ $t("scan.button") }}</Button>
       </div>
     </form>
-    <QrScanner v-if="canScan" v-model:open="scanning" @code="scanned" />
+    <QrScanner v-if="canScan" v-model:open="scanning" :read="scanned" />
   </div>
 </template>

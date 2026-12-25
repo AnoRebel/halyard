@@ -9,5 +9,6 @@ export {
 export {
     Link,
     Opened,
+    Scanned,
     Shared
 } from "./models.js";

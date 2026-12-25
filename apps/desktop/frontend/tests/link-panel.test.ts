@@ -2,6 +2,7 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import LinkPanel from "../app/components/LinkPanel.vue";
 import { usePairing } from "../app/composables/usePairing";
+import { useShellRequests } from "../app/composables/useShellRequests";
 import ServerSettings from "../app/components/ServerSettings.vue";
 
 const core = vi.hoisted(() => ({ ReceiveDrop: vi.fn(), DropReceive: vi.fn(), CancelDrop: vi.fn(), OpenFolder: vi.fn(), UseLinkServer: vi.fn(), UseLinkServerFromNow: vi.fn(), JoinCode: vi.fn(), Server: vi.fn(), SetServer: vi.fn() }));
@@ -21,6 +22,17 @@ const click = async (w: ReturnType<typeof mount>, id: string) => {
 beforeEach(() => vi.clearAllMocks());
 
 describe("receive links", () => {
+  it("ask the same when scanned on this page", async () => {
+    links.Pending.mockResolvedValue(null);
+    const w = mount(LinkPanel, { global });
+    await flushPromises();
+    useShellRequests().link.value = receiveLink.link as never;
+    await flushPromises();
+    expect(w.get('[data-testid="link-ask"]').text()).toContain("relay.example");
+    expect(core.JoinCode).not.toHaveBeenCalled();
+    expect(useShellRequests().link.value).toBeUndefined();
+  });
+
   it("do nothing until confirmed, then use the code through the link's server", async () => {
     links.Pending.mockResolvedValue(receiveLink);
     core.UseLinkServer.mockResolvedValue(undefined);

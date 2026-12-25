@@ -86,6 +86,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
+          # The action's own options, and a made-up camera to scan with.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
           script: apps/desktop/build/android/smoke.sh halyard-android-amd64.apk smoke
       - uses: actions/upload-artifact@v7
         if: always()

@@ -34,6 +34,17 @@ export function Pending(): $CancellablePromise<$models.Opened | null> {
 }
 
 /**
+ * Scan reads the text of a QR code. Halyard shows halyard:// links, drop
+ * links, and links to the web app that carry a one-time code (#c=CODE). All
+ * go through Parse, so a QR code can do no more than a link.
+ */
+export function Scan(text: string): $CancellablePromise<$models.Scanned> {
+    return $Call.ByID(4131024032, text).then(($result: any) => {
+        return $$createType2($result);
+    });
+}
+
+/**
  * Share keeps sh for the Send panel, after what it hasn't taken yet.
  */
 export function Share(sh: $models.Shared): $CancellablePromise<void> {
@@ -45,11 +56,12 @@ export function Share(sh: $models.Shared): $CancellablePromise<void> {
  */
 export function TakeShared(): $CancellablePromise<$models.Shared> {
     return $Call.ByID(1724773795).then(($result: any) => {
-        return $$createType2($result);
+        return $$createType3($result);
     });
 }
 
 // Private type creation functions
 const $$createType0 = $models.Opened.createFrom;
 const $$createType1 = $Create.Nullable($$createType0);
-const $$createType2 = $models.Shared.createFrom;
+const $$createType2 = $models.Scanned.createFrom;
+const $$createType3 = $models.Shared.createFrom;

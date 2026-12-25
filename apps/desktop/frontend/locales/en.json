@@ -1,5 +1,17 @@
 {
+  "scan": {
+    "hint": "Point the camera at the QR code on the other device.",
+    "denied": "Halyard can't use the camera. Allow it in the phone's settings, under Apps, Halyard, Permissions. You can also paste a pairing link instead.",
+    "noCamera": "No camera is available here. Paste a pairing link instead.",
+    "unsupported": "This phone can't read QR codes in Halyard. Paste a pairing link instead."
+  },
   "desktop": {
+    "scan": {
+      "button": "Scan a QR code",
+      "foreign": "That isn't one of Halyard's QR codes.",
+      "sending": "That device is waiting to receive. Open its link in a browser to send to it.",
+      "damaged": "That QR code is incomplete or no longer right. Create a new one on the other device."
+    },
     "tagline": "Send files and text between your devices, privately.",
     "version": "Version {version}",
     "appearance": "Appearance",

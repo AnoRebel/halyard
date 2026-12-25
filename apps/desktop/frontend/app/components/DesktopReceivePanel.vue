@@ -7,6 +7,7 @@ import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import { Service as Sessions } from "#bindings/core";
 import ReceiveFolder from "./ReceiveFolder.vue";
 import RequestList from "./RequestList.vue";
+import ScanButton from "./ScanButton.vue";
 
 const { $t } = useI18n();
 const notReceiving = ref(""); // why this app can't receive (in-process only)
@@ -16,6 +17,7 @@ onMounted(async () => (notReceiving.value = (await Sessions.Status().catch(() =>
 <template>
   <div class="flex h-full flex-col gap-3">
     <ReceiveFolder />
+    <ScanButton />
     <ErrorMessage v-if="notReceiving" :title="String($t('desktop.receive.notReceiving'))" :error="notReceiving" data-testid="not-receiving" />
     <RequestList>
       <div class="grid flex-1 place-content-center gap-1 text-center" data-testid="receive-idle">

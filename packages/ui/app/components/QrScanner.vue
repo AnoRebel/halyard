@@ -1,14 +1,16 @@
 <script setup lang="ts">
-// Scan a code with the camera. The camera runs only while the dialog is
-// open; a code found closes it. Imports are explicit so Vitest can mount it.
+// Scan a QR code with the camera. The camera runs only while the dialog is
+// open. read gets the text of each code seen: it takes it and returns "",
+// which closes the dialog, or says why not, and scanning goes on. Pictures
+// are never kept. Imports are explicit so Vitest can mount it.
 import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n } from "#imports";
 import { Alert, Modal } from "@crystal-neuo/vue";
 import { useIntervalFn } from "@vueuse/core";
-import { codeFromScan, qrDetector } from "~/lib/scan";
+import { qrDetector } from "../utils/qr-detector";
 
 const open = defineModel<boolean>("open", { required: true });
-const emit = defineEmits<{ code: [code: string] }>();
+const props = defineProps<{ read: (text: string) => string | Promise<string> }>();
 const { $t } = useI18n();
 const video = ref<HTMLVideoElement>();
 const error = ref("");
@@ -53,13 +55,13 @@ async function tick() {
     const found = await (await qrDetector()).detect(video.value);
     if (mine !== session) return;
     for (const r of found) {
-      const code = codeFromScan(r.rawValue);
-      if (code) {
-        emit("code", code);
+      const problem = await props.read(r.rawValue);
+      if (mine !== session) return;
+      error.value = problem;
+      if (!problem) {
         open.value = false;
         return;
       }
-      error.value = String($t("scan.notCode"));
     }
   } catch {
     if (mine !== session) return;

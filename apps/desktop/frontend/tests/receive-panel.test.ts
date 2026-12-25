@@ -7,6 +7,7 @@ const core = vi.hoisted(() => ({
   Requests: vi.fn(), Answer: vi.fn(), Status: vi.fn(), Capabilities: vi.fn(), Files: vi.fn(), LookInside: vi.fn(), AnswerChoice: vi.fn(),
   ReceiveSettings: vi.fn(), SetReceiveSettings: vi.fn(), ChooseFolder: vi.fn(),
 }));
+vi.mock("#bindings/links", () => ({ Service: {} }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 
 const req = (o: Record<string, unknown> = {}) => ({
