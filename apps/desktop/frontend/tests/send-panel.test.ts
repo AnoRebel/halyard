@@ -6,7 +6,7 @@ import { usePairing } from "../app/composables/usePairing";
 import { useSendDraft } from "../app/composables/useSendDraft";
 import { useShellRequests } from "../app/composables/useShellRequests";
 
-const core = vi.hoisted(() => ({ Peers: vi.fn(), Send: vi.fn(), PickFiles: vi.fn(), Size: vi.fn() }));
+const core = vi.hoisted(() => ({ Peers: vi.fn(), SavedPeers: vi.fn(async (): Promise<unknown> => []), Send: vi.fn(), PickFiles: vi.fn(), Size: vi.fn() }));
 const drop = vi.hoisted(() => ({ handler: undefined as undefined | ((ev: { data: unknown }) => void) }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 vi.mock("@wailsio/runtime", () => ({

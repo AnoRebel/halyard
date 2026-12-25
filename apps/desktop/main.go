@@ -26,6 +26,7 @@ import (
 	"github.com/AnoRebel/halyard/apps/desktop/internal/links"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/mobile"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/notify"
+	"github.com/AnoRebel/halyard/apps/desktop/internal/quick"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/scheme"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/shell"
 	"github.com/AnoRebel/halyard/apps/desktop/internal/updater"
@@ -185,12 +186,14 @@ func main() {
 	}
 	docs, _ := fs.Sub(docsBuild, "docs")
 	helpSvc := help.NewService(docs)
+	quickSvc := &quick.Service{}
 	services := []application.Service{
 		application.NewService(&about.Service{}),
 		application.NewService(sessions),
 		application.NewService(linkSvc),
 		application.NewService(updates),
 		application.NewService(helpSvc),
+		application.NewService(quickSvc),
 		application.NewService(mobile.NewBackground(dev)),
 	}
 	if dev == nil { // Android's notifications come from dev
@@ -215,6 +218,10 @@ func main() {
 					openLink(raw)
 					return
 				}
+				if files, ok := quick.Files(d.Args, d.WorkingDir); ok {
+					quick.Open(quickSvc, files)
+					return
+				}
 				show()
 			},
 		},
@@ -236,13 +243,30 @@ func main() {
 	// a fixed one, until the page paints (no dark flash for a light look).
 	saved, _ := shell.LoadSettings(state)
 	bgR, bgG, bgB := shell.CanvasRGB(saved.Canvas)
+	// look gives a window the saved background.
+	look := func(o *application.WebviewWindowOptions) {
+		o.BackgroundColour = application.NewRGB(bgR, bgG, bgB)
+		if saved.Translucent {
+			// The page draws its own background, mostly opaque (data-window in
+			// the frontend's window.css). Blur: a material on macOS, acrylic on
+			// Windows, a request to the compositor on Linux (glass.Clear).
+			o.BackgroundType = application.BackgroundTypeTranslucent
+			o.BackgroundColour = application.NewRGBA(0, 0, 0, 0)
+			o.Mac.Backdrop = application.MacBackdropTranslucent
+			o.Mac.TranslucentMaterial = application.NSVisualEffectMaterialUnderWindowBackground
+			o.Windows.BackdropType = application.Acrylic
+			if saved.Sharp {
+				o.BackgroundType = application.BackgroundTypeTransparent
+				o.Mac.Backdrop = application.MacBackdropTransparent
+			}
+		}
+	}
 	winOpts := application.WebviewWindowOptions{
-		Title:            "Halyard",
-		Width:            1000,
-		Height:           720,
-		MinWidth:         560,
-		MinHeight:        480,
-		BackgroundColour: application.NewRGB(bgR, bgG, bgB),
+		Title:     "Halyard",
+		Width:     1000,
+		Height:    720,
+		MinWidth:  560,
+		MinHeight: 480,
 		// Files dropped on the window go to the Send panel (eventFilesDropped).
 		EnableFileDrop: true,
 		URL:            "/",
@@ -251,21 +275,9 @@ func main() {
 		// the web view's first, unpainted frame is never on screen.
 		Hidden: true,
 	}
-	if saved.Translucent {
-		// The page draws its own background, mostly opaque (data-window in
-		// the frontend's window.css). Blur: a material on macOS, acrylic on
-		// Windows, a request to the compositor on Linux (glass.Clear).
-		winOpts.BackgroundType = application.BackgroundTypeTranslucent
-		winOpts.BackgroundColour = application.NewRGBA(0, 0, 0, 0)
-		winOpts.Mac.Backdrop = application.MacBackdropTranslucent
-		winOpts.Mac.TranslucentMaterial = application.NSVisualEffectMaterialUnderWindowBackground
-		winOpts.Windows.BackdropType = application.Acrylic
-		if saved.Sharp {
-			winOpts.BackgroundType = application.BackgroundTypeTransparent
-			winOpts.Mac.Backdrop = application.MacBackdropTransparent
-		}
-	}
+	look(&winOpts)
 	window = app.Window.NewWithOptions(winOpts)
+	quick.Attach(quickSvc, app, look)
 	if saved.Translucent {
 		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 			application.InvokeAsync(func() { glass.Clear(!saved.Sharp) })
@@ -289,7 +301,14 @@ func main() {
 		src = c
 	}
 	sh := shell.New(ctx, app, window, tray, state, appID, src, quiet)
-	if shell.StartHidden(state, os.Args) {
+	sh.QuickSend = func() { quick.Open(quickSvc, nil) }
+	// Started to send files: only the small window.
+	wd, _ := os.Getwd()
+	toSend, sending := quick.Files(os.Args, wd)
+	if sending {
+		quick.Open(quickSvc, toSend)
+	}
+	if sending || shell.StartHidden(state, os.Args) {
 		shell.ShowWithoutTray(sh, 20*time.Second)
 	} else {
 		shell.RevealWhenPainted(sh, revealFallback)

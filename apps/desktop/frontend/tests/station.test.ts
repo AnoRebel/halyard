@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import DesktopStation from "../app/components/DesktopStation.vue";
 import { usePairing } from "../app/composables/usePairing";
 
-const core = vi.hoisted(() => ({ Peers: vi.fn(), Sessions: vi.fn(), PeerHistory: vi.fn(), Size: vi.fn(), Send: vi.fn(), PickFiles: vi.fn(), Requests: vi.fn(async (): Promise<unknown[]> => []) }));
+const core = vi.hoisted(() => ({ SavedPeers: vi.fn(async () => []), Peers: vi.fn(), Sessions: vi.fn(), PeerHistory: vi.fn(), Size: vi.fn(), Send: vi.fn(), PickFiles: vi.fn(), Requests: vi.fn(async (): Promise<unknown[]> => []) }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 vi.mock("@wailsio/runtime", () => ({ Events: { On: () => () => {} } }));
 

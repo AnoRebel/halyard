@@ -140,6 +140,23 @@
       "interrupted": "Paused for a more urgent transfer. It goes on by itself."
     },
     "updatesTitle": "Updates",
+    "quick": {
+      "title": "Send with Halyard",
+      "drop": "Drop files or folders here, or choose them.",
+      "textLabel": "Or type text or paste a link",
+      "more": "and {n} more",
+      "here": "Ready now",
+      "away": "Not found right now",
+      "looking": "Looking for your devices",
+      "wait": "{name} can't be found right now. Halyard keeps trying and sends this when it's back, as long as Halyard is running.",
+      "waitMany": "{n} of these devices can't be found right now. Halyard keeps trying and sends this when they're back, as long as Halyard is running.",
+      "sendLater": "Send when it's back",
+      "background": "Continue in the background",
+      "close": "Close",
+      "again": "Try again",
+      "another": "Send something else",
+      "sent": "Sent. This window closes by itself."
+    },
     "send": {
       "drop": "Drop files or folders on the window, or choose them.",
       "share": "Choose files, or share them to Halyard from another app.",

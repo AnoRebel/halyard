@@ -69,6 +69,11 @@ export class SendInput {
      */
     "via"?: { [_ in string]?: string };
 
+    /**
+     * Wait keeps trying a device that can't be reached until it is back.
+     */
+    "wait"?: boolean;
+
     /** Creates a new SendInput instance. */
     constructor($$source: Partial<SendInput> = {}) {
         if (!("paths" in $$source)) {

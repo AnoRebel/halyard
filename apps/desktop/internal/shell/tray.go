@@ -54,6 +54,7 @@ type Sessions interface {
 // Shell owns the tray and the window's close button, and is bound to the
 // window for the close, quit and startup settings.
 type Shell struct {
+	QuickSend func() // opens the quick send window; set before the app runs
 	app       *application.App
 	win       application.Window
 	tray      *application.SystemTray
@@ -370,6 +371,10 @@ func (s *Shell) do(act string) {
 			s.hide()
 		} else {
 			s.show()
+		}
+	case act == ActSend:
+		if s.QuickSend != nil {
+			s.QuickSend()
 		}
 	case strings.HasPrefix(act, ActOpen):
 		s.show()

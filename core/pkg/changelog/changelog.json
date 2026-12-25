@@ -114,6 +114,31 @@
           "text": "Programs that embed the engine can send from sources that aren't files on disk, such as Android documents, with `engine.Config.OpenSource`."
         },
         {
+          "type": "added",
+          "component": "desktop",
+          "text": "A small **quick send** window sends files or text without opening the rest of Halyard: **Send…** in the tray, or `halyard-desktop --send FILE`. It can also send to a device that is off right now: it goes out when the device is back."
+        },
+        {
+          "type": "added",
+          "component": "core",
+          "text": "A send can wait for a device that can't be reached (`wait` in the daemon API's send request), without turning on automatic resuming for everything."
+        },
+        {
+          "type": "changed",
+          "component": "desktop",
+          "text": "The tray's **Send files…** and **Send text…** are now one item, **Send…**, which opens the quick send window."
+        },
+        {
+          "type": "changed",
+          "component": "desktop",
+          "text": "The list of devices to send to shows your saved devices at once, instead of waiting for the whole search."
+        },
+        {
+          "type": "changed",
+          "component": "core",
+          "text": "Looking for devices searches the local network and Tailscale or NetBird at the same time, so it takes less time."
+        },
+        {
           "type": "changed",
           "component": "desktop",
           "text": "When a transfer waits for your answer and Halyard is open, the question pops up on whatever screen you are on. **Not now** leaves it in the Receive panel."

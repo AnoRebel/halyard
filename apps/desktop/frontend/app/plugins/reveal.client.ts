@@ -1,3 +1,4 @@
+import { Service as Quick } from "#bindings/quick";
 import { Shell } from "#bindings/shell";
 import { useTimeoutFn } from "@vueuse/core";
 
@@ -8,6 +9,7 @@ export default defineNuxtPlugin((nuxtApp) => {
   nuxtApp.hook("app:mounted", () => {
     // Not requestAnimationFrame: a hidden window gets none. Styles and the
     // mounted page are in place by now; the short wait lets layout settle.
-    useTimeoutFn(() => Shell.Painted().catch(() => {}), 50);
+    const quick = location.pathname.startsWith("/quick"); // its own window
+    useTimeoutFn(() => (quick ? Quick.Ready() : Shell.Painted()).catch(() => {}), 50);
   });
 });

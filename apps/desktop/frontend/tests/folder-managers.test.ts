@@ -7,7 +7,7 @@ import SyncManager from "../app/components/SyncManager.vue";
 import { desktopTours } from "../app/utils/tours";
 
 const core = vi.hoisted(() => ({
-  Capabilities: vi.fn(), Peers: vi.fn(), ChooseFolder: vi.fn(),
+  Capabilities: vi.fn(), SavedPeers: vi.fn(async () => []), Peers: vi.fn(), ChooseFolder: vi.fn(),
   Grants: vi.fn(), AddGrant: vi.fn(), EditGrant: vi.fn(), RevokeGrant: vi.fn(),
   Syncs: vi.fn(), AddSync: vi.fn(), EditSync: vi.fn(), RemoveSync: vi.fn(), RunSync: vi.fn(),
 }));

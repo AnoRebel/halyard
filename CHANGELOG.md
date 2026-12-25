@@ -32,9 +32,14 @@ go under "Action required", which comes first in a version.
 - (web) With more than five transfers, **Transfers** gets search, filters, sorting and **Clear finished**.
 - (cli) `halyard recv --only` takes just the files matching a pattern, and `halyard files` lists a transfer's files and gets more of them.
 - (core) Programs that embed the engine can send from sources that aren't files on disk, such as Android documents, with `engine.Config.OpenSource`.
+- (desktop) A small **quick send** window sends files or text without opening the rest of Halyard: **Send…** in the tray, or `halyard-desktop --send FILE`. It can also send to a device that is off right now: it goes out when the device is back.
+- (core) A send can wait for a device that can't be reached (`wait` in the daemon API's send request), without turning on automatic resuming for everything.
 
 ### Changed
 
+- (desktop) The tray's **Send files…** and **Send text…** are now one item, **Send…**, which opens the quick send window.
+- (desktop) The list of devices to send to shows your saved devices at once, instead of waiting for the whole search.
+- (core) Looking for devices searches the local network and Tailscale or NetBird at the same time, so it takes less time.
 - (desktop) When a transfer waits for your answer and Halyard is open, the question pops up on whatever screen you are on. **Not now** leaves it in the Receive panel.
 - (desktop) When Halyard opens at sign-in, it starts in the tray without a window, unless you turn that off in **Settings → General**.
 - (desktop) (web) Drop-down lists follow your look on Android, on Windows and in Chrome-based browsers, instead of using the system's own list.

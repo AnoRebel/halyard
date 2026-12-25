@@ -404,6 +404,16 @@ export function RunSync(id: string, dryRun: boolean): $CancellablePromise<folder
 }
 
 /**
+ * SavedPeers lists the paired devices with a saved address, at once: it looks
+ * for nothing. Peers finds the rest.
+ */
+export function SavedPeers(): $CancellablePromise<engine$0.PeerConnections[]> {
+    return $Call.ByID(3212082629).then(($result: any) => {
+        return $$createType18($result);
+    });
+}
+
+/**
  * Send starts a session; it shows in Sessions like any other.
  */
 export function Send($in: $models.SendInput): $CancellablePromise<engine$0.SessionInfo> {

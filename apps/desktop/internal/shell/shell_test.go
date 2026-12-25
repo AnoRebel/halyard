@@ -62,7 +62,7 @@ func TestBuildMenu(t *testing.T) {
 	if _, ok := find(idle, "Pause all"); ok {
 		t.Fatal("Pause all with no transfers")
 	}
-	for _, l := range []string{"Send files…", "Send text…", "Receive…", "Do not disturb", "Check for updates…", "About Halyard", "Quit Halyard"} {
+	for _, l := range []string{"Send…", "Receive…", "Do not disturb", "Check for updates…", "About Halyard", "Quit Halyard"} {
 		if _, ok := find(idle, l); !ok {
 			t.Errorf("missing %q in %v", l, labels(idle))
 		}

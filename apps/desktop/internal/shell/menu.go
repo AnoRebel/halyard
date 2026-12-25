@@ -14,9 +14,8 @@ const (
 	ActOpen      = "open:" // + session ID
 	ActPauseAll  = "pause-all"
 	ActResumeAll = "resume-all"
-	ActSendFiles = "route:/?panel=send&focus=files" // the start page brings the panel forward
-	ActSendText  = "route:/?panel=send&focus=text"
-	ActReceive   = "route:/?panel=receive"
+	ActSend      = "send"                  // the quick send window
+	ActReceive   = "route:/?panel=receive" // the start page brings the panel forward
 	ActMuteHour  = "mute:1h"
 	ActMuteDay   = "mute:tomorrow"
 	ActUnmute    = "unmute"
@@ -106,8 +105,7 @@ func BuildMenu(st MenuState) []Item {
 	}
 
 	m = append(m, sep,
-		Item{Label: "Send files…", Action: ActSendFiles, Enabled: true},
-		Item{Label: "Send text…", Action: ActSendText, Enabled: true},
+		Item{Label: "Send…", Action: ActSend, Enabled: true},
 		Item{Label: "Receive…", Action: ActReceive, Enabled: true},
 		sep)
 	if st.Now.Before(st.MutedUntil) {

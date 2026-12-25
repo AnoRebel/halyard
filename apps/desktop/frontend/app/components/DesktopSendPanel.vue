@@ -3,7 +3,7 @@
 // or more devices, in an encryption mode. Unencrypted asks first; the core
 // refuses it without that confirmation too. Sessions show in Transfers.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "#imports";
 import InfoTip from "@halyard/ui/app/components/InfoTip.vue";
 import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
@@ -16,19 +16,18 @@ import { formatClock } from "@halyard/ui/app/utils/rate";
 import { File, FolderOpen, RefreshCw, X } from "@lucide/vue";
 import { Events } from "@wailsio/runtime";
 import { Service as Sessions } from "#bindings/core";
-import { useMeasureSettings } from "../composables/useMeasureSettings";
+import { usePeerSearch } from "../composables/usePeerSearch";
 import { usePairing } from "../composables/usePairing";
 import { useSendDraft } from "../composables/useSendDraft";
 import { useShellRequests } from "../composables/useShellRequests";
+import { fileName } from "../utils/files";
 import { onAndroid } from "../utils/platform";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 // aim: a device to send to (Station's selected device); the others can still be added.
 const props = defineProps<{ aim?: string }>();
 const { $t } = useI18n();
-const { latency } = useMeasureSettings(); // recipients: latency per the setting, never a speed test
-const peers = shallowRef<PeerConnections[]>([]);
-const looking = ref(true);
+const { peers, looking, error: searchError, look } = usePeerSearch();
 const { files, names, text, to, mode, via } = useSendDraft();
 const size = ref<number | null>(null); // bytes to send, for the estimate
 const confirm = ref(false);
@@ -36,17 +35,6 @@ const busy = ref(false);
 const error = ref("");
 const sent = ref("");
 
-async function look() {
-  looking.value = true;
-  try {
-    peers.value = ((await Sessions.Peers(latency.value, false)) ?? []).filter((p): p is PeerConnections => !!p && p.paired);
-    error.value = "";
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  } finally {
-    looking.value = false;
-  }
-}
 let off: (() => void) | undefined;
 onMounted(() => {
   look();
@@ -61,7 +49,7 @@ watch(
   { immediate: true },
 );
 
-const nameTo = (f: string) => names.value[f] ?? base(f);
+const nameTo = (f: string) => names.value[f] ?? fileName(f);
 function checkName(f: string, name: string): string {
   if (badName(name)) return String($t("rename.bad"));
   return files.value.some((x) => x !== f && nameTo(x).toLowerCase() === name.toLowerCase()) ? String($t("rename.taken")) : "";
@@ -89,8 +77,6 @@ watch(
 async function pick() {
   add(((await Sessions.PickFiles()) ?? []).filter(Boolean));
 }
-// A document from another app (Android) is content://…#name, name escaped.
-const base = (p: string) => (p.startsWith("content://") && p.includes("#") ? decodeURIComponent(p.slice(p.indexOf("#") + 1)) : (p.split(/[\\/]/).filter(Boolean).pop() ?? p));
 const toggle = (id: string) => (to.value = to.value.includes(id) ? to.value.filter((x) => x !== id) : [...to.value, id]);
 const nameOf = (id: string) => peers.value.find((p) => p.id === id)?.name || id.slice(0, 9);
 
@@ -228,7 +214,7 @@ async function send(unencrypted = false) {
       <Button :loading="busy" :disabled="!ready" data-testid="send" @click="send()">{{ label }}</Button>
       <p v-if="sent" class="m-0 text-sm text-muted" role="status">{{ sent }}</p>
     </div>
-    <ErrorMessage v-if="error" :error="error" />
+    <ErrorMessage v-if="error || searchError" :error="error || searchError" />
 
     <Dialog
       v-model:open="confirm"

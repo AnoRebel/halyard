@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/AnoRebel/halyard/core/pkg/daemon"
+	"github.com/AnoRebel/halyard/core/pkg/discovery"
 	"github.com/AnoRebel/halyard/core/pkg/engine"
 	"github.com/AnoRebel/halyard/core/pkg/events"
 	"github.com/AnoRebel/halyard/core/pkg/foldersync"
@@ -130,6 +131,15 @@ func (s *Service) Peers(ctx context.Context, latency, speed bool) ([]engine.Peer
 	return s.core.Peers(ctx, daemon.PeersQuery{NoLatency: !latency, Speed: speed})
 }
 
+// SavedPeers lists the paired devices with a saved address, at once: it looks
+// for nothing. Peers finds the rest.
+func (s *Service) SavedPeers(ctx context.Context) ([]engine.PeerConnections, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	return s.core.Peers(ctx, daemon.PeersQuery{Sources: []string{discovery.SourceManual}, NoLatency: true})
+}
+
 // TestPeer measures a paired device's connection (or all of them when
 // connection is ""): latency and a speed test.
 func (s *Service) TestPeer(ctx context.Context, peer, connection string) ([]engine.ConnectionResult, error) {
@@ -172,6 +182,8 @@ type SendInput struct {
 	// Via names the connection to use for a recipient (peer ID → connection
 	// name, as Peers lists them); a recipient not in it is reached automatically.
 	Via map[string]string `json:"via,omitempty"`
+	// Wait keeps trying a device that can't be reached until it is back.
+	Wait bool `json:"wait,omitempty"`
 }
 
 var errUnconfirmed = errors.New("sending without encryption needs confirmation")
@@ -184,7 +196,7 @@ func (s *Service) Send(ctx context.Context, in SendInput) (engine.SessionInfo, e
 	if in.Mode == "none" && !in.Unencrypted {
 		return engine.SessionInfo{}, errUnconfirmed
 	}
-	req := engine.SendRequest{Paths: in.Paths, Names: in.Names, Text: in.Text, Mode: in.Mode, Priority: in.Priority}
+	req := engine.SendRequest{Paths: in.Paths, Names: in.Names, Text: in.Text, Mode: in.Mode, Priority: in.Priority, Wait: in.Wait}
 	for _, p := range in.To {
 		req.To = append(req.To, engine.Target{Peer: p, Via: in.Via[p]})
 	}
