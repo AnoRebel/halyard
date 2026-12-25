@@ -159,6 +159,21 @@ describe("desktop update settings", () => {
     }
   });
 
+  it("shows what a background check found while it is open", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    try {
+      const w = await panel({});
+      expect(step(w)).toBe("current");
+      up.UpdateState.mockResolvedValue({ ...base, available: "1.1.0" });
+      vi.advanceTimersByTime(5000);
+      await flushPromises();
+      expect(step(w)).toBe("available");
+      w.unmount();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("shows why a check or download failed", async () => {
     const w = await panel({ problem: "https://u/stable/latest.json: not found" });
     expect(w.get('[data-testid="update-problem"]').text()).toContain("not found");

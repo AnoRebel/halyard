@@ -10,6 +10,7 @@ import { formatDateTime } from "@halyard/ui/app/utils/dates";
 import { Button, Checkbox, Select } from "@crystal-neuo/vue";
 import { onAndroid, openURL } from "../utils/platform";
 import { useForm } from "@tanstack/vue-form";
+import { useIntervalFn } from "@vueuse/core";
 import * as v from "valibot";
 import { Service as Updates } from "#bindings/updater";
 import type { Changes, Settings, State } from "#bindings/updater/models";
@@ -34,6 +35,14 @@ onMounted(async () => {
   await nextTick();
   if (state.value?.enabled) emit("ready");
 });
+// Halyard also looks by itself while this is open.
+useIntervalFn(async () => {
+  if (busy.value || !state.value) return;
+  const [s, p] = await Promise.all([Updates.UpdateState(), Updates.UpdateSettings()]).catch(() => []);
+  if (busy.value || !s || !p) return;
+  state.value = s;
+  if (settings.value) settings.value.lastChecked = p.lastChecked; // not the choices: one may be changing right now
+}, 5000);
 // "Check for updates…" in the tray looks as soon as this is open; not when
 // checking is turned off, or an update is already waiting to be installed.
 const { checkUpdates } = useShellRequests();

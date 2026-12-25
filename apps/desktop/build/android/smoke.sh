@@ -203,6 +203,8 @@ if [ -n "$newer" ]; then
   adb exec-out screencap -p > "$out/settings-list.png"
   if adb exec-out cat /sdcard/screen.xml | grep -F 'text="Updates"' > /dev/null; then taps "Updates"; else adb shell input keyevent KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_ENTER; fi
   sees "Check for updates" "has Updates in Settings"
+  sees "Nothing installs until you say so" "explains updates once"
+  taps "Done"
   opens "Check for updates" "Halyard 0.0.2 is available" "finds a newer version"
   opens "Download" "Android asks you before" "downloads and checks it"
   # What a person allows the first time, on the page Android shows for it.
