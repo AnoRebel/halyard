@@ -156,6 +156,26 @@
         {
           "type": "fixed",
           "component": "web",
+          "text": "Resizing the window, turning the phone or choosing another start page no longer ends a running transfer or loses received files. What you chose to send stays, too."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "Files and text you chose to send stay when you resize the window or choose another start page."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "In **Signal log** the Send button is no longer cut off, and code fields keep their width in narrow panels."
+        },
+        {
+          "type": "fixed",
+          "component": "desktop",
+          "text": "In **Signal log** the Send button is no longer cut off. A transfer waiting for your answer shows at the top in Station and in narrow windows."
+        },
+        {
+          "type": "fixed",
+          "component": "web",
           "text": "A transfer notices at once when the other side closes its tab."
         },
         {

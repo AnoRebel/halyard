@@ -18,6 +18,7 @@ import DesktopSendPanel from "./DesktopSendPanel.vue";
 import DesktopTransfersPanel from "./DesktopTransfersPanel.vue";
 import DeviceTile from "./DeviceTile.vue";
 import PeerHistory from "./PeerHistory.vue";
+import RequestList from "./RequestList.vue";
 import { useMeasureSettings } from "../composables/useMeasureSettings";
 import { usePairing } from "../composables/usePairing";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
@@ -79,6 +80,7 @@ const name = (p: PeerConnections) => p.name || p.id.slice(0, 9);
 
 <template>
   <div class="flex flex-col gap-3" data-testid="layout-station">
+    <div class="hidden lg:contents"><RequestList /></div>
     <ErrorMessage v-if="error" :error="error" />
     <SkeletonGroup v-else-if="loading && !devices.length" :label="String($t('desktop.devices.loading'))">
       <Skeleton variant="text" :lines="3" />

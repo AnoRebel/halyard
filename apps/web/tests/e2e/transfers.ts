@@ -53,7 +53,7 @@ const browser = await chromium.launch({ executablePath: process.env.HALYARD_CHRO
 const newContext = browser.newContext.bind(browser);
 browser.newContext = async (o) => {
   const c = await newContext(o);
-  await c.addInitScript(() => localStorage.getItem("halyard.tours-seen") ?? localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
+  await c.addInitScript(() => localStorage.getItem("halyard.tours-seen") ?? localStorage.setItem("halyard.tours-seen", '["welcome","send","receive","layout-hoist"]'));
   return c;
 };
 let failures = 0;
@@ -286,6 +286,26 @@ await check("Go → browser: declined after a look into a ZIP file", async () =>
   await p.getByTestId("status").filter({ hasText: "Declined" }).waitFor({ timeout: 10000 });
   await go.done;
   if (!/declined/.test(go.out() + go.err())) throw new Error("the sender doesn't say it was declined: " + go.out() + go.err());
+  await p.context().close();
+});
+
+await check("a waiting question and received files survive a resize and another start page", async () => {
+  const p = await page("/");
+  const recv = p.locator('[data-panel="receive"]');
+  await recv.getByTestId("show-code").click();
+  const go = run("halyard", ["--state", join(tmp, "gkeep"), "send", "--json", "--server", ws, "--join", await codeOn(p), trip("keep")]);
+  await p.getByTestId("accept").waitFor({ timeout: 60000 });
+  await p.setViewportSize({ width: 390, height: 800 });
+  await p.setViewportSize({ width: 1280, height: 800 });
+  await p.getByTestId("arrange").getByRole("button").click();
+  await p.getByRole("menuitem", { name: "Start page" }).click();
+  await p.getByRole("menuitemradio", { name: "Hoist" }).click();
+  await p.getByTestId("layout-hoist").waitFor();
+  await p.getByTestId("accept").click();
+  await recv.getByTestId("download").nth(2).waitFor({ timeout: 30000 });
+  if ((await go.done) !== 0) throw new Error("halyard send failed: " + go.err() + go.out());
+  await p.setViewportSize({ width: 390, height: 800 });
+  same(await recv.getByTestId("download").count(), 3);
   await p.context().close();
 });
 

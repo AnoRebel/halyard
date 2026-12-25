@@ -46,6 +46,10 @@ go under "Action required", which comes first in a version.
 - (desktop) Transfers are listed with the newest first and stay in place. They changed places every second.
 - (desktop) Transfers you are receiving have no **Pause** button any more, as only the sender can pause one and go on with it. The message of a failed one says what to do.
 - (web) Transfers are listed by the names of their files, and earlier ones keep how they ended. They changed along with the newest one.
+- (web) Resizing the window, turning the phone or choosing another start page no longer ends a running transfer or loses received files. What you chose to send stays, too.
+- (desktop) Files and text you chose to send stay when you resize the window or choose another start page.
+- (web) In **Signal log** the Send button is no longer cut off, and code fields keep their width in narrow panels.
+- (desktop) In **Signal log** the Send button is no longer cut off. A transfer waiting for your answer shows at the top in Station and in narrow windows.
 - (web) A transfer notices at once when the other side closes its tab.
 - (desktop) Notifications and the tray show sizes in the same units as the window.
 - (desktop) Menus, popups, cards and other raised parts have their shadows back in most looks.

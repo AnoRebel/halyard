@@ -12,7 +12,6 @@
     "sending": "Sending",
     "receiving": "Receiving",
     "failed": "Failed: {error}",
-    "left": "the page or panel was closed",
     "serverUp": "Connected to {host}",
     "serverDown": "Can't reach the server",
     "failedShort": "Failed",

@@ -34,15 +34,15 @@ const status = computed(() =>
 const layouts = ["hoist", "log", "station"] as const;
 // Station starts its own tour once its devices are listed.
 // A layout's tour runs only while that layout is still shown.
-let shown = "";
-const layoutTour = (l: string) => (shown = l) !== "panels" && l !== "station" && tour(`layout-${l}`, { when: () => shown === l });
+const layout = ref("panels");
+const layoutTour = (l: string) => (layout.value = l) !== "panels" && l !== "station" && tour(`layout-${l}`, { when: () => layout.value === l });
 
 const route = useRoute();
 const show = computed(() => (route.query.panel ? { id: String(route.query.panel), focus: String(route.query.focus ?? ""), at: route.query.at } : undefined));
 const panels = computed<PanelDef[]>(() => [
   { id: "send", title: String($t("home.send")), icon: Send, component: DesktopSendPanel, w: 8, h: 12, minW: 4, minH: 8 },
   { id: "receive", title: String($t("home.receive")), icon: Download, component: DesktopReceivePanel, w: 4, h: 12, minW: 3, minH: 6 },
-  { id: "transfers", title: String($t("home.transfers")), icon: ArrowLeftRight, component: DesktopTransfersPanel, w: 12, h: 7, minW: 4, minH: 4 },
+  { id: "transfers", title: String($t("home.transfers")), icon: ArrowLeftRight, component: DesktopTransfersPanel, w: 12, h: 10, minW: 4, minH: 4 },
   { id: "devices", title: String($t("desktop.devices.title")), icon: Network, component: DesktopDevicesPanel, w: 12, h: 8, minW: 4, minH: 5 },
 ]);
 </script>
@@ -50,6 +50,9 @@ const panels = computed<PanelDef[]>(() => [
 <template>
   <main class="mx-auto flex min-h-dvh max-w-6xl flex-col gap-4 px-4 pt-4 pb-8 md:px-6">
     <LinkPanel />
+    <!-- In one column the Receive panel may be far down: a question shows here first.
+         Panels are side by side from about 800px, the other start pages from lg. -->
+    <div :class="layout === 'panels' ? 'min-[50rem]:hidden' : 'lg:hidden'"><RequestList /></div>
     <Workspace app="desktop" :panels="panels" :show="show" :layouts="[...layouts]" @ready="tour('workspace')" @layout="layoutTour">
       <template #title>
         <header class="flex min-w-0 items-center gap-3 text-sail-text">
@@ -58,9 +61,9 @@ const panels = computed<PanelDef[]>(() => [
           <p class="m-0 hidden truncate text-sm text-muted lg:block" data-testid="engine" :title="version ? String($t('desktop.version', { version })) : undefined">{{ engine }}</p>
         </header>
       </template>
-      <template #layout="{ layout }">
-        <DesktopStation v-if="layout === 'station'" @ready="tour('layout-station', { when: () => shown === 'station' })" />
-        <StartLayout v-else :layout="layout" :panels="panels" :status="status" />
+      <template #layout="{ layout: l }">
+        <DesktopStation v-if="l === 'station'" @ready="tour('layout-station', { when: () => layout === 'station' })" />
+        <StartLayout v-else :layout="l" :panels="panels" :status="status" />
       </template>
       <template #actions>
         <HelpMenu @tour="tour('workspace', { replay: true })" />

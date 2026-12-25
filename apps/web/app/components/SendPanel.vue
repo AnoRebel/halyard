@@ -1,9 +1,9 @@
 <script setup lang="ts">
 // Sending: files or text, by one-shot code or as a link drop. Used by the
 // Send page and the workspace's Quick send panel.
-import { codeFromLink, formatBytes, useCodeTransfer } from "~/composables/useCodeTransfer";
-import { createDrop, discardUpload, pendingUpload, resumeUpload } from "~/lib/drop";
-import type { Outgoing } from "~/lib/session";
+import { codeFromLink, formatBytes } from "~/composables/useCodeTransfer";
+import { useSending } from "~/composables/useSending";
+import { pendingUpload } from "~/lib/drop";
 import { Button, Card, FileUpload, Textarea } from "@crystal-neuo/vue";
 import QrCode from "@halyard/ui/app/components/QrCode.vue";
 import { useForm } from "@tanstack/vue-form";
@@ -11,67 +11,23 @@ import * as v from "valibot";
 
 const { $t } = useI18n();
 // What to send: files, or else text. Sendable when either has something.
+const { files, text, busy, t, recipients, dropLink, pending, start, drop, discard } = useSending();
 const Sendable = v.object({ files: v.array(v.instance(File)), text: v.string() });
 const ok = (s: { files: File[]; text: string }) => v.is(Sendable, s) && (s.files.length > 0 || s.text.trim() !== "");
-const form = useForm({ defaultValues: { files: [] as File[], text: "" } });
+const form = useForm({ defaultValues: { files: files.value as File[], text: text.value } });
 const values = form.useStore((s) => s.values);
-const files = computed(() => values.value.files);
-const text = computed(() => values.value.text);
+watch(values, (now) => {
+  files.value = now.files;
+  text.value = now.text;
+});
 const initial = ref("");
-const busy = ref(false);
-const t = useCodeTransfer("receive");
-const dropLink = ref("");
-const recipients = t.recipients;
-const pending = ref(false);
 onMounted(() => {
   initial.value = codeFromLink();
-  pending.value = !!pendingUpload();
+  if (!busy.value) pending.value = !!pendingUpload();
 });
 
 const total = computed(() => files.value.reduce((n, f) => n + f.size, 0));
 const ready = computed(() => ok(values.value));
-
-function outgoing(): Outgoing {
-  if (files.value.length) return { files: files.value.map((f) => ({ path: f.webkitRelativePath || f.name, file: f })) };
-  return { text: text.value };
-}
-
-async function start(mode: "show" | "join", code = "") {
-  const out = outgoing();
-  busy.value = true;
-  dropLink.value = "";
-  try {
-    const tr = await t.pair(mode, code, "files" in out ? out.files.map((f) => f.path.split("/").pop()!) : []);
-    if (tr) await tr.send(out, t.onProgress, tr.peers.length > 1 ? t.track : undefined);
-  } catch (e) {
-    t.fail(e);
-  } finally {
-    t.done();
-    busy.value = false;
-  }
-}
-
-/** A link drop: upload now, the recipient downloads later. */
-async function drop(resume = false) {
-  busy.value = true;
-  t.reset();
-  dropLink.value = "";
-  recipients.value = [];
-  try {
-    dropLink.value = resume ? await resumeUpload((p) => t.onProgress("transferring", p)) : await createDrop(outgoing(), t.onProgress);
-    t.onProgress("done");
-  } catch (e) {
-    t.fail(e);
-  } finally {
-    pending.value = !!pendingUpload();
-    busy.value = false;
-  }
-}
-
-function discard() {
-  discardUpload();
-  pending.value = false;
-}
 </script>
 
 <template>

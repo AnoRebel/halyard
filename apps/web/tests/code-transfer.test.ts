@@ -3,19 +3,22 @@ import { mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { defineComponent, h, nextTick } from "vue";
 import { tabTransfers, useCodeTransfer } from "../app/composables/useCodeTransfer";
+import { useSending } from "../app/composables/useSending";
 
 vi.mock("~/lib/transfer", () => ({ CodeTransfer: { open: () => new Promise(() => {}) } }));
 
 describe("code transfer", () => {
-  it("marks its Transfers entry as ended when its panel closes mid-transfer", async () => {
-    let t!: ReturnType<typeof useCodeTransfer>;
-    const w = mount(defineComponent({ setup: () => ((t = useCodeTransfer("send")), () => h("div")) }));
-    void t.pair("show");
+  it("goes on when its panel is rebuilt, as on a change of width or start page", async () => {
+    let t!: ReturnType<typeof useSending>;
+    const Panel = defineComponent({ setup: () => ((t = useSending()), () => h("div")) });
+    const w = mount(Panel);
+    t.files.value = [new File(["x"], "a.txt")];
+    void t.start("show");
     await nextTick();
-    expect(tabTransfers.value[0]!.stage).toBe("connecting");
     w.unmount();
-    expect(tabTransfers.value[0]!.stage).toBe("error");
-    expect(tabTransfers.value[0]!.error).toBe("home.left");
+    expect(tabTransfers.value[0]!.stage).toBe("connecting");
+    mount(Panel);
+    expect([t.busy.value, t.files.value[0]!.name, t.t.stage.value]).toEqual([true, "a.txt", "connecting"]);
   });
 
   it("shows nothing of the last transfer once the next starts", () => {

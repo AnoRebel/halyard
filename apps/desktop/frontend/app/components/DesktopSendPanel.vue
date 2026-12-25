@@ -16,6 +16,7 @@ import { Events } from "@wailsio/runtime";
 import { Service as Sessions } from "#bindings/core";
 import { useMeasureSettings } from "../composables/useMeasureSettings";
 import { usePairing } from "../composables/usePairing";
+import { useSendDraft } from "../composables/useSendDraft";
 import { useShellRequests } from "../composables/useShellRequests";
 import { onAndroid } from "../utils/platform";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
@@ -26,11 +27,7 @@ const { $t } = useI18n();
 const { latency } = useMeasureSettings(); // recipients: latency per the setting, never a speed test
 const peers = shallowRef<PeerConnections[]>([]);
 const looking = ref(true);
-const files = ref<string[]>([]);
-const text = ref("");
-const to = ref<string[]>([]);
-const mode = ref("e2e");
-const via = ref<Record<string, string>>({}); // recipient → connection; absent = automatic
+const { files, text, to, mode, via } = useSendDraft();
 const size = ref<number | null>(null); // bytes to send, for the estimate
 const confirm = ref(false);
 const busy = ref(false);
@@ -71,7 +68,10 @@ watch(
     if (!s) return;
     shared.value = undefined;
     if (s.files.length) add(s.files);
-    else text.value = s.text;
+    else {
+      files.value = []; // files would go instead of the text
+      text.value = s.text;
+    }
   },
   { immediate: true },
 );

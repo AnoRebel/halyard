@@ -38,7 +38,7 @@ const status = computed(() =>
 const panels = computed<PanelDef[]>(() => [
   { id: "send", title: String($t("home.send")), icon: Send, component: SendPanel, w: 8, h: 17, minW: 4, minH: 8 },
   { id: "receive", title: String($t("home.receive")), icon: Download, component: ReceivePanel, w: 4, h: 17, minW: 3, minH: 7 },
-  { id: "transfers", title: String($t("home.transfers")), icon: ArrowLeftRight, component: TransfersPanel, w: 12, h: 6, minW: 4, minH: 4 },
+  { id: "transfers", title: String($t("home.transfers")), icon: ArrowLeftRight, component: TransfersPanel, w: 12, h: 10, minW: 4, minH: 4 },
 ]);
 </script>
 

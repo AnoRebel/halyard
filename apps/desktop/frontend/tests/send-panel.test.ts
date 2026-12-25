@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Select } from "@crystal-neuo/vue";
 import DesktopSendPanel from "../app/components/DesktopSendPanel.vue";
 import { usePairing } from "../app/composables/usePairing";
+import { useSendDraft } from "../app/composables/useSendDraft";
 import { useShellRequests } from "../app/composables/useShellRequests";
 
 const core = vi.hoisted(() => ({ Peers: vi.fn(), Send: vi.fn(), PickFiles: vi.fn(), Size: vi.fn() }));
@@ -30,9 +31,27 @@ beforeEach(() => {
   core.Peers.mockResolvedValue([lab, stranger]);
   core.Send.mockResolvedValue({ id: "s1" });
   document.body.innerHTML = "";
+  const d = useSendDraft(); // kept while the app runs
+  d.files.value = d.to.value = [];
+  d.text.value = "";
+  d.mode.value = "e2e";
+  d.via.value = {};
 });
 
 describe("desktop Send panel", () => {
+  it("keeps what was chosen when it is rebuilt, as on another start page", async () => {
+    const w = panel();
+    await flushPromises();
+    await w.get("textarea").setValue("hi");
+    await w.get('[data-testid="peer"]').trigger("click");
+    w.unmount();
+    const next = panel();
+    await flushPromises();
+    expect(next.get("textarea").element.value).toBe("hi");
+    expect(sendButton(next).attributes("disabled")).toBeUndefined();
+    next.unmount();
+  });
+
   it("takes what another app shares, showing a document by its name", async () => {
     core.Size.mockResolvedValue(5);
     const w = panel();

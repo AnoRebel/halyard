@@ -40,13 +40,13 @@ function scanned(code: string) {
 <template>
   <div class="flex flex-col gap-3">
     <Button variant="primary" :disabled="disabled" data-testid="show-code" @click="emit('show')">{{ $t("code.show") }}</Button>
-    <form class="flex items-end gap-2" novalidate @submit="submit">
+    <form class="flex flex-wrap items-end gap-2" novalidate @submit="submit">
       <form.Field v-slot="{ field }" name="code" :validators="{ onChange: Code }">
-        <Input
+        <div class="min-w-52 flex-1"><Input
           :id="inputId"
           :model-value="field.state.value"
           :disabled="disabled"
-          class="flex-1 [&_input]:font-mono"
+          class="[&_input]:font-mono"
           :label="String($t('code.input'))"
           :error="fieldError(field.state.meta)"
           inputmode="numeric"
@@ -55,12 +55,14 @@ function scanned(code: string) {
           data-testid="code-input"
           @update:model-value="field.handleChange"
           @blur="field.handleBlur"
-        />
+        /></div>
       </form.Field>
-      <form.Subscribe v-slot="{ canSubmit, isSubmitting, values }">
-        <Button variant="secondary" type="submit" :loading="isSubmitting" :disabled="disabled || !canSubmit || !values.code.trim()" data-testid="join">{{ $t("code.join") }}</Button>
-      </form.Subscribe>
-      <Button v-if="canScan" variant="ghost" type="button" :disabled="disabled" data-testid="scan" @click="scanning = true">{{ $t("scan.button") }}</Button>
+      <div class="flex gap-2">
+        <form.Subscribe v-slot="{ canSubmit, isSubmitting, values }">
+          <Button variant="secondary" type="submit" :loading="isSubmitting" :disabled="disabled || !canSubmit || !values.code.trim()" data-testid="join">{{ $t("code.join") }}</Button>
+        </form.Subscribe>
+        <Button v-if="canScan" variant="ghost" type="button" :disabled="disabled" data-testid="scan" @click="scanning = true">{{ $t("scan.button") }}</Button>
+      </div>
     </form>
     <QrScanner v-if="canScan" v-model:open="scanning" @code="scanned" />
   </div>

@@ -113,9 +113,10 @@ describe("Hoist and Signal log", () => {
     expect(w.find('[data-testid="panel-handle"]').exists()).toBe(false); // nothing to drag
   });
 
-  it("Signal log: a compact composer over a full-width ledger", () => {
+  it("Signal log: Send and Receive over a full-width ledger", () => {
     const w = mount(StartLayout, { props: { layout: "log", panels, status }, global });
-    expect(w.get('[data-panel="send"]').classes()).toContain("lg:h-[22rem]");
+    expect(w.get('[data-panel="send"]').classes().filter((c) => c.includes("h-["))).toEqual([]); // its Send button is never cut off
+    expect(w.get('[data-panel="receive"]').classes()).toContain("lg:max-h-[32rem]");
     expect(w.get('[data-panel="transfers"]').classes()).toContain("min-h-[50dvh]");
     const order = [...w.element.querySelectorAll("[data-panel], [data-testid=status-strip]")].map((e) => e.getAttribute("data-panel") ?? "status");
     expect(order).toEqual(["send", "receive", "status", "transfers"]);

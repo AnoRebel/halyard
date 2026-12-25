@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import DesktopStation from "../app/components/DesktopStation.vue";
 import { usePairing } from "../app/composables/usePairing";
 
-const core = vi.hoisted(() => ({ Peers: vi.fn(), Sessions: vi.fn(), PeerHistory: vi.fn(), Size: vi.fn(), Send: vi.fn(), PickFiles: vi.fn() }));
+const core = vi.hoisted(() => ({ Peers: vi.fn(), Sessions: vi.fn(), PeerHistory: vi.fn(), Size: vi.fn(), Send: vi.fn(), PickFiles: vi.fn(), Requests: vi.fn(async (): Promise<unknown[]> => []) }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 vi.mock("@wailsio/runtime", () => ({ Events: { On: () => () => {} } }));
 
@@ -40,6 +40,15 @@ describe("Station", () => {
     expect(pressed()).toEqual([expect.stringContaining("far")]);
     expect(w.get('[data-testid="station-detail"]').findAll('[data-testid="station-connection"]').map((c) => c.text())).toEqual(["tailscaledesktop.devices.notMeasured"]);
     expect(core.PeerHistory).toHaveBeenLastCalledWith("farxxxxxxxxx");
+    w.unmount();
+  });
+
+  it("shows a transfer waiting for an answer first, as it has no Receive panel", async () => {
+    core.Requests.mockResolvedValueOnce([{ session: "s", peer: "labxxxxxxxxx", peer_name: "lab", paired: true, files: 1, names: ["a.pdf"], total_bytes: 5 }]);
+    const w = station();
+    await flushPromises();
+    const [first] = w.get('[data-testid="layout-station"]').element.children;
+    expect(first!.querySelector('[data-testid="request"]')?.textContent).toContain('desktop.receive.wants {"name":"lab"}');
     w.unmount();
   });
 

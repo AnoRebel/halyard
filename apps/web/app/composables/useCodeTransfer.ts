@@ -1,5 +1,4 @@
-import { computed, onBeforeUnmount, reactive, ref } from "vue";
-import { useI18n } from "#imports";
+import { computed, reactive, ref } from "vue";
 import { CodeTransfer, type Recipient, type Stage } from "~/lib/transfer";
 import type { Progress } from "~/lib/session";
 import { RateMeter, type Rate } from "@halyard/ui/app/utils/rate";
@@ -23,7 +22,11 @@ let nextId = 1;
 export const ended = (t: TabTransfer) => ["done", "partial", "declined", "error"].includes(t.stage);
 export const forget = (ids: readonly number[]) => (tabTransfers.value = tabTransfers.value.filter((t) => !ids.includes(t.id)));
 
-/** The code steps both pages share: connect, show or join a code, report. */
+/**
+ * The code steps both pages share: connect, show or join a code, report.
+ * Called once per direction (useSending, useReceiving): a transfer belongs to
+ * the tab, not to the panel that shows it.
+ */
 export function useCodeTransfer(counterpart: "send" | "receive") {
   const stage = ref<Stage | "idle" | "error">("idle");
   const code = ref("");
@@ -36,7 +39,6 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
   const link = computed(() => (code.value ? `${location.origin}/${counterpart}#c=${code.value}` : ""));
   let t: CodeTransfer | null = null;
   let entry = 0; // the running transfer's id in tabTransfers
-  const { $t } = useI18n();
 
   /** Clears what a previous transfer or drop left behind. Its entry in the list keeps how it ended. */
   function reset() {
@@ -106,11 +108,6 @@ export function useCodeTransfer(counterpart: "send" | "receive") {
     }
   };
 
-  // Leaving the page or panel ends the transfer: say so in the Transfers panel.
-  onBeforeUnmount(() => {
-    if (["idle", "done", "partial", "declined", "error"].includes(stage.value)) return t?.close();
-    fail(new Error(String($t("home.left"))));
-  });
   return { stage, code, link, progress, rate, error, recipients, names, reset, track, pair, fail, onProgress, done: () => t?.close() };
 }
 
