@@ -47,6 +47,9 @@ go under "Action required", which comes first in a version.
 ### Fixed
 
 - (core) Sending to a device that paired by opening this one's link works without naming a connection. Halyard now looks for the device on the network when it has no saved address; before, it tried only this device.
+- (core) When a sender pauses or the connection is lost, the receiver shows the transfer as paused instead of failed. What arrived is kept, and it goes on when the sender resumes.
+- (cli) `halyard recv` goes on waiting after an interrupted transfer, until the sender resumes it. It used to stop, so resuming failed.
+- (core) A transfer that couldn't be delivered says why, for example that the other device can't be reached, instead of only that it did not finish.
 - (core) Pausing or cancelling a transfer could leave it stuck when the other device was reading slowly.
 - (core) Sending finds a paired device again when its saved address no longer works, for example after the router gave it a new one.
 - (core) Cancelling a transfer on the device that receives it stops the sender too. The sender used to reconnect and start again from the beginning.

@@ -513,7 +513,11 @@ func (in *incoming) fail(err error) error {
 	}
 	in.evMu.Lock()
 	defer in.evMu.Unlock()
-	in.emit(events.Failed, err)
+	kind := events.Failed
+	if errors.Is(err, ErrInterrupted) {
+		kind = events.Paused
+	}
+	in.emit(kind, err)
 	return err
 }
 
@@ -577,7 +581,10 @@ func (in *incoming) store(ch *wire.Chunk) error {
 // much the receiver takes in all, if it is known and not everything.
 func (in *incoming) ask(need []byte, size *int64) error {
 	if in.accepted {
-		return in.c.Send("need", needMsg{Need: need, Size: size})
+		if err := in.c.Send("need", needMsg{Need: need, Size: size}); err != nil {
+			return interrupted(err)
+		}
+		return nil
 	}
 	acc := acceptMsg{Zstd: in.r.Zstd, Need: need, Size: size}
 	if in.r.Lanes != nil && in.offered.Lanes > 0 {
@@ -585,7 +592,7 @@ func (in *incoming) ask(need []byte, size *int64) error {
 		in.leave = in.r.Lanes(in.lanes.join)
 	}
 	if err := in.c.Send("accept", acc); err != nil {
-		return err
+		return interrupted(err)
 	}
 	in.accepted = true
 	in.evMu.Lock()
@@ -599,7 +606,7 @@ func (in *incoming) round() error {
 	for {
 		f, err := in.c.Recv()
 		if err != nil {
-			return err
+			return interrupted(err)
 		}
 		if f.Chunk != nil {
 			if err := in.store(f.Chunk); err != nil {
@@ -642,6 +649,12 @@ func (in *incoming) fetch(chunks []int) error {
 		}
 	}
 }
+
+// ErrInterrupted: the connection ended while files were being received. What
+// arrived is kept, and the sender can go on where it stopped.
+var ErrInterrupted = errors.New("the connection was lost before everything arrived")
+
+func interrupted(err error) error { return fmt.Errorf("%w: %w", ErrInterrupted, err) }
 
 var errStalled = errors.New("transfer: no progress after 3 rounds (chunks keep failing verification)")
 

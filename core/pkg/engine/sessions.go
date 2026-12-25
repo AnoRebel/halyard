@@ -675,7 +675,14 @@ func (e *Engine) startSend(ctx context.Context, s *transfer.Sender, targets map[
 			case rctx.Err() != nil:
 				i.State = StatePaused
 			default:
-				i.State, i.Error = StateFailed, "some recipients did not finish; run halyard resume "+m.SessionID
+				i.State = StateFailed
+				var why []string
+				for _, p := range i.Peers {
+					if p.State == StateFailed && !slices.Contains(why, p.Error) {
+						why = append(why, p.Error)
+					}
+				}
+				i.Error = strings.Join(why, "; ")
 			}
 		})
 	}()
@@ -905,6 +912,9 @@ func (e *Engine) Sessions() []SessionInfo {
 
 // ReceiveOptions control an incoming-session listener.
 type ReceiveOptions struct {
+	// Persist has ReceiveOnce go on waiting after an interrupted session,
+	// until its sender resumes it. OnDone hears of the interruption.
+	Persist   bool
 	Dest      string
 	Collision journal.Collision
 	// AllowNone accepts unencrypted (mode none) sessions; off by default.
@@ -989,6 +999,12 @@ func (e *Engine) ReceiveOnceOn(ctx context.Context, lns []net.Listener, o Receiv
 	var once sync.Once
 	done := o.OnDone
 	o.OnDone = func(i SessionInfo) {
+		if o.Persist && i.State == StatePaused && rctx.Err() == nil {
+			if done != nil {
+				done(i)
+			}
+			return
+		}
 		once.Do(func() {
 			got, ok = i, true
 			if done != nil {
@@ -1187,8 +1203,8 @@ func (e *Engine) receiveOne(ctx context.Context, conn net.Conn, tr transport.Tra
 			}
 		case errors.Is(err, transfer.ErrDeclined):
 			i.State, p.State = StateDeclined, StateDeclined
-		case rctx.Err() != nil:
-			i.State, p.State = StatePaused, StatePaused
+		case rctx.Err() != nil, errors.Is(err, transfer.ErrInterrupted): // the sender paused or went away; it can go on
+			i.State, p.State, p.Error = StatePaused, StatePaused, ""
 		default:
 			i.State, p.State, i.Error = StateFailed, StateFailed, err.Error()
 		}

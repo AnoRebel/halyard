@@ -125,6 +125,12 @@ func receive(a *app, cmd *cobra.Command, f *recvFlags, only string) error {
 		}
 		return e.ReceiveOn(ctx, lns, o)
 	}
+	o.Persist = !f.code && f.join == "" // a code's sender is trusted for one connection, and may be a browser tab that is gone
+	o.OnDone = func(i engine.SessionInfo) {
+		if o.Persist && i.State == engine.StatePaused {
+			a.progress("Interrupted: the sender paused, or the connection was lost. What arrived is kept.\nWaiting for the sender to go on (halyard resume %s there). Ctrl-C to stop.\n", i.ID)
+		}
+	}
 	info, err := e.ReceiveOnceOn(ctx, lns, o)
 	if err != nil {
 		if cause := context.Cause(ctx); cause != nil && !errors.Is(cause, context.Canceled) && cmd.Context().Err() == nil {
@@ -151,8 +157,8 @@ func newRecv(a *app) *cobra.Command {
 		Short: "Receive files or text from paired devices",
 		Long: `Wait for a paired device to send something, save it to --dest, and exit.
 Only paired devices can connect, or, with --code or --join, the one party that
-uses the one-shot code (trusted for this run only, not paired). Interrupted transfers resume automatically
-the next time the sender connects; partial data stays in --dest/.halyard-part
+uses the one-shot code (trusted for this run only, not paired). When a transfer is interrupted, recv goes on
+waiting for the sender to resume it; partial data stays in --dest/.halyard-part
 and finished files appear only after every byte is verified.
 
 --only takes just the files that match a pattern: a name ('*.pdf'), a folder

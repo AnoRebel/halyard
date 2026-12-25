@@ -212,7 +212,7 @@ await check("workspace: drag, keyboard move, hide and add, saved per device, one
   await tap(p.getByRole("menuitem", { name: "Add panel" }));
   await tap(p.getByRole("menuitem", { name: "Transfers" }));
   await panel("transfers").waitFor();
-  await p.getByRole("menu").waitFor({ state: "detached" }); // the menu closed after its items changed
+  await p.getByRole("menu").first().waitFor({ state: "detached" }); // the menu closed after its items changed
 
   // Every control in the workspace has an accessible name (the axe audit below checks the rest).
   const unnamed = await p.locator('[data-testid="workspace"] button').evaluateAll((bs) =>
@@ -265,7 +265,7 @@ await check("workspace: presets from the Arrange menu's Presets submenu", async 
     await p.getByRole("menuitem", { name: "Presets" }).click(); // scrolls the page first: the submenu must stay open
     await Bun.sleep(400);
     await tap(p.getByRole("menuitem", { name, exact: true }));
-    await p.getByRole("menu").waitFor({ state: "detached" });
+    await p.getByRole("menu").first().waitFor({ state: "detached" });
   };
   await preset("Simple");
   await p.waitForFunction(() => document.querySelectorAll("[data-panel]").length === 1);

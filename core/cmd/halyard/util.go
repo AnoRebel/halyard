@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"github.com/AnoRebel/halyard/core/pkg/units"
 	"io"
@@ -150,14 +151,21 @@ func sessionState(i engine.SessionInfo) error {
 	case engine.StateCompleted, engine.StatePartial:
 		return nil
 	case engine.StatePaused:
+		if i.Direction == "receive" {
+			return fmt.Errorf("session %s was interrupted; what arrived is kept, and it goes on when the sender resumes it", i.ID)
+		}
 		return fmt.Errorf("session %s paused; continue with: halyard resume %s", i.ID, i.ID)
 	case engine.StateDeclined:
 		return fmt.Errorf("session %s was declined", i.ID)
 	}
+	msg := "session " + i.ID + " failed"
 	if i.Error != "" {
-		return fmt.Errorf("session %s failed: %s", i.ID, i.Error)
+		msg += ": " + i.Error
 	}
-	return fmt.Errorf("session %s failed", i.ID)
+	if i.Direction == "send" {
+		msg += "; try again with: halyard resume " + i.ID
+	}
+	return errors.New(msg)
 }
 
 func stderrFile(a *app) *os.File {

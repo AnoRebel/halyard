@@ -278,6 +278,7 @@ const chooseMore = (s: SessionInfo) =>
           {{ $t(s.direction === "send" ? "desktop.transfers.leftBySome" : "desktop.transfers.left", { n: s.left }) }}
           <Button v-if="s.can_fetch && can('choose')" variant="secondary" size="sm" :loading="busy === `more:${s.id}`" :disabled="!!busy" data-testid="get-more" @click="chooseMore(s)">{{ $t("desktop.transfers.getMore") }}</Button>
         </div>
+        <p v-if="s.state === 'paused' && s.direction === 'receive'" class="m-0 text-xs text-muted" data-testid="receive-paused">{{ $t("desktop.transfers.failedReceiveHint") }}</p>
         <p v-if="s.interrupted && waiting(s)" class="m-0 text-xs text-muted" data-testid="interrupted">{{ $t("desktop.transfers.interrupted") }}</p>
         <p v-else-if="waiting(s) && s.priority && s.priority !== 'normal'" class="m-0 text-xs text-muted">{{ $t(`desktop.transfers.priority.is.${s.priority}`) }}</p>
         <ErrorMessage v-if="s.error && ended(s) && s.state !== 'declined'" plain :error="s.error" data-testid="problems" />

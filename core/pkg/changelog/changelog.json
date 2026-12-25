@@ -161,6 +161,21 @@
         {
           "type": "fixed",
           "component": "core",
+          "text": "When a sender pauses or the connection is lost, the receiver shows the transfer as paused instead of failed. What arrived is kept, and it goes on when the sender resumes."
+        },
+        {
+          "type": "fixed",
+          "component": "cli",
+          "text": "`halyard recv` goes on waiting after an interrupted transfer, until the sender resumes it. It used to stop, so resuming failed."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "A transfer that couldn't be delivered says why, for example that the other device can't be reached, instead of only that it did not finish."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
           "text": "Pausing or cancelling a transfer could leave it stuck when the other device was reading slowly."
         },
         {

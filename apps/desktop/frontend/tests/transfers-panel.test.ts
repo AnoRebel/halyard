@@ -27,6 +27,15 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("desktop Transfers panel", () => {
+  it("says that a received transfer whose sender paused goes on by itself, without a Resume button", async () => {
+    core.Sessions.mockResolvedValue([{ ...paused, direction: "receive" }]);
+    const w = panel();
+    await flushPromises();
+    expect(w.get('[data-testid="receive-paused"]').text()).toContain("failedReceiveHint");
+    expect(button("desktop.transfers.resume")).toBeUndefined();
+    w.unmount();
+  });
+
   it("shows the speed and time left while running, the average once done, nothing while paused or early", async () => {
     const running = { ...paused, id: "s3", state: "running", bytes_per_second: 2_500_000, eta_seconds: 42, peers: [{ ...paused.peers[0]!, state: "running" }] };
     const early = { ...running, id: "s4", bytes_per_second: undefined, eta_seconds: undefined };

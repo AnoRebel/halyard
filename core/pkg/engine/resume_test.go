@@ -272,3 +272,49 @@ func TestCancelDeletesSavedState(t *testing.T) {
 		t.Fatal("unsafe id accepted")
 	}
 }
+
+// The sender pauses: the receiver is paused too, not failed, and one that
+// waits for a single transfer goes on waiting until it is complete.
+func TestReceiverWaitsWhileSenderIsPaused(t *testing.T) {
+	a, b := newEngine(t), newEngine(t)
+	pair(t, a, b)
+	src, data := randomFile(t, 8<<20)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	ln, _ := b.Listen(ctx, "")
+	dest := t.TempDir()
+	states, end := make(chan SessionInfo, 4), make(chan SessionInfo, 1)
+	go func() {
+		i, _ := b.ReceiveOnce(ctx, ln, ReceiveOptions{Dest: dest, Persist: true, OnDone: func(i SessionInfo) { states <- i }})
+		end <- i
+	}()
+	evs, off := a.Events(1024)
+	defer off()
+	info, err := a.Send(ctx, SendRequest{Paths: []string{src}, To: []Target{{Peer: "b", Addr: ln.Addr().String()}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for ev := range evs {
+		if ev.Kind == events.Progress {
+			a.Pause(info.ID)
+			break
+		}
+	}
+	if i := <-states; i.State != StatePaused || i.Peers[0].State != StatePaused || i.Error != "" || i.Peers[0].Error != "" || !i.EndedAt.IsZero() {
+		t.Fatalf("receiver, while paused: %+v", i)
+	}
+	select {
+	case i := <-end:
+		t.Fatalf("stopped receiving: %+v", i)
+	case <-time.After(100 * time.Millisecond):
+	}
+	if _, err := a.Resume(ctx, info.ID); err != nil {
+		t.Fatal(err)
+	}
+	if i := <-end; i.State != StateCompleted {
+		t.Fatalf("receiver: %+v", i)
+	}
+	if out, _ := os.ReadFile(filepath.Join(dest, "big.bin")); !bytes.Equal(out, data) {
+		t.Fatal("received file differs")
+	}
+}

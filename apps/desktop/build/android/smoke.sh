@@ -32,6 +32,8 @@ sees() {
       adb exec-out screencap -p > "$out/${2// /-}.png"
       return
     fi
+    # One that was there before hide_error_dialogs: let it be, and look again.
+    if grep -qF "isn't responding" "$out/screen.xml" && ! grep -qF "Halyard isn't responding" "$out/screen.xml"; then (taps "Wait") || true; fi
     running "$2"
     sleep 2
   done

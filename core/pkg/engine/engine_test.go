@@ -6,6 +6,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -136,8 +137,8 @@ func TestUnreachableThenResume(t *testing.T) {
 	if info.Text == nil || info.Text.Data != "hi" {
 		t.Fatalf("a text send's info has no text: %+v", info.Text) // clients label it by this
 	}
-	if f, _ := a.Wait(ctx, info.ID); f.State != StateFailed {
-		t.Fatalf("want failed, got %+v", f)
+	if f, _ := a.Wait(ctx, info.ID); f.State != StateFailed || !strings.Contains(f.Error, "cannot reach") {
+		t.Fatalf("want failed and why, got %+v", f)
 	}
 
 	// A fresh engine on the same state (restart) still lists it as resumable.
