@@ -262,6 +262,8 @@
       "ready": "Ready to receive",
       "readyHint": "Your paired devices can send to this one while Halyard is running, even with its window closed.",
       "wants": "{name} wants to send",
+      "popupTitle": "Accept this transfer?",
+      "later": "Not now",
       "once": "Allowed for this transfer only",
       "filesOf": "{names} ({n} files, {size})",
       "textOf": "Text ({size})",

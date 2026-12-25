@@ -2,36 +2,20 @@
 // Transfers waiting for an answer (from a device trusted only through a code,
 // or from any device when "Ask before receiving from paired devices" is on).
 // In the Receive panel, and at the top of start pages where that panel is
-// missing or far down. Nothing is saved before Accept.
-// ponytail: polls Requests() every second, like Transfers; use the event
-// stream if it ever matters. Imports are explicit so Vitest can mount it.
-import { onMounted, ref, shallowRef } from "vue";
-import { useIntervalFn } from "@vueuse/core";
+// missing or far down, and in the popup (RequestDialog). Nothing is saved before Accept.
+// Imports are explicit so Vitest can mount it.
 import { useI18n } from "#imports";
 import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
-import { Service as Sessions } from "#bindings/core";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import AnswerButtons from "./AnswerButtons.vue";
 import { useCapabilities } from "../composables/useCapabilities";
+import { useRequests } from "../composables/useRequests";
 import { choosable } from "../utils/files";
 import type { Request } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 const { $t } = useI18n();
-const requests = shallowRef<Request[]>([]);
-const error = ref(""); // listing failed
-
-async function refresh() {
-  try {
-    requests.value = ((await Sessions.Requests()) ?? []).filter(Boolean) as Request[];
-    error.value = "";
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  }
-}
-useIntervalFn(refresh, 1000);
-onMounted(refresh);
-
+const { requests, error, refresh } = useRequests();
 const can = useCapabilities();
 const who = (r: Request) => r.peer_name || r.peer.slice(0, 8);
 function what(r: Request) {

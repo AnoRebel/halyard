@@ -85,3 +85,66 @@
     cursor: progress;
   }
 }
+
+/* The list of a drop-down looks like our menus, in every look, where the
+   browser lets pages style it (Chromium, so also the Android and Windows apps).
+   Elsewhere the system draws its own. */
+@supports (appearance: base-select) {
+  .cn-select__native,
+  .cn-select__native::picker(select) {
+    appearance: base-select;
+  }
+  .cn-select__native {
+    align-items: center;
+  }
+  .cn-select__native::picker-icon {
+    display: none; /* .cn-select__chevron is there */
+  }
+  .cn-select__native::picker(select) {
+    min-inline-size: anchor-size(self-inline);
+    max-inline-size: calc(100vw - 2 * var(--space-4));
+    max-block-size: min(24rem, 60dvh);
+    margin-block: var(--space-1);
+    padding: var(--space-1);
+    border: var(--border-width-hairline) solid var(--border-subtle);
+    border-radius: var(--radius-lg);
+    background: var(--surface-overlay);
+    color: var(--content-primary);
+    box-shadow: var(--shadow-lg);
+    overscroll-behavior: contain;
+  }
+  .cn-select__native option {
+    min-block-size: var(--size-control-md);
+    padding-block: var(--space-1);
+    padding-inline: var(--space-3);
+    border-radius: var(--radius-sm);
+    font-size: var(--type-body-sm);
+    white-space: normal;
+    cursor: pointer;
+  }
+  .cn-select__native option:checked {
+    font-weight: 600;
+  }
+  .cn-select__native option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--accent-primary-base);
+  }
+  .cn-select__native option:hover:not(:disabled) {
+    background: var(--state-layer-hover);
+  }
+  .cn-select__native option:focus-visible {
+    outline: var(--focus-ring-width) solid var(--focus-ring);
+    outline-offset: calc(-1 * var(--focus-ring-width));
+    background: var(--accent-primary-soft);
+  }
+  .cn-select__native option:disabled {
+    color: var(--content-disabled);
+    cursor: not-allowed;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .cn-select__native:open::picker(select) {
+      animation: cn-pop-in var(--motion-duration-base) var(--motion-easing-spring);
+    }
+  }
+}

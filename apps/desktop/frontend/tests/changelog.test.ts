@@ -19,6 +19,7 @@ vi.mock("#bindings/help", () => ({ Service: help }));
 vi.mock("../app/components/AboutDialog.vue", () => ({ default: { render: () => null } }));
 // Pairing has its own tests; here it would only pull in the engine bindings.
 vi.mock("../app/components/PairDialog.vue", () => ({ default: { render: () => null } }));
+vi.mock("../app/components/RequestDialog.vue", () => ({ default: { render: () => null } }));
 
 const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
 const global = { config: { globalProperties: { $t } } };

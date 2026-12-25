@@ -218,6 +218,28 @@ if (docs)
     await shoot("web-layout-log.png", "/", { mode: "dark", layout: "log" });
   });
 
+// Chromium lets us style a drop-down's list, so it follows the look; an
+// upgrade that brings the system's own list back fails here.
+for (const { id } of BUILTIN_LOOKS)
+  for (const mode of ["light", "dark", "high-contrast"] as Mode[])
+    await check(`drop-down list in ${id}, ${mode}`, async () => {
+      const p = await open("/settings", { look: id, mode, width: 390, height: 844 });
+      const select = p.locator("select").first();
+      await select.click();
+      const last = select.locator("option").last();
+      await last.waitFor();
+      const box = await last.boundingBox();
+      if (!box || box.x < 0 || box.x + box.width > 390 || box.height < 32) throw new Error(`the list is drawn at ${JSON.stringify(box)}`);
+      const r = await new AxeBuilder({ page: p }).include("select").withRules(["color-contrast"]).analyze();
+      if (r.violations.length) throw new Error(r.violations.flatMap((v) => v.nodes.map((n) => n.failureSummary)).join("; "));
+      await p.screenshot({ path: join(shots, `select-${id}-${mode}.png`) });
+      const before = await select.inputValue();
+      await p.keyboard.press("ArrowDown");
+      await p.keyboard.press("Enter");
+      if ((await select.inputValue()) === before) throw new Error("the keyboard picked nothing");
+      await p.context().close();
+    });
+
 await browser.close();
 console.log(`screenshots: ${shots}`);
 if (failures) console.log(`${failures} failed`);

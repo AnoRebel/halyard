@@ -25,6 +25,7 @@ vi.mock("#bindings/core", () => ({ Service: core }));
 const up = vi.hoisted(() => ({ UpdateState: vi.fn(), UpdateSettings: vi.fn(), CheckForUpdate: vi.fn() }));
 vi.mock("#bindings/updater", () => ({ Service: up }));
 vi.mock("../app/components/PairDialog.vue", () => ({ default: { render: () => null } }));
+vi.mock("../app/components/RequestDialog.vue", () => ({ default: { render: () => null } }));
 
 const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
 const global = { stubs: { DeviceMark: true }, config: { globalProperties: { $t } } };

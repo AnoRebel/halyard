@@ -8,6 +8,7 @@ import { Button, Modal } from "@crystal-neuo/vue";
 import ChangelogModal from "@halyard/ui/app/components/ChangelogModal.vue";
 import AboutDialog from "./AboutDialog.vue";
 import PairDialog from "./PairDialog.vue";
+import RequestDialog from "./RequestDialog.vue";
 import { useChangelog } from "@halyard/ui/app/composables/useChangelog";
 import { useAboutOpen, useChangelogOpen } from "../composables/useChangelogOpen";
 import { useShellRequests } from "../composables/useShellRequests";
@@ -119,4 +120,5 @@ async function quit() {
   <ChangelogModal v-model:open="changelogOpen" :changelog="changelog" mode="full" />
   <AboutDialog v-model:open="aboutOpen" />
   <PairDialog />
+  <RequestDialog />
 </template>

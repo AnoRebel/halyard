@@ -115,6 +115,16 @@
         },
         {
           "type": "changed",
+          "component": "desktop",
+          "text": "When a transfer waits for your answer and Halyard is open, the question pops up on whatever screen you are on. **Not now** leaves it in the Receive panel."
+        },
+        {
+          "type": "changed",
+          "component": "desktop",
+          "text": "(web) Drop-down lists follow your look on Android, on Windows and in Chrome-based browsers, instead of using the system's own list."
+        },
+        {
+          "type": "changed",
           "component": "core",
           "text": "Transfers on a local network, Tailscale or NetBird use up to four connections at once, which is much faster on Wi-Fi that loses packets. Both devices need this version; with an older one, one connection is used."
         },

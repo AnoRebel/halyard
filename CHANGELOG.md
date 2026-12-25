@@ -35,6 +35,8 @@ go under "Action required", which comes first in a version.
 
 ### Changed
 
+- (desktop) When a transfer waits for your answer and Halyard is open, the question pops up on whatever screen you are on. **Not now** leaves it in the Receive panel.
+- (desktop) (web) Drop-down lists follow your look on Android, on Windows and in Chrome-based browsers, instead of using the system's own list.
 - (core) Transfers on a local network, Tailscale or NetBird use up to four connections at once, which is much faster on Wi-Fi that loses packets. Both devices need this version; with an older one, one connection is used.
 - (desktop) Opening a pairing link shows a popup that asks before it pairs, instead of a banner at the top of the start page. A tour that is running makes way for it.
 - (desktop) Settings shows one section at a time, with a list to pick from. **Shared folders**, **Synced folders**, **Plugins** and **Statistics** moved there from the top of the start page.
