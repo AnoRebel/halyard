@@ -7,6 +7,7 @@ export {
 };
 
 export {
+    QuickView,
     View,
     WindowView
 } from "./models.js";

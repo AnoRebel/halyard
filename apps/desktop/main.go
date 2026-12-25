@@ -148,7 +148,7 @@ func main() {
 		cfg.OpenSource = dev.Open
 		cfg.Overlays = []engine.OverlaySource{} // no Tailscale or NetBird command to ask
 	}
-	sessions := core.NewService(state, cfg)
+	sessions := core.NewService(cfg)
 	if dev != nil {
 		core.UsePicker(sessions, dev.Pick)
 	}
@@ -229,6 +229,7 @@ func main() {
 		// The tray keeps it running when the window closes.
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 	})
+	core.StartService(sessions, state, cfg) // a second copy has ended by now
 
 	// macOS always has a menu bar: ours, so its Help menu isn't Wails'
 	// default (a link to wails.io). On Linux and Windows a menu would add a
@@ -302,6 +303,9 @@ func main() {
 	}
 	sh := shell.New(ctx, app, window, tray, state, appID, src, quiet)
 	sh.QuickSend = func() { quick.Open(quickSvc, nil) }
+	if dev == nil {
+		shell.StartQuick(sh)
+	}
 	// Started to send files: only the small window.
 	wd, _ := os.Getwd()
 	toSend, sending := quick.Files(os.Args, wd)
@@ -336,6 +340,10 @@ func main() {
 	if runtime.GOOS == "darwin" {
 		app.Event.OnApplicationEvent(events.Common.ApplicationLaunchedWithUrl, func(e *application.ApplicationEvent) {
 			openLink(e.Context().URL())
+		})
+		// Finder's Open With, or files dropped on the Dock icon; one event each.
+		app.Event.OnApplicationEvent(events.Common.ApplicationOpenedWithFile, func(e *application.ApplicationEvent) {
+			quick.Open(quickSvc, []string{e.Context().Filename()})
 		})
 	}
 

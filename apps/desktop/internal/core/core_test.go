@@ -298,8 +298,8 @@ func TestSize(t *testing.T) {
 func TestPairWithTicket(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	a := NewService(t.TempDir(), engine.Config{FileKeyStore: true, PeerPort: freePort()})
-	b := NewService(t.TempDir(), engine.Config{FileKeyStore: true, PeerPort: freePort()})
+	a := startedService(t, engine.Config{FileKeyStore: true, PeerPort: freePort()})
+	b := startedService(t, engine.Config{FileKeyStore: true, PeerPort: freePort()})
 	defer a.Core().Close()
 	defer b.Core().Close()
 	time.Sleep(200 * time.Millisecond) // both receiving
@@ -327,7 +327,7 @@ func TestPairWithTicket(t *testing.T) {
 // WaitPaired fails, not succeeds with no peer, when the event stream ends
 // before anyone pairs (the engine stopped).
 func TestWaitPairedStreamEnds(t *testing.T) {
-	s := NewService(t.TempDir(), fileKeys)
+	s := startedService(t, fileKeys)
 	if s.err != nil {
 		t.Fatal(s.err)
 	}
@@ -346,4 +346,12 @@ func TestWaitPairedStreamEnds(t *testing.T) {
 	case <-time.After(10 * time.Second):
 		t.Fatal("WaitPaired did not return")
 	}
+}
+
+func startedService(t *testing.T, cfg engine.Config) *Service { return startedAt(t.TempDir(), cfg) }
+
+func startedAt(dir string, cfg engine.Config) *Service {
+	s := NewService(cfg)
+	StartService(s, dir, cfg)
+	return s
 }

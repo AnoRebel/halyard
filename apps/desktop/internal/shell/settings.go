@@ -45,6 +45,8 @@ type Settings struct {
 	// Opacity is how much of a translucent window's page background covers
 	// what's behind, in percent (MinOpacity to 100); 0 is the look's default.
 	Opacity int `json:"opacity,omitempty"`
+	// Shortcut opens quick send from any program ("Ctrl+Alt+S"); "" is none.
+	Shortcut string `json:"shortcut,omitempty"`
 }
 
 // MinOpacity keeps the page from vanishing into what is behind it.

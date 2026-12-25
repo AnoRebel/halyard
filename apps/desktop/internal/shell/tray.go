@@ -373,9 +373,7 @@ func (s *Shell) do(act string) {
 			s.show()
 		}
 	case act == ActSend:
-		if s.QuickSend != nil {
-			s.QuickSend()
-		}
+		s.openQuick()
 	case strings.HasPrefix(act, ActOpen):
 		s.show()
 		s.app.Event.Emit(EventOpenSession, strings.TrimPrefix(act, ActOpen))

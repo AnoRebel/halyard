@@ -124,6 +124,11 @@
           "text": "A send can wait for a device that can't be reached (`wait` in the daemon API's send request), without turning on automatic resuming for everything."
         },
         {
+          "type": "added",
+          "component": "desktop",
+          "text": "**Send with Halyard** can be in your file manager's right-click menu on Linux and Windows, and a keyboard shortcut can open quick send from any program. Both are off until you turn them on in **Settings → General**. On macOS, Halyard is under **Open With** in Finder."
+        },
+        {
           "type": "changed",
           "component": "desktop",
           "text": "The tray's **Send files…** and **Send text…** are now one item, **Send…**, which opens the quick send window."

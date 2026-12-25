@@ -37,16 +37,20 @@ type Service struct {
 	serverErr string                   // why connecting to the saved server failed (server.go)
 }
 
-// NewService starts the core for stateDir.
-func NewService(stateDir string, cfg engine.Config) *Service {
+// NewService makes the service without its core: StartService starts that,
+// once it is sure this is the only copy of the app. A second copy that has
+// yet to notice would hold the state directory, and leave this one without.
+func NewService(cfg engine.Config) *Service {
+	return &Service{err: errNotStarted, open: cfg.OpenSource, pick: pickFiles}
+}
+
+// StartService starts the core for stateDir. Call it before the app runs.
+func StartService(s *Service, stateDir string, cfg engine.Config) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	c, err := Start(ctx, stateDir, cfg)
-	s := &Service{core: c, err: err, open: cfg.OpenSource, pick: pickFiles}
-	if err == nil {
+	if s.core, s.err = Start(ctx, stateDir, cfg); s.err == nil {
 		go s.connectSaved()
 	}
-	return s
 }
 
 // UsePicker replaces the system's file dialog with pick. Call it before the

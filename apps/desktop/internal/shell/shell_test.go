@@ -350,3 +350,11 @@ func TestContent(t *testing.T) {
 		t.Errorf("literal: %q %q %q", l, w, m)
 	}
 }
+
+func TestValidShortcut(t *testing.T) {
+	for k, want := range map[string]bool{"Ctrl+Alt+S": true, "Super+F9": true, "Cmd+Shift+H": true, "S": false, "Shift+S": false, "Ctrl+": false, "": false} {
+		if got := validShortcut(k); got != want {
+			t.Errorf("%q: %v", k, got)
+		}
+	}
+}

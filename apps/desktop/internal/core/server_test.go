@@ -34,7 +34,7 @@ func TestSetServer(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	state := t.TempDir()
-	s := NewService(state, engine.Config{FileKeyStore: true, PeerPort: freePort()})
+	s := startedAt(state, engine.Config{FileKeyStore: true, PeerPort: freePort()})
 	defer s.Core().Close()
 	if _, err := s.SetServer(ctx, "http://h.example", ""); err == nil {
 		t.Fatal("accepted plain http to another host")

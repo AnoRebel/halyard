@@ -32,6 +32,15 @@ export function Painted(): $CancellablePromise<void> {
 }
 
 /**
+ * QuickSettings returns the quick send settings.
+ */
+export function QuickSettings(): $CancellablePromise<$models.QuickView> {
+    return $Call.ByID(2425387639).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Quit quits now; the window calls it once the user confirmed. Sessions
  * stay resumable.
  */
@@ -71,6 +80,14 @@ export function SetClose(close: string): $CancellablePromise<void> {
 }
 
 /**
+ * SetFileMenu adds "Send with Halyard" to the file managers' menus, or
+ * removes it.
+ */
+export function SetFileMenu(on: boolean): $CancellablePromise<void> {
+    return $Call.ByID(1657078468, on);
+}
+
+/**
  * SetOpacity sets the page background's opacity in percent; 0 is the look's
  * default. The page applies it at once.
  */
@@ -83,6 +100,14 @@ export function SetOpacity(percent: number): $CancellablePromise<void> {
  */
 export function SetOpenAtLogin(on: boolean): $CancellablePromise<void> {
     return $Call.ByID(887302985, on);
+}
+
+/**
+ * SetShortcut makes keys open quick send from any program; "" is none. One
+ * the system refuses is not saved, and the one before stays.
+ */
+export function SetShortcut(keys: string): $CancellablePromise<void> {
+    return $Call.ByID(3213253091, keys);
 }
 
 /**
@@ -105,7 +130,7 @@ export function SetTranslucent(on: boolean): $CancellablePromise<void> {
  */
 export function Settings(): $CancellablePromise<$models.View> {
     return $Call.ByID(2523818434).then(($result: any) => {
-        return $$createType0($result);
+        return $$createType1($result);
     });
 }
 
@@ -122,10 +147,11 @@ export function VisibilityChanged(): $CancellablePromise<void> {
  */
 export function Window(): $CancellablePromise<$models.WindowView> {
     return $Call.ByID(3352861519).then(($result: any) => {
-        return $$createType1($result);
+        return $$createType2($result);
     });
 }
 
 // Private type creation functions
-const $$createType0 = $models.View.createFrom;
-const $$createType1 = $models.WindowView.createFrom;
+const $$createType0 = $models.QuickView.createFrom;
+const $$createType1 = $models.View.createFrom;
+const $$createType2 = $models.WindowView.createFrom;

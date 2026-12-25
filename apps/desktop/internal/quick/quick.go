@@ -48,18 +48,31 @@ type Service struct {
 
 	mu    sync.Mutex
 	files []string
+	asked bool // Open was called before Attach
 	win   application.Window
 }
 
 // Attach gives s the app; look sets a window's background as the main one's.
+// It opens the window if a second launch asked for it meanwhile.
 func Attach(s *Service, app *application.App, look func(*application.WebviewWindowOptions)) {
+	s.mu.Lock()
 	s.app, s.look = app, look
+	asked := s.asked
+	s.mu.Unlock()
+	if asked {
+		Open(s, nil)
+	}
 }
 
 // Open shows the window with files added to what it holds.
 func Open(s *Service, files []string) {
 	s.mu.Lock()
 	s.files = append(s.files, files...)
+	if s.app == nil { // still starting
+		s.asked = true
+		s.mu.Unlock()
+		return
+	}
 	w := s.win
 	if w == nil {
 		w = s.create()

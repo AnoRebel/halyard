@@ -6,6 +6,58 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * QuickView is the quick send settings as the window shows them.
+ */
+export class QuickView {
+    /**
+     * this system's file manager menus can be changed
+     */
+    "menuOffered": boolean;
+
+    /**
+     * "Send with Halyard" is in them
+     */
+    "menu": boolean;
+
+    /**
+     * "Ctrl+Alt+S"; "" is none
+     */
+    "shortcut": string;
+
+    /**
+     * Suggested: the desktop, not Halyard, decides the shortcut's keys
+     * (Wayland), or doesn't support them at all.
+     */
+    "suggested": boolean;
+
+    /** Creates a new QuickView instance. */
+    constructor($$source: Partial<QuickView> = {}) {
+        if (!("menuOffered" in $$source)) {
+            this["menuOffered"] = false;
+        }
+        if (!("menu" in $$source)) {
+            this["menu"] = false;
+        }
+        if (!("shortcut" in $$source)) {
+            this["shortcut"] = "";
+        }
+        if (!("suggested" in $$source)) {
+            this["suggested"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new QuickView instance from a string or object.
+     */
+    static createFrom($$source: any = {}): QuickView {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new QuickView($$parsedSource as Partial<QuickView>);
+    }
+}
+
+/**
  * View is the startup and closing settings as the window shows them.
  */
 export class View {

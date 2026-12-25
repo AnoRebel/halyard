@@ -44,7 +44,11 @@ const panels = computed(() => [...["send", "receive", "transfers"].map((id) => (
       <h1 class="m-0 text-2xl font-semibold">{{ $t("settings.title") }}</h1>
     </header>
     <SettingsLayout v-model:section="section" :groups="groups">
-      <template #general><StartupSettings /></template>
+      <template #general>
+        <StartupSettings />
+        <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.quick.settings") }}</h3>
+        <QuickSettings />
+      </template>
       <template #appearance>
         <AppearanceSettings />
         <WindowSettings v-if="!android" />
