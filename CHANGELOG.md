@@ -8,6 +8,8 @@ go under "Action required", which comes first in a version.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-25
+
 ### Added
 
 - (desktop) Settings → Appearance → **See-through window** lets a little of what is behind Halyard show through its background, from the next start. **Blur what is behind** asks the system to blur it (on Linux, where the compositor supports it) and **Background opacity** sets how much shows. Off by default; high contrast and the system's reduced transparency setting keep the background solid.
