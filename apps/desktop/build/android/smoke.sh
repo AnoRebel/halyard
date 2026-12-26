@@ -199,11 +199,16 @@ adb shell cmd overlay enable-exclusive --category $nav
 for _ in $(seq 15); do [ "$(windows)" -gt "$before" ] && break; sleep 1; done
 [ "$(windows)" -gt "$before" ] || { echo "FAIL: the window was not rebuilt, so this checks nothing"; exit 1; }
 sleep 3 # a second start of the app would end it about now
-# Older web views don't tell uiautomator about the page in the new window until
-# it has been away once.
-adb shell input keyevent KEYCODE_HOME
-sleep 2
-adb shell am start -W -n $main
+# Web views may not tell uiautomator about the page in the new window until it
+# has been away, sometimes more than once.
+for _ in 1 2 3 4; do
+  adb shell input keyevent KEYCODE_HOME
+  sleep 2
+  adb shell am start -W -n $main
+  sleep 4
+  adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+  if adb exec-out cat /sdcard/screen.xml | grep -F "Transfers" > /dev/null; then break; fi
+done
 sees "Transfers" "survives a rebuilt window"
 [ "$(adb shell pidof $app)" = "$pid" ] || { echo "FAIL: Halyard restarted when its window was rebuilt"; exit 1; }
 
@@ -220,8 +225,16 @@ if [ -n "$newer" ]; then
   python3 -I -m http.server 47800 --bind 127.0.0.1 --directory "$newer" > "$out/feed.log" 2>&1 & feed=$!
   adb reverse tcp:47800 tcp:47800
   adb shell am force-stop $app
+  adb shell pm grant $app android.permission.POST_NOTIFICATIONS 2> /dev/null || true # Android 13 and later
   adb shell am start -W -n $main
   sees "Transfers" "opens to update"
+  # A minute after the start it looks by itself, and tells the user.
+  sleep 45
+  sees "Update from 0.0.1 to 0.0.2" "shows what a newer version brings"
+  adb shell dumpsys notification --noredact | grep -F "Halyard 0.0.2 is available" > /dev/null || { echo "FAIL: no notification about the newer version"; exit 1; }
+  echo "ok   notifies about a newer version"
+  taps "Not now"
+  sees "Update available" "keeps a button for it"
   opens "Settings" "Section" "opens Settings"
   # The list sits right below its label. It is Android's own in older web
   # views; in newer ones it is the page's, which can't be read from here, so
