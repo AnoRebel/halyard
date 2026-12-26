@@ -8,6 +8,8 @@ go under "Action required", which comes first in a version.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-26
+
 ### Action required
 
 - (core) If you leave files out of a synced folder, update Halyard on both devices before they sync again. Up to 0.2.0, files left out on one device (with `--include` or `--exclude`) could be deleted on the other. Until both are updated, the updated device refuses to sync such a folder.
