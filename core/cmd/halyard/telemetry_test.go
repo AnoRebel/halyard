@@ -88,7 +88,7 @@ func TestNoTelemetry(t *testing.T) {
 	srv := rvstub.New(rvstub.Options{STUN: stunAddr})
 	defer srv.Close()
 	c, d := t.TempDir(), t.TempDir()
-	coder := traced(d, "recv", "--server", srv.URL(), "--code", "--dest", t.TempDir(), "--json")
+	coder := traced(d, "recv", "--server", srv.URL(), "--listen", freeAddr(t), "--code", "--dest", t.TempDir(), "--json")
 	var coderErr syncBuffer
 	coder.Stderr = &coderErr
 	if err := coder.Start(); err != nil {

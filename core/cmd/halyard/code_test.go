@@ -55,9 +55,9 @@ func TestCodeTransfers(t *testing.T) {
 
 	// The receiver shows the code.
 	dest := t.TempDir()
-	recv := cmd(b, "recv", "--server", srv.URL(), "--code", "--dest", dest, "--json")
+	recv := cmd(b, "recv", "--server", srv.URL(), "--listen", freeAddr(t), "--code", "--dest", dest, "--json")
 	var recvErr syncBuffer
-	recv.Stderr = &recvErr
+	recv.Stdout, recv.Stderr = &recvErr, &recvErr // with --json, errors go to stdout
 	if err := recv.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +81,7 @@ func TestCodeTransfers(t *testing.T) {
 	}
 	defer send.Process.Kill()
 	code = waitCode(t, &sendErr)
-	if out, errOut, rc := runCLI(t, b, "recv", "--server", srv.URL(), "--join", code, "--dest", dest, "--json"); rc != 0 {
+	if out, errOut, rc := runCLI(t, b, "recv", "--server", srv.URL(), "--listen", freeAddr(t), "--join", code, "--dest", dest, "--json"); rc != 0 {
 		t.Fatalf("recv --join: %d %s %s", rc, out, errOut)
 	}
 	if err := send.Wait(); err != nil {
@@ -102,7 +102,7 @@ func TestCodeTransfers(t *testing.T) {
 	}
 
 	// A wrong code fails on both sides and burns the code.
-	recv = cmd(b, "recv", "--server", srv.URL(), "--code", "--dest", t.TempDir(), "--json")
+	recv = cmd(b, "recv", "--server", srv.URL(), "--listen", freeAddr(t), "--code", "--dest", t.TempDir(), "--json")
 	var recvOut syncBuffer
 	recvErr = syncBuffer{}
 	recv.Stderr, recv.Stdout = &recvErr, &recvOut
@@ -145,9 +145,9 @@ func TestAnonymousCodes(t *testing.T) {
 
 	// The anonymous side sends to a code.
 	dest := t.TempDir()
-	recv := cmd(b, "recv", "--server", srv.URL(), "--code", "--dest", dest, "--json")
+	recv := cmd(b, "recv", "--server", srv.URL(), "--listen", freeAddr(t), "--code", "--dest", dest, "--json")
 	var recvErr syncBuffer
-	recv.Stderr = &recvErr
+	recv.Stdout, recv.Stderr = &recvErr, &recvErr // with --json, errors go to stdout
 	if err := recv.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestAnonymousCodes(t *testing.T) {
 	}
 	defer send.Process.Kill()
 	code = waitCode(t, &sendErr)
-	if out, errOut, rc := runCLI(t, anon, "recv", "--anonymous", "--server", srv.URL(), "--join", code, "--dest", dest, "--json"); rc != 0 || jsonObj(t, out)["anonymous"] != true {
+	if out, errOut, rc := runCLI(t, anon, "recv", "--anonymous", "--server", srv.URL(), "--listen", freeAddr(t), "--join", code, "--dest", dest, "--json"); rc != 0 || jsonObj(t, out)["anonymous"] != true {
 		t.Fatalf("recv --anonymous --join: %d %s %s", rc, out, errOut)
 	}
 	if err := send.Wait(); err != nil {
