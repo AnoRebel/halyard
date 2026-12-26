@@ -164,6 +164,30 @@ echo "ok   scans once allowed"
 adb shell input keyevent KEYCODE_BACK
 sees "Transfers" "goes on after the scanner"
 
+# Another folder for received files: Halyard explains, Android's switch is
+# turned on, and Android's folder picker opens by itself.
+adb shell mkdir -p /sdcard/Smoke-folder
+opens "Change" "Let Halyard use your folders?" "explains why it needs your files"
+adb shell appops set $app MANAGE_EXTERNAL_STORAGE allow
+for _ in $(seq 15); do
+  sleep 2
+  adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+  adb exec-out cat /sdcard/screen.xml > "$out/screen.xml" 2>/dev/null || true
+  if grep -q 'package="[a-z.]*documentsui"' "$out/screen.xml"; then break; fi
+done
+adb exec-out screencap -p > "$out/folder-picker.png"
+taps "Smoke-folder"
+sleep 2
+for label in "use this folder" "allow"; do
+  sleep 1
+  adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+  adb exec-out cat /sdcard/screen.xml > "$out/screen.xml" 2>/dev/null || true
+  found=$(tr '>' '\n' < "$out/screen.xml" | grep -ioE "text=\"$label\"" | head -1 | cut -d'"' -f2 || true)
+  [ -n "$found" ] || { echo "FAIL: the folder picker has no \"$label\""; exit 1; }
+  taps "$found"
+done
+sees "/storage/emulated/0/Smoke-folder" "saves to the chosen folder"
+
 # Android rebuilds the window when the look of the system changes, here the
 # navigation buttons. Halyard goes on in the new one.
 windows() { adb logcat -d | grep -c "Wails bridge initialized" || true; }

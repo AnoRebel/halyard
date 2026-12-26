@@ -11,6 +11,7 @@ import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import { Badge, Button, Checkbox, Dialog } from "@crystal-neuo/vue";
 import { FolderOpen } from "@lucide/vue";
 import { Service as Core } from "#bindings/core";
+import { chooseFolder } from "../composables/useFolder";
 import type { Info } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/plugin/models";
 
 const { $t } = useI18n();
@@ -54,7 +55,7 @@ async function run(change: () => Promise<unknown>, key = "") {
   }
 }
 async function install() {
-  const dir = await Core.ChooseFolder("").catch(() => "");
+  const dir = await chooseFolder("");
   if (!dir) return;
   await run(async () => {
     const p = await Core.InstallPlugin(dir);

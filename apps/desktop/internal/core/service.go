@@ -32,16 +32,17 @@ type Service struct {
 	err  error
 
 	mu        sync.Mutex
-	open      transfer.Opener          // opens content:// paths (Android)
-	pick      func() ([]string, error) // the file dialog
-	serverErr string                   // why connecting to the saved server failed (server.go)
+	open      transfer.Opener                  // opens content:// paths (Android)
+	pick      func() ([]string, error)         // the file dialog
+	folder    func(dir string) (string, error) // the folder dialog
+	serverErr string                           // why connecting to the saved server failed (server.go)
 }
 
 // NewService makes the service without its core: StartService starts that,
 // once it is sure this is the only copy of the app. A second copy that has
 // yet to notice would hold the state directory, and leave this one without.
 func NewService(cfg engine.Config) *Service {
-	return &Service{err: errNotStarted, open: cfg.OpenSource, pick: pickFiles}
+	return &Service{err: errNotStarted, open: cfg.OpenSource, pick: pickFiles, folder: pickFolder}
 }
 
 // StartService starts the core for stateDir. Call it before the app runs.
@@ -53,9 +54,11 @@ func StartService(s *Service, stateDir string, cfg engine.Config) {
 	}
 }
 
-// UsePicker replaces the system's file dialog with pick. Call it before the
+// UsePickers replaces the system's file and folder dialogs. Call it before the
 // app runs.
-func UsePicker(s *Service, pick func() ([]string, error)) { s.pick = pick }
+func UsePickers(s *Service, pick func() ([]string, error), folder func(dir string) (string, error)) {
+	s.pick, s.folder = pick, folder
+}
 
 // Status says how the app reaches its engine.
 type Status struct {
@@ -239,7 +242,9 @@ func (s *Service) SetReceiveSettings(ctx context.Context, in engine.ReceiveSetti
 }
 
 // ChooseFolder opens the system's folder dialog at dir; empty when cancelled.
-func (s *Service) ChooseFolder(dir string) (string, error) {
+func (s *Service) ChooseFolder(dir string) (string, error) { return s.folder(dir) }
+
+func pickFolder(dir string) (string, error) {
 	return application.Get().Dialog.OpenFile().
 		CanChooseFiles(false).
 		CanChooseDirectories(true).

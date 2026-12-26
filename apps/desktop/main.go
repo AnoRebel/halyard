@@ -150,7 +150,7 @@ func main() {
 	}
 	sessions := core.NewService(cfg)
 	if dev != nil {
-		core.UsePicker(sessions, dev.Pick)
+		core.UsePickers(sessions, dev.Pick, func(string) (string, error) { return dev.PickFolder() })
 	}
 	notifier := notifications.New()
 	quiet := &notify.Quiet{} // Do not disturb, set from the tray (internal/shell)
@@ -417,6 +417,7 @@ func main() {
 			}
 		}
 		app.Event.On(mobile.EventPicked, func(e *application.CustomEvent) { dev.OnPicked(e.Data) })
+		app.Event.On(mobile.EventFolder, func(e *application.CustomEvent) { dev.OnFolder(e.Data) })
 		app.Event.On(mobile.EventAction, func(e *application.CustomEvent) {
 			if c := sessions.Core(); c != nil {
 				go mobile.Act(ctx, c, e.Data)

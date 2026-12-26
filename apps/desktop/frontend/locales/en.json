@@ -315,6 +315,16 @@
       "rename": "Rename…",
       "chooseTitle": "Choose files from {name}"
     },
+    "folder": {
+      "title": "Let Halyard use your folders?",
+      "ask": "To use a folder you choose, Halyard needs access to the files on this phone. It only uses the folders you pick here.",
+      "how": "On the next screen, turn on the access and come back. You can turn it off again at any time in the phone's settings.",
+      "allow": "Continue",
+      "later": "Not now",
+      "failed": "This folder can't be used",
+      "failedText": "Choose a folder that is stored on the phone itself or on its memory card. Folders of cloud apps such as Google Drive don't work.",
+      "close": "Close"
+    },
     "background": {
       "title": "Running in the background",
       "ask": "To save battery, your phone may stop Halyard when you switch to another app or turn the screen off. Allow it to keep running, so long transfers can finish.",
@@ -378,6 +388,7 @@
     "grants": {
       "title": "Shared folders",
       "unavailable": "This version of Halyard can't share folders. Update it first.",
+      "phone": "On a phone, others can reach your shared folders only while Halyard is open.",
       "addTitle": "Share a folder",
       "noPeers": "Pair a device first: folders are shared with paired devices only.",
       "device": "With",
@@ -410,6 +421,7 @@
     "sync": {
       "title": "Synced folders",
       "unavailable": "This version of Halyard can't sync folders. Update it first.",
+      "phone": "On a phone, folders sync only while Halyard is open.",
       "addTitle": "Sync a folder",
       "noPeers": "Pair a device first: folders sync with paired devices only.",
       "device": "With",

@@ -14,6 +14,7 @@ import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.os.PowerManager;
 import android.provider.DocumentsContract;
@@ -100,6 +101,11 @@ class HalyardBridge extends WailsBridge {
             case "pick":
                 activity.runOnUiThread(activity::pick);
                 return out;
+            case "folder":
+                activity.runOnUiThread(activity::pickFolder);
+                return out;
+            case "files":
+                return out.put("allowed", Environment.isExternalStorageManager());
             case "intents":
                 synchronized (intents) {
                     out.put("intents", new JSONArray(intents));
@@ -217,6 +223,14 @@ class HalyardBridge extends WailsBridge {
         }).start();
     }
 
+    void pickedFolder(@Nullable Uri tree) {
+        try {
+            emitEvent("halyard:folder", ascii(new JSONObject().put("uri", tree == null ? "" : tree.toString())));
+        } catch (JSONException e) {
+            emitEvent("halyard:folder", "{}");
+        }
+    }
+
     // --- Quick send ---------------------------------------------------------
 
     /** Quick send as a panel over the app it was opened from, or the usual window. */
@@ -332,13 +346,18 @@ class HalyardBridge extends WailsBridge {
         HalyardService.start(activity, live != null ? live : new JSONObject());
     }
 
-    /** Android's question about background use ("battery"), or its page about Halyard. */
+    /**
+     * Android's question about background use ("battery"), its switch for access
+     * to all files ("files"), or its page about Halyard.
+     */
     private void settings(String screen) {
         Uri self = Uri.fromParts("package", activity.getPackageName(), null);
         Intent page = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, self);
+        Intent open = page;
+        if ("battery".equals(screen)) open = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, self);
+        if ("files".equals(screen)) open = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, self);
         try {
-            activity.startActivity("battery".equals(screen)
-                    ? new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, self) : page);
+            activity.startActivity(open);
         } catch (ActivityNotFoundException e) { // some phones leave the question out
             activity.startActivity(page);
         }

@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -28,6 +29,7 @@ import (
 // Events the Java side sends.
 const (
 	EventPicked = "halyard:picked" // the file picker closed; data is Picked
+	EventFolder = "halyard:folder" // the folder picker closed; data is for OnFolder
 	EventIntent = "halyard:intent" // something was opened with Halyard: call Intents
 	EventAction = "halyard:action" // a button on a notification; data is for Act
 )
@@ -39,6 +41,7 @@ type Device struct {
 	mu     sync.Mutex
 	files  map[string]*kept
 	picked chan []string
+	folder chan string
 }
 
 // kept is an open document. A session reads one chunk at a time, and asking
@@ -196,6 +199,85 @@ func (d *Device) OnPicked(data any) {
 		d.picked <- sources(p.Files)
 		d.picked = nil
 	}
+}
+
+// PickFolder opens the system's folder picker and waits for the choice, as a
+// path; empty when cancelled, or when it is opened again meanwhile. Reading the
+// folder needs Background.FilesAllowed.
+func (d *Device) PickFolder() (string, error) {
+	ch := make(chan string, 1)
+	d.mu.Lock()
+	if d.folder != nil {
+		close(d.folder)
+	}
+	d.folder = ch
+	d.mu.Unlock()
+	if err := d.do("folder", nil, nil); err != nil {
+		d.mu.Lock()
+		if d.folder == ch {
+			d.folder = nil
+		}
+		d.mu.Unlock()
+		return "", err
+	}
+	uri := <-ch
+	if uri == "" {
+		return "", nil
+	}
+	return FolderPath(uri)
+}
+
+// OnFolder takes EventFolder's data.
+func (d *Device) OnFolder(data any) {
+	var p struct{ URI string }
+	if err := decode(data, &p); err != nil {
+		log.Printf("picked folder: %v", err)
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.folder != nil {
+		d.folder <- p.URI
+		d.folder = nil
+	}
+}
+
+// ErrNotOnPhone is for folders without a path, such as a cloud app's.
+var ErrNotOnPhone = errors.New("this folder isn't stored on the phone itself, so Halyard can't use it")
+
+var sdCard = regexp.MustCompile(`^[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}$`)
+
+// FolderPath is the path of a folder the system's picker returned, a tree
+// document such as …externalstorage.documents/tree/primary%3ADCIM%2FCamera.
+func FolderPath(uri string) (string, error) {
+	u, err := url.Parse(uri)
+	if err != nil || u.Scheme != "content" || u.Host != "com.android.externalstorage.documents" {
+		return "", ErrNotOnPhone
+	}
+	id, ok := strings.CutPrefix(u.EscapedPath(), "/tree/")
+	if !ok {
+		return "", ErrNotOnPhone
+	}
+	if id, err = url.PathUnescape(id); err != nil {
+		return "", ErrNotOnPhone
+	}
+	volume, rel, ok := strings.Cut(id, ":")
+	var root string
+	switch {
+	case !ok:
+		return "", ErrNotOnPhone
+	case volume == "primary":
+		root = "/storage/emulated/0"
+	case volume == "home":
+		root = "/storage/emulated/0/Documents"
+	case sdCard.MatchString(volume):
+		root = "/storage/" + volume
+	default:
+		return "", ErrNotOnPhone
+	}
+	if rel != "" && !filepath.IsLocal(rel) {
+		return "", ErrNotOnPhone
+	}
+	return filepath.Join(root, rel), nil
 }
 
 func decode(data, out any) error {
@@ -485,7 +567,7 @@ func Act(ctx context.Context, c Controls, data any) {
 }
 
 // Background is the window's side of Android: whether Halyard may keep going
-// in the background and the screens to allow it, quick send as a panel over
+// in the background or use other folders and the screens to allow it, quick send as a panel over
 // other apps, and the share menu.
 type Background struct{ d *Device }
 
@@ -506,6 +588,20 @@ func (b *Background) Allowed() (bool, error) {
 // Ask shows Android's own question; the answer is Allowed's, once the window
 // is in front again.
 func (b *Background) Ask() error { return b.open("battery") }
+
+// FilesAllowed reports whether Halyard may use folders outside its own
+// downloads. Always true off Android.
+func (b *Background) FilesAllowed() (bool, error) {
+	if b.d == nil {
+		return true, nil
+	}
+	var r struct{ Allowed bool }
+	err := b.d.do("files", nil, &r)
+	return r.Allowed, err
+}
+
+// AskFiles shows Android's switch for it; the answer is FilesAllowed's.
+func (b *Background) AskFiles() error { return b.open("files") }
 
 // OpenSettings shows Android's page about Halyard, where some phones keep
 // background settings of their own.

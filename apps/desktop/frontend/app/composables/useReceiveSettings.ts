@@ -4,6 +4,7 @@
 // storage plugin, set with the CLI or API) included, so it isn't cleared.
 import { ref } from "vue";
 import { Service as Sessions } from "#bindings/core";
+import { chooseFolder } from "./useFolder";
 
 const dest = ref("");
 const askPaired = ref(false);
@@ -51,7 +52,7 @@ export function useReceiveSettings() {
     setHidden: (on: boolean) => save({ hidden: on }),
     // Opens the folder dialog at the current folder; cancelled leaves it.
     async choose() {
-      const dir = await Sessions.ChooseFolder(dest.value).catch(() => "");
+      const dir = await chooseFolder(dest.value);
       if (dir) await save({ dest: dir });
     },
     useDefault: () => save({ dest: "" }),

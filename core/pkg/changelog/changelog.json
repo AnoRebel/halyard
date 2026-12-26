@@ -2,7 +2,18 @@
   "versions": [
     {
       "version": "Unreleased",
-      "entries": []
+      "entries": [
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "In the Android app, received files can go to a folder you choose: **Change** in **Receive**, or **Settings → Receiving**. Android asks once for access to your files."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "The Android app has **Shared folders**, **Synced folders** and **Plugins** in **Settings**. Folders are shared and synced while Halyard is open."
+        }
+      ]
     },
     {
       "version": "0.2.0",

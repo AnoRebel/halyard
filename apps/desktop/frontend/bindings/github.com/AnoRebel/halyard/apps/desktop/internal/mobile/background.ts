@@ -3,7 +3,7 @@
 
 /**
  * Background is the window's side of Android: whether Halyard may keep going
- * in the background and the screens to allow it, quick send as a panel over
+ * in the background or use other folders and the screens to allow it, quick send as a panel over
  * other apps, and the share menu.
  * @module
  */
@@ -30,6 +30,21 @@ export function Allowed(): $CancellablePromise<boolean> {
  */
 export function Ask(): $CancellablePromise<void> {
     return $Call.ByID(1102447718);
+}
+
+/**
+ * AskFiles shows Android's switch for it; the answer is FilesAllowed's.
+ */
+export function AskFiles(): $CancellablePromise<void> {
+    return $Call.ByID(3498051433);
+}
+
+/**
+ * FilesAllowed reports whether Halyard may use folders outside its own
+ * downloads. Always true off Android.
+ */
+export function FilesAllowed(): $CancellablePromise<boolean> {
+    return $Call.ByID(247803172);
 }
 
 /**

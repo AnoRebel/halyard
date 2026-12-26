@@ -117,6 +117,50 @@ func TestPick(t *testing.T) {
 	d.OnPicked(nil) // nothing waits: dropped
 }
 
+func TestPickFolder(t *testing.T) {
+	const tree = "content://com.android.externalstorage.documents/tree/"
+	for uri, want := range map[string]string{
+		tree + "primary%3ADCIM%2FCamera":                              "/storage/emulated/0/DCIM/Camera",
+		tree + "primary%3AMy%20%E2%9B%B5%3A1":                         "/storage/emulated/0/My ⛵:1",
+		tree + "primary%3A":                                           "/storage/emulated/0",
+		tree + "home%3AWork":                                          "/storage/emulated/0/Documents/Work",
+		tree + "12AB-34CD%3AMusic":                                    "/storage/12AB-34CD/Music",
+		tree + "primary%3A..%2F..%2Fdata":                             "",
+		tree + "primary%3A%2Fdata":                                    "",
+		tree + "..%3Adata":                                            "",
+		tree + "primary":                                              "",
+		"content://com.google.android.apps.docs.storage/tree/acc%3D1": "",
+		"file:///storage/emulated/0/DCIM":                             "",
+	} {
+		got, err := FolderPath(uri)
+		if got != want || (want == "") != errors.Is(err, ErrNotOnPhone) {
+			t.Errorf("%s: got %q, %v; want %q", uri, got, err, want)
+		}
+	}
+
+	j := &java{}
+	d := New(j.call)
+	got := make(chan string, 1)
+	pick := func() { p, _ := d.PickFolder(); got <- p }
+	go pick()
+	for len(j.ops()) == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	d.OnFolder(map[string]any{"uri": tree + "primary%3APictures"})
+	if p := <-got; p != "/storage/emulated/0/Pictures" {
+		t.Fatalf("picked %q", p)
+	}
+	go pick()
+	for len(j.ops()) < 2 {
+		time.Sleep(time.Millisecond)
+	}
+	d.OnFolder(map[string]any{"uri": ""}) // cancelled
+	if p := <-got; p != "" {
+		t.Fatalf("cancelled, but got %q", p)
+	}
+	d.OnFolder(nil) // nothing waits: dropped
+}
+
 func TestIntentsAndNotify(t *testing.T) {
 	j := &java{reply: func(op string, _ map[string]any) (string, error) {
 		return Reply(`{"value":{"intents":[{"link":"halyard://pair?t=x"},{"files":[{"uri":"content://m/5","name":"\ud83d\ude80.txt"}]},{"text":"hi"},{"session":"s1"}]}}`)

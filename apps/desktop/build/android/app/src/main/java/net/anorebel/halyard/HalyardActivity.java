@@ -40,6 +40,7 @@ public class HalyardActivity extends MainActivity {
     static final String EXTRA_SESSION = "net.anorebel.halyard.SESSION";
     private static final int PICK_REQUEST = 7101;
     private static final int CAMERA_REQUEST = 7102;
+    private static final int FOLDER_REQUEST = 7103;
 
     private static final String[] CAMERA_ONLY = {PermissionRequest.RESOURCE_VIDEO_CAPTURE};
 
@@ -240,8 +241,21 @@ public class HalyardActivity extends MainActivity {
         }
     }
 
+    /** Opens the system's folder picker; the bridge gets the choice. */
+    void pickFolder() {
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER_REQUEST);
+        } catch (ActivityNotFoundException e) {
+            bridge.pickedFolder(null);
+        }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        if (requestCode == FOLDER_REQUEST) {
+            bridge.pickedFolder(resultCode == RESULT_OK && data != null ? data.getData() : null);
+            return;
+        }
         if (requestCode != PICK_REQUEST) {
             super.onActivityResult(requestCode, resultCode, data);
             return;

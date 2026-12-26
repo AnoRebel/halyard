@@ -16,6 +16,8 @@
     <!-- Hand a downloaded update to Android's installer, which asks first.
          Google Play doesn't allow it for that: leave it out there. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Shared and synced folders, and another folder for received files. Asked for when one is first chosen -->
+    <uses-permission xmlns:tools="http://schemas.android.com/tools" android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <!-- Scan QR codes. Asked for on the first scan; phones without a camera are fine -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

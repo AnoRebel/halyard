@@ -34,14 +34,14 @@ export const GROUPS: { id: string; sections: Section[] }[] = [
   {
     id: "folders",
     sections: [
-      { id: "grants", title: "desktop.grants.title", icon: FolderKey, capability: "grants", desktop: true },
-      { id: "sync", title: "desktop.sync.title", icon: FolderSync, capability: "sync", desktop: true },
+      { id: "grants", title: "desktop.grants.title", icon: FolderKey, capability: "grants" },
+      { id: "sync", title: "desktop.sync.title", icon: FolderSync, capability: "sync" },
     ],
   },
   {
     id: "more",
     sections: [
-      { id: "plugins", title: "desktop.plugins.title", icon: Puzzle, capability: "plugins", desktop: true },
+      { id: "plugins", title: "desktop.plugins.title", icon: Puzzle, capability: "plugins" },
       { id: "stats", title: "desktop.stats.title", icon: ChartNoAxesColumn, capability: "stats" },
     ],
   },

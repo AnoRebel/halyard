@@ -16,7 +16,7 @@ describe("desktop settings sections", () => {
 
   it("leaves out on Android what needs a desktop", () => {
     const all = ["grants", "sync", "plugins", "stats"];
-    expect(shownGroups(all, undefined, true).flatMap((g) => g.sections.map((s) => s.id))).toEqual(["appearance", "workspace", "updates", "receiving", "background", "connections", "stats"]);
+    expect(shownGroups(all, undefined, true).flatMap((g) => g.sections.map((s) => s.id))).toEqual(["appearance", "workspace", "updates", "receiving", "background", "connections", "grants", "sync", "plugins", "stats"]);
   });
 
   it("keeps the open section listed, whatever the core has", () => {
