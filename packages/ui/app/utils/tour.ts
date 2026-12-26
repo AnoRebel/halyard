@@ -6,7 +6,7 @@
 import { driver, type Driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import * as v from "valibot";
-import { usePreferredReducedMotion } from "@vueuse/core";
+import { useIntervalFn, usePreferredReducedMotion } from "@vueuse/core";
 import { effectScope } from "vue";
 import { readStored, writeStored } from "./stored";
 
@@ -46,6 +46,21 @@ const markSeen = (capability: string) => !tourSeen(capability) && writeStored(SE
 /** The steps whose element is on the page (and those with none). */
 export const presentSteps = (steps: TourStep[], root: ParentNode = document) => steps.filter((s) => !s.element || root.querySelector(s.element));
 
+// driver.js notices a control that changes size, not one that something new
+// on the page pushes away (an opened link, an error): the highlight follows it.
+function follow(d: Driver) {
+  let el: Element | undefined;
+  let at = "";
+  useIntervalFn(() => {
+    const now = d.getActiveElement();
+    const box = now?.getBoundingClientRect();
+    const place = box ? `${box.x} ${box.y}` : "";
+    if (now === el && place !== at) d.refresh();
+    el = now;
+    at = place;
+  }, 200);
+}
+
 /**
  * Starts capability's tour unless it ran before (replay: true runs it again).
  * Returns the running tour, or null when there is nothing to show yet
@@ -59,6 +74,7 @@ export function startTour(capability: string, t: (key: string, params?: Record<s
   if (opts.when && !opts.when()) return null; // waited, and its moment has passed
   const steps = presentSteps(tours.get(capability) ?? []);
   if (!steps.length || (!opts.replay && tourSeen(capability))) return null;
+  const following = effectScope(true);
   const d = driver({
     steps: steps.map((s) => ({ element: s.element, popover: { title: t(s.title), description: t(s.text) } })),
     animate: (motion ??= effectScope(true).run(usePreferredReducedMotion)!).value !== "reduce",
@@ -72,6 +88,7 @@ export function startTour(capability: string, t: (key: string, params?: Record<s
     doneBtnText: t("tour.done"),
     closeBtnLabel: t("tour.close"),
     onDestroyed: () => {
+      following.stop();
       running = null;
       if (held) waiting.unshift(() => startTour(capability, t, opts));
       else markSeen(capability);
@@ -80,5 +97,6 @@ export function startTour(capability: string, t: (key: string, params?: Record<s
   });
   running = d;
   d.drive();
+  following.run(() => follow(d));
   return d;
 }

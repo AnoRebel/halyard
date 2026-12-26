@@ -8,6 +8,10 @@ go under "Action required", which comes first in a version.
 
 ## [Unreleased]
 
+### Fixed
+
+- (web) A tour's highlight stays on its button when something new on the page, such as an opened link, pushes it down. The same in the desktop and phone apps.
+
 ## [0.3.0] - 2026-12-26
 
 ### Action required

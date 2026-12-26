@@ -2,7 +2,13 @@
   "versions": [
     {
       "version": "Unreleased",
-      "entries": []
+      "entries": [
+        {
+          "type": "fixed",
+          "component": "web",
+          "text": "A tour's highlight stays on its button when something new on the page, such as an opened link, pushes it down. The same in the desktop and phone apps."
+        }
+      ]
     },
     {
       "version": "0.3.0",

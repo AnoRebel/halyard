@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { holdTours, presentSteps, registerTour, startTour, tourSeen } from "../app/utils/tour";
 
 const t = (k: string) => k;
@@ -70,6 +70,27 @@ describe("tours", () => {
     expect(document.querySelector(".driver-popover")?.textContent).toContain("t.second");
     document.querySelector<HTMLElement>(".driver-popover-close-btn")?.click();
     localStorage.clear();
+  });
+
+  it("follows a control that something new on the page pushes away, until it ends", () => {
+    vi.useFakeTimers();
+    localStorage.clear();
+    registerTour("moving", [{ element: "#send", title: "t.send", text: "t.send.text" }]);
+    let y = 100;
+    const place = vi.spyOn(document.querySelector("#send")!, "getBoundingClientRect").mockImplementation(() => new DOMRect(10, y, 50, 20));
+    const d = startTour("moving", t)!;
+    const refresh = vi.spyOn(d, "refresh");
+    vi.advanceTimersByTime(1000);
+    expect(refresh).not.toHaveBeenCalled();
+    y = 300;
+    vi.advanceTimersByTime(1000);
+    expect(refresh).toHaveBeenCalledOnce();
+    d.destroy();
+    y = 100;
+    vi.advanceTimersByTime(1000);
+    expect(refresh).toHaveBeenCalledOnce();
+    place.mockRestore();
+    vi.useRealTimers();
   });
 
   it("leaves out steps whose element is not on the page", () => {
