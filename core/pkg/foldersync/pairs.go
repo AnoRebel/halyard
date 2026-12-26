@@ -10,9 +10,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -54,6 +56,7 @@ type Pair struct {
 	Root     string       `json:"root"` // canonical absolute folder
 	Include  []string     `json:"include,omitempty"`
 	Exclude  []string     `json:"exclude,omitempty"`
+	Skip     []string     `json:"skip,omitempty"` // folders inside Root this device leaves out (paths, not patterns)
 	Policy   string       `json:"policy"`
 	Enabled  bool         `json:"enabled"`
 	Chunking chunk.Params `json:"chunking"` // both sides cut identical chunks
@@ -80,8 +83,9 @@ type Result struct {
 // Store is the JSON file of sync pairs (0600) plus a folder per pair for its
 // index and base.
 type Store struct {
-	mu  sync.Mutex
-	dir string
+	mu    sync.Mutex // the pairs' file
+	state sync.Mutex // indexes and bases, when a pair's filters matter to them
+	dir   string
 }
 
 // Open returns the store in stateDir.
@@ -234,6 +238,57 @@ func (s *Store) Update(id string, f func(*Pair)) (Pair, error) {
 		}
 	}
 	return Pair{}, ErrNotFound
+}
+
+// SetSkip changes which folders inside the pair's folder this device
+// leaves out (slash-separated paths). What was agreed about them is
+// forgotten, so nothing deleted while they're left out counts as a
+// deletion: a folder synced again is merged, and comes back if it's gone.
+func (s *Store) SetSkip(id string, skip []string) (Pair, error) {
+	skip = slices.Sorted(slices.Values(skip))
+	var clean []string
+	for _, k := range skip {
+		if k == "." || k != path.Clean(k) || !fs.ValidPath(k) || strings.ContainsAny(k, "\\\x00") {
+			return Pair{}, fmt.Errorf("%q isn't a folder inside the synced one", k)
+		}
+		if (Pair{Skip: clean}).Wanted(k, true) { // not in one that's left out already
+			clean = append(clean, k)
+		}
+	}
+	s.state.Lock()
+	defer s.state.Unlock()
+	p, err := s.Update(id, func(p *Pair) { p.Skip = clean })
+	if err != nil {
+		return Pair{}, err
+	}
+	base, err := s.LoadBase(id)
+	if err != nil {
+		return Pair{}, err
+	}
+	ix, err := s.LoadIndex(id)
+	if err != nil {
+		return Pair{}, err
+	}
+	for k, e := range ix {
+		if !p.Wanted(k, e.Type == "dir") {
+			delete(ix, k)
+		}
+	}
+	if err := s.SaveBase(id, p.agreed(base)); err != nil {
+		return Pair{}, err
+	}
+	return p, s.SaveIndex(id, ix)
+}
+
+// agreed returns base without the paths the pair's filters leave out.
+func (p Pair) agreed(base Base) Base {
+	out := make(Base, len(base))
+	for k, st := range base {
+		if p.Wanted(k, st == "d") {
+			out[k] = st
+		}
+	}
+	return out
 }
 
 // Remove deletes a pair and its index (never the folder's files).

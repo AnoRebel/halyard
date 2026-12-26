@@ -23,11 +23,19 @@ import (
 type helloMsg struct {
 	Pair   string `json:"pair"`
 	Policy string `json:"policy"`
+	// Filters: this device honours the other's filters. Versions up
+	// to 0.2.0 don't, and take what the other leaves out for deleted.
+	Filters bool `json:"filters"`
 }
 
 type indexMsg struct {
 	Policy string `json:"policy"`
 	Index  Index  `json:"index"` // chunks left out: each read sends its own
+	// The answering device's filters: neither side syncs what the other
+	// leaves out.
+	Include []string `json:"include,omitempty"`
+	Exclude []string `json:"exclude,omitempty"`
+	Skip    []string `json:"skip,omitempty"`
 }
 
 type commitMsg struct {
@@ -36,6 +44,10 @@ type commitMsg struct {
 
 // ErrPolicy: the two sides' conflict policies would pick different winners.
 var ErrPolicy = errors.New("the two devices' conflict policies disagree (prefer-local on one side needs prefer-remote on the other)")
+
+// ErrOldVersion: the device that opened the sync would delete its copy of
+// what this one leaves out.
+var ErrOldVersion = errors.New("some folders are left out of this sync: update Halyard on both devices first")
 
 // ErrDisabled: the other device's side of the pair is turned off.
 var ErrDisabled = errors.New("sync is turned off for this pair on the other device")
@@ -148,6 +160,9 @@ func (s *Store) Server(p Pair) *remotefs.Server {
 				if !Compatible(cur.Policy, h.Policy) {
 					return nil, ErrPolicy
 				}
+				if !h.Filters && len(cur.Include)+len(cur.Exclude)+len(cur.Skip) > 0 {
+					return nil, ErrOldVersion
+				}
 				prev, err := s.LoadIndex(p.ID)
 				if err != nil {
 					return nil, err
@@ -163,7 +178,7 @@ func (s *Store) Server(p Pair) *remotefs.Server {
 				local = chunkSource(cur.Root, ix)
 				synced = true
 				mu.Unlock()
-				return indexMsg{Policy: cur.Policy, Index: stripChunks(ix)}, nil
+				return indexMsg{Policy: cur.Policy, Index: stripChunks(ix), Include: cur.Include, Exclude: cur.Exclude, Skip: cur.Skip}, nil
 			case "commit":
 				var c commitMsg
 				if json.Unmarshal(extra, &c) != nil || c.Base == nil {
@@ -175,19 +190,62 @@ func (s *Store) Server(p Pair) *remotefs.Server {
 				if !ok { // the sync message checked the policies first
 					return nil, remotefs.ErrInvalid
 				}
-				if err := s.SaveBase(p.ID, c.Base); err != nil {
-					return nil, err
-				}
 				prev, _ := s.LoadIndex(p.ID)
-				ix, err := Scan(cur, prev, time.Now())
-				if err != nil {
-					return nil, err
-				}
-				ix.Prune(c.Base)
-				return struct{}{}, s.SaveIndex(p.ID, ix)
+				return struct{}{}, s.settle(p.ID, c.Base, prev)
 			}
 			return nil, remotefs.ErrInvalid
 		},
+	}
+}
+
+// settle records what both devices agreed on, under the pair's filters as
+// they are now (they may have changed during the run).
+func (s *Store) settle(id string, base Base, prev Index) error {
+	s.state.Lock()
+	defer s.state.Unlock()
+	p, err := s.Get(id)
+	if err != nil {
+		return err
+	}
+	base = p.agreed(base)
+	if err := s.SaveBase(id, base); err != nil {
+		return err
+	}
+	ix, err := Scan(p, prev, time.Now())
+	if err != nil {
+		return err
+	}
+	ix.Prune(base)
+	return s.SaveIndex(id, ix)
+}
+
+// dropSkipped takes out of a run every path one of the devices leaves out:
+// it is neither moved nor deleted, and what was agreed about it is
+// forgotten. A path without an entry (a deleted one keeps a tombstone)
+// counts as left out too: older versions don't send their filters.
+func dropSkipped(p, q Pair, local, remote Index, base Base) {
+	skipped := func(k string, dir bool) bool {
+		_, l := local[k]
+		_, r := remote[k]
+		return !p.Wanted(k, dir) || !q.Wanted(k, dir) || base[k] != "" && (!l || !r)
+	}
+	var out []string
+	for _, ix := range []Index{local, remote} {
+		for k, e := range ix {
+			if skipped(k, e.Type == "dir") {
+				out = append(out, k)
+			}
+		}
+	}
+	for k, st := range base {
+		if skipped(k, st == "d") {
+			out = append(out, k)
+		}
+	}
+	for _, k := range out {
+		delete(local, k)
+		delete(remote, k)
+		delete(base, k)
 	}
 }
 
@@ -364,7 +422,7 @@ func (s *Store) Run(ctx context.Context, p Pair, c *remotefs.Client, o Options) 
 		return res, err
 	}
 	var im indexMsg
-	if err := c.Call("sync", helloMsg{Pair: p.ID, Policy: p.Policy}, &im); err != nil {
+	if err := c.Call("sync", helloMsg{Pair: p.ID, Policy: p.Policy, Filters: true}, &im); err != nil {
 		if errors.Is(err, remotefs.ErrDenied) {
 			return res, fmt.Errorf("the other device has no sync pair %s with this device (add it there with: halyard sync add --id %s ...)", p.ID, p.ID)
 		}
@@ -378,6 +436,7 @@ func (s *Store) Run(ctx context.Context, p Pair, c *remotefs.Client, o Options) 
 	if err != nil {
 		return res, err
 	}
+	dropSkipped(p, Pair{Include: im.Include, Exclude: im.Exclude, Skip: im.Skip}, local, remote, base)
 	ds := decide(p, local, remote, base, o)
 	newBase := Base{}
 	for k, v := range base {
@@ -576,6 +635,8 @@ func (s *Store) Run(ctx context.Context, p Pair, c *remotefs.Client, o Options) 
 			if err = errOr(unchangedThere(d.path), errChanged); err == nil {
 				if err = c.Remove(p.ID, d.path); errors.Is(err, remotefs.ErrNotFound) {
 					err = nil
+				} else if remote[d.path].Type == "dir" && remotefs.Coded(err) {
+					continue // something left out is still inside: it stays
 				}
 			}
 			if err == nil {
@@ -585,6 +646,8 @@ func (s *Store) Run(ctx context.Context, p Pair, c *remotefs.Client, o Options) 
 			if err = errOr(unchangedHere(d.path), errChanged); err == nil {
 				if err = dir.Remove(d.path); errors.Is(err, remotefs.ErrNotFound) {
 					err = nil
+				} else if err != nil && local[d.path].Type == "dir" {
+					continue // something left out is still inside: it stays
 				}
 			}
 			if err == nil {
@@ -616,15 +679,7 @@ func (s *Store) Run(ctx context.Context, p Pair, c *remotefs.Client, o Options) 
 	if err := c.Call("commit", commitMsg{Base: newBase}, nil); err != nil {
 		return res, err
 	}
-	if err := s.SaveBase(p.ID, newBase); err != nil {
-		return res, err
-	}
-	ix, err := Scan(p, prev, time.Now())
-	if err != nil {
-		return res, err
-	}
-	ix.Prune(newBase)
-	return res, s.SaveIndex(p.ID, ix)
+	return res, s.settle(p.ID, newBase, prev)
 }
 
 func errOr(ok bool, err error) error {

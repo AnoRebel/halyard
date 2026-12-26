@@ -8,6 +8,10 @@ go under "Action required", which comes first in a version.
 
 ## [Unreleased]
 
+### Action required
+
+- (core) If you sync folders with `--include` or `--exclude`, update Halyard on both devices before they sync again. Up to 0.2.0, files left out on one device could be deleted on the other. Until both are updated, an updated device refuses to sync such a folder with an older one.
+
 ### Added
 
 - (desktop) In the Android app, received files can go to a folder you choose: **Change** in **Receive**, or **Settings → Receiving**. Android asks once for access to your files.
@@ -15,6 +19,7 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (core) Syncing a folder with `--include` or `--exclude` on only one device no longer deletes the left-out files on the other, or copies them to the device that leaves them out.
 - (core) Closing Halyard waits a moment for running transfers to stop, so an anonymous transfer leaves no files behind.
 
 ## [0.2.0] - 2026-12-25

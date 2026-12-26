@@ -2,6 +2,13 @@
   "versions": [
     {
       "version": "Unreleased",
+      "actions": [
+        {
+          "type": "action",
+          "component": "core",
+          "text": "If you sync folders with `--include` or `--exclude`, update Halyard on both devices before they sync again. Up to 0.2.0, files left out on one device could be deleted on the other. Until both are updated, an updated device refuses to sync such a folder with an older one."
+        }
+      ],
       "entries": [
         {
           "type": "added",
@@ -12,6 +19,11 @@
           "type": "added",
           "component": "desktop",
           "text": "The Android app has **Shared folders**, **Synced folders** and **Plugins** in **Settings**. Folders are shared and synced while Halyard is open."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "Syncing a folder with `--include` or `--exclude` on only one device no longer deletes the left-out files on the other, or copies them to the device that leaves them out."
         },
         {
           "type": "fixed",

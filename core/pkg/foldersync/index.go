@@ -89,7 +89,8 @@ func (s *Store) SaveBase(id string, b Base) error {
 }
 
 // Wanted reports whether a path is synced under the pair's filters:
-// excluded if any exclude pattern matches the path or one of its names;
+// left out if it is in a skipped folder, or an exclude pattern matches the
+// path, a folder it is in, or one of its names;
 // with include patterns, a file must match one (folders are always
 // walked). Names starting with .halyard- are never synced.
 func (p Pair) Wanted(rel string, dir bool) bool {
@@ -99,9 +100,16 @@ func (p Pair) Wanted(rel string, dir bool) bool {
 			return false
 		}
 	}
-	for _, g := range p.Exclude {
-		if ok, _ := path.Match(g, rel); ok {
+	for _, k := range p.Skip {
+		if rel == k || strings.HasPrefix(rel, k+"/") {
 			return false
+		}
+	}
+	for _, g := range p.Exclude {
+		for i := range parts {
+			if ok, _ := path.Match(g, strings.Join(parts[:i+1], "/")); ok {
+				return false
+			}
 		}
 		for _, n := range parts {
 			if ok, _ := path.Match(g, n); ok {
@@ -184,10 +192,11 @@ func Scan(p Pair, prev Index, now time.Time) (Index, error) {
 		if _, ok := ix[rel]; ok {
 			continue
 		}
-		if old.Deleted || !p.Wanted(rel, old.Type == "dir") {
-			if old.Deleted {
-				ix[rel] = old
-			}
+		if !p.Wanted(rel, old.Type == "dir") {
+			continue
+		}
+		if old.Deleted {
+			ix[rel] = old
 			continue
 		}
 		if _, err := os.Lstat(filepath.Join(p.Root, filepath.FromSlash(rel))); err == nil {
