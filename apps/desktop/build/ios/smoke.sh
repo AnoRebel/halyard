@@ -59,6 +59,9 @@ fi
 
 # A code link: the app shows it and asks. The server is made up.
 link='halyard://receive?c=17-4821-7703&s=https%3A%2F%2Fexample.invalid'
+# iOS asks "Open in Halyard?" the first time; this is the answer.
+xcrun simctl spawn booted defaults write com.apple.launchservices.schemeapproval \
+  "com.apple.CoreSimulator.CoreSimulatorBridge-->halyard" -string $id
 xcrun simctl openurl booted "$link"
 sees "example.invalid" "opens a link"
 xcrun simctl terminate booted $id
