@@ -187,6 +187,7 @@ for label in "use this folder" "allow"; do
   taps "$found"
 done
 sees "/storage/emulated/0/Smoke-folder" "saves to the chosen folder"
+adb shell dumpsys activity activities | grep -E "ResumedActivity" | grep -q "$app" || { echo "FAIL: choosing a folder doesn't lead back to Halyard"; exit 1; }
 
 # Android rebuilds the window when the look of the system changes, here the
 # navigation buttons. Halyard goes on in the new one.

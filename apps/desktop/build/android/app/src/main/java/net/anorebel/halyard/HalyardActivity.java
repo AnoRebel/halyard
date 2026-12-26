@@ -243,6 +243,12 @@ public class HalyardActivity extends MainActivity {
 
     /** Opens the system's folder picker; the bridge gets the choice. */
     void pickFolder() {
+        // Android's page with the switch for access to files may still be in
+        // front: come back over it, or the picker would close onto it.
+        if (!hasWindowFocus()) {
+            startActivity(new Intent(this, HalyardActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        }
         try {
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), FOLDER_REQUEST);
         } catch (ActivityNotFoundException e) {
