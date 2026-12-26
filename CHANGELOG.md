@@ -28,6 +28,7 @@ go under "Action required", which comes first in a version.
 
 - (core) Syncing a folder with `--include` or `--exclude` on only one device no longer deletes the left-out files on the other, or copies them to the device that leaves them out.
 - (core) Closing Halyard waits a moment for running transfers to stop, so an anonymous transfer leaves no files behind.
+- (core) A synced folder shows when it was last in sync on both devices, not only on the one that started the sync.
 
 ## [0.2.0] - 2026-12-25
 

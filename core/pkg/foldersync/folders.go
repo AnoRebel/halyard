@@ -94,6 +94,17 @@ func (s *Store) Folders(id string) ([]Folder, error) {
 	if err := readJSON(s.thereFile(id), &there); err != nil {
 		return nil, err
 	}
+	// What only the other device has counts in the folders around it too.
+	extra := map[string]totals{}
+	for k, t := range there {
+		_, ok := here[k]
+		if _, up := here[path.Dir(k)]; ok || !up || !all.Wanted(k, true) {
+			continue // here, or counted with the missing folder around it
+		}
+		for d := path.Dir(k); d != "."; d = path.Dir(d) {
+			extra[d] = totals{extra[d].Files + t.Files, extra[d].Bytes + t.Bytes}
+		}
+	}
 	names := map[string]bool{}
 	for k := range here {
 		names[k] = true
@@ -117,6 +128,7 @@ func (s *Store) Folders(id string) ([]Folder, error) {
 		if !ok {
 			t = there[k]
 		}
+		t.Files, t.Bytes = t.Files+extra[k].Files, t.Bytes+extra[k].Bytes
 		out = append(out, Folder{Path: k, Files: t.Files, Bytes: t.Bytes, Here: ok, Skipped: !p.Wanted(k, true)})
 	}
 	// Parents first, each followed by what's inside it.

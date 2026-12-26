@@ -74,6 +74,14 @@ func TestFolderSync(t *testing.T) {
 	}
 	waitFile(filepath.Join(rb, "from-a.txt"), "A")
 	waitFile(filepath.Join(ra, "from-b.txt"), "B")
+	for i := 0; ; i++ { // b only answered, and knows it is in sync too
+		if p, _ := b.Syncs().Get(pa.ID); p.Last != nil && p.Last.Error == "" {
+			break
+		} else if i == 100 {
+			t.Fatal("the answering device recorded no sync")
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
 	os.WriteFile(filepath.Join(ra, "later.txt"), []byte("L"), 0o644)
 	waitFile(filepath.Join(rb, "later.txt"), "L")
 	// Left out, then synced again: the pair starts over at once, without

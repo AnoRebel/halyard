@@ -93,17 +93,20 @@ async function save() {
           </button>
           <span v-else class="fold size-7 shrink-0" aria-hidden="true" />
           <Folder :size="16" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
-          <Checkbox
-            size="sm"
-            class="min-w-0 flex-1"
-            :label="f.name"
-            :checked="stateOf(f.path, skip) === 'on'"
-            :indeterminate="stateOf(f.path, skip) === 'some'"
-            :disabled="busy === 'save'"
-            @update:checked="(on: boolean) => tick(f.path, on)"
-          />
-          <span v-if="!f.here" class="shrink-0 text-xs text-muted">{{ $t("desktop.sync.choose.there") }}</span>
-          <span class="shrink-0 text-xs text-muted tabular-nums">{{ $t(f.files === 1 ? "desktop.sync.choose.size1" : "desktop.sync.choose.size", { n: f.files, size: formatBytes(f.bytes) }) }}</span>
+          <!-- The details go below the name where both don't fit (a phone). -->
+          <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 py-1">
+            <Checkbox
+              size="sm"
+              class="min-w-0 grow basis-40"
+              :label="f.name"
+              :checked="stateOf(f.path, skip) === 'on'"
+              :indeterminate="stateOf(f.path, skip) === 'some'"
+              :disabled="busy === 'save'"
+              @update:checked="(on: boolean) => tick(f.path, on)"
+            />
+            <span v-if="!f.here" class="text-xs text-muted">{{ $t("desktop.sync.choose.there") }}</span>
+            <span class="shrink-0 text-xs text-muted tabular-nums">{{ $t(f.files === 1 ? "desktop.sync.choose.size1" : "desktop.sync.choose.size", { n: f.files, size: formatBytes(f.bytes) }) }}</span>
+          </div>
         </li>
         <li v-if="rows.length > limit"><Button variant="ghost" size="sm" type="button" @click="limit += 200">{{ $t("transferList.more") }}</Button></li>
       </ul>

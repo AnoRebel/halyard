@@ -49,6 +49,11 @@
           "type": "fixed",
           "component": "core",
           "text": "Closing Halyard waits a moment for running transfers to stop, so an anonymous transfer leaves no files behind."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "A synced folder shows when it was last in sync on both devices, not only on the one that started the sync."
         }
       ]
     },

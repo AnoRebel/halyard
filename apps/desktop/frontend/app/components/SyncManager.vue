@@ -4,7 +4,7 @@
 // when the core doesn't offer sync.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { computed, onMounted, ref, shallowRef } from "vue";
-import { useClipboard } from "@vueuse/core";
+import { useClipboard, useIntervalFn } from "@vueuse/core";
 import { useI18n } from "#imports";
 import InfoTip from "@halyard/ui/app/components/InfoTip.vue";
 import { useProblem } from "@halyard/ui/app/composables/useProblem";
@@ -75,6 +75,13 @@ async function load() {
     fail(e);
   }
 }
+// Folders sync by themselves: keep "last synced" true while the page is open.
+// An error on the page stays until the user's next step.
+useIntervalFn(async () => {
+  if (!offered.value || !pairs.value.length) return;
+  const now = await Core.Syncs().catch(() => null);
+  if (now) pairs.value = now.filter((p): p is SyncInfo => !!p);
+}, 3000);
 // A preview learns which folders the other device has; nothing is copied yet.
 async function pickFirst(p: SyncInfo) {
   const r = await Core.RunSync(p.id, true);

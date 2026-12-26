@@ -80,6 +80,9 @@ func (e *Engine) answerSync(ctx context.Context, conn net.Conn, tr transport.Tra
 		defer e.release(id)
 		s = e.syncs.Server(p)
 		s.Audit = func(op, _, path string, err error) {
+			if op == "commit" && err == nil { // the other device ran it; in sync is in sync here too
+				e.syncs.Update(id, func(q *foldersync.Pair) { q.Last = &foldersync.Result{At: time.Now().UTC()} })
+			}
 			if op == "sync" || op == "commit" {
 				return
 			}

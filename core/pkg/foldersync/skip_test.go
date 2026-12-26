@@ -177,4 +177,12 @@ func TestFolders(t *testing.T) {
 	if got := list(); !slices.Equal(got, want) {
 		t.Fatalf("left out: %q", got)
 	}
+	// Deleted here to free up space: the folder around it still counts it.
+	write(t, b.root, "Photos/Raw/1.raw", "12345")
+	os.RemoveAll(filepath.Join(a.root, "Photos/Raw"))
+	bothWays(t, a, b)
+	want[1] = "Photos/Raw 1 5 here=false skipped=true"
+	if got := list(); !slices.Equal(got, want) {
+		t.Fatalf("left out and deleted: %q", got)
+	}
 }
