@@ -12,6 +12,11 @@
           "type": "added",
           "component": "desktop",
           "text": "The Android app has **Shared folders**, **Synced folders** and **Plugins** in **Settings**. Folders are shared and synced while Halyard is open."
+        },
+        {
+          "type": "fixed",
+          "component": "core",
+          "text": "Closing Halyard waits a moment for running transfers to stop, so an anonymous transfer leaves no files behind."
         }
       ]
     },

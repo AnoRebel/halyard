@@ -201,15 +201,30 @@ func New(cfg Config) (*Engine, error) {
 // resumable.
 func (e *Engine) Close() error {
 	e.mu.Lock()
+	var ending []*session
 	for _, s := range e.sessions {
 		if s.cancel != nil {
 			s.cancel()
+			ending = append(ending, s)
 		}
 	}
 	closers := e.closers
 	e.mu.Unlock()
 	for _, c := range closers {
 		c()
+	}
+	// Sessions save where they stopped: let them, before the state directory
+	// is given up (or, for an anonymous engine, deleted).
+	late := time.After(closeWait)
+	for _, s := range ending {
+		select {
+		case <-s.done:
+		case <-late:
+			late = nil
+		}
+		if late == nil {
+			break
+		}
 	}
 	e.closeOnce.Do(func() {
 		e.lock.Close()
@@ -235,6 +250,9 @@ func (e *Engine) IdentityWarning() string { return e.warning }
 
 // Paired is the paired-device store.
 func (e *Engine) Paired() *peers.Store { return e.peers }
+
+// closeWait bounds how long Close waits for stopped sessions to end.
+const closeWait = 3 * time.Second
 
 // DialTimeout bounds each dial attempt of the default transports.
 const DialTimeout = 10 * time.Second

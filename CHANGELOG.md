@@ -13,6 +13,10 @@ go under "Action required", which comes first in a version.
 - (desktop) In the Android app, received files can go to a folder you choose: **Change** in **Receive**, or **Settings → Receiving**. Android asks once for access to your files.
 - (desktop) The Android app has **Shared folders**, **Synced folders** and **Plugins** in **Settings**. Folders are shared and synced while Halyard is open.
 
+### Fixed
+
+- (core) Closing Halyard waits a moment for running transfers to stop, so an anonymous transfer leaves no files behind.
+
 ## [0.2.0] - 2026-12-25
 
 ### Added

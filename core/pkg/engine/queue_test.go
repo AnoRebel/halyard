@@ -223,3 +223,22 @@ func TestReceiverLimit(t *testing.T) {
 	q.b.leave(blocker)
 	q.is(s, StateCompleted)
 }
+
+// TestCloseWaitsForSessions: once Close returns, no session still writes to
+// the state directory (an anonymous engine deletes it).
+func TestCloseWaitsForSessions(t *testing.T) {
+	q := newQueueBed(t, TransferLimits{Sends: 2})
+	q.a.cfg.AutoResume = true
+	ln, _ := net.Listen("tcp", "127.0.0.1:0")
+	dead := "loopback:" + ln.Addr().String()
+	ln.Close()
+	for _, n := range []string{"a", "b", "c", "d"} { // two run, two wait for a place
+		q.send(n, "", dead)
+	}
+	q.a.Close()
+	for _, i := range q.a.Sessions() {
+		if active(i.State) {
+			t.Errorf("%s is still %s after Close", i.ID, i.State)
+		}
+	}
+}
