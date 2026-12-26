@@ -11,6 +11,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sync"
 	"time"
 
@@ -73,7 +74,13 @@ func Start(ctx context.Context, stateDir string, cfg engine.Config) (*Core, erro
 	if err != nil {
 		return nil, err // StateInUseError if another process holds it but serves no API
 	}
-	ln, info, err := daemon.Listen(daemon.DefaultEndpoint(stateDir), false)
+	endpoint := daemon.DefaultEndpoint(stateDir)
+	if runtime.GOOS == "ios" {
+		// An app's folder there is longer than the 104 bytes a socket's path
+		// may have. platform_ios.go makes the state folder the current one.
+		endpoint = "unix:daemon.sock"
+	}
+	ln, info, err := daemon.Listen(endpoint, false)
 	if err != nil {
 		e.Close()
 		return nil, fmt.Errorf("serving the local API: %w", err)

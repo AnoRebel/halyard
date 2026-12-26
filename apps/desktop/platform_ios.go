@@ -41,6 +41,9 @@ func device() *mobile.Device {
 		log.Fatal(err)
 	}
 	iphone.NoBackup(state)
+	if err := os.Chdir(state); err != nil { // internal/core's socket is relative to it
+		log.Fatal(err)
+	}
 	for k, v := range map[string]string{
 		"HALYARD_STATE": state,
 		// The app's own folder, which no other app can read.

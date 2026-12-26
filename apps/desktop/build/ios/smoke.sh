@@ -10,9 +10,10 @@ mkdir -p "$out"
 fail() {
   echo "FAIL: $1"
   xcrun simctl io booted screenshot "$out/last.png" || true
-  xcrun simctl spawn booted log show --last 5m --predicate 'process == "Halyard"' --style compact > "$out/log.txt" 2>&1 || true
+  xcrun simctl spawn booted log show --last 5m --predicate 'process == "Halyard" AND NOT subsystem BEGINSWITH "com.apple"' --style compact > "$out/log.txt" 2>&1 || true
   cp ~/Library/Logs/DiagnosticReports/Halyard* "$out/" 2> /dev/null || true
-  tail -40 "$out/log.txt"
+  tail -20 "$out/log.txt"
+  tail -40 "$out/app.log"
   exit 1
 }
 # Waits until the text is on screen.
@@ -28,8 +29,9 @@ sees() {
 
 xcrun simctl uninstall booted $id 2> /dev/null || true
 xcrun simctl install booted "$app"
-xcrun simctl launch booted $id
+xcrun simctl launch --stdout="$(pwd)/$out/app.log" --stderr="$(pwd)/$out/app.log" booted $id
 sees "Send" "starts"
+if grep -q "couldn't start" "$out/screen.txt"; then fail "the transfer engine did not start"; fi
 data=$(xcrun simctl get_app_container booted $id data)
 find "$data" -not -path "*/WebKit/*" -type f > "$out/files.txt"
 [ -d "$data/Library/Application Support/halyard" ] || fail "no state folder"
