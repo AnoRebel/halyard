@@ -97,6 +97,10 @@ update themselves, after checking the update is signed with Halyard's release
 key; the `.deb` and `.rpm` update with your package manager.
 Set `V` to the latest version, and use `arm64` on ARM machines.
 
+**There is no iPhone or iPad app yet.** Testing one needs a Mac, and the
+maintainer doesn't have one. If you do and want to try it or help, pull
+requests are very welcome: see [An iPhone app](apps/docs/content/2.developer-guide/10.android.md#an-iphone-app).
+
 **Linux**
 
 ```sh

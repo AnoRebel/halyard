@@ -7,7 +7,7 @@ import { computed, onBeforeUnmount, ref, watch } from "vue";
 import { useI18n, useRouter } from "#imports";
 import { Button } from "@crystal-neuo/vue";
 import { CircleArrowUp } from "@lucide/vue";
-import { useIntervalFn } from "@vueuse/core";
+import { useIntervalFn, useMediaQuery } from "@vueuse/core";
 import ChangelogModal from "@halyard/ui/app/components/ChangelogModal.vue";
 import { filterChangelog, type Changelog } from "@halyard/ui/app/utils/changelog";
 import { holdTours } from "@halyard/ui/app/utils/tour";
@@ -21,6 +21,7 @@ const { $t } = useI18n();
 const router = useRouter();
 const { updateNotice, downloadUpdate } = useShellRequests();
 const seen = useUpdateSeen();
+const wide = useMediaQuery("(min-width: 640px)");
 const state = ref<State | null>(null);
 const changelog = ref<Changelog>({ versions: [] });
 const open = ref(false);
@@ -81,12 +82,16 @@ function next() {
 </script>
 
 <template>
-  <!-- On a phone the header is full: at the bottom of the screen, as in the web app. -->
-  <div v-if="offered" class="flex max-sm:fixed max-sm:right-4 max-sm:bottom-4 max-sm:z-20">
-    <Button variant="secondary" class="max-sm:shadow-lg" :loading="loading" data-testid="update-notice" @click="show">
-      <CircleArrowUp :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.updates.notice") }}
-    </Button>
-  </div>
+  <!-- On a phone the header is full: at the bottom of the screen, as in the web app.
+       Outside the header there: it is a size container, and older web views
+       place fixed elements in one of those instead of on the screen. -->
+  <Teleport to="body" :disabled="wide">
+    <div v-if="offered" class="flex max-sm:fixed max-sm:right-4 max-sm:bottom-4 max-sm:z-20">
+      <Button variant="secondary" class="max-sm:shadow-lg" :loading="loading" data-testid="update-notice" @click="show">
+        <CircleArrowUp :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.updates.notice") }}
+      </Button>
+    </div>
+  </Teleport>
   <ChangelogModal
     v-model:open="open"
     :changelog="changelog"

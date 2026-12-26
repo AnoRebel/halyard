@@ -32,6 +32,7 @@ async function start(s: object = {}, every = "daily") {
   await flushPromises();
   return w;
 }
+const width = (wide: boolean) => (globalThis.matchMedia = ((q: string) => ({ matches: wide, media: q, addEventListener() {}, removeEventListener() {} })) as unknown as typeof matchMedia);
 const button = () => w!.find('[data-testid="update-notice"]');
 
 beforeEach(() => {
@@ -39,6 +40,7 @@ beforeEach(() => {
   document.body.innerHTML = "";
   localStorage.clear();
   device.android = false;
+  width(true);
   useShellRequests().downloadUpdate.value = false;
   up.UpdateChanges.mockResolvedValue(changes);
 });
@@ -97,5 +99,14 @@ describe("update notice", () => {
     await start();
     expect(isOpen()).toBe(false);
     expect(button().exists()).toBe(true);
+  });
+
+  // Older web views place fixed elements in the header, over its buttons.
+  it("keeps its button out of the header on a phone", async () => {
+    width(false);
+    await start();
+    const b = document.body.querySelector('[data-testid="update-notice"]');
+    expect(b).not.toBeNull();
+    expect(b!.closest(".fixed, .max-sm\\:fixed")!.parentElement).toBe(document.body);
   });
 });
