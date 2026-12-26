@@ -306,6 +306,18 @@
       "title": "Your synced folders",
       "text": "Folders sync by themselves while Halyard runs. Preview shows what would change without changing anything. Sync now does it at once."
     },
+    "desktop-sync-choose": {
+      "title": "Choose what to sync",
+      "text": "Leave out folders you don't need on this device, for example to save space on a phone. The other device keeps them."
+    },
+    "desktop-devices-pair": {
+      "title": "Your devices",
+      "text": "Every device you paired is listed here. Pair another one, test how fast each is, or unpair one you no longer use."
+    },
+    "desktop-devices-folders": {
+      "title": "What each device can reach",
+      "text": "See the folders you share and sync with this device. Manage takes you to the page where you change them."
+    },
     "desktop-plugin-install": {
       "title": "Install a plugin",
       "text": "Plugins add features. Halyard checks who made each one, and only accepts updates from the same maker."

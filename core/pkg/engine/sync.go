@@ -6,6 +6,7 @@ import (
 	"errors"
 	"math/rand/v2"
 	"net"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -35,6 +36,14 @@ func syncSID(sid []byte) (secure.Mode, string, bool) {
 
 // Syncs is the store of this device's sync pairs.
 func (e *Engine) Syncs() *foldersync.Store { return e.syncs }
+
+// SyncsChanged tells AutoSync that pairs were added, changed or removed.
+func (e *Engine) SyncsChanged() {
+	select {
+	case e.syncKick <- struct{}{}:
+	default:
+	}
+}
 
 // claim marks a pair as running; false if it already is (either side).
 func (e *Engine) claim(id string) bool {
@@ -115,7 +124,7 @@ func (e *Engine) SyncNow(ctx context.Context, id string, o SyncOptions) (folders
 		res.Error = err.Error()
 		res.Paused = errors.Is(err, ErrUnreachable)
 	}
-	if !dryRun {
+	if !dryRun && ctx.Err() == nil { // stopped (its pair changed, or the app closes): not a result
 		e.syncs.Update(id, func(q *foldersync.Pair) { r := res; q.Last = &r })
 		ev := events.Event{Kind: events.Synced, Peer: p.Peer, Grant: id, Bytes: res.Bytes}
 		if err != nil {
@@ -228,7 +237,12 @@ func (e *Engine) AutoSync(ctx context.Context, o AutoSyncOptions) {
 	if o.Themes <= 0 {
 		o.Themes = 5 * time.Minute
 	}
-	running := map[string]context.CancelFunc{}
+	type run struct {
+		pair foldersync.Pair
+		stop context.CancelFunc
+		done chan struct{}
+	}
+	running := map[string]run{}
 	var wg sync.WaitGroup
 	defer wg.Wait()
 	wg.Add(1)
@@ -243,30 +257,48 @@ func (e *Engine) AutoSync(ctx context.Context, o AutoSyncOptions) {
 				want[p.ID] = p
 			}
 		}
-		for id, stop := range running {
+		for id, r := range running {
 			if _, ok := want[id]; !ok {
-				stop()
+				r.stop()
 				delete(running, id)
 			}
 		}
 		for id, p := range want {
-			if _, ok := running[id]; ok {
+			old, ok := running[id]
+			if ok && samePlace(old.pair, p) {
 				continue
 			}
+			if ok {
+				old.stop() // what to sync changed: start over with that
+			}
 			pctx, stop := context.WithCancel(ctx)
-			running[id] = stop
+			r := run{p, stop, make(chan struct{})}
+			running[id] = r
 			wg.Add(1)
-			go func() { defer wg.Done(); e.keepInStep(pctx, p, o) }()
+			go func() {
+				defer wg.Done()
+				defer close(r.done)
+				if ok {
+					<-old.done
+				}
+				e.keepInStep(pctx, p, o)
+			}()
 		}
 		select {
 		case <-ctx.Done():
-			for _, stop := range running {
-				stop()
+			for _, r := range running {
+				r.stop()
 			}
 			return
 		case <-tick.C:
+		case <-e.syncKick:
 		}
 	}
+}
+
+// samePlace: both sync the same files with the same device.
+func samePlace(p, q foldersync.Pair) bool {
+	return p.Peer == q.Peer && p.Root == q.Root && slices.Equal(p.Skip, q.Skip) && slices.Equal(p.Include, q.Include) && slices.Equal(p.Exclude, q.Exclude)
 }
 
 func (e *Engine) keepInStep(ctx context.Context, p foldersync.Pair, o AutoSyncOptions) {

@@ -9,14 +9,14 @@ const listed = (caps: string[], open?: string) => shownGroups(caps, open).flatMa
 
 describe("desktop settings sections", () => {
   it("lists a screen only when the core has it, and drops an empty group", () => {
-    expect(listed([])).toEqual(["general", "appearance", "workspace", "updates", "receiving", "connections"]);
-    expect(shownGroups([]).map((g) => g.id)).toEqual(["app", "transfers"]);
+    expect(listed([])).toEqual(["general", "appearance", "workspace", "updates", "receiving", "connections", "devices"]);
+    expect(shownGroups([]).map((g) => g.id)).toEqual(["app", "transfers", "folders"]);
     expect(listed(["grants", "stats"])).toEqual([...listed([]), "grants", "stats"]);
   });
 
   it("leaves out on Android what needs a desktop", () => {
     const all = ["grants", "sync", "plugins", "stats"];
-    expect(shownGroups(all, undefined, true).flatMap((g) => g.sections.map((s) => s.id))).toEqual(["appearance", "workspace", "updates", "receiving", "background", "connections", "grants", "sync", "plugins", "stats"]);
+    expect(shownGroups(all, undefined, true).flatMap((g) => g.sections.map((s) => s.id))).toEqual(["appearance", "workspace", "updates", "receiving", "background", "connections", "devices", "grants", "sync", "plugins", "stats"]);
   });
 
   it("keeps the open section listed, whatever the core has", () => {

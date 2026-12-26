@@ -1,6 +1,7 @@
 package foldersync
 
 import (
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
@@ -143,5 +144,37 @@ func TestOldVersionRefused(t *testing.T) {
 	b.s.SetSkip(b.p.ID, []string{"Videos"})
 	if err := c.Call("sync", old, nil); err == nil || !strings.Contains(err.Error(), "update Halyard") {
 		t.Fatalf("an old version may sync: %v", err)
+	}
+}
+
+// TestFolders: what's here, what only the other device has, and what's
+// left out, with sizes.
+func TestFolders(t *testing.T) {
+	a, b := newSides(t, "", "")
+	write(t, a.root, "Photos/Raw/1.raw", "12345")
+	write(t, a.root, "Photos/1.jpg", "123")
+	write(t, b.root, "Videos/x.mp4", "1234567")
+	list := func() (out []string) {
+		t.Helper()
+		l, err := a.s.Folders(a.p.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range l {
+			out = append(out, fmt.Sprintf("%s %d %d here=%v skipped=%v", f.Path, f.Files, f.Bytes, f.Here, f.Skipped))
+		}
+		return out
+	}
+	syncOnce(t, a, b, Options{DryRun: true})
+	want := []string{"Photos 2 8 here=true skipped=false", "Photos/Raw 1 5 here=true skipped=false", "Videos 1 7 here=false skipped=false"}
+	if got := list(); !slices.Equal(got, want) {
+		t.Fatalf("after a preview: %q", got)
+	}
+	a.s.SetSkip(a.p.ID, []string{"Videos", "Photos/Raw"})
+	bothWays(t, a, b)
+	has(t, a, "Videos", false)
+	want = []string{"Photos 2 8 here=true skipped=false", "Photos/Raw 1 5 here=true skipped=true", "Videos 1 7 here=false skipped=true"}
+	if got := list(); !slices.Equal(got, want) {
+		t.Fatalf("left out: %q", got)
 	}
 }

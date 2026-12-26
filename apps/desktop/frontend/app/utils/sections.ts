@@ -2,7 +2,7 @@
 // the running core reports it, so an older halyard daemon never shows a
 // screen it can't serve.
 import type { Component } from "vue";
-import { ArrowDownToLine, BatteryCharging, ChartNoAxesColumn, FolderKey, FolderSync, LayoutDashboard, Network, Palette, Power, Puzzle, RefreshCw } from "@lucide/vue";
+import { ArrowDownToLine, BatteryCharging, ChartNoAxesColumn, FolderKey, FolderSync, LayoutDashboard, MonitorSmartphone, Network, Palette, Power, Puzzle, RefreshCw } from "@lucide/vue";
 
 export interface Section {
   id: string;
@@ -34,6 +34,7 @@ export const GROUPS: { id: string; sections: Section[] }[] = [
   {
     id: "folders",
     sections: [
+      { id: "devices", title: "desktop.devices.title", icon: MonitorSmartphone },
       { id: "grants", title: "desktop.grants.title", icon: FolderKey, capability: "grants" },
       { id: "sync", title: "desktop.sync.title", icon: FolderSync, capability: "sync" },
     ],
@@ -48,7 +49,7 @@ export const GROUPS: { id: string; sections: Section[] }[] = [
 ];
 
 /** Where 0.1.0's sections went. */
-export const MOVED = { startup: "general", visibility: "receiving", server: "connections", devices: "connections" };
+export const MOVED = { startup: "general", visibility: "receiving", server: "connections" };
 
 /** The groups to list: what the core and this system offer, and the open section whatever it offers (it says why it's empty). */
 export const shownGroups = (capabilities: readonly string[], open?: string, android = false) =>

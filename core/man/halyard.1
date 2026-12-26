@@ -1085,6 +1085,16 @@ conflict policy: keep-both, prefer-local, prefer-remote, newest
   halyard sync add --peer nas ~/Photos --include '*\&.jpg' --include '*\&.heic' --policy newest
 .RE
 .TP
+\fBfolders\fP ID
+.RS 4
+List the folders inside a synced one
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard sync folders 4c1d9e0a7b2f
+.RE
+.TP
 \fBlist\fP
 .RS 4
 List sync pairs and how their last run went
@@ -1145,6 +1155,26 @@ show what would change, change nothing
 .PP
   halyard sync run 4c1d9e0a7b2f --dry-run
 .RE
+.TP
+\fBskip\fP ID FOLDER\&.\&.\&.
+.RS 4
+Leave folders inside a synced one out on this device
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard sync skip 4c1d9e0a7b2f Videos Photos/Raw
+.RE
+.TP
+\fBunskip\fP ID FOLDER\&.\&.\&.
+.RS 4
+Sync folders again that were left out
+.RE
+.TP
+\fBEXAMPLES\fP
+.RS 4
+  halyard sync unskip 4c1d9e0a7b2f Videos
+.RE
 .RE
 .TP
 \fBEXAMPLES\fP
@@ -1156,6 +1186,8 @@ show what would change, change nothing
   halyard sync list
 .PP
   halyard sync run 4c1d9e0a7b2f --dry-run
+.PP
+  halyard sync skip 4c1d9e0a7b2f Videos
 .PP
   halyard sync off 4c1d9e0a7b2f
 .RE

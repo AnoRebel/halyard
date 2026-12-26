@@ -195,6 +195,7 @@ var Routes = []string{
 	"GET /v1/sync",
 	"POST /v1/sync",
 	"PATCH /v1/sync/{id}",
+	"GET /v1/sync/{id}/folders",
 	"DELETE /v1/sync/{id}",
 	"POST /v1/sync/{id}/run",
 	"GET /v1/themes",
@@ -625,12 +626,13 @@ func handler(e *engine.Engine, token string, an *anons) http.Handler {
 				writeJSON(w, 400, apiError{err.Error()})
 				return
 			}
+			e.SyncsChanged()
 			writeJSON(w, 201, syncView(e.Paired(), p))
 		},
 		"PATCH /v1/sync/{id}": func(w http.ResponseWriter, r *http.Request) {
 			var req SyncEdit
-			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8192)).Decode(&req); err != nil {
-				writeJSON(w, 400, apiError{"a JSON body with enabled or policy is required"})
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&req); err != nil {
+				writeJSON(w, 400, apiError{"a JSON body with enabled, policy or skip is required"})
 				return
 			}
 			p, err := EditSync(e.Syncs(), r.PathValue("id"), req)
@@ -640,7 +642,19 @@ func handler(e *engine.Engine, token string, an *anons) http.Handler {
 			case err != nil:
 				writeJSON(w, 400, apiError{err.Error()})
 			default:
+				e.SyncsChanged()
 				writeJSON(w, 200, syncView(e.Paired(), p))
+			}
+		},
+		"GET /v1/sync/{id}/folders": func(w http.ResponseWriter, r *http.Request) {
+			l, err := e.Syncs().Folders(r.PathValue("id"))
+			switch {
+			case errors.Is(err, foldersync.ErrNotFound):
+				writeJSON(w, 404, apiError{err.Error()})
+			case err != nil:
+				writeJSON(w, 500, apiError{err.Error()})
+			default:
+				writeJSON(w, 200, SyncFolders{l})
 			}
 		},
 		// Stops syncing; the folder's files stay.
@@ -652,6 +666,7 @@ func handler(e *engine.Engine, token string, an *anons) http.Handler {
 				writeJSON(w, 500, apiError{err.Error()})
 				return
 			}
+			e.SyncsChanged()
 			w.WriteHeader(204)
 		},
 		"POST /v1/sync/{id}/run": func(w http.ResponseWriter, r *http.Request) {
@@ -1204,12 +1219,20 @@ type SyncRequest struct {
 	Policy  string   `json:"policy,omitempty"`
 	Include []string `json:"include,omitempty"`
 	Exclude []string `json:"exclude,omitempty"`
+	Paused  bool     `json:"paused,omitempty"` // add it turned off
 }
 
-// SyncEdit turns a pair on or off, or changes its conflict policy.
+// SyncEdit turns a pair on or off, or changes its conflict policy or the
+// folders inside it that this device leaves out (nil: as they are).
 type SyncEdit struct {
-	Enabled *bool  `json:"enabled,omitempty"`
-	Policy  string `json:"policy,omitempty"`
+	Enabled *bool     `json:"enabled,omitempty"`
+	Policy  string    `json:"policy,omitempty"`
+	Skip    *[]string `json:"skip,omitempty"`
+}
+
+// SyncFolders is GET /v1/sync/{id}/folders.
+type SyncFolders struct {
+	Folders []foldersync.Folder `json:"folders"`
 }
 
 // SyncInfo is a sync pair for display.
@@ -1247,13 +1270,18 @@ func AddSync(s *foldersync.Store, ps *peers.Store, req SyncRequest) (foldersync.
 		return foldersync.Pair{}, fmt.Errorf("%s isn't paired: pair first (halyard pair)", req.Peer)
 	}
 	return s.Add(foldersync.Pair{ID: req.ID, Peer: d.ID, Root: req.Root, Policy: req.Policy,
-		Include: req.Include, Exclude: req.Exclude, Enabled: true})
+		Include: req.Include, Exclude: req.Exclude, Enabled: !req.Paused})
 }
 
 // EditSync applies a SyncEdit.
 func EditSync(s *foldersync.Store, id string, req SyncEdit) (foldersync.Pair, error) {
 	if req.Policy != "" && !slices.Contains(foldersync.Policies, req.Policy) {
 		return foldersync.Pair{}, fmt.Errorf("unknown policy %q (one of %s)", req.Policy, strings.Join(foldersync.Policies, ", "))
+	}
+	if req.Skip != nil {
+		if _, err := s.SetSkip(id, *req.Skip); err != nil {
+			return foldersync.Pair{}, err
+		}
 	}
 	return s.Update(id, func(p *foldersync.Pair) {
 		if req.Enabled != nil {

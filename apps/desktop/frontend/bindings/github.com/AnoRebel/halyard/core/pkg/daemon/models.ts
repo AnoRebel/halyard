@@ -243,11 +243,13 @@ export class Stats {
 }
 
 /**
- * SyncEdit turns a pair on or off, or changes its conflict policy.
+ * SyncEdit turns a pair on or off, or changes its conflict policy or the
+ * folders inside it that this device leaves out (nil: as they are).
  */
 export class SyncEdit {
     "enabled"?: boolean | null;
     "policy"?: string;
+    "skip"?: string[] | null;
 
     /** Creates a new SyncEdit instance. */
     constructor($$source: Partial<SyncEdit> = {}) {
@@ -259,7 +261,11 @@ export class SyncEdit {
      * Creates a new SyncEdit instance from a string or object.
      */
     static createFrom($$source: any = {}): SyncEdit {
+        const $$createField2_0 = $$createType7;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        if ("skip" in $$parsedSource) {
+            $$parsedSource["skip"] = $$createField2_0($$parsedSource["skip"]);
+        }
         return new SyncEdit($$parsedSource as Partial<SyncEdit>);
     }
 }
@@ -281,6 +287,11 @@ export class SyncInfo {
     "root": string;
     "include"?: string[];
     "exclude"?: string[];
+
+    /**
+     * folders inside Root this device leaves out (paths, not patterns)
+     */
+    "skip"?: string[];
     "policy": string;
     "enabled": boolean;
 
@@ -325,8 +336,9 @@ export class SyncInfo {
     static createFrom($$source: any = {}): SyncInfo {
         const $$createField3_0 = $$createType0;
         const $$createField4_0 = $$createType0;
-        const $$createField7_0 = $$createType7;
-        const $$createField9_0 = $$createType9;
+        const $$createField5_0 = $$createType0;
+        const $$createField8_0 = $$createType8;
+        const $$createField10_0 = $$createType10;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("include" in $$parsedSource) {
             $$parsedSource["include"] = $$createField3_0($$parsedSource["include"]);
@@ -334,11 +346,14 @@ export class SyncInfo {
         if ("exclude" in $$parsedSource) {
             $$parsedSource["exclude"] = $$createField4_0($$parsedSource["exclude"]);
         }
+        if ("skip" in $$parsedSource) {
+            $$parsedSource["skip"] = $$createField5_0($$parsedSource["skip"]);
+        }
         if ("chunking" in $$parsedSource) {
-            $$parsedSource["chunking"] = $$createField7_0($$parsedSource["chunking"]);
+            $$parsedSource["chunking"] = $$createField8_0($$parsedSource["chunking"]);
         }
         if ("last" in $$parsedSource) {
-            $$parsedSource["last"] = $$createField9_0($$parsedSource["last"]);
+            $$parsedSource["last"] = $$createField10_0($$parsedSource["last"]);
         }
         return new SyncInfo($$parsedSource as Partial<SyncInfo>);
     }
@@ -355,6 +370,11 @@ export class SyncRequest {
     "policy"?: string;
     "include"?: string[];
     "exclude"?: string[];
+
+    /**
+     * add it turned off
+     */
+    "paused"?: boolean;
 
     /** Creates a new SyncRequest instance. */
     constructor($$source: Partial<SyncRequest> = {}) {
@@ -409,9 +429,9 @@ export class ThemesView {
      * Creates a new ThemesView instance from a string or object.
      */
     static createFrom($$source: any = {}): ThemesView {
-        const $$createField0_0 = $$createType10;
-        const $$createField1_0 = $$createType12;
-        const $$createField2_0 = $$createType14;
+        const $$createField0_0 = $$createType11;
+        const $$createField1_0 = $$createType13;
+        const $$createField2_0 = $$createType15;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("settings" in $$parsedSource) {
             $$parsedSource["settings"] = $$createField0_0($$parsedSource["settings"]);
@@ -434,11 +454,12 @@ const $$createType3 = stats$0.Settings.createFrom;
 const $$createType4 = stats$0.Totals.createFrom;
 const $$createType5 = stats$0.Row.createFrom;
 const $$createType6 = $Create.Array($$createType5);
-const $$createType7 = chunk$0.Params.createFrom;
-const $$createType8 = foldersync$0.Result.createFrom;
-const $$createType9 = $Create.Nullable($$createType8);
-const $$createType10 = themes$0.Settings.createFrom;
-const $$createType11 = themes$0.Theme.createFrom;
-const $$createType12 = $Create.Map($Create.Any, $$createType11);
-const $$createType13 = themes$0.Active.createFrom;
-const $$createType14 = $Create.Nullable($$createType13);
+const $$createType7 = $Create.Nullable($$createType0);
+const $$createType8 = chunk$0.Params.createFrom;
+const $$createType9 = foldersync$0.Result.createFrom;
+const $$createType10 = $Create.Nullable($$createType9);
+const $$createType11 = themes$0.Settings.createFrom;
+const $$createType12 = themes$0.Theme.createFrom;
+const $$createType13 = $Create.Map($Create.Any, $$createType12);
+const $$createType14 = themes$0.Active.createFrom;
+const $$createType15 = $Create.Nullable($$createType14);

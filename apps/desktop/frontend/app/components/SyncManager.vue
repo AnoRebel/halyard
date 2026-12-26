@@ -18,6 +18,7 @@ import { fieldError, submitWith } from "@halyard/ui/app/utils/forms";
 import { useBusy } from "@halyard/ui/app/composables/useBusy";
 import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import { Service as Core } from "#bindings/core";
+import SyncChooser from "./SyncChooser.vue";
 import { chooseFolder } from "../composables/useFolder";
 import { onAndroid } from "../utils/platform";
 import type { SyncInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
@@ -29,6 +30,9 @@ const problem = useProblem();
 const emit = defineEmits<{ ready: [] }>(); // shown and loaded: the page may start its tour
 const POLICIES = ["keep-both", "newest", "prefer-local", "prefer-remote"] as const;
 const offered = ref<boolean | null>(null);
+const choosable = ref(false); // an older halyard daemon can't leave folders out
+const choosing = shallowRef<SyncInfo | null>(null); // its "Choose what to sync"
+const first = ref(false); // chosen before its first sync, which starts once saved
 const pairs = shallowRef<SyncInfo[]>([]);
 const peers = shallowRef<PeerConnections[]>([]);
 const error = ref("");
@@ -41,16 +45,18 @@ const removing = ref<SyncInfo | null>(null);
 const peerOptions = computed(() => peers.value.map((p) => ({ value: p.id, label: p.name || p.id.slice(0, 9) })));
 // The engine's rule for a pair ID (foldersync.validID); empty adds a new pair.
 const JoinId = v.pipe(v.string(), v.trim(), v.check((id) => id === "" || /^[0-9a-z-]{1,64}$/.test(id), () => String($t("desktop.sync.badJoin"))));
-const blank = { peer: "", folder: "", policy: "keep-both" as (typeof POLICIES)[number], join: "" };
+const blank = { peer: "", folder: "", policy: "keep-both" as (typeof POLICIES)[number], join: "", pick: false };
 const form = useForm({
   defaultValues: blank,
   onSubmit: async ({ value }) => {
     try {
       const id = value.join.trim();
-      const p = await Core.AddSync({ id, peer: value.peer, root: value.folder, policy: value.policy });
+      const pick = !!id && value.pick;
+      const p = await Core.AddSync({ id, peer: value.peer, root: value.folder, policy: value.policy, ...(pick ? { paused: true } : {}) });
       added.value = id ? null : p;
       form.reset({ ...blank, peer: value.peer, policy: value.policy });
       await load();
+      if (pick && p) await pickFirst(p);
     } catch (e) {
       fail(e);
     }
@@ -69,8 +75,21 @@ async function load() {
     fail(e);
   }
 }
+// A preview learns which folders the other device has; nothing is copied yet.
+async function pickFirst(p: SyncInfo) {
+  const r = await Core.RunSync(p.id, true);
+  if (r?.error) throw new Error(r.error);
+  first.value = true;
+  choosing.value = p;
+}
+function chooseIn(p: SyncInfo) {
+  first.value = false;
+  choosing.value = p;
+}
 onMounted(async () => {
-  offered.value = ((await Core.Capabilities().catch(() => null)) ?? []).includes("sync");
+  const caps = (await Core.Capabilities().catch(() => null)) ?? [];
+  offered.value = caps.includes("sync");
+  choosable.value = caps.includes("sync-folders");
   if (!offered.value) return;
   await load();
   peers.value = ((await Core.Peers(false, false).catch(() => null)) ?? []).filter((p): p is PeerConnections => !!p && p.paired);
@@ -188,6 +207,11 @@ const { copy } = useClipboard({ legacy: true });
             <InfoTip :about="String($t('desktop.sync.join'))" :text="String($t('desktop.sync.joinTip'))" />
           </div>
         </form.Field>
+        <form.Subscribe v-if="choosable" v-slot="{ values }">
+          <form.Field v-if="values.join.trim()" v-slot="{ field }" name="pick">
+            <Checkbox :checked="field.state.value" :label="String($t('desktop.sync.choose.first'))" data-testid="sync-pick" @update:checked="field.handleChange" />
+          </form.Field>
+        </form.Subscribe>
         <form.Subscribe v-slot="{ canSubmit, isSubmitting, values }">
           <Button class="self-start" type="submit" :loading="isSubmitting" :disabled="!canSubmit || !!busy || !values.folder || !values.peer" data-testid="sync-add">{{ $t("desktop.sync.add") }}</Button>
         </form.Subscribe>
@@ -210,9 +234,11 @@ const { copy } = useClipboard({ legacy: true });
           </div>
           <span class="text-xs text-muted" :data-testid="`sync-last-${p.id}`">{{ lastLine(p.last) }}</span>
           <span class="text-xs text-muted">{{ $t(`desktop.sync.policy.${p.policy}`) }} · {{ p.id }}</span>
+          <span v-if="p.skip?.length" class="text-xs text-muted" :data-testid="`sync-skip-${p.id}`" :title="p.skip.join(', ')">{{ $t("desktop.sync.choose.some", { n: p.skip.length }) }}</span>
           <div class="flex flex-wrap items-center gap-2">
             <Checkbox :checked="p.enabled" :disabled="!!busy" :label="String($t('desktop.sync.on'))" :data-testid="`sync-on-${p.id}`" @update:checked="(v: boolean) => setOn(p, v)" />
-            <Button size="sm" class="ml-auto" :loading="busy === `run:${p.id}`" :disabled="!!busy" :data-testid="`sync-run-${p.id}`" @click="run(p, false)">{{ $t("desktop.sync.run") }}</Button>
+            <Button size="sm" class="sm:ml-auto" :loading="busy === `run:${p.id}`" :disabled="!!busy" :data-testid="`sync-run-${p.id}`" @click="run(p, false)">{{ $t("desktop.sync.run") }}</Button>
+            <Button v-if="choosable" variant="secondary" size="sm" :disabled="!!busy" :data-testid="`sync-choose-${p.id}`" data-tour="sync-choose" @click="chooseIn(p)">{{ $t("desktop.sync.choose.title") }}</Button>
             <Button variant="secondary" size="sm" :loading="busy === `preview:${p.id}`" :disabled="!!busy" :data-testid="`sync-preview-${p.id}`" @click="run(p, true)">{{ $t("desktop.sync.preview") }}</Button>
             <Button variant="ghost" size="sm" :loading="busy === `remove:${p.id}`" :disabled="!!busy" :data-testid="`sync-remove-${p.id}`" @click="removing = p">{{ $t("desktop.sync.remove") }}</Button>
           </div>
@@ -229,6 +255,8 @@ const { copy } = useClipboard({ legacy: true });
         </li>
       </ul>
     </section>
+
+    <SyncChooser :pair="choosing" :start="first" @close="choosing = null" @saved="load" />
 
     <Dialog
       :open="!!removing"

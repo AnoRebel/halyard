@@ -547,11 +547,20 @@ export function Status(): $CancellablePromise<$models.Status> {
 }
 
 /**
+ * SyncFolders lists the folders inside a synced one, to choose from.
+ */
+export function SyncFolders(id: string): $CancellablePromise<foldersync$0.Folder[]> {
+    return $Call.ByID(350122375, id).then(($result: any) => {
+        return $$createType33($result);
+    });
+}
+
+/**
  * Syncs lists the folder sync pairs with their last runs.
  */
 export function Syncs(): $CancellablePromise<daemon$0.SyncInfo[]> {
     return $Call.ByID(1534357815).then(($result: any) => {
-        return $$createType32($result);
+        return $$createType34($result);
     });
 }
 
@@ -561,7 +570,7 @@ export function Syncs(): $CancellablePromise<daemon$0.SyncInfo[]> {
  */
 export function TestPeer(peer: string, connection: string): $CancellablePromise<engine$0.ConnectionResult[]> {
     return $Call.ByID(2236260317, peer, connection).then(($result: any) => {
-        return $$createType34($result);
+        return $$createType36($result);
     });
 }
 
@@ -570,7 +579,7 @@ export function TestPeer(peer: string, connection: string): $CancellablePromise<
  */
 export function Themes(): $CancellablePromise<daemon$0.ThemesView> {
     return $Call.ByID(3678794655).then(($result: any) => {
-        return $$createType35($result);
+        return $$createType37($result);
     });
 }
 
@@ -660,7 +669,9 @@ const $$createType28 = engine$0.TransferLimits.createFrom;
 const $$createType29 = engine$0.Visibility.createFrom;
 const $$createType30 = daemon$0.Stats.createFrom;
 const $$createType31 = $models.Status.createFrom;
-const $$createType32 = $Create.Array($$createType1);
-const $$createType33 = engine$0.ConnectionResult.createFrom;
-const $$createType34 = $Create.Array($$createType33);
-const $$createType35 = daemon$0.ThemesView.createFrom;
+const $$createType32 = foldersync$0.Folder.createFrom;
+const $$createType33 = $Create.Array($$createType32);
+const $$createType34 = $Create.Array($$createType1);
+const $$createType35 = engine$0.ConnectionResult.createFrom;
+const $$createType36 = $Create.Array($$createType35);
+const $$createType37 = daemon$0.ThemesView.createFrom;

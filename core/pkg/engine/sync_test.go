@@ -76,6 +76,20 @@ func TestFolderSync(t *testing.T) {
 	waitFile(filepath.Join(ra, "from-b.txt"), "B")
 	os.WriteFile(filepath.Join(ra, "later.txt"), []byte("L"), 0o644)
 	waitFile(filepath.Join(rb, "later.txt"), "L")
+	// Left out, then synced again: the pair starts over at once, without
+	// a change in the folder.
+	a.Syncs().SetSkip(pa.ID, []string{"Videos"})
+	a.SyncsChanged()
+	os.MkdirAll(filepath.Join(rb, "Videos"), 0o755)
+	os.WriteFile(filepath.Join(rb, "Videos", "x.mp4"), []byte("V"), 0o644)
+	os.WriteFile(filepath.Join(ra, "again.txt"), []byte("G"), 0o644)
+	waitFile(filepath.Join(rb, "again.txt"), "G")
+	if _, err := os.Stat(filepath.Join(ra, "Videos")); err == nil {
+		t.Fatal("a left out folder was synced")
+	}
+	a.Syncs().SetSkip(pa.ID, nil)
+	a.SyncsChanged()
+	waitFile(filepath.Join(ra, "Videos", "x.mp4"), "V")
 	// Turned off: no more runs.
 	a.Syncs().Update(pa.ID, func(p *foldersync.Pair) { p.Enabled = false })
 	time.Sleep(500 * time.Millisecond)

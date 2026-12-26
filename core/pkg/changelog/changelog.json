@@ -21,6 +21,26 @@
           "text": "The Android app has **Shared folders**, **Synced folders** and **Plugins** in **Settings**. Folders are shared and synced while Halyard is open."
         },
         {
+          "type": "added",
+          "component": "desktop",
+          "text": "**Choose what to sync** on each synced folder: leave out folders this device doesn't need, for example to save space on a phone. When you join a synced folder, you can choose before anything is copied."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
+          "text": "**Settings → Devices** lists every paired device with its connections and the folders you share and sync with it."
+        },
+        {
+          "type": "added",
+          "component": "cli",
+          "text": "`halyard sync folders`, `halyard sync skip` and `halyard sync unskip` list the folders inside a synced one, leave some out on this device, and sync them again."
+        },
+        {
+          "type": "changed",
+          "component": "core",
+          "text": "A synced folder you add, change or remove takes effect at once, instead of within 30 seconds."
+        },
+        {
           "type": "fixed",
           "component": "core",
           "text": "Syncing a folder with `--include` or `--exclude` on only one device no longer deletes the left-out files on the other, or copies them to the device that leaves them out."

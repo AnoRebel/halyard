@@ -573,6 +573,14 @@ func (s *Service) EditSync(ctx context.Context, id string, req daemon.SyncEdit) 
 	return s.core.Client.EditSync(ctx, id, req)
 }
 
+// SyncFolders lists the folders inside a synced one, to choose from.
+func (s *Service) SyncFolders(ctx context.Context, id string) ([]foldersync.Folder, error) {
+	if err := s.ready(); err != nil {
+		return nil, err
+	}
+	return s.core.Client.SyncFolders(ctx, id)
+}
+
 // RemoveSync stops syncing a pair; its files stay.
 func (s *Service) RemoveSync(ctx context.Context, id string) error {
 	if err := s.ready(); err != nil {

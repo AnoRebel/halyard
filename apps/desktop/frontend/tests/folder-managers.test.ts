@@ -9,7 +9,7 @@ import { desktopTours } from "../app/utils/tours";
 const core = vi.hoisted(() => ({
   Capabilities: vi.fn(), SavedPeers: vi.fn(async () => []), Peers: vi.fn(), ChooseFolder: vi.fn(),
   Grants: vi.fn(), AddGrant: vi.fn(), EditGrant: vi.fn(), RevokeGrant: vi.fn(),
-  Syncs: vi.fn(), AddSync: vi.fn(), EditSync: vi.fn(), RemoveSync: vi.fn(), RunSync: vi.fn(),
+  Syncs: vi.fn(), AddSync: vi.fn(), EditSync: vi.fn(), RemoveSync: vi.fn(), RunSync: vi.fn(), SyncFolders: vi.fn(),
 }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 
@@ -21,7 +21,7 @@ const pair = (over = {}) => ({ id: "p1", peer: "LAPTOPID00", peer_name: "laptop"
 
 beforeEach(() => {
   vi.clearAllMocks();
-  core.Capabilities.mockResolvedValue(["send", "grants", "sync"]);
+  core.Capabilities.mockResolvedValue(["send", "grants", "sync", "sync-folders"]);
   core.Peers.mockResolvedValue([laptop, { id: "STRANGER", paired: false, sources: ["lan"] }]);
   core.ChooseFolder.mockResolvedValue("/home/u/Pictures");
   core.Grants.mockResolvedValue([grant(), grant({ id: "g2", state: "revoked" }), grant({ id: "c1", code: true })]);
@@ -200,5 +200,62 @@ describe("without the capability", () => {
       d!.destroy();
       expect(startTour(tour, (k) => k)).toBeNull();
     }
+  });
+});
+
+describe("choose what to sync", () => {
+  const folder = (path: string, over = {}) => ({ path, files: 2, bytes: 2048, here: true, ...over });
+  beforeEach(() => {
+    HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) { this.open = true; };
+    HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) { this.open = false; };
+    core.SyncFolders.mockResolvedValue([folder("Photos"), folder("Photos/Raw"), folder("Photos/Trip"), folder("Videos", { here: false })]);
+  });
+  const box = (w: ReturnType<typeof mount>, path: string) => w.get<HTMLInputElement>(`[data-folder="${path}"] input[type=checkbox]`);
+
+  it("leaves out a folder inside another, and saves only that", async () => {
+    core.EditSync.mockResolvedValue(pair());
+    const w = mount(SyncManager, { global, attachTo: document.body });
+    await flushPromises();
+    await w.get('[data-testid="sync-choose-p1"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-folder="Photos/Raw"]').exists()).toBe(false); // folded
+    await w.get('[data-folder="Photos"] button').trigger("click");
+    await box(w, "Photos/Raw").setValue(false);
+    expect(box(w, "Photos").element.indeterminate).toBe(true);
+    expect(w.find('[data-testid="sync-choose-left"]').exists()).toBe(true); // it stays here until deleted
+    await w.get('[data-testid="sync-chooser"] form').trigger("submit");
+    await flushPromises();
+    expect(core.EditSync).toHaveBeenCalledWith("p1", { skip: ["Photos/Raw"] });
+    expect(w.find('[data-testid="sync-chooser"] form').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it("joins without copying anything until the folders are chosen", async () => {
+    const joined = pair({ id: "ab12", enabled: false });
+    core.AddSync.mockResolvedValue(joined);
+    core.RunSync.mockResolvedValue({ at: "2026-12-26T10:06:00Z", dry_run: true, bytes: 0 });
+    const w = mount(SyncManager, { global, attachTo: document.body });
+    await flushPromises();
+    await w.get('[data-testid="sync-folder"]').trigger("click");
+    expect(w.find('[data-testid="sync-pick"]').exists()).toBe(false);
+    await w.get<HTMLInputElement>('input[data-testid="sync-join"], [data-testid="sync-join"] input').setValue("ab12");
+    await flushPromises();
+    await w.get<HTMLInputElement>('input[data-testid="sync-pick"], [data-testid="sync-pick"] input').setValue(true);
+    (w.get('[data-testid="sync-add"]').element as HTMLButtonElement).click();
+    await flushPromises();
+    expect(core.AddSync).toHaveBeenCalledWith(expect.objectContaining({ id: "ab12", paused: true }));
+    expect(core.RunSync).toHaveBeenCalledWith("ab12", true);
+    await box(w, "Videos").setValue(false);
+    await w.get('[data-testid="sync-chooser"] form').trigger("submit");
+    await flushPromises();
+    expect(core.EditSync).toHaveBeenCalledWith("ab12", { skip: ["Videos"], enabled: true });
+    w.unmount();
+  });
+
+  it("isn't offered by an older core", async () => {
+    core.Capabilities.mockResolvedValue(["sync"]);
+    const w = mount(SyncManager, { global });
+    await flushPromises();
+    expect(w.find('[data-testid="sync-choose-p1"]').exists()).toBe(false);
   });
 });

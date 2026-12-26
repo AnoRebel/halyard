@@ -6,6 +6,62 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * Folder is a folder inside a synced one, to choose what to sync.
+ */
+export class Folder {
+    /**
+     * slash-separated, inside the synced folder
+     */
+    "path": string;
+
+    /**
+     * in it and the folders below
+     */
+    "files": number;
+
+    /**
+     * their size
+     */
+    "bytes": number;
+
+    /**
+     * on this device; if not, the counts are the other device's
+     */
+    "here": boolean;
+
+    /**
+     * left out on this device, itself or a folder it is in
+     */
+    "skipped"?: boolean;
+
+    /** Creates a new Folder instance. */
+    constructor($$source: Partial<Folder> = {}) {
+        if (!("path" in $$source)) {
+            this["path"] = "";
+        }
+        if (!("files" in $$source)) {
+            this["files"] = 0;
+        }
+        if (!("bytes" in $$source)) {
+            this["bytes"] = 0;
+        }
+        if (!("here" in $$source)) {
+            this["here"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Folder instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Folder {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Folder($$parsedSource as Partial<Folder>);
+    }
+}
+
+/**
  * Result is the outcome of one sync run.
  */
 export class Result {

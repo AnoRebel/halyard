@@ -72,6 +72,7 @@ const panels = computed(() => [...["send", "receive", "transfers"].map((id) => (
         <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.settings.measure") }}</h3>
         <MeasureSettings />
       </template>
+      <template #devices><DesktopDevicesPanel folders @manage="(s) => (section = s)" @ready="tour('desktop-devices')" /></template>
       <template #grants><GrantManager @ready="tour('desktop-grants')" /></template>
       <template #sync><SyncManager @ready="tour('desktop-sync')" /></template>
       <template #plugins><PluginManager @ready="tour('desktop-plugins')" /></template>

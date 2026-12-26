@@ -462,6 +462,12 @@ func (c *Client) EditSync(ctx context.Context, id string, req SyncEdit) (SyncInf
 	return out, c.do(ctx, "PATCH", "/v1/sync/"+url.PathEscape(id), req, &out)
 }
 
+// SyncFolders lists the folders inside a synced one, to choose from.
+func (c *Client) SyncFolders(ctx context.Context, id string) ([]foldersync.Folder, error) {
+	var out SyncFolders
+	return out.Folders, c.do(ctx, "GET", "/v1/sync/"+url.PathEscape(id)+"/folders", nil, &out)
+}
+
 // RemoveSync stops syncing a pair (its files stay).
 func (c *Client) RemoveSync(ctx context.Context, id string) error {
 	return c.do(ctx, "DELETE", "/v1/sync/"+url.PathEscape(id), nil, nil)

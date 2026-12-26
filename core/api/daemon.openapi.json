@@ -487,7 +487,8 @@
       "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
       "patch": {
         "operationId": "editSync",
-        "summary": "Turn a pair on or off, or change its policy",
+        "summary": "Turn a pair on or off, or change its policy or what it leaves out",
+        "description": "What either device leaves out isn't synced, and stays as it is on both. A folder synced again is merged with the other device's.",
         "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SyncEdit" } } } },
         "responses": {
           "200": { "description": "The pair", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SyncPair" } } } },
@@ -502,6 +503,19 @@
         "description": "Forgets the pair and its index on this device. The folder's files stay.",
         "responses": {
           "204": { "description": "Removed" },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/Error" }
+        }
+      }
+    },
+    "/v1/sync/{id}/folders": {
+      "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }],
+      "get": {
+        "operationId": "syncFolders",
+        "summary": "List the folders inside a synced one",
+        "description": "To choose what to sync: the folders on this device, those the other device had at the last run this device started (a dry run counts), and those left out. At most 5000.",
+        "responses": {
+          "200": { "description": "The folders, each followed by the ones inside it", "content": { "application/json": { "schema": { "type": "object", "required": ["folders"], "properties": { "folders": { "type": "array", "items": { "$ref": "#/components/schemas/SyncFolder" } } } } } } },
           "401": { "$ref": "#/components/responses/Unauthorized" },
           "404": { "$ref": "#/components/responses/Error" }
         }
@@ -986,14 +1000,26 @@
           "root": { "type": "string", "description": "Absolute folder on this device" },
           "policy": { "type": "string", "enum": ["keep-both", "prefer-local", "prefer-remote", "newest"], "description": "Default keep-both" },
           "include": { "type": "array", "items": { "type": "string" }, "description": "Sync only files matching one of these patterns" },
-          "exclude": { "type": "array", "items": { "type": "string" }, "description": "Skip files and folders matching these patterns" }
+          "exclude": { "type": "array", "items": { "type": "string" }, "description": "Skip files and folders matching these patterns" },
+          "paused": { "type": "boolean", "description": "Add it turned off, e.g. to choose folders before the first sync" }
         }
       },
       "SyncEdit": {
         "type": "object",
         "properties": {
           "enabled": { "type": "boolean" },
-          "policy": { "type": "string", "enum": ["keep-both", "prefer-local", "prefer-remote", "newest"] }
+          "policy": { "type": "string", "enum": ["keep-both", "prefer-local", "prefer-remote", "newest"] },
+          "skip": { "type": "array", "items": { "type": "string" }, "description": "The folders inside the synced one to leave out on this device (slash-separated paths, not patterns); replaces the list" }
+        }
+      },
+      "SyncFolder": {
+        "type": "object", "required": ["path", "files", "bytes", "here"],
+        "properties": {
+          "path": { "type": "string", "description": "Slash-separated, inside the synced folder" },
+          "files": { "type": "integer", "description": "Files in it and the folders below" },
+          "bytes": { "type": "integer" },
+          "here": { "type": "boolean", "description": "On this device; if not, the counts are the other device's" },
+          "skipped": { "type": "boolean", "description": "Left out on this device, itself or a folder it is in" }
         }
       },
       "SyncPair": {
@@ -1005,6 +1031,7 @@
           "root": { "type": "string" },
           "include": { "type": "array", "items": { "type": "string" } },
           "exclude": { "type": "array", "items": { "type": "string" } },
+          "skip": { "type": "array", "items": { "type": "string" }, "description": "Folders inside root this device leaves out" },
           "policy": { "type": "string" },
           "enabled": { "type": "boolean" },
           "chunking": { "type": "object", "description": "Content-defined chunking parameters" },

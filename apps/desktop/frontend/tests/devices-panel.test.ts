@@ -4,7 +4,7 @@ import DesktopDevicesPanel from "../app/components/DesktopDevicesPanel.vue";
 import MeasureSettings from "../app/components/MeasureSettings.vue";
 import { useMeasureSettings } from "../app/composables/useMeasureSettings";
 
-const core = vi.hoisted(() => ({ SavedPeers: vi.fn(async () => []), Peers: vi.fn(), TestPeer: vi.fn(), RemovePeer: vi.fn(), PeerHistory: vi.fn() }));
+const core = vi.hoisted(() => ({ SavedPeers: vi.fn(async () => []), Peers: vi.fn(), TestPeer: vi.fn(), RemovePeer: vi.fn(), PeerHistory: vi.fn(), Capabilities: vi.fn(async () => ["grants", "sync"]), Grants: vi.fn(async () => []), Syncs: vi.fn(async () => []) }));
 vi.mock("#bindings/mobile", () => ({ Background: { Targets: async () => {} } }));
 vi.mock("#bindings/core", () => ({ Service: core }));
 
@@ -148,5 +148,32 @@ describe("desktop Devices panel", () => {
     expect(w.get("peer-history-stub").attributes("refresh")).not.toBe(before);
     await w.get('[data-testid="history-toggle"]').trigger("click");
     expect(w.find("peer-history-stub").exists()).toBe(false);
+  });
+});
+
+describe("Devices page", () => {
+  it("shows what is shared and synced with each device, and leads to where it's changed", async () => {
+    core.Grants.mockResolvedValue([
+      { id: "g1", peer: "lab1", name: "Photos", root: "/home/u/Photos", write: false, state: "active" },
+      { id: "g2", peer: "lab1", name: "Old", root: "/home/u/Old", state: "revoked" },
+      { id: "g3", peer: "other", name: "Private", root: "/home/u/Private", state: "active" },
+    ] as never);
+    core.Syncs.mockResolvedValue([{ id: "p1", peer: "lab1", root: "/home/u/Notes", enabled: true, skip: ["Big"] }] as never);
+    const w = mount(DesktopDevicesPanel, { props: { folders: true }, global: { stubs: { DeviceMark: true, PeerHistory: true } } });
+    await flushPromises();
+    const shared = w.get('[data-testid="device-grants"]').text();
+    expect(shared).toContain("Photos");
+    expect(shared).not.toMatch(/Old|Private/);
+    expect(w.get('[data-testid="device-sync"]').text()).toMatch(/Notes.*choose\.some/);
+    await w.get('[data-testid="device-sync-manage"]').trigger("click");
+    expect(w.emitted("manage")).toEqual([["sync"]]);
+    expect(w.emitted("ready")).toHaveLength(1);
+  });
+
+  it("the start page's panel stays as it was", async () => {
+    const w = panel();
+    await flushPromises();
+    expect(w.find('[data-testid="device-grants"]').exists()).toBe(false);
+    expect(core.Grants).not.toHaveBeenCalled();
   });
 });

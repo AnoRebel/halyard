@@ -150,7 +150,7 @@ async function confirm() {
             >
               <ChevronRight :size="16" :stroke-width="1.75" aria-hidden="true" class="chevron" :class="{ 'is-open': unfolded.has(r.node.key), 'is-busy': busy === `zip:${r.node.file}` }" />
             </button>
-            <span v-else class="size-7 shrink-0" aria-hidden="true" />
+            <span v-else class="fold size-7 shrink-0" aria-hidden="true" />
             <component :is="icon(r)" :size="16" :stroke-width="1.75" class="shrink-0 text-muted" aria-hidden="true" />
             <RenameField :name="nameOf(r.node)" :disabled="!renamable(r.node)" :check="(name) => checkName(r.node, name)" @rename="(name) => rename(r.node, name)">
               <Checkbox

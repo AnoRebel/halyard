@@ -216,7 +216,7 @@
       "groups": {
         "app": "This app",
         "transfers": "Transfers",
-        "folders": "Folders",
+        "folders": "Devices and folders",
         "more": "More"
       }
     },
@@ -289,7 +289,21 @@
       "when": "Time",
       "loading": "Looking for your devices…",
       "settingsTip": "The first measures response time (latency) with a few small messages. A speed test sends up to 32 MB over each connection, one at a time. Through a server, that counts towards the server's limits.",
-      "speedTip": "The ms figure is the response time: how long a tiny message takes there and back. Lower is better. The other figure is how much data can be sent each second. Higher is better."
+      "speedTip": "The ms figure is the response time: how long a tiny message takes there and back. Lower is better. The other figure is how much data can be sent each second. Higher is better.",
+      "folders": {
+        "grants": "Shared folders",
+        "sync": "Synced folders",
+        "grantsLabel": "Folders shared with {name}",
+        "syncLabel": "Folders synced with {name}",
+        "grantsManage": "Change the folders shared with {name}",
+        "syncManage": "Change the folders synced with {name}",
+        "manage": "Manage",
+        "add": "Add",
+        "none": "None",
+        "read": "Can only look",
+        "write": "Can make changes",
+        "off": "Paused"
+      }
     },
     "receive": {
       "savingTo": "Saving to",
@@ -481,7 +495,22 @@
       },
       "looking": "Finding your paired devices…",
       "badJoin": "Enter the folder ID exactly as the other device shows it.",
-      "joinTip": "Each synced folder has an ID that links the copies on both devices. Leave this empty on the first device. Then enter the ID it shows on the second one."
+      "joinTip": "Each synced folder has an ID that links the copies on both devices. Leave this empty on the first device. Then enter the ID it shows on the second one.",
+      "choose": {
+        "title": "Choose what to sync",
+        "hint": "Tick the folders this device should keep in sync. Files that aren't in one of these folders always sync.",
+        "loading": "Listing the folders…",
+        "none": "There are no folders inside this one yet.",
+        "list": "Folders",
+        "there": "Only on the other device",
+        "size": "{n} files, {size}",
+        "size1": "1 file, {size}",
+        "left": "Unticked folders stay where they are on both devices. You can delete them here to free up space: the other device keeps its copy.",
+        "save": "Save",
+        "start": "Save and start syncing",
+        "some": "Folders left out: {n}",
+        "first": "Let me choose folders before anything is copied"
+      }
     },
     "plugins": {
       "title": "Plugins",

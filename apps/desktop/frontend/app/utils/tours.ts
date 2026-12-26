@@ -38,7 +38,8 @@ export const desktopTours: Record<string, TourStep[]> = {
   // Its Shared folders and Synced folders, the first time each opens (only
   // where the core offers them: the steps' elements exist only then).
   "desktop-grants": [s('[data-tour="grant-add"]', "desktop-grant-add"), s('[data-tour="grant-list"]', "desktop-grant-list")],
-  "desktop-sync": [s('[data-tour="sync-add"]', "desktop-sync-add"), s('[data-tour="sync-list"]', "desktop-sync-list")],
+  "desktop-sync": [s('[data-tour="sync-add"]', "desktop-sync-add"), s('[data-tour="sync-list"]', "desktop-sync-list"), s('[data-tour="sync-choose"]', "desktop-sync-choose")],
+  "desktop-devices": [s('[data-testid="pair-open"]', "desktop-devices-pair"), s('[data-tour="device-folders"]', "desktop-devices-folders")],
   "desktop-plugins": [s('[data-tour="plugin-install"]', "desktop-plugin-install"), s('[data-tour="plugin-list"]', "desktop-plugin-list")],
   // The first receive or drop link (app/components/LinkPanel.vue).
   "desktop-anonymous": [s('[data-tour="link-anonymous"]', "desktop-anonymous")],

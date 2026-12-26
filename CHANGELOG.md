@@ -16,6 +16,13 @@ go under "Action required", which comes first in a version.
 
 - (desktop) In the Android app, received files can go to a folder you choose: **Change** in **Receive**, or **Settings → Receiving**. Android asks once for access to your files.
 - (desktop) The Android app has **Shared folders**, **Synced folders** and **Plugins** in **Settings**. Folders are shared and synced while Halyard is open.
+- (desktop) **Choose what to sync** on each synced folder: leave out folders this device doesn't need, for example to save space on a phone. When you join a synced folder, you can choose before anything is copied.
+- (desktop) **Settings → Devices** lists every paired device with its connections and the folders you share and sync with it.
+- (cli) `halyard sync folders`, `halyard sync skip` and `halyard sync unskip` list the folders inside a synced one, leave some out on this device, and sync them again.
+
+### Changed
+
+- (core) A synced folder you add, change or remove takes effect at once, instead of within 30 seconds.
 
 ### Fixed
 

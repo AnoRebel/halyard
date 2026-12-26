@@ -432,6 +432,9 @@ func (s *Store) Run(ctx context.Context, p Pair, c *remotefs.Client, o Options) 
 		return res, ErrPolicy
 	}
 	remote := im.Index
+	if err := s.saveThere(p.ID, remote); err != nil {
+		return res, err
+	}
 	base, err := s.LoadBase(p.ID)
 	if err != nil {
 		return res, err

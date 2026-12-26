@@ -10,6 +10,7 @@ import { useProblem } from "@halyard/ui/app/composables/useProblem";
 import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
 import PeerHistory from "./PeerHistory.vue";
+import DeviceFolders from "./DeviceFolders.vue";
 import { useRouteName } from "@halyard/ui/app/composables/useRouteName";
 import { Button, Dialog, Skeleton, SkeletonGroup } from "@crystal-neuo/vue";
 import { ChartLine, Gauge, Plus, RefreshCw, Unlink } from "@lucide/vue";
@@ -17,8 +18,11 @@ import { Service as Sessions } from "#bindings/core";
 import { formatSpeed } from "@halyard/ui/app/utils/rate";
 import { useMeasureSettings } from "../composables/useMeasureSettings";
 import { usePairing } from "../composables/usePairing";
+import type { GrantInfo, SyncInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
 import type { Connection, PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
+const props = defineProps<{ folders?: boolean }>(); // also show what is shared and synced with each device
+const emit = defineEmits<{ manage: [section: "grants" | "sync"]; ready: [] }>();
 const { $t } = useI18n();
 const problem = useProblem();
 const { latency, speed } = useMeasureSettings();
@@ -42,7 +46,18 @@ async function load() {
     loading.value = false;
   }
 }
-onMounted(load);
+const grants = shallowRef<GrantInfo[] | null>(null);
+const syncs = shallowRef<SyncInfo[] | null>(null);
+async function loadFolders() {
+  const caps = (await Sessions.Capabilities().catch(() => null)) ?? [];
+  if (caps.includes("grants")) grants.value = ((await Sessions.Grants().catch(() => null)) ?? []).filter((g): g is GrantInfo => !!g);
+  if (caps.includes("sync")) syncs.value = ((await Sessions.Syncs().catch(() => null)) ?? []).filter((p): p is SyncInfo => !!p);
+}
+onMounted(async () => {
+  if (props.folders) void loadFolders();
+  await load();
+  emit("ready");
+});
 watch(pairing.paired, load); // a device was just paired
 
 async function test(p: PeerConnections, connection = "") {
@@ -95,9 +110,11 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
 
 <template>
   <div class="flex h-full flex-col gap-3">
-    <div class="flex items-center gap-2">
-      <p class="m-0 min-w-0 text-sm text-muted">{{ $t("desktop.devices.hint") }}</p>
-      <InfoTip :about="String($t('desktop.devices.test'))" :text="String($t('desktop.devices.speedTip'))" />
+    <div class="flex flex-wrap items-center gap-2">
+      <div class="flex min-w-48 flex-1 items-center gap-2">
+        <p class="m-0 min-w-0 text-sm text-muted">{{ $t("desktop.devices.hint") }}</p>
+        <InfoTip :about="String($t('desktop.devices.test'))" :text="String($t('desktop.devices.speedTip'))" />
+      </div>
       <Button class="ml-auto shrink-0 whitespace-nowrap" variant="secondary" size="sm" data-testid="pair-open" @click="pairing.show('show')">
         <Plus :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.pair.open") }}
       </Button>
@@ -156,6 +173,7 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
             </Button>
           </li>
         </ul>
+        <DeviceFolders v-if="folders" :peer="p.id" :name="p.name || p.id.slice(0, 9)" :grants="grants" :syncs="syncs" @manage="(s) => emit('manage', s)" />
         <PeerHistory v-if="history === p.id" class="border-l border-line pl-3" :peer="p.id" :name="p.name || p.id.slice(0, 9)" :refresh="tested" />
       </li>
     </ul>

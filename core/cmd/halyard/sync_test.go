@@ -68,6 +68,34 @@ func TestSyncCommands(t *testing.T) {
 	if !strings.Contains(out, id) || !strings.Contains(out, ", ok") || !strings.Contains(out, "keep-both") {
 		t.Fatalf("list:\n%s", out)
 	}
+	// Left out on a: b's folder doesn't come, and isn't touched.
+	os.MkdirAll(filepath.Join(fb, "Videos"), 0o755)
+	os.WriteFile(filepath.Join(fb, "Videos", "x.mp4"), []byte("video"), 0o644)
+	if out, errOut, code := runCLI(t, a, "sync", "skip", id, "Videos/"); code != 0 || !strings.Contains(out, "Left out on this device: Videos") {
+		t.Fatalf("skip (%d): %s %s", code, out, errOut)
+	}
+	if _, _, code := runCLI(t, a, "sync", "skip", id, "../up"); code == 0 {
+		t.Fatal("a folder outside the synced one accepted")
+	}
+	for range 2 {
+		runCLI(t, a, "sync", "run", id, "--addr", addr)
+	}
+	if _, err := os.Stat(filepath.Join(fa, "Videos")); err == nil {
+		t.Fatal("a left out folder was synced")
+	}
+	if _, err := os.Stat(filepath.Join(fb, "Videos", "x.mp4")); err != nil {
+		t.Fatal("a left out folder was deleted on the other device")
+	}
+	if out, _, _ := runCLI(t, a, "sync", "folders", id); !strings.Contains(out, "Videos") || !strings.Contains(out, "left out") {
+		t.Fatalf("folders:\n%s", out)
+	}
+	if out, _, code := runCLI(t, a, "sync", "unskip", id, "Videos"); code != 0 || !strings.Contains(out, "Everything") {
+		t.Fatalf("unskip: %s", out)
+	}
+	runCLI(t, a, "sync", "run", id, "--addr", addr)
+	if _, err := os.Stat(filepath.Join(fa, "Videos", "x.mp4")); err != nil {
+		t.Fatal("a folder synced again didn't come")
+	}
 	if _, _, code := runCLI(t, a, "sync", "off", id); code != 0 {
 		t.Fatal("off")
 	}

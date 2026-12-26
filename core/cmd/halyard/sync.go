@@ -3,7 +3,9 @@ package main
 import (
 	"fmt"
 	"io"
+	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -45,6 +47,7 @@ keep-both. Names starting with .halyard- are never synced.`,
   halyard sync add --peer desktop --id 4c1d9e0a7b2f ~/Notes   # on the other device
   halyard sync list
   halyard sync run 4c1d9e0a7b2f --dry-run
+  halyard sync skip 4c1d9e0a7b2f Videos
   halyard sync off 4c1d9e0a7b2f`,
 	}
 	var id, policy string
@@ -184,7 +187,116 @@ files stay as they are on both devices.`,
 			return nil
 		},
 	}
-	c.AddCommand(add, list, run, toggle("on", "Turn a pair's syncing on",
+	// Through the daemon when it runs: it may be syncing the pair right now.
+	setSkip := func(cmd *cobra.Command, id string, change func([]string) []string) error {
+		p, err := foldersync.Open(a.state()).Get(id)
+		if err != nil {
+			return usageError{err}
+		}
+		skip := change(p.Skip)
+		edit := daemon.SyncEdit{Skip: &skip}
+		c, err := a.client(cmd.Context())
+		if err != nil {
+			return err
+		}
+		if c != nil {
+			var v daemon.SyncInfo
+			v, err = c.EditSync(cmd.Context(), id, edit)
+			p = v.Pair
+		} else {
+			p, err = daemon.EditSync(foldersync.Open(a.state()), id, edit)
+		}
+		if err != nil {
+			return usageError{err}
+		}
+		a.emit(p, func(w io.Writer) {
+			if len(p.Skip) == 0 {
+				fmt.Fprintln(w, "Everything in the folder is synced.")
+				return
+			}
+			fmt.Fprintf(w, "Left out on this device: %s\n", strings.Join(p.Skip, ", "))
+		})
+		return nil
+	}
+	folderArgs := func(args []string) []string {
+		var out []string
+		for _, f := range args {
+			out = append(out, strings.TrimSuffix(path.Clean(filepath.ToSlash(f)), "/"))
+		}
+		return out
+	}
+	skip := &cobra.Command{
+		Use:   "skip ID FOLDER...",
+		Short: "Leave folders inside a synced one out on this device",
+		Long: `Stop syncing folders inside a pair's folder on this device. They stay as they
+are on both devices: you can delete them here to free space, and the other
+device keeps its copy. Paths start inside the synced folder ("halyard sync
+folders ID" lists them).`,
+		Example: `  halyard sync skip 4c1d9e0a7b2f Videos Photos/Raw`,
+		Args:    cobra.MinimumNArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return setSkip(cmd, args[0], func(old []string) []string { return append(old, folderArgs(args[1:])...) })
+		},
+	}
+	unskip := &cobra.Command{
+		Use:   "unskip ID FOLDER...",
+		Short: "Sync folders again that were left out",
+		Long: `Sync folders again that "halyard sync skip" left out on this device. They're
+merged with the other device's: what's missing here is copied back.`,
+		Example: `  halyard sync unskip 4c1d9e0a7b2f Videos`,
+		Args:    cobra.MinimumNArgs(2),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			back := folderArgs(args[1:])
+			var unknown []string
+			err := setSkip(cmd, args[0], func(old []string) []string {
+				for _, f := range back {
+					if !slices.Contains(old, f) {
+						unknown = append(unknown, f)
+					}
+				}
+				return slices.DeleteFunc(old, func(k string) bool { return slices.Contains(back, k) })
+			})
+			if err == nil && len(unknown) > 0 {
+				a.progress("Not left out: %s\n", strings.Join(unknown, ", "))
+			}
+			return err
+		},
+	}
+	folders := &cobra.Command{
+		Use:   "folders ID",
+		Short: "List the folders inside a synced one",
+		Long: `List the folders inside a pair's folder with their size, and which of them
+this device leaves out. Folders only the other device has show up after a
+sync or "halyard sync run ID --dry-run" from this device.`,
+		Example: `  halyard sync folders 4c1d9e0a7b2f`,
+		Args:    cobra.ExactArgs(1),
+		RunE: func(cmd *cobra.Command, args []string) error {
+			l, err := foldersync.Open(a.state()).Folders(args[0])
+			if err != nil {
+				return usageError{err}
+			}
+			a.emit(daemon.SyncFolders{Folders: l}, func(w io.Writer) {
+				if len(l) == 0 {
+					fmt.Fprintln(w, "No folders inside it.")
+					return
+				}
+				tw := tabwriter.NewWriter(w, 0, 4, 2, ' ', 0)
+				fmt.Fprintln(tw, "FOLDER\tFILES\tSIZE\tSYNCED")
+				for _, f := range l {
+					state := "yes"
+					if f.Skipped {
+						state = "left out"
+					} else if !f.Here {
+						state = "not here yet"
+					}
+					fmt.Fprintf(tw, "%s\t%d\t%s\t%s\n", f.Path, f.Files, units.Format(f.Bytes), state)
+				}
+				tw.Flush()
+			})
+			return nil
+		},
+	}
+	c.AddCommand(add, list, run, folders, skip, unskip, toggle("on", "Turn a pair's syncing on",
 		"Turn a pair on: while the daemon or desktop app runs, it syncs by itself again,\nstarting with whatever changed while it was off.", true),
 		toggle("off", "Pause a pair (nothing syncs until on)",
 			"Pause a pair: nothing syncs by itself until it's turned on again. Changes made\nmeanwhile sync then; \"halyard sync run\" still works.", false), remove)
