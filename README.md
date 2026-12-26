@@ -72,7 +72,7 @@ Android app is experimental. The [comparison page](apps/docs/content/1.user-guid
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Command line | Yes | No | Yes | Yes | No | Yes | Yes (`tailscale file`) |
 | Desktop app | Yes | Yes | Third-party | Third-party | Browser or PWA | Web interface | Yes |
-| Phone apps | Android (experimental) | Yes | Third-party | Third-party | Browser or PWA | Android (community fork), iOS third-party | Yes |
+| Phone apps | Android (experimental), iOS (untested) | Yes | Third-party | Third-party | Browser or PWA | Android (community fork), iOS third-party | Yes |
 | In a browser, nothing to install | Yes | Yes | Yes | No | Yes | No | No |
 | Local network without internet | Yes | Yes | Yes | Yes, with a local server | Yes | Yes | Over your tailnet |
 | Across the internet | Yes: direct when possible, else relay | No | Yes, through a relay | Yes, direct or relay | Yes, through a TURN relay | Yes, direct or relay | Over your tailnet |
@@ -97,9 +97,11 @@ update themselves, after checking the update is signed with Halyard's release
 key; the `.deb` and `.rpm` update with your package manager.
 Set `V` to the latest version, and use `arm64` on ARM machines.
 
-**There is no iPhone or iPad app yet.** Testing one needs a Mac, and the
-maintainer doesn't have one. If you do and want to try it or help, pull
-requests are very welcome: see [An iPhone app](apps/docs/content/2.developer-guide/10.android.md#an-iphone-app).
+**iPhone and iPad:** there is an app, but nobody has tried it on a real device
+yet. Testing one needs a Mac, and the maintainer doesn't have one. If you want
+to try it or help, issues and pull requests are very welcome: see
+[trying it](apps/docs/content/1.user-guide/21.iphone-app.md) and
+[working on it](apps/docs/content/2.developer-guide/11.ios.md).
 
 **Linux**
 

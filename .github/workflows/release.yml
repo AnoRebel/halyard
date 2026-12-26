@@ -249,6 +249,15 @@ jobs:
           mkdir -p ../../dist
           # ditto keeps the bundle's symlinks and attributes, which zip doesn't.
           ditto -c -k --keepParent bin/halyard-desktop.app "../../dist/halyard-desktop-$VERSION-darwin-${{ matrix.arch }}.app.zip"
+      # Not signed, and not tried on a real iPhone yet: it doesn't hold up a release.
+      - name: The iPhone app
+        if: matrix.arch == 'arm64'
+        continue-on-error: true
+        working-directory: apps/desktop
+        run: |
+          wails3 task ios:app PLATFORM=device VERSION="$VERSION"
+          wails3 task ios:ipa PLATFORM=device
+          mv bin/Halyard.ipa "../../dist/halyard-ios-$VERSION-unsigned.ipa"
       - uses: actions/upload-artifact@v7
         with:
           name: dist-desktop-macos-${{ matrix.arch }}

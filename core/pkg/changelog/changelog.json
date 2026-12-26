@@ -38,6 +38,11 @@
         {
           "type": "added",
           "component": "desktop",
+          "text": "An iPhone and iPad app to try, `halyard-ios-VERSION-unsigned.ipa`. It starts in a simulator, but nobody has tried it on a real device yet: help is welcome."
+        },
+        {
+          "type": "added",
+          "component": "desktop",
           "text": "When a new version is out, Halyard tells you: a notification, and a window with what's new and any steps you need to take. An **Update available** button stays until you update. Nothing installs by itself, and it stays quiet if you look for updates only when you ask, or never."
         },
         {

@@ -37,16 +37,24 @@ find "$data" -not -path "*/WebKit/*" -type f > "$out/files.txt"
 [ -d "$data/Library/Application Support/halyard" ] || fail "no state folder"
 [ -z "$(find "$data/Library/Application Support/halyard" -type f -perm +077 -name '*key*')" ] || fail "others can read the key"
 echo "ok   keeps its state in the app's folder"
+pid=$(xcrun simctl spawn booted launchctl list | awk -v id="$id" 'index($3, id) { print $1; exit }')
+lsof -nP -a -p "$pid" -iUDP > "$out/ports.txt" || true
+grep -q UDP "$out/ports.txt" || fail "it doesn't listen for other devices"
+echo "ok   listens for other devices"
 if [ -n "$cli" ]; then
-  # The simulator shares this computer's network.
-  for _ in $(seq 10); do
-    HALYARD_FILE_KEY_STORE=1 "$cli" --state "$out/state" --json peers > "$out/peers.json" 2>&1 || true
-    if grep -q '"lan' "$out/peers.json"; then found=1; break; fi
-    sleep 3
-  done
-  rm -rf "$out/state"
-  [ -n "${found:-}" ] || { cat "$out/peers.json"; fail "not found on the network"; }
-  echo "ok   can be found on the network"
+  export HALYARD_FILE_KEY_STORE=1
+  # The simulator shares this computer's network. Some don't let programs find
+  # each other (GitHub's), so another Halyard here says whether this one does.
+  peers() { "$cli" --state "$out/state" --json peers > "$out/peers.json" 2>&1 || true; grep -c '"id"' "$out/peers.json" || true; }
+  before=$(peers)
+  HALYARD_PEER_PORT=47999 "$cli" --state "$out/other" daemon > "$out/other.log" 2>&1 & other=$!
+  sleep 5
+  after=$(peers)
+  kill $other
+  rm -rf "$out/state" "$out/other"
+  if [ "$after" = 0 ]; then echo "skip nothing can be found on this computer's network"
+  elif [ "$before" = 0 ]; then cat "$out/peers.json"; fail "not found on the network"
+  else echo "ok   can be found on the network"; fi
 fi
 
 # A code link: the app shows it and asks. The server is made up.
