@@ -76,6 +76,11 @@ export class Settings {
     "download": boolean;
     "lastChecked"?: string;
 
+    /**
+     * the version the user was last told about
+     */
+    "announced"?: string;
+
     /** Creates a new Settings instance. */
     constructor($$source: Partial<Settings> = {}) {
         if (!("every" in $$source)) {

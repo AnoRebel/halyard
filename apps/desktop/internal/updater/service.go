@@ -200,7 +200,16 @@ func (s *Service) fail(msg string) State {
 
 // CheckForUpdate asks the channel's manifest for a newer release. Failures
 // come back in State.Problem: an unreachable server is news, not a crash.
+// The user asked and sees the answer, so it isn't announced again.
 func (s *Service) CheckForUpdate(ctx context.Context) State {
+	st := s.check(ctx)
+	if st.Available != "" {
+		s.store.MarkAnnounced(st.Available)
+	}
+	return st
+}
+
+func (s *Service) check(ctx context.Context) State {
 	s.mu.Lock()
 	w := s.w
 	s.mu.Unlock()
@@ -322,9 +331,14 @@ func stagingDir(p string) string {
 // Start runs s's background checks as the settings ask until ctx ends:
 // waking hourly (a day-long timer doesn't survive a sleeping laptop) and
 // checking when due. The first look waits a little after launch. A
-// function for the same reason as Use.
-func Start(ctx context.Context, s *Service, firstDelay time.Duration) {
+// function for the same reason as Use. found tells the user about a new
+// version, once each; false (Do not disturb) tries again at the next wake.
+func Start(ctx context.Context, s *Service, firstDelay time.Duration, found func(Found) bool) {
 	go func() {
+		// Known before a restart: look again now, so the window keeps offering it.
+		st := s.store.Settings()
+		_, auto := st.Every.every()
+		again := auto && update.Newer(st.Announced, s.UpdateState().Current)
 		wait := firstDelay
 		for {
 			select {
@@ -333,11 +347,66 @@ func Start(ctx context.Context, s *Service, firstDelay time.Duration) {
 			case <-time.After(wait):
 			}
 			wait = time.Hour
-			if st := s.store.Settings(); st.Due(time.Now()) {
-				if s.CheckForUpdate(ctx).Available != "" && st.Download {
+			if st := s.store.Settings(); st.Due(time.Now()) || again {
+				again = false
+				if s.check(ctx).Available != "" && st.Download {
 					s.DownloadUpdate(ctx)
 				}
 			}
+			s.announce(ctx, found)
 		}
 	}()
+}
+
+// Found is a new version to tell the user about.
+type Found struct {
+	Version string
+	Body    string // a line on what's new, from the verified changelog
+}
+
+func (s *Service) announce(ctx context.Context, found func(Found) bool) {
+	st, state := s.store.Settings(), s.UpdateState()
+	_, auto := st.Every.every()
+	if !auto || state.Available == "" || state.Available == st.Announced {
+		return
+	}
+	if s.phone != nil && !state.SelfUpdate {
+		return // the app store there tells the user, once it has the version
+	}
+	f := Found{Version: state.Available, Body: "Open Halyard to see what's new."}
+	if c := s.UpdateChanges(ctx); c.Verified {
+		if line := headline(*c.Changelog, state.Current, state.Available); line != "" {
+			f.Body = line
+		}
+	}
+	if found(f) {
+		s.store.MarkAnnounced(f.Version)
+	}
+}
+
+// headline is the first change that matters to this app, and how many more
+// there are.
+func headline(c changelog.Changelog, current, next string) string {
+	r, err := c.Filter(changelog.Query{Since: current, Until: next, Components: []string{"desktop", "core"}})
+	if err != nil {
+		return ""
+	}
+	first, n := "", 0
+	for _, v := range r.Versions {
+		for _, e := range v.Entries {
+			if n++; n == 1 {
+				first = strings.NewReplacer("**", "", "__", "", "`", "").Replace(e.Text)
+			}
+		}
+	}
+	if rs := []rune(first); len(rs) > 120 {
+		first = strings.TrimSpace(string(rs[:119])) + "…"
+	}
+	switch n {
+	case 0, 1:
+		return first
+	case 2:
+		return first + "\nAnd 1 more change."
+	}
+	return fmt.Sprintf("%s\nAnd %d more changes.", first, n-1)
 }

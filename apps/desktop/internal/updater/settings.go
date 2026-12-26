@@ -44,6 +44,7 @@ type Settings struct {
 	Channel     string    `json:"channel"`
 	Download    bool      `json:"download"`
 	LastChecked time.Time `json:"lastChecked,omitzero"`
+	Announced   string    `json:"announced,omitempty"` // the version the user was last told about
 }
 
 // Defaults: check daily on the stable channel, download only when asked.
@@ -97,22 +98,29 @@ func (st *Store) Settings() Settings {
 }
 
 // Save records a change, refusing values it doesn't understand.
-// LastChecked stays this package's to keep.
+// LastChecked and Announced stay this package's to keep.
 func (st *Store) Save(s Settings) error {
 	if err := s.Valid(); err != nil {
 		return err
 	}
 	st.mu.Lock()
-	s.LastChecked = st.s.LastChecked
+	s.LastChecked, s.Announced = st.s.LastChecked, st.s.Announced
 	st.s = s
 	st.mu.Unlock()
 	return st.write(s)
 }
 
 // MarkChecked records a check (a failed write only means checking sooner).
-func (st *Store) MarkChecked(t time.Time) {
+func (st *Store) MarkChecked(t time.Time) { st.mark(func(s *Settings) { s.LastChecked = t }) }
+
+// MarkAnnounced records that the user knows about version.
+func (st *Store) MarkAnnounced(version string) {
+	st.mark(func(s *Settings) { s.Announced = version })
+}
+
+func (st *Store) mark(f func(*Settings)) {
 	st.mu.Lock()
-	st.s.LastChecked = t
+	f(&st.s)
 	s := st.s
 	st.mu.Unlock()
 	st.write(s)

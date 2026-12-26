@@ -15,6 +15,7 @@ import * as v from "valibot";
 import { Service as Updates } from "#bindings/updater";
 import type { Changes, Settings, State } from "#bindings/updater/models";
 import { useShellRequests } from "../composables/useShellRequests";
+import { useUpdateSeen } from "../composables/useUpdateSeen";
 import ChangelogModal from "@halyard/ui/app/components/ChangelogModal.vue";
 import type { Changelog } from "@halyard/ui/app/utils/changelog";
 
@@ -45,7 +46,20 @@ useIntervalFn(async () => {
 }, 5000);
 // "Check for updates…" in the tray looks as soon as this is open; not when
 // checking is turned off, or an update is already waiting to be installed.
-const { checkUpdates } = useShellRequests();
+const { checkUpdates, downloadUpdate } = useShellRequests();
+// Shown here: the start page needn't open its notice for the same version.
+const seen = useUpdateSeen();
+watch(() => state.value?.available, (version) => version && (seen.value = version));
+// "Download" in that notice.
+watch(
+  [downloadUpdate, state],
+  ([want, s]) => {
+    if (!want || !s) return;
+    downloadUpdate.value = false;
+    if (s.available && s.selfUpdate && !s.ready && !busy.value) void act("download", () => Updates.DownloadUpdate());
+  },
+  { immediate: true },
+);
 watch(
   [checkUpdates, state, settings],
   ([want, s, p]) => {

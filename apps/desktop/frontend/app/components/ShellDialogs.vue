@@ -22,7 +22,7 @@ const confirmQuit = ref(0); // running transfers; 0 = closed
 const missing = ref(""); // a screen this build doesn't have yet
 const changelogOpen = useChangelogOpen();
 const aboutOpen = useAboutOpen();
-const { session, cancel, choose, checkUpdates, shared } = useShellRequests();
+const { session, cancel, choose, checkUpdates, updateNotice, shared } = useShellRequests();
 const changelog = useChangelog();
 
 // A screen the tray asks for shouldn't open behind something left open.
@@ -58,6 +58,12 @@ onMounted(() => {
       clear();
       checkUpdates.value = true;
       void router.push("/settings#updates");
+    }),
+    // The start page shows it (UpdateNotice).
+    Events.On("halyard:update-notice", () => {
+      clear();
+      updateNotice.value = true;
+      if (router.currentRoute.value.path !== "/") void router.push("/");
     }),
     Events.On("halyard:open-session", (ev) => openSession(String(ev.data ?? ""))),
     Events.On("halyard:choose-files", (ev) => {

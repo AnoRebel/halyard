@@ -1,6 +1,7 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import UpdateSettings from "../app/components/UpdateSettings.vue";
+import { useShellRequests } from "../app/composables/useShellRequests";
 
 const up = vi.hoisted(() => ({
   UpdateState: vi.fn(),
@@ -36,6 +37,15 @@ beforeEach(() => {
 });
 
 describe("desktop update settings", () => {
+  it("downloads at once when asked for from the update notice", async () => {
+    useShellRequests().downloadUpdate.value = true;
+    up.DownloadUpdate.mockResolvedValue({ ...base, available: "1.1.0", ready: true });
+    const w = await panel({ available: "1.1.0" });
+    expect(up.DownloadUpdate).toHaveBeenCalledOnce();
+    expect(step(w)).toBe("ready");
+    expect(useShellRequests().downloadUpdate.value).toBe(false);
+  });
+
   it("tells Settings it's ready for the tour only when updates are on", async () => {
     const on = await panel({});
     expect(on.emitted("ready")).toHaveLength(1);

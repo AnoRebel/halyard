@@ -10,7 +10,7 @@ go under "Action required", which comes first in a version.
 
 ### Action required
 
-- (core) If you sync folders with `--include` or `--exclude`, update Halyard on both devices before they sync again. Up to 0.2.0, files left out on one device could be deleted on the other. Until both are updated, an updated device refuses to sync such a folder with an older one.
+- (core) If you leave files out of a synced folder, update Halyard on both devices before they sync again. Up to 0.2.0, files left out on one device (with `--include` or `--exclude`) could be deleted on the other. Until both are updated, the updated device refuses to sync such a folder.
 
 ### Added
 
@@ -19,6 +19,8 @@ go under "Action required", which comes first in a version.
 - (desktop) **Choose what to sync** on each synced folder: leave out folders this device doesn't need, for example to save space on a phone. When you join a synced folder, you can choose before anything is copied.
 - (desktop) **Settings → Devices** lists every paired device with its connections and the folders you share and sync with it.
 - (cli) `halyard sync folders`, `halyard sync skip` and `halyard sync unskip` list the folders inside a synced one, leave some out on this device, and sync them again.
+- (desktop) When a new version is out, Halyard tells you: a notification, and a window with what's new and any steps you need to take. An **Update available** button stays until you update. Nothing installs by itself, and it stays quiet if you look for updates only when you ask, or never.
+- (cli) Commands mention a new version and what's new in it when they finish, at most once a day and only in a terminal. `HALYARD_NO_UPDATE_CHECK=1` turns it off.
 
 ### Changed
 

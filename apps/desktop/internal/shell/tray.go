@@ -31,6 +31,7 @@ const (
 	EventChooseFiles   = "halyard:choose-files"   // show it and list its files to choose from
 	EventVisibility    = "halyard:visibility"     // the tray changed visibility
 	EventUpdates       = "halyard:updates"        // show Settings → Updates and look for one
+	EventUpdateNotice  = "halyard:update-notice"  // show what the found update brings
 	EventAbout         = "halyard:about"          // show the About dialog
 )
 

@@ -66,6 +66,7 @@ const panels = computed<PanelDef[]>(() => [
         <StartLayout v-else :layout="l" :panels="panels" :status="status" />
       </template>
       <template #actions>
+        <UpdateNotice />
         <HelpMenu @tour="tour('workspace', { replay: true })" />
         <Button href="/settings" :link-as="NuxtLink" variant="ghost" data-testid="open-settings">
           <Settings :size="16" :stroke-width="1.75" aria-hidden="true" /><span class="sr-only sm:not-sr-only">{{ $t("settings.title") }}</span>

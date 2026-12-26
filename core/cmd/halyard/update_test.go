@@ -90,6 +90,40 @@ func TestSelfUpdate(t *testing.T) {
 		return v["version"]
 	}
 
+	// Other commands mention it once a day, only in a terminal.
+	if sh, err := exec.LookPath("script"); err == nil && runtime.GOOS == "linux" {
+		state := t.TempDir()
+		tty := func(env string, args ...string) string {
+			c := exec.Command(sh, "-qec", installed+" "+strings.Join(args, " "), "/dev/null")
+			for _, e := range os.Environ() {
+				if !strings.HasPrefix(e, "CI=") && !strings.HasPrefix(e, "HALYARD_") {
+					c.Env = append(c.Env, e)
+				}
+			}
+			c.Env = append(c.Env, "HALYARD_UPDATE_MANIFEST="+srv.URL+"/{{channel}}/latest.json", "HALYARD_STATE="+state, "NO_COLOR=1", env)
+			out, _ := c.CombinedOutput()
+			return string(out)
+		}
+		const says = "halyard 1.1.0 is available (you have 1.0.0)."
+		for _, quiet := range [][]string{{"HALYARD_NO_UPDATE_CHECK=1", "version"}, {"CI=true", "version"}, {"A=b", "version", "--json"}, {"A=b", "changelog"}} {
+			if out := tty(quiet[0], quiet[1:]...); strings.Contains(out, says) {
+				t.Fatalf("%q told about an update: %s", quiet, out)
+			}
+		}
+		if out := tty("A=b", "version"); !strings.Contains(out, says) || !strings.Contains(out, "Update your server first.") || !strings.Contains(out, "Drops.") || strings.Contains(out, "Old news.") {
+			t.Fatalf("no notice with a quick look at the changes: %s", out)
+		}
+		if out := tty("A=b", "version"); strings.Contains(out, says) {
+			t.Fatalf("told twice in a day: %s", out)
+		}
+		os.Remove(filepath.Join(state, noticeStamp))
+		tamperLog.Store(true)
+		if out := tty("A=b", "version"); !strings.Contains(out, says) || strings.Contains(out, "router") {
+			t.Fatalf("an unverified changelog: %s", out)
+		}
+		tamperLog.Store(false)
+	}
+
 	out, code := run("update", "--check", "--json")
 	var r updateResult
 	if json.Unmarshal([]byte(out), &r); code != 0 || r.Available != "1.1.0" || r.Updated || !r.SelfUpdate ||

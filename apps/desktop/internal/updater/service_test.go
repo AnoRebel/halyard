@@ -44,7 +44,7 @@ func newFeed(t *testing.T, versions map[string]string) *feed {
 	build := []byte("new build")
 	a, _ := update.Sign(priv, bytes.NewReader(build))
 	a.URL, a.Filename, a.Platform, a.Arch = "halyard-desktop", "halyard-desktop", runtime.GOOS, runtime.GOARCH
-	log := []byte(`{"versions":[{"version":"1.1.0","actions":[{"type":"action","text":"Update your server first."}],"entries":[]}]}`)
+	log := []byte(`{"versions":[{"version":"1.1.0","actions":[{"type":"action","text":"Update your server first."}],"entries":[{"type":"added","component":"server","text":"Quotas."},{"type":"added","component":"desktop","text":"**Choose** folders."},{"type":"fixed","component":"core","text":"Sync."}]}]}`)
 	ca, _ := update.Sign(priv, bytes.NewReader(log))
 	ca.URL = "changelog.json"
 	f := &feed{hits: map[string]int{}, pub: pub}
@@ -239,6 +239,57 @@ func TestUpdateChanges(t *testing.T) {
 	f.tamperLog.Store(true)
 	if c := svc.UpdateChanges(context.Background()); c.Verified || c.Changelog != nil || c.Problem == "" {
 		t.Fatalf("a tampered changelog was shown: %+v", c)
+	}
+}
+
+// A found version is announced once, with a line on what's new; not when
+// the user looked, or looks only by hand.
+func TestAnnounce(t *testing.T) {
+	f := newFeed(t, map[string]string{"stable": "1.1.0"})
+	ctx := context.Background()
+	var got []Found
+	found := func(ok bool) func(Found) bool { return func(f Found) bool { got = append(got, f); return ok } }
+
+	svc := service(t, f, Settings{Every: Daily, Channel: Stable})
+	svc.announce(ctx, found(true))
+	if len(got) != 0 {
+		t.Fatal("announced before a check")
+	}
+	svc.check(ctx)
+	svc.announce(ctx, found(false)) // Do not disturb: again later
+	svc.announce(ctx, found(true))
+	svc.announce(ctx, found(true))
+	if len(got) != 2 || got[1].Version != "1.1.0" || got[1].Body != "Choose folders.\nAnd 1 more change." {
+		t.Fatalf("announced %+v", got)
+	}
+	if err := svc.SetUpdateSettings(Settings{Every: Daily, Channel: Stable}); err != nil || svc.UpdateSettings().Announced != "1.1.0" {
+		t.Fatal("saving the settings forgot what was announced")
+	}
+	got = nil
+	seen := service(t, f, Settings{Every: Daily, Channel: Stable})
+	seen.CheckForUpdate(ctx) // the user looked
+	seen.announce(ctx, found(true))
+	manual := service(t, f, Settings{Every: Manual, Channel: Stable})
+	manual.check(ctx)
+	manual.announce(ctx, found(true))
+	store := service(t, f, Settings{Every: Daily, Channel: Stable})
+	store.phone, store.state.SelfUpdate = &Phone{}, false // an app store's copy
+	store.check(ctx)
+	store.announce(ctx, found(true))
+	if len(got) != 0 {
+		t.Fatalf("announced %+v", got)
+	}
+
+	// After a restart a known update is looked up again, though none is due.
+	svc.state.Available = ""
+	c, stop := context.WithCancel(ctx)
+	defer stop()
+	Start(c, svc, 0, found(true))
+	for i := 0; svc.UpdateState().Available == ""; i++ {
+		if i == 100 {
+			t.Fatal("the known update was not looked up")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }
 

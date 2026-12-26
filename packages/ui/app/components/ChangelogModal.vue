@@ -2,7 +2,8 @@
 // The changelog modal the web and desktop apps share. mode "full": the
 // whole changelog with search and filters. mode "update": the versions an
 // update brings (after `current`, up to `next`), required actions first; when
-// there are any, "apply" stays disabled until the user acknowledges them.
+// there are any, "apply" stays disabled until the user acknowledges them
+// (not with preview: a first look, before anything is downloaded).
 import { Button, Checkbox, Input, Modal, Select } from "@crystal-neuo/vue";
 import { SlidersHorizontal } from "@lucide/vue";
 import { computed, getCurrentInstance, ref, watch } from "vue";
@@ -14,6 +15,8 @@ const props = defineProps<{
   mode: "full" | "update";
   current?: string;
   next?: string;
+  applyLabel?: string; // instead of "Update now"
+  preview?: boolean;
 }>();
 const open = defineModel<boolean>("open", { default: false });
 const emit = defineEmits<{ apply: [] }>();
@@ -43,7 +46,7 @@ const full = computed(() =>
 );
 const update = computed(() => updateRange(props.changelog, props.current ?? "", props.next ?? ""));
 const term = computed(() => (props.mode === "full" ? search.value : ""));
-const canApply = computed(() => !update.value.actions.length || acknowledged.value);
+const canApply = computed(() => props.preview || !update.value.actions.length || acknowledged.value);
 
 // $t from the instance: the app's i18n, or a test's mock.
 const proxy = getCurrentInstance()!.proxy!;
@@ -122,9 +125,9 @@ function apply() {
       </div>
 
       <div class="flex flex-wrap items-center justify-end gap-3">
-        <Checkbox v-if="mode === 'update' && update.actions.length" v-model:checked="acknowledged" class="mr-auto" :label="String($t('changelog.acknowledge'))" data-testid="changelog-ack" />
+        <Checkbox v-if="mode === 'update' && !preview && update.actions.length" v-model:checked="acknowledged" class="mr-auto" :label="String($t('changelog.acknowledge'))" data-testid="changelog-ack" />
         <Button variant="secondary" @click="open = false">{{ mode === "update" ? $t("changelog.later") : $t("changelog.close") }}</Button>
-        <Button v-if="mode === 'update'" variant="primary" :disabled="!canApply" data-testid="changelog-apply" @click="apply">{{ $t("changelog.apply") }}</Button>
+        <Button v-if="mode === 'update'" variant="primary" :disabled="!canApply" data-testid="changelog-apply" @click="apply">{{ applyLabel || $t("changelog.apply") }}</Button>
       </div>
     </div>
   </Modal>

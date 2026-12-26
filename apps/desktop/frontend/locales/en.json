@@ -221,6 +221,8 @@
       }
     },
     "updates": {
+      "notice": "Update available",
+      "openUpdates": "Open Updates",
       "current": "Halyard {version} is up to date (checked {when}).",
       "available": "Halyard {version} is available. You have {current}.",
       "ready": "Halyard {version} is downloaded and checked. It installs when Halyard restarts.",

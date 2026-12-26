@@ -46,6 +46,7 @@ type app struct {
 	stdout     io.Writer
 	stderr     io.Writer
 	stdin      *os.File
+	notice     func() // tells about a newer release, once the command is done
 }
 
 // state returns the state directory: --state, else HALYARD_STATE, else
@@ -136,7 +137,8 @@ and verify every byte before files appear at the destination.`,
   # On the sending device
   halyard pair 1234-5678
   halyard send --peer laptop ./photos`,
-		SilenceUsage: true,
+		SilenceUsage:     true,
+		PersistentPreRun: func(cmd *cobra.Command, _ []string) { a.notice = a.noticeUpdate(cmd) },
 	}
 	pf := root.PersistentFlags()
 	pf.StringVar(&a.stateDir, "state", "", "state directory (identity, peers, unfinished sessions); env HALYARD_STATE; default <user config dir>/halyard")
@@ -173,6 +175,9 @@ func run(ctx context.Context, args []string, stdin *os.File, stdout, stderr io.W
 		}))
 	switch {
 	case err == nil:
+		if a.notice != nil {
+			a.notice()
+		}
 		return exitOK
 	case errors.As(err, new(usageError)) || isCobraUsage(err):
 		return exitUsage

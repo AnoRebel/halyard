@@ -2,6 +2,8 @@ package main
 
 import (
 	"bufio"
+	"context"
+	"crypto/ed25519"
 	"errors"
 	"fmt"
 	"io"
@@ -62,6 +64,54 @@ func (r updateResult) needsConfirm() bool {
 	return false
 }
 
+// updateSource is where this build looks for a channel's releases.
+type updateSource struct {
+	client            *http.Client
+	manifest, channel string
+	pub               ed25519.PublicKey
+}
+
+func updateFrom(channel string) (updateSource, error) {
+	manifest := updateManifest
+	if m := os.Getenv("HALYARD_UPDATE_MANIFEST"); m != "" {
+		manifest = m
+	}
+	if manifest == "" || updateKey == "" {
+		return updateSource{}, errors.New("this build can't update itself; download a new version from the release page")
+	}
+	pub, err := update.ParsePublicKey(updateKey)
+	if err != nil {
+		return updateSource{}, err
+	}
+	return updateSource{pub: pub, channel: channel, manifest: strings.ReplaceAll(manifest, "{{channel}}", channel),
+		client: &http.Client{Transport: &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			DialContext:           (&net.Dialer{Timeout: 30 * time.Second}).DialContext,
+			ResponseHeaderTimeout: 30 * time.Second,
+		}}}, nil
+}
+
+// look asks for a newer release and, if there is one, its verified changes.
+func (s updateSource) look(ctx context.Context) (updateResult, update.Artifact, error) {
+	r := updateResult{Current: version.Version, Channel: s.channel, ReleasePage: releasePage}
+	m, err := update.Fetch(ctx, s.client, s.manifest)
+	if err != nil {
+		return r, update.Artifact{}, err
+	}
+	art, ok := m.Pick(runtime.GOOS, runtime.GOARCH)
+	if ok && update.Newer(m.Version, version.Version) {
+		r.Available = m.Version
+		if c, err := update.FetchChangelog(ctx, s.client, s.manifest, m, s.pub); err != nil {
+			r.ChangesProblem = err.Error()
+		} else if rng, err := c.Filter(changelog.Query{Since: version.Version, Until: m.Version}); err != nil {
+			r.ChangesProblem = err.Error()
+		} else {
+			r.Changes = &rng
+		}
+	}
+	return r, art, nil
+}
+
 func newUpdate(a *app) *cobra.Command {
 	var check, yes bool
 	var channel string
@@ -74,45 +124,23 @@ func newUpdate(a *app) *cobra.Command {
 			"are updated with that package manager instead (HALYARD_NO_SELF_UPDATE=1 opts out too).\n\n" +
 			"It lists what changed since your version, steps you must take (\"Action required\") first.\n" +
 			"When there are such steps, or the list couldn't be verified, it asks before installing;\n" +
-			"--yes answers for scripts (without a terminal, or with --json, --yes is required).",
+			"--yes answers for scripts (without a terminal, or with --json, --yes is required).\n\n" +
+			"Other commands look for a newer release at most once a day and mention it when they\n" +
+			"finish, only in a terminal. HALYARD_NO_UPDATE_CHECK=1 turns that off.",
 		Example: "  halyard update --check\n  halyard update\n  halyard update --yes --json\n  halyard update --channel beta",
 		Args:    cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if channel != "stable" && channel != "beta" {
 				return usagef("--channel is stable or beta, not %q", channel)
 			}
-			manifest := updateManifest
-			if m := os.Getenv("HALYARD_UPDATE_MANIFEST"); m != "" {
-				manifest = m
-			}
-			if manifest == "" || updateKey == "" {
-				return errors.New("this build can't update itself; download a new version from the release page")
-			}
-			pub, err := update.ParsePublicKey(updateKey)
+			src, err := updateFrom(channel)
 			if err != nil {
 				return err
 			}
-			manifest = strings.ReplaceAll(manifest, "{{channel}}", channel)
-			client := &http.Client{Transport: &http.Transport{
-				Proxy:                 http.ProxyFromEnvironment,
-				DialContext:           (&net.Dialer{Timeout: 30 * time.Second}).DialContext,
-				ResponseHeaderTimeout: 30 * time.Second,
-			}}
-			m, err := update.Fetch(cmd.Context(), client, manifest)
+			client, manifest, pub := src.client, src.manifest, src.pub
+			r, art, err := src.look(cmd.Context())
 			if err != nil {
 				return err
-			}
-			r := updateResult{Current: version.Version, Channel: channel, ReleasePage: releasePage}
-			art, ok := m.Pick(runtime.GOOS, runtime.GOARCH)
-			if ok && update.Newer(m.Version, version.Version) {
-				r.Available = m.Version
-				if c, err := update.FetchChangelog(cmd.Context(), client, manifest, m, pub); err != nil {
-					r.ChangesProblem = err.Error()
-				} else if rng, err := c.Filter(changelog.Query{Since: version.Version, Until: m.Version}); err != nil {
-					r.ChangesProblem = err.Error()
-				} else {
-					r.Changes = &rng
-				}
 			}
 			exe, err := os.Executable()
 			if err == nil {

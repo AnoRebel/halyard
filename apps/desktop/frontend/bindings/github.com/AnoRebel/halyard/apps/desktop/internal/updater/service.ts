@@ -19,6 +19,7 @@ import * as $models from "./models.js";
 /**
  * CheckForUpdate asks the channel's manifest for a newer release. Failures
  * come back in State.Problem: an unreachable server is news, not a crash.
+ * The user asked and sees the answer, so it isn't announced again.
  */
 export function CheckForUpdate(): $CancellablePromise<$models.State> {
     return $Call.ByID(1217992383).then(($result: any) => {

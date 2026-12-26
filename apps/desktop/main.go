@@ -385,6 +385,10 @@ func main() {
 			show()
 			app.Event.Emit(shell.EventOpenSession, id)
 		}
+		if _, ok := r.Response.UserInfo["update"]; ok {
+			show()
+			app.Event.Emit(shell.EventUpdateNotice)
+		}
 	})
 
 	if dev != nil {
@@ -431,7 +435,22 @@ func main() {
 	if err := updater.Use(updates, app.Updater); err != nil {
 		log.Printf("updates are off: %v", err)
 	} else {
-		updater.Start(ctx, updates, updateFirstCheck)
+		updater.Start(ctx, updates, updateFirstCheck, func(f updater.Found) bool {
+			if off, _ := quiet.Silenced(time.Now()); off {
+				return false
+			}
+			title := "Halyard " + f.Version + " is available"
+			if dev != nil {
+				dev.Notify(notify.Notice{Title: title, Body: f.Body})
+				return true
+			}
+			if err := notifier.SendNotification(notifications.NotificationOptions{
+				ID: "update", Title: title, Body: f.Body, Data: map[string]any{"update": f.Version},
+			}); err != nil {
+				log.Printf("notification: %v", err) // the window still shows it
+			}
+			return true
+		})
 	}
 
 	if err := app.Run(); err != nil {
