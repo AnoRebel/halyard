@@ -4,8 +4,21 @@
 # starts it. Usage, on a Mac: smoke.sh Halyard.app OUT [halyard]
 # OUT gets the screenshots; halyard is the command, to look for the app with.
 set -euo pipefail
-app=$1 out=$2 cli=${3:-} id=net.anorebel.halyard here=$(cd "$(dirname "$0")" && pwd)
+app=$1 out=$2 cli=${3:-} id=net.anorebel.halyard
 mkdir -p "$out"
+# Prints the text in a screenshot. Here and not in a file of its own, for
+# which GitHub's code scanning would need a Mac.
+reader=$(mktemp -d)/read.swift
+cat > "$reader" <<'SWIFT'
+import AppKit
+import Vision
+
+let image = NSImage(contentsOfFile: CommandLine.arguments[1])!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+let request = VNRecognizeTextRequest()
+request.recognitionLevel = .accurate
+try VNImageRequestHandler(cgImage: image).perform([request])
+for line in request.results ?? [] { print(line.topCandidates(1)[0].string) }
+SWIFT
 
 fail() {
   echo "FAIL: $1"
@@ -20,7 +33,7 @@ fail() {
 sees() {
   for _ in $(seq 20); do
     xcrun simctl io booted screenshot "$out/${2// /-}.png" > /dev/null 2>&1
-    if swift "$here/screen-text.swift" "$out/${2// /-}.png" | tee "$out/screen.txt" | grep -qF "$1"; then echo "ok   $2"; return; fi
+    if swift "$reader" "$out/${2// /-}.png" | tee "$out/screen.txt" | grep -qF "$1"; then echo "ok   $2"; return; fi
     sleep 3
   done
   cat "$out/screen.txt"
