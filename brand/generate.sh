@@ -86,3 +86,12 @@ for d in mdpi:1 hdpi:1.5 xhdpi:2 xxhdpi:3 xxxhdpi:4; do
   # Status bar: Android uses only its transparency.
   rsvg-convert -w "$(px 24)" -h "$(px 24)" "$brand/halyard-symbolic.svg" -o "$res/drawable-$name/ic_stat_halyard.png"
 done
+
+# iOS (apps/desktop/build/ios): one icon, which iOS scales and rounds, and the
+# mark on the launch screen.
+assets="$build/ios/Assets.xcassets"
+opaque 1024 0.86 "$tmp/ios.png"
+magick "$tmp/ios.png" -depth 8 "$assets/AppIcon.appiconset/icon-1024.png"
+for s in 2 3; do
+  rsvg-convert -w $((96 * s)) -h $((96 * s)) "$mark" -o "$assets/LaunchMark.imageset/mark@${s}x.png"
+done

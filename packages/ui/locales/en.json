@@ -267,6 +267,9 @@
       "title": "Privacy",
       "text": "End to end is already chosen, and right for almost everyone: only the two devices can open what you send. The other choices are for networks you fully trust, and Halyard asks before it sends anything unprotected."
     },
+    "ios-drop": {
+      "text": "Choose files here, or send text instead."
+    },
     "android-drop": {
       "text": "Choose files here, or share them to Halyard from another app. You can send text instead. To send without opening Halyard, add its button to your phone's quick settings, or its widget to your home screen."
     },

@@ -20,7 +20,7 @@ import { usePeerSearch } from "../composables/usePeerSearch";
 import { usePairing } from "../composables/usePairing";
 import { useSendDraft } from "../composables/useSendDraft";
 import { fileName } from "../utils/files";
-import { onAndroid } from "../utils/platform";
+import { onAndroid, onPhone } from "../utils/platform";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
 // aim: a device to send to (Station's selected device); the others can still be added.
@@ -139,7 +139,7 @@ async function send(unencrypted = false) {
           </Button>
         </div>
       </div>
-      <p v-else class="m-0 text-sm text-muted">{{ $t(onAndroid() ? "desktop.send.share" : "desktop.send.drop") }}</p>
+      <p v-else-if="onAndroid() || !onPhone()" class="m-0 text-sm text-muted">{{ $t(onAndroid() ? "desktop.send.share" : "desktop.send.drop") }}</p>
       <Button variant="secondary" size="sm" class="self-start" data-testid="pick-files" data-reveal="files" @click="pick">
         <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.send.choose") }}
       </Button>

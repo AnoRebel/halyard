@@ -16,6 +16,10 @@ describe("desktop settings sections", () => {
 
   it("leaves out on Android what needs a desktop", () => {
     const all = ["grants", "sync", "plugins", "stats"];
+    const iPhone = shownGroups(all, undefined, false, true).flatMap((g) => g.sections.map((s) => s.id));
+    expect(iPhone).not.toContain("general");
+    expect(iPhone).not.toContain("background");
+    expect(iPhone).toContain("receiving");
     expect(shownGroups(all, undefined, true).flatMap((g) => g.sections.map((s) => s.id))).toEqual(["appearance", "workspace", "updates", "receiving", "background", "connections", "devices", "grants", "sync", "plugins", "stats"]);
   });
 

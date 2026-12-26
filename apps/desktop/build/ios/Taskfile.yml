@@ -1,0 +1,95 @@
+version: '3'
+
+# The iOS app. Needs a Mac with Xcode; the developer guide's iPhone page says
+# what works and what still has to be tried.
+#
+#   wails3 task ios:run                   build it and start it in the simulator
+#   wails3 task ios:package PLATFORM=device IDENTITY="Apple Development: …" PROFILE=x.mobileprovision
+#                                         bin/Halyard.ipa for your own iPhone
+# Without IDENTITY a device build isn't signed: tools such as AltStore or
+# Sideloadly sign it with your Apple ID when they install it.
+
+includes:
+  common: ../Taskfile.yml
+
+vars:
+  PLATFORM: '{{.PLATFORM | default "simulator"}}'
+  VERSION: '{{.VERSION | default "0.0.0-dev"}}'
+  MIN_IOS: '16.4' # Info.plist's MinimumOSVersion; the interface needs its web view
+  SDK: '{{if eq .PLATFORM "device"}}iphoneos{{else}}iphonesimulator{{end}}'
+  TARGET: 'arm64-apple-ios{{.MIN_IOS}}{{if ne .PLATFORM "device"}}-simulator{{end}}'
+  APP: '{{.BIN_DIR}}/ios-{{.PLATFORM}}/Halyard.app'
+  IDENTITY: '{{.IDENTITY | default ""}}'
+  PROFILE: '{{.PROFILE | default ""}}'
+
+tasks:
+  build:
+    summary: Builds the frontend and the app (bin/ios-PLATFORM/Halyard.app)
+    deps:
+      - task: common:build:frontend
+        vars:
+          PRODUCTION: "true"
+    cmds:
+      - task: app
+
+  app:
+    summary: The app only, with the frontend already built
+    cmds:
+      - |
+        set -e
+        sdk=$(xcrun --sdk {{.SDK}} --show-sdk-path)
+        out={{.BIN_DIR}}/ios-{{.PLATFORM}}
+        rm -rf "{{.APP}}" && mkdir -p "{{.APP}}"
+        export GOOS=ios GOARCH=arm64 CGO_ENABLED=1
+        export CC="$(xcrun --sdk {{.SDK}} --find clang)"
+        export CGO_CFLAGS="-isysroot $sdk -target {{.TARGET}}" CGO_LDFLAGS="-isysroot $sdk -target {{.TARGET}}"
+        go build -buildmode=c-archive -tags production -trimpath \
+          -ldflags="-s -w -X github.com/AnoRebel/halyard/core/pkg/version.Version={{.VERSION}} ${HALYARD_LDFLAGS:-}" \
+          -o "$out/halyard.a" .
+        # The system parts Wails' own iOS build links.
+        frameworks=
+        for f in Foundation UIKit WebKit Security CoreFoundation UniformTypeIdentifiers LocalAuthentication \
+          UserNotifications AVFoundation CoreLocation CoreMotion SystemConfiguration; do frameworks="$frameworks -framework $f"; done
+        "$CC" -target {{.TARGET}} -isysroot "$sdk" $frameworks -lresolv \
+          -o "{{.APP}}/Halyard" build/ios/main.m -Wl,-force_load,"$out/halyard.a"
+        xcrun actool --compile "$(pwd)/{{.APP}}" --app-icon AppIcon --platform {{.SDK}} \
+          --minimum-deployment-target {{.MIN_IOS}} --target-device iphone --target-device ipad \
+          --output-partial-info-plist "$(pwd)/$out/icons.plist" "$(pwd)/build/ios/Assets.xcassets" > /dev/null
+        cp build/ios/Info.plist "{{.APP}}/Info.plist"
+        # Apple wants numbers only: 0.3.0-beta.1 is 0.3.0.
+        v=$(printf %s "{{.VERSION}}" | sed 's/-.*//')
+        /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $v" -c "Set :CFBundleVersion $v" \
+          -c "Merge $out/icons.plist" "{{.APP}}/Info.plist"
+        printf 'APPL????' > "{{.APP}}/PkgInfo"
+        if [ "{{.PLATFORM}}" != device ]; then
+          codesign --force --sign - "{{.APP}}"
+        elif [ -n "{{.IDENTITY}}" ]; then
+          [ -f "{{.PROFILE}}" ] || { echo "PROFILE is the .mobileprovision file for {{.IDENTITY}}"; exit 1; }
+          cp "{{.PROFILE}}" "{{.APP}}/embedded.mobileprovision"
+          security cms -D -i "{{.PROFILE}}" > "$out/profile.plist"
+          /usr/libexec/PlistBuddy -x -c "Print :Entitlements" "$out/profile.plist" > "$out/entitlements.plist"
+          codesign --force --sign "{{.IDENTITY}}" --entitlements "$out/entitlements.plist" "{{.APP}}"
+        fi
+
+  package:
+    summary: Builds bin/Halyard.ipa (PLATFORM=device)
+    preconditions:
+      - sh: '[ "{{.PLATFORM}}" = device ]'
+        msg: "An .ipa is for a real iPhone: add PLATFORM=device"
+    deps: [build]
+    cmds:
+      - task: ipa
+
+  ipa:
+    summary: Packs the app already built
+    cmds:
+      - rm -rf "{{.BIN_DIR}}/Payload" "{{.BIN_DIR}}/Halyard.ipa"
+      - mkdir -p "{{.BIN_DIR}}/Payload" && cp -R "{{.APP}}" "{{.BIN_DIR}}/Payload/"
+      - cd "{{.BIN_DIR}}" && zip -qry Halyard.ipa Payload && rm -rf Payload
+
+  run:
+    summary: Builds the app and starts it in the simulator that is open
+    deps: [build]
+    cmds:
+      - xcrun simctl install booted "{{.APP}}"
+      - xcrun simctl launch --console booted net.anorebel.halyard

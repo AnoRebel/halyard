@@ -7,10 +7,10 @@ const s = (element: string | undefined, key: string): TourStep => ({ element, ti
 
 // On a phone there is no window to drop files on and no tray.
 const phone: Record<string, string | undefined> = { "tours.desktop-drop.text": "tours.android-drop.text", "tours.desktop-tray.text": undefined };
-export const forPhone = (steps: TourStep[]): TourStep[] =>
+export const forPhone = (steps: TourStep[], ios = false): TourStep[] =>
   steps.flatMap((step) => {
     if (!(step.text in phone)) return [step];
-    const text = phone[step.text];
+    const text = ios && step.text === "tours.desktop-drop.text" ? "tours.ios-drop.text" : phone[step.text];
     return text ? [{ ...step, text }] : [];
   });
 

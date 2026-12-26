@@ -11,10 +11,10 @@ import { GROUPS, MOVED, shownGroups } from "../utils/sections";
 const { $t } = useI18n();
 const tour = useTour();
 const route = useRoute();
-const android = onAndroid();
+const phone = onPhone();
 const ids = GROUPS.flatMap((g) => g.sections.map((s) => s.id));
 const section = computed({
-  get: () => sectionOf(route.hash, ids, MOVED) ?? (android ? "appearance" : "general"),
+  get: () => sectionOf(route.hash, ids, MOVED) ?? (phone ? "appearance" : "general"),
   set: (id) => void navigateTo({ hash: `#${id}` }),
 });
 const wide = useMediaQuery("(min-width: 768px)"); // below it the list is a drop-down
@@ -25,7 +25,7 @@ onMounted(async () => {
   if (wide.value) tour("settings");
 });
 const groups = computed(() =>
-  shownGroups(caps.value, section.value, android).map((g) => ({
+  shownGroups(caps.value, section.value, onAndroid(), phone).map((g) => ({
     id: g.id,
     label: String($t(`desktop.settings.groups.${g.id}`)),
     items: g.sections.map((s) => ({ id: s.id, label: String($t(s.title)), icon: s.icon })),
@@ -51,7 +51,7 @@ const panels = computed(() => [...["send", "receive", "transfers"].map((id) => (
       </template>
       <template #appearance>
         <AppearanceSettings />
-        <WindowSettings v-if="!android" />
+        <WindowSettings v-if="!phone" />
         <ThemeSyncSettings />
       </template>
       <template #workspace><WorkspaceSettings app="desktop" :panels="panels" :layouts="['hoist', 'log', 'station']" /></template>

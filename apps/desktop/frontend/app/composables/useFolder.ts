@@ -4,7 +4,7 @@
 import { ref } from "vue";
 import { Background } from "#bindings/mobile";
 import { Service as Core } from "#bindings/core";
-import { onAndroid } from "../utils/platform";
+import { onAndroid, onPhone } from "../utils/platform";
 
 const asking = ref(false); // the explanation is open
 const error = ref(""); // why the chosen folder can't be used
@@ -30,7 +30,7 @@ export async function chooseFolder(dir: string): Promise<string> {
     return await Core.ChooseFolder(dir);
   } catch (e) {
     // On computers, some systems call closing the dialog an error.
-    if (onAndroid()) error.value = e instanceof Error ? e.message : String(e);
+    if (onPhone()) error.value = e instanceof Error ? e.message : String(e);
     return "";
   }
 }

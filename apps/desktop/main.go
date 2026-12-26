@@ -80,6 +80,8 @@ const trayName = "Halyard"
 
 const appID = "net.anorebel.halyard"
 
+const onIOS = runtime.GOOS == "ios"
+
 // Where updates come from, set by release builds with -ldflags -X
 // main.<name>=...; empty in development builds, which then never check.
 // updateManifest may contain {{channel}}; updateKey is the base64 release
@@ -127,7 +129,7 @@ func launchLink(goos string, args []string) (string, bool) {
 }
 
 func main() {
-	dev := device() // Android only; first, as it sets where files go
+	dev := device() // Android only; first, as it sets where files go on phones
 	state, err := core.DefaultStateDir()
 	if err != nil {
 		log.Fatal(err)
@@ -146,12 +148,15 @@ func main() {
 	}
 	if dev != nil {
 		cfg.OpenSource = dev.Open
+	}
+	if dev != nil || onIOS {
 		cfg.Overlays = []engine.OverlaySource{} // no Tailscale or NetBird command to ask
 	}
 	sessions := core.NewService(cfg)
 	if dev != nil {
 		core.UsePickers(sessions, dev.Pick, func(string) (string, error) { return dev.PickFolder() })
 	}
+	phonePickers(sessions)
 	notifier := notifications.New()
 	quiet := &notify.Quiet{} // Do not disturb, set from the tray (internal/shell)
 	linkSvc := &links.Service{}
@@ -229,6 +234,9 @@ func main() {
 			},
 		},
 		Linux: application.LinuxOptions{ApplicationID: appID},
+		// Help is a page of the same window there: swiping from the edge goes back.
+		IOS:                         application.IOSOptions{EnableBackForwardNavigationGestures: true, DisableInspectable: true},
+		DisableDefaultSignalHandler: onIOS, // it crashes there
 		// The tray keeps it running when the window closes.
 		Mac: application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: false},
 	})
@@ -306,7 +314,7 @@ func main() {
 	}
 	sh := shell.New(ctx, app, window, tray, state, appID, src, quiet)
 	sh.QuickSend = func() { quick.Open(quickSvc, nil) }
-	if dev == nil {
+	if dev == nil && !onIOS {
 		shell.StartQuick(sh)
 	}
 	// Started to send files: only the small window.
@@ -350,6 +358,12 @@ func main() {
 		})
 	}
 
+	if c := sessions.Core(); c != nil {
+		phoneRun(ctx, app, c, openLink)
+	} else {
+		phoneRun(ctx, app, nil, openLink)
+	}
+
 	// Notifications follow the core's events, attached or in-process.
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
 		c := sessions.Core()
@@ -371,6 +385,9 @@ func main() {
 			return
 		}
 		go notify.Run(ctx, c, quiet, func(n notify.Notice) {
+			if phoneNotify(n.Title, n.Body) {
+				return
+			}
 			err := notifier.SendNotification(notifications.NotificationOptions{
 				ID: "session-" + n.Session, Title: n.Title, Body: n.Body,
 				Data: map[string]any{"session": n.Session},

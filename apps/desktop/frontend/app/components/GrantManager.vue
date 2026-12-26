@@ -15,7 +15,7 @@ import { submitWith } from "@halyard/ui/app/utils/forms";
 import { useBusy } from "@halyard/ui/app/composables/useBusy";
 import { Service as Core } from "#bindings/core";
 import { chooseFolder } from "../composables/useFolder";
-import { onAndroid } from "../utils/platform";
+import { onPhone } from "../utils/platform";
 import type { GrantInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 
@@ -107,7 +107,7 @@ const when = (iso?: string | null) => formatDateTime(iso);
 <template>
   <p v-if="offered === false" class="m-0 text-sm text-muted" data-testid="grants-unavailable">{{ $t("desktop.grants.unavailable") }}</p>
   <div v-else-if="offered" class="flex flex-col gap-6" data-testid="grant-manager">
-    <p v-if="onAndroid()" class="m-0 text-sm text-muted" data-testid="grants-phone">{{ $t("desktop.grants.phone") }}</p>
+    <p v-if="onPhone()" class="m-0 text-sm text-muted" data-testid="grants-phone">{{ $t("desktop.grants.phone") }}</p>
     <ErrorMessage v-if="error" :error="error" />
 
     <section class="flex flex-col gap-3" data-tour="grant-add" :aria-label="String($t('desktop.grants.addTitle'))">

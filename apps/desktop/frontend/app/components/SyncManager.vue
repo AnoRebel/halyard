@@ -20,7 +20,7 @@ import { formatBytes } from "@halyard/ui/app/utils/bytes";
 import { Service as Core } from "#bindings/core";
 import SyncChooser from "./SyncChooser.vue";
 import { chooseFolder } from "../composables/useFolder";
-import { onAndroid } from "../utils/platform";
+import { onPhone } from "../utils/platform";
 import type { SyncInfo } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/daemon/models";
 import type { PeerConnections } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/engine/models";
 import type { Result } from "../../bindings/github.com/AnoRebel/halyard/core/pkg/foldersync/models";
@@ -176,7 +176,7 @@ const { copy } = useClipboard({ legacy: true });
 <template>
   <p v-if="offered === false" class="m-0 text-sm text-muted" data-testid="sync-unavailable">{{ $t("desktop.sync.unavailable") }}</p>
   <div v-else-if="offered" class="flex flex-col gap-6" data-testid="sync-manager">
-    <p v-if="onAndroid()" class="m-0 text-sm text-muted" data-testid="sync-phone">{{ $t("desktop.sync.phone") }}</p>
+    <p v-if="onPhone()" class="m-0 text-sm text-muted" data-testid="sync-phone">{{ $t("desktop.sync.phone") }}</p>
     <ErrorMessage v-if="error" :error="error" />
 
     <section class="flex flex-col gap-3" data-tour="sync-add" :aria-label="String($t('desktop.sync.addTitle'))">

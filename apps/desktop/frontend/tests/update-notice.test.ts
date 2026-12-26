@@ -8,7 +8,7 @@ const up = vi.hoisted(() => ({ UpdateState: vi.fn(), UpdateSettings: vi.fn(), Up
 const device = vi.hoisted(() => ({ android: false }));
 vi.mock("#bindings/links", () => ({ Service: {} }));
 vi.mock("#bindings/updater", () => ({ Service: up }));
-vi.mock("../app/utils/platform", () => ({ onAndroid: () => device.android }));
+vi.mock("../app/utils/platform", () => ({ onPhone: () => device.android }));
 
 const entry = (component: string, text: string) => ({ type: "added", component, text });
 const changes = {

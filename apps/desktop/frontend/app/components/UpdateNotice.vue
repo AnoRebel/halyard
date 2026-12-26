@@ -15,7 +15,7 @@ import { Service as Updates } from "#bindings/updater";
 import type { State } from "#bindings/updater/models";
 import { useShellRequests } from "../composables/useShellRequests";
 import { useUpdateSeen } from "../composables/useUpdateSeen";
-import { onAndroid } from "../utils/platform";
+import { onPhone } from "../utils/platform";
 
 const { $t } = useI18n();
 const router = useRouter();
@@ -29,7 +29,7 @@ const loading = ref(false);
 let tried = ""; // opened by itself, or its changes didn't load: not again until the app restarts
 
 // An app store keeps its own copies up to date, and tells the user itself.
-const offered = computed(() => (state.value?.available && (state.value.selfUpdate || !onAndroid()) ? state.value.available : ""));
+const offered = computed(() => (state.value?.available && (state.value.selfUpdate || !onPhone()) ? state.value.available : ""));
 const canDownload = computed(() => !!state.value?.selfUpdate && !state.value.ready);
 
 // The changes for this app; true once they are there and verified.

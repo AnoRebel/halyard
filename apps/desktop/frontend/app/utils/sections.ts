@@ -9,8 +9,8 @@ export interface Section {
   title: string; // translation key
   icon: Component;
   capability?: string;
-  desktop?: true; // not on Android (utils/platform.ts)
-  android?: true; // only there
+  desktop?: true; // not on phones (utils/platform.ts)
+  android?: true; // only on Android
 }
 
 export const GROUPS: { id: string; sections: Section[] }[] = [
@@ -52,5 +52,5 @@ export const GROUPS: { id: string; sections: Section[] }[] = [
 export const MOVED = { startup: "general", visibility: "receiving", server: "connections" };
 
 /** The groups to list: what the core and this system offer, and the open section whatever it offers (it says why it's empty). */
-export const shownGroups = (capabilities: readonly string[], open?: string, android = false) =>
-  GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => s.id === open || (!(android ? s.desktop : s.android) && (!s.capability || capabilities.includes(s.capability)))) })).filter((g) => g.sections.length);
+export const shownGroups = (capabilities: readonly string[], open?: string, android = false, phone = android) =>
+  GROUPS.map((g) => ({ ...g, sections: g.sections.filter((s) => s.id === open || (!(phone && s.desktop) && !(s.android && !android) && (!s.capability || capabilities.includes(s.capability)))) })).filter((g) => g.sections.length);

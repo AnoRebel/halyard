@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# Installs the app in the simulator that is open and checks that it starts,
+# keeps its key, answers on the network, and takes a link, also one that
+# starts it. Usage, on a Mac: smoke.sh Halyard.app OUT [halyard]
+# OUT gets the screenshots; halyard is the command, to look for the app with.
+set -euo pipefail
+app=$1 out=$2 cli=${3:-} id=net.anorebel.halyard here=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$out"
+
+fail() {
+  echo "FAIL: $1"
+  xcrun simctl io booted screenshot "$out/last.png" || true
+  xcrun simctl spawn booted log show --last 5m --predicate 'process == "Halyard"' --style compact > "$out/log.txt" 2>&1 || true
+  cp ~/Library/Logs/DiagnosticReports/Halyard* "$out/" 2> /dev/null || true
+  tail -40 "$out/log.txt"
+  exit 1
+}
+# Waits until the text is on screen.
+sees() {
+  for _ in $(seq 20); do
+    xcrun simctl io booted screenshot "$out/${2// /-}.png" > /dev/null 2>&1
+    if swift "$here/screen-text.swift" "$out/${2// /-}.png" | tee "$out/screen.txt" | grep -qF "$1"; then echo "ok   $2"; return; fi
+    sleep 3
+  done
+  cat "$out/screen.txt"
+  fail "$2: \"$1\" did not appear"
+}
+
+xcrun simctl uninstall booted $id 2> /dev/null || true
+xcrun simctl install booted "$app"
+xcrun simctl launch booted $id
+sees "Send" "starts"
+data=$(xcrun simctl get_app_container booted $id data)
+find "$data" -not -path "*/WebKit/*" -type f > "$out/files.txt"
+[ -d "$data/Library/Application Support/halyard" ] || fail "no state folder"
+[ -z "$(find "$data/Library/Application Support/halyard" -type f -perm +077 -name '*key*')" ] || fail "others can read the key"
+echo "ok   keeps its state in the app's folder"
+if [ -n "$cli" ]; then
+  # The simulator shares this computer's network.
+  for _ in $(seq 10); do
+    HALYARD_FILE_KEY_STORE=1 "$cli" --state "$out/state" --json peers > "$out/peers.json" 2>&1 || true
+    if grep -q '"lan' "$out/peers.json"; then found=1; break; fi
+    sleep 3
+  done
+  rm -rf "$out/state"
+  [ -n "${found:-}" ] || { cat "$out/peers.json"; fail "not found on the network"; }
+  echo "ok   can be found on the network"
+fi
+
+# A code link: the app shows it and asks. The server is made up.
+link='halyard://receive?c=17-4821-7703&s=https%3A%2F%2Fexample.invalid'
+xcrun simctl openurl booted "$link"
+sees "example.invalid" "opens a link"
+xcrun simctl terminate booted $id
+xcrun simctl openurl booted "$link"
+sees "example.invalid" "starts with a link"
+xcrun simctl spawn booted launchctl list | grep -q "$id" || fail "it is no longer running"
+echo "All checks passed"

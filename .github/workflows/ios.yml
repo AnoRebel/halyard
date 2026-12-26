@@ -1,0 +1,59 @@
+name: iOS
+
+# Builds the experimental iOS app (apps/desktop/build/ios) and starts it in a
+# simulated iPhone. Its artifacts: an unsigned .ipa for a real iPhone, which
+# nobody has tried yet, and the simulator's screenshots.
+on:
+  push:
+    branches: [main, dev]
+    paths: [.github/workflows/ios.yml, apps/desktop/**, packages/ui/**, core/**, bun.lock]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - run: bun install --frozen-lockfile
+      - name: Documentation, for the app's Help
+        run: NUXT_APP_BASE_URL=/docs/ bun run build:docs && bun run embed:docs
+      - name: Frontend
+        run: bun run --cwd apps/desktop/frontend build
+      - name: The app, for the simulator and for an iPhone
+        run: |
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0
+          (cd core && go build -o "$RUNNER_TEMP/halyard" ./cmd/halyard)
+          cd apps/desktop
+          xcodebuild -version
+          wails3 task ios:app
+          wails3 task ios:app PLATFORM=device
+          wails3 task ios:ipa PLATFORM=device
+          ls -la bin
+      - name: A simulated iPhone
+        run: |
+          phone=$(xcrun simctl list devices available | grep -E "^ +iPhone" | head -1 | grep -oE "[A-F0-9-]{36}")
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+      - name: Start it, and open links
+        run: apps/desktop/build/ios/smoke.sh apps/desktop/bin/ios-simulator/Halyard.app smoke "$RUNNER_TEMP/halyard"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: iphone-screenshots
+          path: smoke
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: halyard-ios-unsigned
+          path: apps/desktop/bin/Halyard.ipa
+          if-no-files-found: error
+          retention-days: 14

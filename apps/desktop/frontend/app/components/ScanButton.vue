@@ -11,7 +11,7 @@ import QrScanner from "@halyard/ui/app/components/QrScanner.vue";
 import { Service as Links } from "#bindings/links";
 import { usePairing } from "../composables/usePairing";
 import { useShellRequests } from "../composables/useShellRequests";
-import { onAndroid } from "../utils/platform";
+import { onPhone } from "../utils/platform";
 
 const { $t } = useI18n();
 const scanning = ref(false);
@@ -30,7 +30,7 @@ async function read(text: string) {
 </script>
 
 <template>
-  <template v-if="onAndroid()">
+  <template v-if="onPhone()">
     <Button variant="secondary" type="button" class="self-start" data-testid="scan" @click="scanning = true">
       <QrIcon :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.scan.button") }}
     </Button>
