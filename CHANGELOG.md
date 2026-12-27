@@ -8,6 +8,8 @@ go under "Action required", which comes first in a version.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
 ### Added
 
 - (desktop) The Android app can be locked: **Settings → App lock**. You unlock it with your fingerprint, your face or the phone's PIN. Transfers go on while it is locked, and notifications don't show names. It is off until you turn it on.
