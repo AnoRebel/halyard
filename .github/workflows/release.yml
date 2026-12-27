@@ -267,9 +267,12 @@ jobs:
   # The Android app, for 64-bit ARM phones. Android updates an app only with
   # the key it was installed with, so nothing is built without that key, and
   # the certificate has to be the one in deploy/releases/halyard-android.sha256.
+  # The signing environment holds the keys, for main and v* tags only: a
+  # rehearsal has to run on main.
   android:
     needs: [version, frontends]
     runs-on: ubuntu-latest
+    environment: signing
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -369,6 +372,7 @@ jobs:
   publish:
     needs: [version, cli-server-windows, desktop-linux, desktop-macos, android, image]
     runs-on: ubuntu-latest
+    environment: signing
     permissions:
       contents: write
       id-token: write
