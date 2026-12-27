@@ -22,6 +22,8 @@ jobs:
         run: command -v strace || (sudo apt-get update && sudo apt-get install -y strace)
       - name: Go vet and tests (includes man page, completion, CLI reference, and OpenAPI freshness checks)
         run: HALYARD_REQUIRE_STRACE=1 bun run vet:go && HALYARD_REQUIRE_STRACE=1 bun run test:go
+      - name: The iPhone app's listing for AltStore and SideStore
+        run: python3 deploy/releases/altstore_test.py
       - name: Server and desktop modules on their own (builds without go.work)
         run: |
           (cd server && GOWORK=off go mod tidy -diff && GOWORK=off go build ./...)

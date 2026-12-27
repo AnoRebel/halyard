@@ -417,6 +417,18 @@ jobs:
             go run github.com/wailsapp/wails/v3/cmd/wails3 updater verify -manifest "$m" \
               -publickey ../../deploy/releases/halyard-release.key.pub -dir ../../dist
           done
+      # What AltStore and SideStore read to install and update the iPhone app.
+      # It never holds up a release: the .ipa itself is optional too.
+      - name: Source for AltStore and SideStore
+        if: env.BETA != 'true'
+        run: |
+          ipa="dist/halyard-ios-$VERSION-unsigned.ipa"
+          if ! python3 deploy/releases/altstore.py "$ipa" "$RELEASES/download/v$VERSION/" dist/changelog.json > altstore.json; then
+            echo "::warning::no source file for AltStore and SideStore: the one published before stays"
+            rm -f altstore.json
+          else
+            mv altstore.json manifests/
+          fi
       - name: Checksums
         working-directory: dist
         run: sha256sum -- * > SHA256SUMS && cat SHA256SUMS
