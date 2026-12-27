@@ -59,6 +59,7 @@ const panels = computed(() => [...["send", "receive", "transfers"].map((id) => (
         <UpdateSettings @ready="tour('desktop-updates')" />
         <ChangelogButton />
       </template>
+      <template #lock><LockSettings /></template>
       <template #receiving>
         <ReceiveSettings />
         <LimitSettings />

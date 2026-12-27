@@ -131,8 +131,12 @@ class HalyardBridge extends WailsBridge {
                 activity.runOnUiThread(() -> activity.moveTaskToBack(true));
                 return out;
             case "targets":
-                HalyardQuick.targets(activity, req.getJSONArray("devices"));
+                // The share menu shows the devices' names.
+                if (!HalyardLock.on(activity)) HalyardQuick.targets(activity, req.getJSONArray("devices"));
                 return out;
+            case "lock":
+                boolean on = req.has("on") ? activity.lock().set(req.getBoolean("on")) : HalyardLock.on(activity);
+                return out.put("on", on).put("possible", HalyardLock.possible(activity));
             case "source":
                 InstallSourceInfo from = activity.getPackageManager().getInstallSourceInfo(activity.getPackageName());
                 return out.put("installer", from.getInstallingPackageName()).put("store",
@@ -320,13 +324,21 @@ class HalyardBridge extends WailsBridge {
     private void notify(JSONObject req) throws JSONException {
         if (!mayNotify()) return;
         String session = req.optString("session");
+        JSONArray actions = req.optJSONArray("actions");
+        String title = req.getString("title"), body = req.optString("body");
+        if (HalyardLock.on(activity)) { // no names, and nothing to press without unlocking
+            boolean asks = actions != null && actions.toString().contains("\"accept\"");
+            title = activity.getString(asks ? R.string.lock_request : R.string.app_name);
+            body = activity.getString(asks ? R.string.lock_request_text : R.string.lock_news_text);
+            actions = null;
+        }
         NotificationCompat.Builder b = new NotificationCompat.Builder(activity, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_halyard)
-                .setContentTitle(req.getString("title"))
-                .setContentText(req.optString("body"))
+                .setContentTitle(title)
+                .setContentText(body)
                 .setContentIntent(HalyardActions.open(activity, session, "", ""))
                 .setAutoCancel(true);
-        HalyardActions.add(activity, b, req.optJSONArray("actions"), session, req.optString("folder"));
+        HalyardActions.add(activity, b, actions, session, req.optString("folder"));
         activity.getSystemService(NotificationManager.class).notify(session, NOTICE, b.build());
     }
 

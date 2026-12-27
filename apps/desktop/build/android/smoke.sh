@@ -79,6 +79,20 @@ opens() {
   sees "$2" "$3"
 }
 
+# section NAME N: opens Settings at NAME, the Nth below the first in the list.
+section() {
+  opens "Settings" "Section" "opens Settings for $1"
+  # The list sits right below its label. It is Android's own in older web
+  # views; in newer ones it is the page's, which can't be read from here, so
+  # go down to it.
+  read -r x y <<< "$(tr '>' '\n' < "$out/screen.xml" | grep -F 'text="Section"' | sed -n 's/.*bounds="\[\([0-9]*\),[0-9]*\]\[[0-9]*,\([0-9]*\)\]".*/\1 \2/p' | head -1)"
+  adb shell input tap $((x + 300)) $((y + 65))
+  sleep 2
+  adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+  adb exec-out screencap -p > "$out/settings-list.png"
+  if adb exec-out cat /sdcard/screen.xml | grep -F "text=\"$1\"" > /dev/null; then taps "$1"; else for _ in $(seq "$2"); do adb shell input keyevent KEYCODE_DPAD_DOWN; done; adb shell input keyevent KEYCODE_ENTER; fi
+}
+
 adb logcat -c
 adb install -r "$apk"
 adb shell am start -W -n $main
@@ -218,6 +232,53 @@ adb shell am start -W -a android.settings.SETTINGS > /dev/null
 adb shell "am start -W -n $main -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'cast-off'"
 sees "cast-off" "takes shared text at the start"
 
+# The app lock: whatever Halyard is opened with stays behind it. Only on an
+# emulator: it needs a PIN, and a real phone's own is not to be touched.
+case $(adb get-serialno) in emulator-*)
+  pin() {
+    sees "$1" "$2"
+    adb shell input text 1234
+    adb shell input keyevent KEYCODE_ENTER
+    sleep 3
+  }
+  hidden() {
+    adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
+    adb exec-out cat /sdcard/screen.xml > "$out/screen.xml"
+    if grep -qF -e "$1" -e 'text="Transfers"' "$out/screen.xml"; then echo "FAIL: Halyard shows its page while it is locked"; exit 1; fi
+  }
+  adb shell svc power stayon true # or the emulator's own lock comes in between
+  adb shell locksettings set-pin 1234
+  adb shell am force-stop $app
+  adb shell am start -W -n $main
+  sees "Transfers" "opens to set the lock"
+  section "App lock" 3
+  taps "Lock Halyard"
+  pin "Turn on the app lock" "asks before it turns the lock on"
+  sees "Lock Halyard" "goes back to Settings"
+  grep -F 'text="Lock Halyard"' <(tr '>' '\n' < "$out/screen.xml") | grep -q 'checked="true"' || { echo "FAIL: the lock is not on"; exit 1; }
+  adb shell input keyevent KEYCODE_HOME
+  adb shell "am start -W -n $main -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'secret-cargo'"
+  sees "Unlock Halyard" "asks when it comes back"
+  adb shell input keyevent KEYCODE_BACK
+  sees "Halyard is locked" "stays locked when that is cancelled"
+  hidden "secret-cargo"
+  taps "Unlock"
+  pin "Unlock Halyard" "asks again"
+  sees "secret-cargo" "shows what was shared once unlocked"
+  leaves "Back leaves the panel"
+  adb shell am force-stop $app
+  adb shell am start -W -n $main
+  pin "Unlock Halyard" "a new start is locked"
+  sees "Transfers" "opens once unlocked"
+  section "App lock" 3
+  taps "Lock Halyard"
+  pin "Turn off the app lock" "asks before it turns the lock off"
+  adb shell input keyevent KEYCODE_HOME
+  adb shell am start -W -n $main
+  sees "Section" "is open again without the lock"
+  adb shell locksettings clear --old 1234
+;; esac
+
 # Updating: Halyard finds the newer version, downloads and checks it, and
 # Android's installer puts it in. The app looks on its own port 47800, which
 # adb leads to this computer.
@@ -235,16 +296,7 @@ if [ -n "$newer" ]; then
   echo "ok   notifies about a newer version"
   taps "Not now"
   sees "Update available" "keeps a button for it"
-  opens "Settings" "Section" "opens Settings"
-  # The list sits right below its label. It is Android's own in older web
-  # views; in newer ones it is the page's, which can't be read from here, so
-  # go down to Updates, the third.
-  read -r x y <<< "$(tr '>' '\n' < "$out/screen.xml" | grep -F 'text="Section"' | sed -n 's/.*bounds="\[\([0-9]*\),[0-9]*\]\[[0-9]*,\([0-9]*\)\]".*/\1 \2/p' | head -1)"
-  adb shell input tap $((x + 300)) $((y + 65))
-  sleep 2
-  adb shell uiautomator dump /sdcard/screen.xml > /dev/null 2>&1 || true
-  adb exec-out screencap -p > "$out/settings-list.png"
-  if adb exec-out cat /sdcard/screen.xml | grep -F 'text="Updates"' > /dev/null; then taps "Updates"; else adb shell input keyevent KEYCODE_DPAD_DOWN KEYCODE_DPAD_DOWN KEYCODE_ENTER; fi
+  section "Updates" 2
   sees "Check for updates" "has Updates in Settings"
   sees "Nothing installs until you say so" "explains updates once"
   taps "Done"

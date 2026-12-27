@@ -100,7 +100,7 @@ dependencies {
     implementation 'androidx.core:core:1.20.0'
     implementation 'androidx.webkit:webkit:1.18.0'
     implementation 'com.google.android.material:material:1.14.0'
-    // Wails' bridge refers to these; Halyard uses neither.
-    implementation 'androidx.biometric:biometric:1.4.0'
+    implementation 'androidx.biometric:biometric:1.4.0' // the app lock
+    // Wails' bridge refers to this; Halyard doesn't use it.
     implementation 'androidx.security:security-crypto:1.1.0'
 }

@@ -55,6 +55,15 @@ export function Leave(): $CancellablePromise<void> {
 }
 
 /**
+ * Lock reads the app lock (HalyardLock.java).
+ */
+export function Lock(): $CancellablePromise<$models.Lock> {
+    return $Call.ByID(2602026830).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * OpenSettings shows Android's page about Halyard, where some phones keep
  * background settings of their own.
  */
@@ -73,8 +82,21 @@ export function Panel(on: boolean): $CancellablePromise<number> {
 }
 
 /**
+ * SetLock turns it on or off, once the phone's owner has confirmed that on
+ * Android's own prompt; it waits for that. Refused, the lock stays as it was.
+ */
+export function SetLock(on: boolean): $CancellablePromise<$models.Lock> {
+    return $Call.ByID(2476165712, on).then(($result: any) => {
+        return $$createType0($result);
+    });
+}
+
+/**
  * Targets puts devices in Android's share menu, in place of those before.
  */
 export function Targets(devices: $models.Target[]): $CancellablePromise<void> {
     return $Call.ByID(717873253, devices);
 }
+
+// Private type creation functions
+const $$createType0 = $models.Lock.createFrom;

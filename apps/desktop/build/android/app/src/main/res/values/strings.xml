@@ -11,4 +11,13 @@
     <string name="webview_text">Halyard uses a part of Android called Android System WebView, and the one on this phone is too old. Update it, then open Halyard again.</string>
     <string name="webview_update">Update</string>
     <string name="webview_later">Not now</string>
+    <string name="lock_title">Halyard is locked</string>
+    <string name="lock_text">Transfers that are running go on.</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_unlock_title">Unlock Halyard</string>
+    <string name="lock_on_title">Turn on the app lock</string>
+    <string name="lock_off_title">Turn off the app lock</string>
+    <string name="lock_request">A device wants to send you something</string>
+    <string name="lock_request_text">Unlock Halyard to accept or decline.</string>
+    <string name="lock_news_text">There is something new. Unlock Halyard to see it.</string>
 </resources>

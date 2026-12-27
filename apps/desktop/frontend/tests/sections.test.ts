@@ -19,8 +19,9 @@ describe("desktop settings sections", () => {
     const iPhone = shownGroups(all, undefined, false, true).flatMap((g) => g.sections.map((s) => s.id));
     expect(iPhone).not.toContain("general");
     expect(iPhone).not.toContain("background");
+    expect(iPhone).not.toContain("lock");
     expect(iPhone).toContain("receiving");
-    expect(shownGroups(all, undefined, true).flatMap((g) => g.sections.map((s) => s.id))).toEqual(["appearance", "workspace", "updates", "receiving", "background", "connections", "devices", "grants", "sync", "plugins", "stats"]);
+    expect(shownGroups(all, undefined, true).flatMap((g) => g.sections.map((s) => s.id))).toEqual(["appearance", "workspace", "updates", "lock", "receiving", "background", "connections", "devices", "grants", "sync", "plugins", "stats"]);
   });
 
   it("keeps the open section listed, whatever the core has", () => {

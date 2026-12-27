@@ -7,5 +7,6 @@ export {
 };
 
 export {
+    Lock,
     Target
 } from "./models.js";

@@ -6,6 +6,35 @@
 import { Create as $Create } from "@wailsio/runtime";
 
 /**
+ * Lock is the app lock: whether it is on, and whether it can be (the phone
+ * needs a PIN, pattern or password of its own).
+ */
+export class Lock {
+    "on": boolean;
+    "possible": boolean;
+
+    /** Creates a new Lock instance. */
+    constructor($$source: Partial<Lock> = {}) {
+        if (!("on" in $$source)) {
+            this["on"] = false;
+        }
+        if (!("possible" in $$source)) {
+            this["possible"] = false;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new Lock instance from a string or object.
+     */
+    static createFrom($$source: any = {}): Lock {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new Lock($$parsedSource as Partial<Lock>);
+    }
+}
+
+/**
  * Target is a paired device in Android's share menu.
  */
 export class Target {

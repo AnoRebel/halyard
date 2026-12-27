@@ -2,7 +2,7 @@
 // the running core reports it, so an older halyard daemon never shows a
 // screen it can't serve.
 import type { Component } from "vue";
-import { ArrowDownToLine, BatteryCharging, ChartNoAxesColumn, FolderKey, FolderSync, LayoutDashboard, MonitorSmartphone, Network, Palette, Power, Puzzle, RefreshCw } from "@lucide/vue";
+import { ArrowDownToLine, BatteryCharging, ChartNoAxesColumn, FolderKey, FolderSync, LayoutDashboard, Lock, MonitorSmartphone, Network, Palette, Power, Puzzle, RefreshCw } from "@lucide/vue";
 
 export interface Section {
   id: string;
@@ -21,6 +21,7 @@ export const GROUPS: { id: string; sections: Section[] }[] = [
       { id: "appearance", title: "desktop.appearance", icon: Palette },
       { id: "workspace", title: "settings.workspace", icon: LayoutDashboard },
       { id: "updates", title: "desktop.updatesTitle", icon: RefreshCw },
+      { id: "lock", title: "desktop.lock.title", icon: Lock, android: true },
     ],
   },
   {

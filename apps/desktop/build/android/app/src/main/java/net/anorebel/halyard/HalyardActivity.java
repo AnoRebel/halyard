@@ -45,6 +45,7 @@ public class HalyardActivity extends MainActivity {
     private static final String[] CAMERA_ONLY = {PermissionRequest.RESOURCE_VIDEO_CAPTURE};
 
     private HalyardBridge bridge;
+    private HalyardLock lock;
     private WifiManager.MulticastLock multicast;
     private PermissionRequest camera; // the page's, waiting for the user
     private boolean panel; // the window is see-through, for quick send
@@ -66,6 +67,7 @@ public class HalyardActivity extends MainActivity {
         super.onCreate(savedInstanceState);
         // Until the page paints: the web view's own default would flash black or white.
         ((WebView) findViewById(R.id.webview)).setBackgroundColor(getColor(R.color.window_background));
+        lock = new HalyardLock(this);
         if (!again) bridge.opened(in);
         askForNewerWebView();
 
@@ -132,11 +134,30 @@ public class HalyardActivity extends MainActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        lock.started();
         if (multicast != null) multicast.acquire();
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        lock.resumed();
+    }
+
+    /** Every way of opening another screen comes by here. */
+    @Override
+    public void startActivityForResult(Intent intent, int requestCode, @Nullable Bundle options) {
+        if (lock != null) lock.leaving();
+        super.startActivityForResult(intent, requestCode, options);
+    }
+
+    HalyardLock lock() {
+        return lock;
+    }
+
+    @Override
     protected void onStop() {
+        lock.stopped();
         if (multicast != null) multicast.release(); // it costs battery
         super.onStop();
     }
@@ -161,7 +182,7 @@ public class HalyardActivity extends MainActivity {
     @Override
     public void onBackPressed() {
         WebView web = findViewById(R.id.webview);
-        if (web == null) {
+        if (web == null || lock.covered()) {
             moveTaskToBack(true);
             return;
         }

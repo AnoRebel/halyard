@@ -332,7 +332,16 @@ func TestBackground(t *testing.T) {
 	if err := b.OpenSettings(); err != nil || j.last["screen"] != "app" {
 		t.Fatal(err, j.last)
 	}
+	if _, err := b.Lock(); err != nil || j.last["op"] != "lock" || j.last["on"] != nil {
+		t.Fatal(err, j.last) // only reads it
+	}
+	if _, err := b.SetLock(false); err != nil || j.last["on"] != false {
+		t.Fatal(err, j.last)
+	}
 	off := NewBackground(nil) // not on Android
+	if _, err := off.SetLock(true); err == nil {
+		t.Fatal("locked a computer")
+	}
 	if ok, err := off.Allowed(); !ok || err != nil || off.Ask() == nil {
 		t.Fatal(ok, err)
 	}

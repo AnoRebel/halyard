@@ -66,9 +66,11 @@ public class HalyardService extends Service {
         JSONObject l = live;
         String session = l.optString("session");
         int percent = l.optInt("percent", -1);
+        String title = getString(R.string.running_title); // names nobody while the app lock is on
+        if (!HalyardLock.on(this)) title = l.optString("title", title);
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_stat_halyard)
-                .setContentTitle(l.optString("title", getString(R.string.running_title)))
+                .setContentTitle(title)
                 .setContentText(l.optString("text"))
                 .setProgress(100, Math.max(percent, 0), percent < 0)
                 .setOngoing(true)

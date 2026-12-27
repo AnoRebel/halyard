@@ -341,6 +341,15 @@
       "failedText": "Choose a folder that is stored on the phone itself or on its memory card. Folders of cloud apps such as Google Drive don't work.",
       "close": "Close"
     },
+    "lock": {
+      "title": "App lock",
+      "on": "Lock Halyard",
+      "hint": "Unlock Halyard with your fingerprint, your face or your phone's PIN. It locks each time you leave it. Transfers and synced folders go on while it is locked.",
+      "tip": "Anyone who can unlock this phone can also unlock Halyard. Files you received are in the phone's own folders, where other apps can still open them. While the lock is on, notifications don't show names, and Halyard's picture stays out of the list of recent apps. On Android 11 and 12 you can't take screenshots of Halyard then.",
+      "impossible": "This phone has no PIN, pattern or password. Set one in the phone's settings, then come back.",
+      "again": "Check again",
+      "refused": "Nothing was changed, because it wasn't confirmed."
+    },
     "background": {
       "title": "Running in the background",
       "ask": "To save battery, your phone may stop Halyard when you switch to another app or turn the screen off. Allow it to keep running, so long transfers can finish.",

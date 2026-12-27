@@ -607,6 +607,28 @@ func (b *Background) AskFiles() error { return b.open("files") }
 // background settings of their own.
 func (b *Background) OpenSettings() error { return b.open("app") }
 
+// Lock is the app lock: whether it is on, and whether it can be (the phone
+// needs a PIN, pattern or password of its own).
+type Lock struct {
+	On       bool `json:"on"`
+	Possible bool `json:"possible"`
+}
+
+// Lock reads the app lock (HalyardLock.java).
+func (b *Background) Lock() (Lock, error) { return b.lock(nil) }
+
+// SetLock turns it on or off, once the phone's owner has confirmed that on
+// Android's own prompt; it waits for that. Refused, the lock stays as it was.
+func (b *Background) SetLock(on bool) (Lock, error) { return b.lock(map[string]any{"on": on}) }
+
+func (b *Background) lock(args map[string]any) (l Lock, err error) {
+	if b.d == nil {
+		return l, errors.ErrUnsupported
+	}
+	err = b.d.do("lock", args, &l)
+	return l, err
+}
+
 // Panel makes the window see-through, for quick send as a panel over the app
 // it was opened from, or solid again. It returns the height of the navigation
 // bar at the bottom, which the page then has to leave free itself, and an

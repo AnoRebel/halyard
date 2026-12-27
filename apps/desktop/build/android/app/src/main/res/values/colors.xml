@@ -3,4 +3,5 @@
     <color name="halyard_blue">#1F6FA8</color>
     <!-- The page's own background (surface-app), so the launch has no flash. -->
     <color name="window_background">#F2F3F5</color>
+    <color name="lock_text">#1B1F24</color>
 </resources>
