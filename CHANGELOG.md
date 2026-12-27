@@ -8,8 +8,14 @@ go under "Action required", which comes first in a version.
 
 ## [Unreleased]
 
+### Added
+
+- (desktop) Halyard's iPhone app can be added to AltStore and SideStore as a source, so they install it and tell you about new versions. Nobody has tried it on a real iPhone yet.
+- (web) A short start screen: Halyard's sails and name are hoisted while the page loads. It stays still if your system asks for less motion. The same in the desktop and phone apps.
+
 ### Fixed
 
+- (desktop) The Android app starts in your phone's light or dark mode, without a dark or black flash first.
 - (web) A tour's highlight stays on its button when something new on the page, such as an opened link, pushes it down. The same in the desktop and phone apps.
 
 ## [0.3.0] - 2026-12-26

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="halyard_blue">#1F6FA8</color>
-    <color name="window_background">#0D0F12</color>
+    <!-- The page's own background (surface-app), so the launch has no flash. -->
+    <color name="window_background">#F2F3F5</color>
 </resources>

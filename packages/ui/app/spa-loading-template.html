@@ -1,0 +1,57 @@
+<div id="halyard-splash" aria-hidden="true">
+  <script>
+    // Once per start: not on a reload, and not in the small quick send window.
+    (function () {
+      var c = document.getElementById("halyard-splash").classList;
+      try {
+        if (sessionStorage.getItem("halyard.opened") || location.pathname.indexOf("/quick") === 0) c.add("is-skipped");
+        sessionStorage.setItem("halyard.opened", "1");
+      } catch (e) {}
+      if (/iPhone|iPad|Android 1[2-9]/.test(navigator.userAgent)) c.add("is-phone");
+    })();
+  </script>
+  <style>
+    /* Bricolage Grotesque (SIL Open Font License 1.1, Copyright 2022 The
+       Bricolage Grotesque Project Authors), semibold, only the letters of the
+       name: in here, so it is there with the first paint. */
+    @font-face { font-family: "Halyard Splash"; src: url(data:font/woff2;base64,d09GMgABAAAAAARgAA8AAAAAB+gAAAQGAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGhYbgWwcKgZgP1NUQVQ6AFwRCAqESIN5ATYCJAMcCxAABCAFgyoHIBuCBlFUUU5S/DjITVpX4nIJWsRFT+3QYpaJ7dCexM1bPNTvx+/sPv2Ge8SbSxXXZJqJNErSRmlMh+n8hNxBvCwphmZGzxjI3gD18KBZAP/+P/dO//s7/ICtBSBjXnnWmPr/xiZonHBgUR0f0yPIAgwD8ixQybyYTZrUM6jz7termegPEhgGpBBaITCFg0FhBnjlHNsJaNjW7ZmFIOBqjakTBMD00ixKQKCGUgTCXQC1q5q164a5jsBDozU6gPJ/AEop/yQA5R9MUwBhlMtfDakoqEENh7WmDkESbkp1BO0qtGWFuu4wFJUcVl3YJNiHOkfyiYZ8lwbAntPXiOO0EQ7kUNvUdcoaAQCb9mbmg8N26lMt/f+V+k1MRkAO53vMYy+EXoVJIBbDbtw09oWAB2dNzRATDy40myCUUggZE9UDSOJdXMh7EHYCxuil1k416rVj9SmBryifLrno7NNOELwdIva4sQgdGINBfMMfQA2oEnLUvvGG3NnPjfCQ2pOIcNguKYX2oGjszZtwyLFLt1J27VoHhxykxp7e71e86DqIxt24AQze7/Cn5t4MoOZfv86M27Vvk2+xYPr248d3rwaDD9yBWwM7OGjh0qUQIkMRxVCLjYvHLdcsg3DIwo0b91Jjz18HT25cQCQiEI6jQnRr1FrhXrhyJwH6NQEps+EGGneMGIa67nUKmxAiMNjG9m27FQgRNth++svXv0wfMV0zfeR0vUfntE6w116aSIviNDLb5wbPUUlndG6BexR+vLB8S8C4TX9yJyrTq9TK+uwqLkwlUlwsCjwed9yli88UYbVuC9vfTQCp7P9PTNriBT70NPDXPrYqXt+vOF/VtzwhQZckkmfscM1bWOKxfCS44Dcbc5x3ydOSBEQH/f/jTx9H93Whj4d6C8J80jUa37RUEHNs2DGwgbTuwfY7WyUKDPFSFRr2jZxoLXAQNdFpha9B2SDKcUgOGCVmH5fRipBkOa8ExpFVrtaJiqJEkSosM0zIFt4fcaBcVqD0hmrZMjZt7KqXj9dMrJXseVE0A8AjEGHz6QWrBleNjRzt8eoX/BjJ+Ag/98cti0p+WvIYWgmCP8/5hdE5QmviZpf7ifUTb8tQ/GwhDGhDLLYhU0lAdNbBYQIIHV6MegDfAfGw1fFYGhN9XjAtPOJhOJbG02Cs5om6l2+VoEu3PlgtmjQzoWmpaWnRCjE1IJ6ardOlXY2mRintLiaxjXqYRcqlVtTN4zjdsEmzLtuIJn6mbdKNZsOpqDRp4WyzWkptd1AZmVLbtWjAFjOsX6MPldo8y5FktMME605nJOlts2rER416+d0m5jldVg5dmEw122lGLfpqwGj4LJvRor4AskuiI/A0HCgfrOQAAA==) format("woff2"); }
+    #halyard-splash { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-content: center; justify-items: center; gap: 18px; background: var(--surface-app, Canvas); color: var(--accent-primary-base, CanvasText); }
+    #halyard-splash.is-leaving { pointer-events: none; } /* until then a tap would hit a page nobody sees yet */
+    #halyard-splash.is-skipped { display: none; }
+    #halyard-splash svg { width: 96px; height: 96px; overflow: visible; }
+    #halyard-splash g { transform-origin: 16px 27px; }
+    #halyard-splash g path { transform-origin: 16px 24px; }
+    /* Gives way by itself should the app never start, so an error can be read. */
+    @keyframes splash-give-up { to { opacity: 0; visibility: hidden; } }
+    #halyard-splash .splash-line { opacity: 0; }
+    #halyard-splash p { margin: 0; overflow: hidden; font: 600 34px/1.25 "Halyard Splash", var(--font-family-ui, sans-serif); letter-spacing: -0.01em; color: var(--content-primary, CanvasText); }
+    #halyard-splash p span { display: inline-block; }
+    #halyard-splash { animation: splash-give-up 200ms 10s forwards; }
+    @media (prefers-reduced-motion: no-preference) {
+      /* The halyard runs up the mast, then hoists the sails, which billow a little. */
+      #halyard-splash .splash-line { stroke-dasharray: 22; animation: splash-line 700ms ease-out both; }
+      #halyard-splash g path { animation: splash-hoist 560ms cubic-bezier(0.3, 1.35, 0.6, 1) 140ms both; }
+      #halyard-splash g path + path { animation-delay: 260ms; }
+      /* The name comes up after them, letter by letter. */
+      #halyard-splash p span { animation: splash-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) calc(320ms + var(--i) * 28ms) both; }
+      /* A slow start: rock gently, so it doesn't look stuck. */
+      #halyard-splash g { animation: splash-rock 3.2s 900ms ease-in-out infinite; }
+      /* Phones just showed the whole mark on their own launch screen. */
+      #halyard-splash.is-phone :is(g path, .splash-line) { animation: none; }
+      #halyard-splash.is-phone g { animation-delay: 0ms; }
+    }
+    @keyframes splash-line { 0% { stroke-dashoffset: 22; opacity: 0.7; } 35% { stroke-dashoffset: 0; } 60% { opacity: 0.7; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+    @keyframes splash-rise { from { transform: translateY(110%); } }
+    @keyframes splash-hoist { from { transform: scaleY(0); } }
+    @keyframes splash-rock { 25% { transform: rotate(4deg); } 75% { transform: rotate(-3deg); } }
+  </style>
+  <svg viewBox="0 0 32 32">
+    <g>
+      <path d="M14 3 L14 24 L4 24 Z" fill="currentColor" />
+      <path d="M17 6 L17 24 L28 24 Z" fill="currentColor" opacity="0.6" />
+    </g>
+    <path class="splash-line" d="M15.5 24 V2" fill="none" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" />
+    <path d="M3 27 H29" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+  </svg>
+  <p><span style="--i:0">H</span><span style="--i:1">a</span><span style="--i:2">l</span><span style="--i:3">y</span><span style="--i:4">a</span><span style="--i:5">r</span><span style="--i:6">d</span></p>
+</div>

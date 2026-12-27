@@ -7,7 +7,8 @@ let hoisted = false; // once per start, not on every page that shows the mark
 // something is being transferred (moving), and sways under the pointer.
 // Still for people who ask their system for less motion.
 defineProps<{ size?: number; moving?: boolean }>();
-const hoist = !hoisted;
+// The start screen shows it going up already (spa-loading-template.html).
+const hoist = !hoisted && !document.querySelector("#halyard-splash:not(.is-skipped)");
 hoisted = true;
 </script>
 

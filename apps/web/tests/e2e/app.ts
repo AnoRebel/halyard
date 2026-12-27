@@ -106,6 +106,21 @@ await check("the first-run tour runs once, by keyboard, and replays from Help", 
 });
 
 await page.goto(origin + "/");
+await check("the start screen shows once, shields the page behind it, and goes", async () => {
+  const c = await browser.newContext({ serviceWorkers: "block" });
+  const p = await c.newPage();
+  const splash = p.locator("#halyard-splash");
+  await p.route("**/_nuxt/*.js", async (r) => (await Bun.sleep(500), r.continue())); // a slow start
+  await p.goto(origin + "/", { waitUntil: "commit" });
+  await splash.locator("svg").waitFor();
+  if (!(await splash.evaluate((e) => e.contains(document.elementFromPoint(300, 300))))) throw new Error("a click goes to the page nobody sees yet");
+  await splash.waitFor({ state: "detached" });
+  await p.reload({ waitUntil: "commit" });
+  await splash.waitFor({ state: "attached" });
+  if (await splash.isVisible()) throw new Error("it shows again on a reload");
+  await splash.waitFor({ state: "detached" });
+  await c.close();
+});
 await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
 await page.reload(); // now the service worker controls the page
 
@@ -260,6 +275,7 @@ await check("workspace: presets from the Arrange menu's Presets submenu", async 
   const p = await c.newPage();
   await p.goto(origin + "/");
   await p.locator(".ws-canvas.is-placed").waitFor();
+  await p.locator("#halyard-splash").waitFor({ state: "detached" });
   const preset = async (name: string) => {
     await p.getByRole("button", { name: "Arrange", exact: true }).click();
     await p.getByRole("menuitem", { name: "Presets" }).click(); // scrolls the page first: the submenu must stay open
@@ -281,6 +297,7 @@ await check("workspace: no WCAG 2.2 A/AA violations, in the grid, with a panel p
   const p = await c.newPage();
   await p.goto(origin + "/");
   await p.locator(".ws-canvas.is-placed").waitFor();
+  await p.locator("#halyard-splash").waitFor({ state: "detached" });
   const audit = async (when: string) => {
     const r = await new AxeBuilder({ page: p }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
     if (r.violations.length)

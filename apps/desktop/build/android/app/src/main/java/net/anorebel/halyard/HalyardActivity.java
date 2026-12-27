@@ -64,6 +64,8 @@ public class HalyardActivity extends MainActivity {
         boolean again = savedInstanceState != null
                 || (in.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
         super.onCreate(savedInstanceState);
+        // Until the page paints: the web view's own default would flash black or white.
+        ((WebView) findViewById(R.id.webview)).setBackgroundColor(getColor(R.color.window_background));
         if (!again) bridge.opened(in);
         askForNewerWebView();
 

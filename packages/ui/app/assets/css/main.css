@@ -87,7 +87,8 @@
 }
 
 /* The list of a drop-down looks like our menus, in every look, where the
-   browser lets pages style it (Chromium, so also the Android and Windows apps).
+   browser lets pages style it (Chromium, so also the Android and Windows apps,
+   and newer WebKit, so also iPhones).
    Elsewhere the system draws its own. */
 @supports (appearance: base-select) {
   .cn-select__native,

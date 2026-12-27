@@ -6,14 +6,15 @@
 // HALYARD_DOC_SHOTS=1 also refreshes the web screenshots the docs use
 // (apps/docs/public/images/web-*.png).
 // Needs bin/halyard-server and the web build (bun run build:server build:web).
-// HALYARD_CHROMIUM=/path/to/chrome uses an installed browser.
+// HALYARD_CHROMIUM=/path/to/chrome uses an installed browser;
+// HALYARD_WEBKIT=1 uses Playwright's WebKit, the engine on iPhones.
 import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { chromium, type Browser, type Page } from "playwright";
+import { chromium, devices, webkit, type Browser, type Page } from "playwright";
 import { BUILTIN_LOOKS } from "../../../../packages/ui/app/utils/looks";
 
 const root = resolve(import.meta.dir, "../../../..");
@@ -36,7 +37,9 @@ for (let i = 0; !(await fetch(origin + "/healthz").then((r) => r.ok, () => false
   await Bun.sleep(100);
 }
 
-const browser: Browser = await chromium.launch({ executablePath: process.env.HALYARD_CHROMIUM || undefined });
+// As an iPhone where the page is that narrow: a Mac gets smaller controls.
+const iphone = process.env.HALYARD_WEBKIT === "1" ? { userAgent: devices["iPhone 15"]!.userAgent, hasTouch: true } : {};
+const browser: Browser = process.env.HALYARD_WEBKIT === "1" ? await webkit.launch() : await chromium.launch({ executablePath: process.env.HALYARD_CHROMIUM || undefined });
 let failures = 0;
 async function check(name: string, fn: () => Promise<void>) {
   try {
@@ -51,7 +54,7 @@ async function check(name: string, fn: () => Promise<void>) {
 // A page with the tours already seen, the given look and mode, at a width.
 type Mode = "light" | "dark" | "high-contrast";
 async function open(path: string, o: { look?: string; mode?: Mode; width?: number; height?: number; layout?: string } = {}): Promise<Page> {
-  const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: o.width ?? 1280, height: o.height ?? 860 }, deviceScaleFactor: 2, colorScheme: o.mode === "light" ? "light" : "dark" });
+  const c = await browser.newContext({ ...((o.width ?? 1280) < 500 && iphone), serviceWorkers: "block", viewport: { width: o.width ?? 1280, height: o.height ?? 860 }, deviceScaleFactor: 2, colorScheme: o.mode === "light" ? "light" : "dark" });
   await c.addInitScript(
     ([look, mode, layout]) => {
       localStorage.setItem("halyard.tours-seen", '["welcome","send","receive","appearance","layout-hoist","layout-log"]');
@@ -63,9 +66,11 @@ async function open(path: string, o: { look?: string; mode?: Mode; width?: numbe
   );
   const p = await c.newPage();
   const errors: string[] = [];
-  p.on("pageerror", (e) => errors.push(e.message));
+  // WebKit reports a postponed resize notice as an error; the app ignores it too.
+  p.on("pageerror", (e) => e.message.startsWith("ResizeObserver loop") || errors.push(e.message));
   await p.goto(origin + path);
   await p.locator("main").first().waitFor();
+  await p.locator("#halyard-splash").waitFor({ state: "detached" });
   await p.evaluate(() => document.fonts.ready);
   await Bun.sleep(400); // entrance motion settles
   if (errors.length) throw new Error(`page errors: ${errors.join("; ")}`);
@@ -74,11 +79,12 @@ async function open(path: string, o: { look?: string; mode?: Mode; width?: numbe
 
 // Buttons are taller on touch screens, and a phone has little room.
 await check("on a phone, panel buttons aren't cut off and the changelog has room for its list", async () => {
-  const c = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, colorScheme: "dark" });
+  const c = await browser.newContext({ ...iphone, serviceWorkers: "block", viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, colorScheme: "dark" });
   await c.addInitScript(() => localStorage.setItem("halyard.tours-seen", '["welcome","send","receive"]'));
   const p = await c.newPage();
   await p.goto(origin + "/");
   await p.locator("[data-panel]").first().waitFor();
+  await p.locator("#halyard-splash").waitFor({ state: "detached" });
   const cut = await p.evaluate(() =>
     [...document.querySelectorAll("[data-panel]")].flatMap((panel) => {
       const b = panel.querySelector('[data-testid="panel-menu"] button')?.getBoundingClientRect();
