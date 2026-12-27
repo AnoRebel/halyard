@@ -1,10 +1,11 @@
 <div id="halyard-splash" aria-hidden="true">
   <script>
-    // Once per start: not on a reload, and not in the small quick send window.
+    // Once per start: not on a reload, not in the small quick send window, and
+    // not when it's turned off in Settings (utils/splash.ts).
     (function () {
       var c = document.getElementById("halyard-splash").classList;
       try {
-        if (sessionStorage.getItem("halyard.opened") || location.pathname.indexOf("/quick") === 0) c.add("is-skipped");
+        if (sessionStorage.getItem("halyard.opened") || localStorage.getItem("halyard.splash") === "false" || location.pathname.indexOf("/quick") === 0) c.add("is-skipped");
         sessionStorage.setItem("halyard.opened", "1");
       } catch (e) {}
       if (/iPhone|iPad|Android 1[2-9]/.test(navigator.userAgent)) c.add("is-phone");

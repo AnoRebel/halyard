@@ -106,7 +106,7 @@ await check("the first-run tour runs once, by keyboard, and replays from Help", 
 });
 
 await page.goto(origin + "/");
-await check("the start screen shows once, shields the page behind it, and goes", async () => {
+await check("the start screen shows once, shields the page behind it, goes, and can be turned off", async () => {
   const c = await browser.newContext({ serviceWorkers: "block" });
   const p = await c.newPage();
   const splash = p.locator("#halyard-splash");
@@ -119,6 +119,18 @@ await check("the start screen shows once, shields the page behind it, and goes",
   await splash.waitFor({ state: "attached" });
   if (await splash.isVisible()) throw new Error("it shows again on a reload");
   await splash.waitFor({ state: "detached" });
+  await p.goto(origin + "/settings#appearance");
+  const tour = p.locator(".driver-popover");
+  await tour.waitFor(); // the first visit's tour covers the page
+  await p.keyboard.press("Escape");
+  await tour.waitFor({ state: "detached" });
+  await p.getByLabel("Show the start screen when Halyard opens").uncheck();
+  await p.close();
+  const off = await c.newPage(); // a new start, not a reload
+  await off.route("**/_nuxt/*.js", async (r) => (await Bun.sleep(500), r.continue()));
+  await off.goto(origin + "/", { waitUntil: "commit" });
+  await off.locator("#halyard-splash").waitFor({ state: "attached" });
+  if (await off.locator("#halyard-splash").isVisible()) throw new Error("it shows although it's turned off");
   await c.close();
 });
 await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));

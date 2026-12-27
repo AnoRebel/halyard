@@ -2,7 +2,13 @@
   "versions": [
     {
       "version": "Unreleased",
-      "entries": []
+      "entries": [
+        {
+          "type": "added",
+          "component": "web",
+          "text": "The start screen can be turned off: **Settings → Appearance → Show the start screen when Halyard opens**. The same in the desktop and phone apps."
+        }
+      ]
     },
     {
       "version": "0.4.0",

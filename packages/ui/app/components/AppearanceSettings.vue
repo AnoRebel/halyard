@@ -2,13 +2,14 @@
 // Settings → Appearance, shared by the web and desktop apps: the look (with
 // previews), mode, density, platform style, and text size; custom looks
 // (duplicate, create, edit, delete, import, export).
-import { Button, SegmentedControl, Select } from "@crystal-neuo/vue";
+import { Button, Checkbox, SegmentedControl, Select } from "@crystal-neuo/vue";
 import ErrorMessage from "./ErrorMessage.vue";
 import { computed, getCurrentInstance, onBeforeUnmount, ref, watchEffect } from "vue";
 import { DENSITIES, MODES, PLATFORMS, TEXT_SIZES, deleteLook, readAppearance, saveLook, setDensityPref, setLook, setMode, setPlatformPref, setTextSize } from "../utils/appearance";
 import { customLooks, duplicate, exportLook, importLook, isCustom, type CustomLook } from "../utils/custom-looks";
 import { BUILTIN_LOOKS } from "../utils/looks";
 import { CLOCKS, clockSetting, formatTime } from "../utils/dates";
+import { splashSetting } from "../utils/splash";
 
 const proxy = getCurrentInstance()!.proxy!;
 const t = (key: string, params?: Record<string, string>) => String(proxy.$t(key, params));
@@ -141,6 +142,7 @@ async function upload(e: Event) {
       <Select v-model="platform" :label="t('appearance.platformLabel')" :options="options(['auto', ...PLATFORMS], 'platform')" data-testid="platform" />
       <Select v-model="textSize" :label="t('appearance.textSizeLabel')" :options="TEXT_SIZES.map((s) => ({ value: String(s), label: `${s}%` }))" data-testid="text-size" />
     </div>
+    <Checkbox v-model:checked="splashSetting" :label="t('appearance.splash')" data-testid="splash" />
 
     <LookEditor v-if="editing" :key="editing.n" v-model:open="editorOpen" :draft="editing.draft" :readonly="editing.readonly" @save="saved" @duplicate="copyOf(editing.source)" />
   </div>

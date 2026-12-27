@@ -5,6 +5,7 @@ import AppearanceSettings from "../app/components/AppearanceSettings.vue";
 import { clockSetting, resolveClock } from "../app/utils/dates";
 import { saveLook } from "../app/utils/appearance";
 import { duplicate } from "../app/utils/custom-looks";
+import { splashSetting } from "../app/utils/splash";
 
 const t = (k: string, p?: Record<string, string>) => (p ? `${k} ${Object.values(p).join(" ")}` : k);
 const mountIt = () => mount(AppearanceSettings, { global: { config: { globalProperties: { $t: t } as never }, stubs: { LookEditor: true } } });
@@ -12,6 +13,17 @@ const mountIt = () => mount(AppearanceSettings, { global: { config: { globalProp
 beforeEach(() => {
   localStorage.clear();
   clockSetting.value = "system";
+  splashSetting.value = true;
+});
+
+describe("Appearance → start screen", () => {
+  it("shows by default; turned off, it's kept the way the start screen's own script reads it", async () => {
+    const box = mountIt().get('input[data-testid="splash"], [data-testid="splash"] input');
+    expect((box.element as HTMLInputElement).checked).toBe(true);
+    await box.setValue(false);
+    await nextTick();
+    expect(localStorage.getItem("halyard.splash")).toBe("false");
+  });
 });
 
 describe("Appearance → Time format", () => {

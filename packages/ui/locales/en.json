@@ -410,6 +410,7 @@
     "textSizeLabel": "Text size",
     "clockLabel": "Time format",
     "clockExample": "Times look like {time}",
+    "splash": "Show the start screen when Halyard opens",
     "mode": {
       "system": "System",
       "light": "Light",

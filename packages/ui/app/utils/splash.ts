@@ -1,3 +1,9 @@
+import * as v from "valibot";
+import { useCheckedStorage } from "./stored";
+
+/** Whether the start screen shows; spa-loading-template.html reads the same key before anything else loads. */
+export const splashSetting = useCheckedStorage("halyard.splash", v.boolean(), true);
+
 export async function leaveSplash(splash: HTMLElement) {
   if (!splash.isConnected || splash.dataset.leaving) return;
   splash.dataset.leaving = "";
