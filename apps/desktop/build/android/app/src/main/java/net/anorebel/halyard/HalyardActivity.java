@@ -171,6 +171,12 @@ public class HalyardActivity extends MainActivity {
         super.startActivityForResult(intent, requestCode, options);
     }
 
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        lock.left();
+    }
+
     HalyardLock lock() {
         return lock;
     }
@@ -239,6 +245,7 @@ public class HalyardActivity extends MainActivity {
 
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (grantResults.length > 0) lock.answered(); // empty when they left instead
         if (requestCode != CAMERA_REQUEST) {
             super.onRequestPermissionsResult(requestCode, permissions, grantResults);
             return;

@@ -281,6 +281,7 @@ case $(adb get-serialno) in emulator-*)
   sees "Lock Halyard" "goes back to Settings"
   adb shell input keyevent KEYCODE_HOME
   adb shell "am start -W -n $main -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'secret-cargo'"
+  # Right away: Android hasn't stopped the window by then.
   sees "Unlock Halyard" "asks when it comes back"
   adb shell input keyevent KEYCODE_BACK
   sees "Halyard is locked" "stays locked when that is cancelled"
@@ -289,6 +290,9 @@ case $(adb get-serialno) in emulator-*)
   pin "Unlock Halyard" "asks again"
   sees "secret-cargo" "shows what was shared once unlocked"
   leaves "Back leaves the panel"
+  sleep 3
+  adb shell am start -W -n $main
+  pin "Unlock Halyard" "asks when it comes back later"
   adb shell am force-stop $app
   adb shell am start -W -n $main
   pin "Unlock Halyard" "a new start is locked"

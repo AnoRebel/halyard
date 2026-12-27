@@ -44,6 +44,7 @@ class HalyardLock {
     private View cover;
     private boolean errand; // Halyard has just opened another screen
     private long since; // when that hid Halyard, or 0
+    private boolean left; // the person has gone elsewhere
     private boolean ask; // once each time Halyard comes to the front
     private boolean asking;
 
@@ -70,6 +71,7 @@ class HalyardLock {
     void started() {
         if (since != 0 && SystemClock.elapsedRealtime() - since > ERRAND) locked = true;
         since = 0;
+        left = false; // stopped() has seen to it
         // Removing the phone's own lock takes its PIN, and nothing could open this one then.
         if (!on(activity) || !possible(activity)) locked = false;
         if (locked) cover();
@@ -79,6 +81,13 @@ class HalyardLock {
 
     void resumed() {
         errand = false;
+        if (left && on(activity) && possible(activity)) {
+            // Back before Android had stopped the window.
+            locked = true;
+            cover();
+            ask = true;
+        }
+        left = false;
         if (!ask) return;
         ask = false;
         unlock();
@@ -93,6 +102,16 @@ class HalyardLock {
     /** Halyard opens another screen: a picker, a settings page, a link. */
     void leaving() {
         errand = true;
+    }
+
+    /** The person goes to another app or the home screen. Android says so before it stops the window. */
+    void left() {
+        left = !errand;
+    }
+
+    /** It was only Android's question about a permission, which counts as leaving too. */
+    void answered() {
+        left = false;
     }
 
     boolean covered() {
