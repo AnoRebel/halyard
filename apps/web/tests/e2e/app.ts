@@ -174,6 +174,7 @@ await check("workspace: drag, keyboard move, hide and add, saved per device, one
   const panel = (id: string) => p.locator(`[data-panel="${id}"]`);
   await panel("send").waitFor();
   await p.locator(".ws-canvas.is-placed").waitFor(); // first placement done; panels are still
+  await p.locator("#halyard-splash").waitFor({ state: "detached" }); // it catches the mouse until then
   const saved = () => p.evaluate(() => JSON.parse(localStorage.getItem("halyard.workspace.v1.web") ?? "null"));
   const box = async (id: string) => (await panel(id).boundingBox())!;
 
@@ -250,7 +251,7 @@ await check("workspace: drag, keyboard move, hide and add, saved per device, one
   const f1 = await box("receive");
   if (!free || Math.abs(f1.y - (f0.y + 100)) > 3 || Math.abs(f1.x - (f0.x + 300)) > 3) throw new Error(`free drop at ${f1.x},${f1.y} from ${f0.x},${f0.y}, saved ${JSON.stringify(free)}`);
   await p.getByRole("button", { name: "Arrange", exact: true }).click();
-  await p.getByRole("menuitem", { name: "Tidy into the grid" }).click();
+  await tap(p.getByRole("menuitem", { name: "Tidy into the grid" }));
   await p.locator('[data-mode="grid"]').waitFor();
   const tidy = await saved();
   if (tidy.free.length || tidy.grid.length !== 3) throw new Error("Tidy: " + JSON.stringify(tidy));
