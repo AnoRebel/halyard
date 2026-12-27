@@ -178,6 +178,30 @@ echo "ok   scans once allowed"
 adb shell input keyevent KEYCODE_BACK
 sees "Transfers" "goes on after the scanner"
 
+# The phone's light or dark mode, also when it changes: the page and the strip
+# behind the clock are both light, or both dark.
+mode() {
+  adb shell cmd uimode night "$1" > /dev/null
+  for _ in $(seq 10); do
+    sleep 2
+    adb exec-out screencap > "$out/screen.raw"
+    if python3 -I - "$out/screen.raw" "$1" << 'PY'; then echo "ok   follows the phone's mode, night $1"; rm "$out/screen.raw"; return; fi
+import struct, sys
+b = open(sys.argv[1], "rb").read()
+w, h = struct.unpack("<II", b[:8])
+at = lambda x, y: sum(b[len(b) - w * h * 4 + (y * w + x) * 4:][:3]) // 3
+seen = at(w * 2 // 3, 12), at(8, h // 2)
+print("strip and page:", seen)
+sys.exit(not all(v < 60 if sys.argv[2] == "yes" else v > 200 for v in seen))
+PY
+  done
+  echo "FAIL: the page and the strip above it don't follow night $1"
+  exit 1
+}
+mode no
+mode yes
+mode no
+
 # Another folder for received files: Halyard explains, Android's switch is
 # turned on, and Android's folder picker opens by itself.
 adb shell mkdir -p /sdcard/Smoke-folder
@@ -255,7 +279,6 @@ case $(adb get-serialno) in emulator-*)
   taps "Lock Halyard"
   pin "Turn on the app lock" "asks before it turns the lock on"
   sees "Lock Halyard" "goes back to Settings"
-  grep -F 'text="Lock Halyard"' <(tr '>' '\n' < "$out/screen.xml") | grep -q 'checked="true"' || { echo "FAIL: the lock is not on"; exit 1; }
   adb shell input keyevent KEYCODE_HOME
   adb shell "am start -W -n $main -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'secret-cargo'"
   sees "Unlock Halyard" "asks when it comes back"

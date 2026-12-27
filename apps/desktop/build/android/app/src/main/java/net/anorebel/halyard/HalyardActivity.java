@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.ColorDrawable;
@@ -20,7 +21,9 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.wails.app.MainActivity;
 import com.wails.app.R;
@@ -65,8 +68,7 @@ public class HalyardActivity extends MainActivity {
         boolean again = savedInstanceState != null
                 || (in.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
         super.onCreate(savedInstanceState);
-        // Until the page paints: the web view's own default would flash black or white.
-        ((WebView) findViewById(R.id.webview)).setBackgroundColor(getColor(R.color.window_background));
+        colours(); // also until the page paints: the web view's own default would flash black or white
         lock = new HalyardLock(this);
         if (!again) bridge.opened(in);
         askForNewerWebView();
@@ -91,6 +93,24 @@ public class HalyardActivity extends MainActivity {
             multicast = wifi.createMulticastLock("halyard");
             multicast.setReferenceCounted(false);
         }
+    }
+
+    /** The phone's light or dark mode around the page; the page itself takes it from the theme. */
+    private void colours() {
+        boolean light = (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_YES;
+        WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        bars.setAppearanceLightStatusBars(light);
+        bars.setAppearanceLightNavigationBars(light);
+        if (panel) return; // see-through
+        getWindow().setBackgroundDrawable(new ColorDrawable(getColor(R.color.window_background)));
+        ((WebView) findViewById(R.id.webview)).setBackgroundColor(getColor(R.color.window_background));
+    }
+
+    /** The mode can change while Halyard runs. */
+    @Override
+    public void onConfigurationChanged(Configuration now) {
+        super.onConfigurationChanged(now);
+        colours();
     }
 
     // The first version with everything the interface is built on (popovers).

@@ -12,6 +12,10 @@ go under "Action required", which comes first in a version.
 
 - (desktop) The Android app can be locked: **Settings → App lock**. You unlock it with your fingerprint, your face or the phone's PIN. Transfers go on while it is locked, and notifications don't show names. It is off until you turn it on.
 
+### Fixed
+
+- (desktop) The Android app follows your phone's light mode. It was always dark, and on a phone in light mode the clock and battery at the top couldn't be read.
+
 ### Security
 
 - (core) Updates are also signed for their version, app, channel and system, and `halyard update` and the desktop and Android apps check that. Before, someone who took over the place where updates are published could have offered an older Halyard file as a new version. They could not have offered a file that Halyard didn't sign.
