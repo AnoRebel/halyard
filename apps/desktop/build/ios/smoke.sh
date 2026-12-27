@@ -33,7 +33,7 @@ fail() {
 sees() {
   for _ in $(seq 20); do
     xcrun simctl io booted screenshot "$out/${2// /-}.png" > /dev/null 2>&1
-    if swift "$reader" "$out/${2// /-}.png" | tee "$out/screen.txt" | grep -qF "$1"; then echo "ok   $2"; return; fi
+    if swift "$reader" "$out/${2// /-}.png" | tee "$out/screen.txt" | grep -F "$1" > /dev/null; then echo "ok   $2"; return; fi
     sleep 3
   done
   cat "$out/screen.txt"
@@ -80,5 +80,6 @@ sees "example.invalid" "opens a link"
 xcrun simctl terminate booted $id
 xcrun simctl openurl booted "$link"
 sees "example.invalid" "starts with a link"
-xcrun simctl spawn booted launchctl list | grep -q "$id" || fail "it is no longer running"
+# Not grep -q: it stops reading at the match, and pipefail would see launchctl fail.
+xcrun simctl spawn booted launchctl list | grep "$id" > /dev/null || fail "it is no longer running"
 echo "All checks passed"
