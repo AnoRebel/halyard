@@ -310,7 +310,8 @@ jobs:
       - name: Check it
         run: |
           apk=apps/desktop/bin/halyard-android.apk tools=$ANDROID_HOME/build-tools/37.0.0
-          "$tools/apksigner" verify -v --print-certs "$apk" | tee certs
+          # The version is for it to look at v2 as well.
+          "$tools/apksigner" verify -v --min-sdk-version 26 --print-certs "$apk" | tee certs
           for v in 2 3; do
             grep -qF "v$v scheme (APK Signature Scheme v$v): true" certs || { echo "::error::no v$v signature"; exit 1; }
           done

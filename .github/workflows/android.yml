@@ -57,13 +57,14 @@ jobs:
               rm -rf build/android/app/src/main/jniLibs
               wails3 task android:library ARCH=$arch VERSION=$v
               wails3 task android:apk VERSION=$v
+              # It leaves v2 out of its answer for apps that need Android 9 or later.
               signer=$ANDROID_HOME/build-tools/37.0.0/apksigner
               # The older one like the releases up to 0.3.1, which have no v3 signature.
               if [ $v = 0.0.1 ]; then
                 "$signer" sign --ks "$ANDROID_KEYSTORE_FILE" --ks-key-alias halyard --ks-pass env:ANDROID_KEYSTORE_PASSWORD \
                   --v3-signing-enabled false bin/halyard-android.apk
               fi
-              "$signer" verify -v --print-certs bin/halyard-android.apk | tee certs
+              "$signer" verify -v --min-sdk-version 26 --print-certs bin/halyard-android.apk | tee certs
               grep -q "CN=Halyard test build" certs
               grep -qF "v2 scheme (APK Signature Scheme v2): true" certs
               grep -qF "v3 scheme (APK Signature Scheme v3): $([ $v = 0.0.1 ] && echo false || echo true)" certs
