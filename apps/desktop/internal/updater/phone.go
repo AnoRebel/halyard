@@ -83,6 +83,9 @@ func (s *Service) downloadAPK(ctx context.Context) error {
 	if !ok || !update.Newer(m.Version, st.Current) {
 		return wails.ErrNoPendingRelease
 	}
+	if err := m.VerifyRelease(s.publicKey, update.Desktop, s.store.Settings().Channel, runtime.GOOS+"/"+runtime.GOARCH, a); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(s.phone.Dir, 0o700); err != nil {
 		return err
 	}

@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -120,7 +121,7 @@ func (s *Service) UpdateChanges(ctx context.Context) Changes {
 	if err != nil {
 		return Changes{Problem: err.Error()}
 	}
-	c, err := update.FetchChangelog(ctx, s.client, u, m, s.publicKey)
+	c, err := update.FetchChangelog(ctx, s.client, u, m, s.publicKey, update.Desktop, s.store.Settings().Channel)
 	if err != nil {
 		return Changes{Problem: err.Error()}
 	}
@@ -132,7 +133,20 @@ func (c *channelSource) Check(ctx context.Context, req wails.CheckRequest) (*wai
 	if err != nil {
 		return nil, err
 	}
-	return p.Check(ctx, req)
+	ch := c.s.store.Settings().Channel
+	rel, err := p.Check(ctx, req)
+	if err != nil || rel == nil {
+		return rel, err
+	}
+	// Wails verifies the file; this verifies that it is the version offered.
+	if rel.Verification == nil {
+		return nil, update.ErrUnsigned
+	}
+	if err := update.VerifyRelease(c.s.publicKey, update.Desktop, rel.Version, ch, runtime.GOOS+"/"+runtime.GOARCH,
+		rel.Verification.Digest, rel.Metadata); err != nil {
+		return nil, err
+	}
+	return rel, nil
 }
 
 func (c *channelSource) Download(ctx context.Context, r *wails.Release, dst io.Writer, progress func(int64, int64)) error {

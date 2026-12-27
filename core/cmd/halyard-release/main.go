@@ -3,7 +3,7 @@
 // Maintainers run it; it is not shipped to users.
 //
 //	halyard-release keygen -out release.key        # prints the public key to pin
-//	halyard-release manifest -key release.key -version 1.2.0 -channel stable \
+//	halyard-release manifest -key release.key -product halyard -version 1.2.0 -channel stable \
 //	    [-url-prefix https://host/v1.2.0/] -out stable/latest.json linux/amd64=dist/halyard_linux_amd64 ...
 //	halyard-release prepare [-bump auto|patch|minor|major] [-beta] [-version X.Y.Z] [-changelog CHANGELOG.md]
 //
@@ -162,6 +162,7 @@ func manifest(args []string) error {
 	keyPath := fs.String("key", "", "private key file (default: $HALYARD_RELEASE_KEY)")
 	version := fs.String("version", "", "release version, e.g. 1.2.0")
 	channel := fs.String("channel", "stable", "release channel: stable or beta")
+	product := fs.String("product", "", "the app these files are: halyard (command line) or halyard-desktop (desktop and Android)")
 	name := fs.String("name", "", "release name (optional)")
 	notes := fs.String("notes", "", "file with release notes (optional)")
 	out := fs.String("out", "", "manifest file to write, e.g. stable/latest.json")
@@ -172,10 +173,13 @@ func manifest(args []string) error {
 		return err
 	}
 	if *version == "" || *out == "" || fs.NArg() == 0 {
-		return errors.New("manifest: -version, -out and at least one artifact (GOOS/GOARCH=path, or path for any platform) are required")
+		return errors.New("manifest: -version, -out and at least one artifact (GOOS/GOARCH=path) are required")
 	}
 	if *channel != "stable" && *channel != "beta" {
 		return fmt.Errorf("manifest: channel %q is not stable or beta", *channel)
+	}
+	if *product != update.CLI && *product != update.Desktop {
+		return fmt.Errorf("manifest: -product %q is not %s or %s", *product, update.CLI, update.Desktop)
 	}
 	key, err := loadKey(*keyPath)
 	if err != nil {
@@ -196,9 +200,6 @@ func manifest(args []string) error {
 		a.URL = *prefix + a.URL
 		m.Metadata["changelog"] = a
 	}
-	if len(m.Metadata) == 0 {
-		m.Metadata = nil
-	}
 	if *notes != "" {
 		b, err := os.ReadFile(*notes)
 		if err != nil {
@@ -214,6 +215,9 @@ func manifest(args []string) error {
 		a.URL = *prefix + a.URL
 		m.Artifacts = append(m.Artifacts, a)
 	}
+	if err := m.SignRelease(key, *product); err != nil {
+		return err
+	}
 	b, _ := json.MarshalIndent(m, "", "  ")
 	if err := os.MkdirAll(filepath.Dir(*out), 0o755); err != nil {
 		return err
@@ -221,7 +225,7 @@ func manifest(args []string) error {
 	return os.WriteFile(*out, append(b, '\n'), 0o644)
 }
 
-// artifact signs one "GOOS/GOARCH=path" (or bare path: any platform). Its URL
+// artifact signs one "GOOS/GOARCH=path" (or the changelog, a bare path). Its URL
 // is the file name, relative to the manifest: publish the files beside it.
 func artifact(key ed25519.PrivateKey, arg string) (update.Artifact, error) {
 	target, path, ok := strings.Cut(arg, "=")

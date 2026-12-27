@@ -62,7 +62,7 @@ jobs:
               if [ $v = 0.0.1 ]; then mv bin/halyard-android.apk "$out/halyard.apk"; else mv bin/halyard-android.apk "$out/newer/halyard.apk"; fi
             done
             cp "$RUNNER_TEMP/changelog.json" "$out/newer/"
-            (cd ../../core && go run ./cmd/halyard-release manifest -version 0.0.2 -channel stable -url-prefix "$feed/" \
+            (cd ../../core && go run ./cmd/halyard-release manifest -product halyard-desktop -version 0.0.2 -channel stable -url-prefix "$feed/" \
               -changelog "$out/newer/changelog.json" -out "$out/newer/stable.json" "android/$arch=$out/newer/halyard.apk")
           done
       - uses: actions/upload-artifact@v7

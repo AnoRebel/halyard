@@ -3,6 +3,9 @@
 // with Wails while the CLI verifies it here without importing Wails: each
 // artifact carries the SHA-256 digest of its bytes and an Ed25519 signature
 // over that digest, and clients pin the public key (signatures mandatory).
+// That says a file is Halyard's, not which release it is: SignRelease adds
+// signatures over the app, version, channel and system too, in the metadata,
+// where Wails passes them on and versions up to 0.3.1 ignore them.
 package update
 
 import (
@@ -58,7 +61,79 @@ var (
 	ErrUnsigned  = errors.New("update: the release is not signed")
 	ErrTampered  = errors.New("update: the download does not match the signed release")
 	ErrSignature = errors.New("update: the release signature is not valid for this key")
+	ErrRelease   = errors.New("update: the file offered is not signed as this version for this app, channel and system")
 )
+
+// The apps that share the release key.
+const (
+	CLI     = "halyard"
+	Desktop = "halyard-desktop" // Android too
+)
+
+// changelogTarget stands for GOOS/GOARCH in the changelog's release signature.
+const changelogTarget = "changelog"
+
+// releaseStatement is what a release signature covers. It can't be mistaken
+// for the other signatures of the same key: those cover 32 bytes.
+func releaseStatement(product, version, channel, target string, digest []byte) []byte {
+	return []byte(strings.Join([]string{"halyard/release/v1", product, strings.TrimPrefix(version, "v"), channel, target,
+		base64.StdEncoding.EncodeToString(digest)}, "\n"))
+}
+
+// SignRelease signs what each artifact and the changelog are: product's
+// m.Version on m.Channel, for its GOOS/GOARCH. Call it once m is complete.
+func (m *Manifest) SignRelease(key ed25519.PrivateKey, product string) error {
+	sigs := map[string]string{}
+	add := func(target string, a Artifact) error {
+		d, err := base64.StdEncoding.DecodeString(a.Digest)
+		if err != nil {
+			return err
+		}
+		sigs[target] = base64.StdEncoding.EncodeToString(ed25519.Sign(key, releaseStatement(product, m.Version, m.Channel, target, d)))
+		return nil
+	}
+	for _, a := range m.Artifacts {
+		if a.Platform == "" || a.Arch == "" {
+			return fmt.Errorf("update: %q names no system and architecture", a.URL)
+		}
+		if err := add(a.Platform+"/"+a.Arch, a); err != nil {
+			return err
+		}
+	}
+	if a, ok := m.ChangelogArtifact(); ok {
+		if err := add(changelogTarget, a); err != nil {
+			return err
+		}
+	}
+	if m.Metadata == nil {
+		m.Metadata = map[string]any{}
+	}
+	m.Metadata["releaseSignatures"] = sigs
+	return nil
+}
+
+// VerifyRelease checks that a is what m says it is: product's m.Version on
+// channel for target (GOOS/GOARCH). Whoever controls where manifests are
+// published could otherwise offer an older signed file as a new version.
+func (m *Manifest) VerifyRelease(pub ed25519.PublicKey, product, channel, target string, a Artifact) error {
+	d, err := base64.StdEncoding.DecodeString(a.Digest)
+	if err != nil {
+		return ErrRelease
+	}
+	return VerifyRelease(pub, product, m.Version, channel, target, d, m.Metadata)
+}
+
+// VerifyRelease is the same check for a manifest Wails has read.
+func VerifyRelease(pub ed25519.PublicKey, product, version, channel, target string, digest []byte, metadata map[string]any) error {
+	sigs, _ := metadata["releaseSignatures"].(map[string]any)
+	s, _ := sigs[target].(string)
+	sig, err := base64.StdEncoding.DecodeString(s)
+	if err != nil || len(pub) != ed25519.PublicKeySize || len(digest) != sha256.Size ||
+		!ed25519.Verify(pub, releaseStatement(product, version, channel, target, digest), sig) {
+		return ErrRelease
+	}
+	return nil
+}
 
 // Sign reads an artifact and returns it described and signed: digest,
 // signature, and size. The caller fills in URL, filename and platform.

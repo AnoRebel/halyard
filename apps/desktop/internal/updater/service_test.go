@@ -36,7 +36,7 @@ type feed struct {
 	srv  *httptest.Server
 	pub  ed25519.PublicKey
 
-	tamperLog atomic.Bool
+	tamperLog, relabel atomic.Bool
 }
 
 func newFeed(t *testing.T, versions map[string]string) *feed {
@@ -56,8 +56,15 @@ func newFeed(t *testing.T, versions map[string]string) *feed {
 		ch = strings.TrimSuffix(ch, "/")
 		switch {
 		case file == "latest.json" && versions[ch] != "":
-			json.NewEncoder(w).Encode(update.Manifest{SchemaVersion: 1, Version: versions[ch], Channel: ch, Notes: "notes " + ch,
-				Artifacts: []update.Artifact{a}, Metadata: map[string]any{"changelog": ca}})
+			m := update.Manifest{SchemaVersion: 1, Version: versions[ch], Channel: ch, Notes: "notes " + ch,
+				Artifacts: []update.Artifact{a}, Metadata: map[string]any{"changelog": ca}}
+			if err := m.SignRelease(priv, update.Desktop); err != nil {
+				t.Error(err)
+			}
+			if f.relabel.Load() {
+				m.Version = "9.0.0"
+			}
+			json.NewEncoder(w).Encode(m)
 		case file == "changelog.json":
 			if f.tamperLog.Load() {
 				w.Write(bytes.Replace(log, []byte("server"), []byte("router"), 1))
@@ -172,9 +179,33 @@ func TestWrongKeyRefusesDownload(t *testing.T) {
 	other, _, _ := ed25519.GenerateKey(rand.Reader)
 	f.pub = other // the app pins a different key than the one that signed
 	svc := service(t, f, Settings{Every: Manual, Channel: Stable})
-	svc.CheckForUpdate(context.Background())
+	if st := svc.CheckForUpdate(context.Background()); st.Available != "" || st.Problem == "" {
+		t.Fatalf("offered a release signed with another key: %+v", st)
+	}
 	if st := svc.DownloadUpdate(context.Background()); st.Ready || st.Problem == "" {
 		t.Fatalf("accepted a release signed with another key: %+v", st)
+	}
+}
+
+// A file Halyard signed, offered as a version it isn't, is refused when
+// looking, and on Android again when downloading: the manifest is read twice.
+func TestRelabelledRelease(t *testing.T) {
+	f := newFeed(t, map[string]string{"stable": "1.1.0"})
+	ctx := context.Background()
+	f.relabel.Store(true)
+	svc := service(t, f, Settings{Every: Manual, Channel: Stable})
+	if st := svc.CheckForUpdate(ctx); st.Available != "" || !strings.Contains(st.Problem, "not signed as this version") {
+		t.Fatalf("offered: %+v", st)
+	}
+	if c := svc.UpdateChanges(ctx); c.Verified || c.Changelog != nil {
+		t.Fatalf("showed its changes: %+v", c)
+	}
+	f.relabel.Store(false)
+	svc.CheckForUpdate(ctx)
+	f.relabel.Store(true)
+	svc.phone = &Phone{Dir: filepath.Join(t.TempDir(), "update")}
+	if st := svc.DownloadUpdate(ctx); st.Ready || !strings.Contains(st.Problem, "not signed as this version") {
+		t.Fatalf("downloaded: %+v", st)
 	}
 }
 

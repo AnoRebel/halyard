@@ -39,15 +39,19 @@ func (m *Manifest) ChangelogArtifact() (Artifact, bool) {
 }
 
 // FetchChangelog downloads the release's changelog and returns it only if it
-// verifies with the pinned key: its "Action required" steps tell people
-// what to do, so an unverified one must never be shown.
-func FetchChangelog(ctx context.Context, client *http.Client, manifestURL string, m *Manifest, pub ed25519.PublicKey) (*changelog.Changelog, error) {
+// verifies with the pinned key as the one of m's version of product on
+// channel: its "Action required" steps tell people what to do, so an
+// unverified one, or an older release's, must never be shown.
+func FetchChangelog(ctx context.Context, client *http.Client, manifestURL string, m *Manifest, pub ed25519.PublicKey, product, channel string) (*changelog.Changelog, error) {
 	a, ok := m.ChangelogArtifact()
 	if !ok {
 		return nil, ErrNoChangelog
 	}
 	if a.Signature == "" {
 		return nil, ErrUnsigned
+	}
+	if err := m.VerifyRelease(pub, product, channel, changelogTarget, a); err != nil {
+		return nil, err
 	}
 	base, err := url.Parse(manifestURL)
 	if err != nil {

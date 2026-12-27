@@ -36,7 +36,7 @@ func TestKeygenAndManifest(t *testing.T) {
 	os.WriteFile(lin, []byte("linux build"), 0o644)
 	os.WriteFile(win, []byte("windows build"), 0o644)
 	manifest := filepath.Join(dir, "out", "stable", "latest.json")
-	if err := run([]string{"manifest", "-key", key, "-version", "1.2.0", "-out", manifest, "linux/amd64=" + lin, "windows/amd64=" + win}, nil); err != nil {
+	if err := run([]string{"manifest", "-product", "halyard", "-key", key, "-version", "1.2.0", "-out", manifest, "linux/amd64=" + lin, "windows/amd64=" + win}, nil); err != nil {
 		t.Fatal(err)
 	}
 	var m update.Manifest
@@ -56,13 +56,19 @@ func TestKeygenAndManifest(t *testing.T) {
 	if err := update.Verify(pub, a, f); err != nil {
 		t.Fatal(err)
 	}
+	if err := m.VerifyRelease(pub, update.CLI, "stable", "windows/amd64", a); err != nil {
+		t.Fatal(err)
+	}
+	if err := run([]string{"manifest", "-key", key, "-version", "1.2.0", "-out", manifest, "linux/amd64=" + lin}, nil); err == nil {
+		t.Fatal("signed files without saying which app they are")
+	}
 
 	// The key also comes from the environment (CI), and a channel is checked.
 	pemText, _ := os.ReadFile(key)
 	t.Setenv("HALYARD_RELEASE_KEY", string(pemText))
 	log := filepath.Join(dir, "changelog.json")
 	os.WriteFile(log, []byte(`{"versions":[]}`), 0o644)
-	if err := run([]string{"manifest", "-version", "1.2.1", "-critical", "-changelog", log, "-out", manifest, lin}, nil); err != nil {
+	if err := run([]string{"manifest", "-product", "halyard", "-version", "1.2.1", "-critical", "-changelog", log, "-out", manifest, "linux/amd64=" + lin}, nil); err != nil {
 		t.Fatal(err)
 	}
 	b, _ = os.ReadFile(manifest)
@@ -76,7 +82,7 @@ func TestKeygenAndManifest(t *testing.T) {
 	// Published elsewhere than the manifest: every URL, the changelog's too, is
 	// under the prefix.
 	pre := "https://example.org/releases/download/v1.2.1/"
-	if err := run([]string{"manifest", "-version", "1.2.1", "-changelog", log, "-url-prefix", pre, "-out", manifest, "linux/amd64=" + lin}, nil); err != nil {
+	if err := run([]string{"manifest", "-product", "halyard", "-version", "1.2.1", "-changelog", log, "-url-prefix", pre, "-out", manifest, "linux/amd64=" + lin}, nil); err != nil {
 		t.Fatal(err)
 	}
 	b, _ = os.ReadFile(manifest)
@@ -85,7 +91,7 @@ func TestKeygenAndManifest(t *testing.T) {
 	if ca, _ := abs.ChangelogArtifact(); abs.Artifacts[0].URL != pre+"halyard_linux_amd64" || ca.URL != pre+"changelog.json" {
 		t.Fatalf("-url-prefix: %s", b)
 	}
-	if err := run([]string{"manifest", "-version", "1", "-channel", "nightly", "-out", manifest, lin}, nil); err == nil {
+	if err := run([]string{"manifest", "-product", "halyard", "-version", "1", "-channel", "nightly", "-out", manifest, "linux/amd64=" + lin}, nil); err == nil {
 		t.Fatal("unknown channel accepted")
 	}
 }

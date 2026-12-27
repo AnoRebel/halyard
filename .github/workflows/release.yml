@@ -394,13 +394,13 @@ jobs:
           [ "$BETA" = true ] && channels=beta
           mkdir -p manifests
           for ch in $channels; do
-            (cd core && go run ./cmd/halyard-release manifest -version "$v" -channel "$ch" \
+            (cd core && go run ./cmd/halyard-release manifest -product halyard -version "$v" -channel "$ch" \
               -url-prefix "$RELEASES/download/v$v/" -changelog "$d/changelog.json" \
               -out "../manifests/halyard-$ch.json" \
               linux/amd64="$d/halyard-$v-linux-amd64" linux/arm64="$d/halyard-$v-linux-arm64" \
               darwin/amd64="$d/halyard-$v-darwin-amd64" darwin/arm64="$d/halyard-$v-darwin-arm64" \
               windows/amd64="$d/halyard-$v-windows-amd64.exe" windows/arm64="$d/halyard-$v-windows-arm64.exe")
-            (cd core && go run ./cmd/halyard-release manifest -version "$v" -channel "$ch" \
+            (cd core && go run ./cmd/halyard-release manifest -product halyard-desktop -version "$v" -channel "$ch" \
               -url-prefix "$RELEASES/download/v$v/" -changelog "$d/changelog.json" \
               -out "../manifests/halyard-desktop-$ch.json" \
               linux/amd64="$d/halyard-desktop-$v-linux-amd64.AppImage" linux/arm64="$d/halyard-desktop-$v-linux-arm64" \

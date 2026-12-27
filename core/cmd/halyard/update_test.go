@@ -42,7 +42,7 @@ func TestSelfUpdate(t *testing.T) {
 	build(t, newer, "1.1.0", key)
 	art, _ := os.ReadFile(newer)
 
-	var tampered, noActions, tamperLog atomic.Bool
+	var tampered, noActions, tamperLog, relabelled atomic.Bool
 	a, _ := update.Sign(priv, bytes.NewReader(art))
 	a.URL, a.Platform, a.Arch = "halyard-1.1.0", runtime.GOOS, runtime.GOARCH
 	logs := map[bool][]byte{ // noActions → changelog
@@ -57,8 +57,15 @@ func TestSelfUpdate(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/stable/latest.json":
-			json.NewEncoder(w).Encode(update.Manifest{SchemaVersion: 1, Version: "1.1.0", Channel: "stable", Artifacts: []update.Artifact{a},
-				Metadata: map[string]any{"changelog": sign(logs[noActions.Load()])}})
+			m := update.Manifest{SchemaVersion: 1, Version: "1.1.0", Channel: "stable", Artifacts: []update.Artifact{a},
+				Metadata: map[string]any{"changelog": sign(logs[noActions.Load()])}}
+			if err := m.SignRelease(priv, update.CLI); err != nil {
+				t.Error(err)
+			}
+			if relabelled.Load() {
+				m.Version = "9.0.0"
+			}
+			json.NewEncoder(w).Encode(m)
 		case "/stable/changelog.json":
 			b := logs[noActions.Load()]
 			if tamperLog.Load() {
@@ -163,6 +170,12 @@ func TestSelfUpdate(t *testing.T) {
 	}
 
 	tampered.Store(false)
+	// A file Halyard signed, offered as a version it isn't.
+	relabelled.Store(true)
+	if out, code := run("update", "--yes"); code == 0 || !strings.Contains(out, "not signed as this version") || ver() != "1.0.0" {
+		t.Fatalf("relabelled release: %d %s", code, out)
+	}
+	relabelled.Store(false)
 	noActions.Store(true) // nothing to confirm: installs without --yes
 	if out, code := run("update"); code != 0 || !strings.Contains(out, "Updated halyard 1.0.0 → 1.1.0") {
 		t.Fatalf("update: %d %s", code, out)

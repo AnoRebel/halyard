@@ -100,8 +100,11 @@ func (s updateSource) look(ctx context.Context) (updateResult, update.Artifact, 
 	}
 	art, ok := m.Pick(runtime.GOOS, runtime.GOARCH)
 	if ok && update.Newer(m.Version, version.Version) {
+		if err := m.VerifyRelease(s.pub, update.CLI, s.channel, runtime.GOOS+"/"+runtime.GOARCH, art); err != nil {
+			return r, update.Artifact{}, err
+		}
 		r.Available = m.Version
-		if c, err := update.FetchChangelog(ctx, s.client, s.manifest, m, s.pub); err != nil {
+		if c, err := update.FetchChangelog(ctx, s.client, s.manifest, m, s.pub, update.CLI, s.channel); err != nil {
 			r.ChangesProblem = err.Error()
 		} else if rng, err := c.Filter(changelog.Query{Since: version.Version, Until: m.Version}); err != nil {
 			r.ChangesProblem = err.Error()

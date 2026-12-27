@@ -15,7 +15,10 @@ import (
 func changelogFeed(t *testing.T, signer ed25519.PrivateKey, body []byte, meta func(Artifact) map[string]any, serve []byte) (string, *Manifest) {
 	a, _ := Sign(signer, bytes.NewReader(body))
 	a.URL = "changelog.json"
-	m := &Manifest{SchemaVersion: 1, Version: "1.3.0", Metadata: meta(a)}
+	m := &Manifest{SchemaVersion: 1, Version: "1.3.0", Channel: "stable", Metadata: meta(a)}
+	if err := m.SignRelease(signer, CLI); err != nil {
+		t.Fatal(err)
+	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/stable/changelog.json" {
 			w.Write(serve)
@@ -40,7 +43,7 @@ func TestFetchChangelog(t *testing.T) {
 	ctx := context.Background()
 
 	u, m := changelogFeed(t, priv, body, withLog, body)
-	c, err := FetchChangelog(ctx, http.DefaultClient, u, m, pub)
+	c, err := FetchChangelog(ctx, http.DefaultClient, u, m, pub, CLI, "stable")
 	if err != nil || len(c.Versions) != 1 || c.Versions[0].Actions[0].Text != "Update your server first." {
 		t.Fatalf("verified: %+v %v", c, err)
 	}
@@ -52,13 +55,18 @@ func TestFetchChangelog(t *testing.T) {
 		want   error
 	}{
 		"tampered":     {priv, withLog, evil, ErrTampered},
-		"wrong key":    {other, withLog, body, ErrSignature},
+		"wrong key":    {other, withLog, body, ErrRelease},
 		"unsigned":     {priv, func(a Artifact) map[string]any { a.Signature = ""; return withLog(a) }, body, ErrUnsigned},
 		"no changelog": {priv, func(Artifact) map[string]any { return nil }, body, ErrNoChangelog},
 	} {
 		u, m := changelogFeed(t, tc.signer, body, tc.meta, tc.serve)
-		if c, err := FetchChangelog(ctx, http.DefaultClient, u, m, pub); c != nil || !errors.Is(err, tc.want) {
+		if c, err := FetchChangelog(ctx, http.DefaultClient, u, m, pub, CLI, "stable"); c != nil || !errors.Is(err, tc.want) {
 			t.Errorf("%s: %v %v", name, c, err)
 		}
+	}
+	// An older release's changelog, really signed, would hide what's new.
+	m.Version = "1.4.0"
+	if c, err := FetchChangelog(ctx, http.DefaultClient, u, m, pub, CLI, "stable"); c != nil || !errors.Is(err, ErrRelease) {
+		t.Errorf("an older changelog: %v %v", c, err)
 	}
 }

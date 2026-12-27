@@ -8,6 +8,10 @@ go under "Action required", which comes first in a version.
 
 ## [Unreleased]
 
+### Security
+
+- (core) Updates are also signed for their version, app, channel and system, and `halyard update` and the desktop and Android apps check that. Before, someone who took over the place where updates are published could have offered an older Halyard file as a new version. They could not have offered a file that Halyard didn't sign.
+
 ## [0.3.1] - 2026-12-27
 
 ### Added
