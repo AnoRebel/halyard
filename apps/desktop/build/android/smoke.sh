@@ -283,6 +283,8 @@ case $(adb get-serialno) in emulator-*)
   adb shell "am start -W -n $main -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT 'secret-cargo'"
   # Right away: Android hasn't stopped the window by then.
   sees "Unlock Halyard" "asks when it comes back"
+  adb shell input keyevent KEYCODE_BACK # the keyboard
+  sleep 2
   adb shell input keyevent KEYCODE_BACK
   sees "Halyard is locked" "stays locked when that is cancelled"
   hidden "secret-cargo"
