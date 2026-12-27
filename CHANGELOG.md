@@ -8,6 +8,8 @@ go under "Action required", which comes first in a version.
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-27
+
 ### Added
 
 - (desktop) Halyard's iPhone app can be added to AltStore and SideStore as a source, so they install it and tell you about new versions. Nobody has tried it on a real iPhone yet.
