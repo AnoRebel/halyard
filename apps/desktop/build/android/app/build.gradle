@@ -55,6 +55,11 @@ android {
                 keyAlias = System.getenv("ANDROID_KEY_ALIAS")
                 keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
             }
+            // v3 is off by default. Its signature is the one that can name a
+            // new key, should this one ever have to be replaced. With it on,
+            // Gradle would leave v2 out.
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
 

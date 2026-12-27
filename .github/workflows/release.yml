@@ -310,7 +310,10 @@ jobs:
       - name: Check it
         run: |
           apk=apps/desktop/bin/halyard-android.apk tools=$ANDROID_HOME/build-tools/37.0.0
-          "$tools/apksigner" verify --print-certs "$apk" | tee certs
+          "$tools/apksigner" verify -v --print-certs "$apk" | tee certs
+          for v in 2 3; do
+            grep -qF "v$v scheme (APK Signature Scheme v$v): true" certs || { echo "::error::no v$v signature"; exit 1; }
+          done
           grep -q "certificate SHA-256 digest: $(cat deploy/releases/halyard-android.sha256)$" certs ||
             { echo "::error::signed with another key than deploy/releases/halyard-android.sha256"; exit 1; }
           "$tools/aapt2" dump badging "$apk" > badging
