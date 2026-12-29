@@ -8,6 +8,8 @@ go under "Action required", which comes first in a version.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-29
+
 ### Added
 
 - (web) The start screen can be turned off: **Settings → Appearance → Show the start screen when Halyard opens**. The same in the desktop and phone apps.
