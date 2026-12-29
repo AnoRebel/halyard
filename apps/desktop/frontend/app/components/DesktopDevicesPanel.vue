@@ -7,6 +7,7 @@ import { onMounted, ref, shallowRef, watch } from "vue";
 import { useI18n } from "#imports";
 import InfoTip from "@halyard/ui/app/components/InfoTip.vue";
 import { useProblem } from "@halyard/ui/app/composables/useProblem";
+import ErrorBoundary from "@halyard/ui/app/components/ErrorBoundary.vue";
 import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import DeviceMark from "@halyard/ui/app/components/DeviceMark.vue";
 import PeerHistory from "./PeerHistory.vue";
@@ -135,6 +136,7 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
     </SkeletonGroup>
     <ul v-else class="flex flex-col gap-4" aria-live="polite" :aria-busy="loading">
       <li v-for="p in devices" :key="p.id" class="flex flex-col gap-1.5" data-testid="device">
+        <ErrorBoundary :where="String($t('errors.device'))">
         <div class="flex items-center gap-2 text-sm">
           <DeviceMark :id="p.id" />
           <span class="min-w-0 truncate font-medium">{{ p.name || p.id.slice(0, 9) }}</span>
@@ -175,6 +177,7 @@ const busy = (p: PeerConnections, c?: Connection | null) => testing.value === p.
         </ul>
         <DeviceFolders v-if="folders" :peer="p.id" :name="p.name || p.id.slice(0, 9)" :grants="grants" :syncs="syncs" @manage="(s) => emit('manage', s)" />
         <PeerHistory v-if="history === p.id" class="border-l border-line pl-3" :peer="p.id" :name="p.name || p.id.slice(0, 9)" :refresh="tested" />
+        </ErrorBoundary>
       </li>
     </ul>
 

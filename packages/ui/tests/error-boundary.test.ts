@@ -4,6 +4,7 @@ import { defineComponent, h, ref } from "vue";
 import BackgroundErrors from "../app/components/BackgroundErrors.vue";
 import ErrorBoundary from "../app/components/ErrorBoundary.vue";
 import FatalError from "../app/components/FatalError.vue";
+import { backgroundError } from "../app/utils/background-error";
 import { reportKey } from "../app/composables/useReport";
 
 let failing = true;
@@ -19,6 +20,7 @@ const provide = { [reportKey as symbol]: { app: "web", version: ref("0.1.0"), op
 
 afterEach(() => {
   failing = true;
+  backgroundError.value = null;
   open.mockReset();
   document.body.innerHTML = "";
 });
@@ -103,6 +105,48 @@ describe("error boundaries", () => {
     expect(w.findAll('[data-testid="error-boundary"]')).toHaveLength(1);
     expect(w.get('[role="alert"]').text()).toContain('errors.title {"where":"Send"}');
     expect(w.find('[data-testid="fine"]').exists()).toBe(true);
+  });
+
+  it("catches a failure in content written straight into it, first time and on a later update", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const names = ref<string[] | null>(["report"]);
+    const bad = null as unknown as string[];
+    const outer = vi.fn();
+    const w = mount(
+      defineComponent({
+        components: { ErrorBoundary },
+        setup: () => ({ names, bad }),
+        template: `<ErrorBoundary where="A"><p data-testid="a">{{ names.length }}</p></ErrorBoundary><ErrorBoundary where="B"><p>{{ bad.length }}</p></ErrorBoundary><p data-testid="beside">fine</p>`,
+      }),
+      { global: { provide, config: { errorHandler: outer } } },
+    );
+    await flushPromises();
+    expect(w.get('[role="alert"]').text()).toContain('{"where":"B"}');
+    names.value = ["a", "b"];
+    await flushPromises();
+    expect(w.get('[data-testid="a"]').text()).toBe("2"); // still follows its data
+    names.value = null;
+    await flushPromises();
+    expect(w.findAll('[role="alert"]')).toHaveLength(2);
+    expect(w.get('[data-testid="beside"]').text()).toBe("fine");
+    expect(outer).not.toHaveBeenCalled();
+  });
+
+  it("with corner, what works stays and the notice shows in the corner, even for a failure at startup", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const outer = vi.fn();
+    const Clicky = defineComponent({ render: () => h("button", { "data-testid": "clicky", onClick: () => { throw new Error("click failed"); } }, "go") });
+    const w = mount(defineComponent({ render: () => [h(ErrorBoundary, { where: "Bar", corner: true }, () => [h(Flaky), h(Clicky)]), h(BackgroundErrors)] }), { global: { provide, config: { errorHandler: outer } } });
+    await flushPromises();
+    expect(w.find('[data-testid="background-error"]').exists()).toBe(true);
+    expect(w.find('[data-testid="error-boundary"]').exists()).toBe(false);
+    await w.get('[data-testid="error-dismiss"]').trigger("click");
+    expect(w.find('[data-testid="background-error"]').exists()).toBe(false);
+    await w.get('[data-testid="clicky"]').trigger("click");
+    await flushPromises();
+    expect(w.find('[data-testid="background-error"]').exists()).toBe(true);
+    expect(w.find('[data-testid="clicky"]').exists()).toBe(true);
+    expect(outer).not.toHaveBeenCalled();
   });
 
   it("Try again mounts the part afresh", async () => {

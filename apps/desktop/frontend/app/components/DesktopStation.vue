@@ -80,7 +80,7 @@ const name = (p: PeerConnections) => p.name || p.id.slice(0, 9);
 
 <template>
   <div class="flex flex-col gap-3" data-testid="layout-station">
-    <div class="hidden lg:contents"><RequestList /></div>
+    <div class="hidden lg:contents"><ErrorBoundary :where="String($t('home.receive'))"><RequestList /></ErrorBoundary></div>
     <ErrorMessage v-if="error" :error="error" />
     <SkeletonGroup v-else-if="loading && !devices.length" :label="String($t('desktop.devices.loading'))">
       <Skeleton variant="text" :lines="3" />
@@ -95,7 +95,7 @@ const name = (p: PeerConnections) => p.name || p.id.slice(0, 9);
 
     <div v-else class="grid gap-3 lg:grid-cols-12">
       <nav class="flex flex-col gap-2 lg:col-span-3" :aria-label="String($t('desktop.devices.title'))" data-tour="station-devices">
-        <DeviceTile v-for="p in devices" :key="p.id" :peer="p" :selected="p.id === picked" @select="picked = p.id" />
+        <ErrorBoundary v-for="p in devices" :key="p.id" :where="String($t('errors.device'))" corner><DeviceTile :peer="p" :selected="p.id === picked" @select="picked = p.id" /></ErrorBoundary>
         <p v-if="measureError" class="m-0 text-xs text-muted" data-testid="measure-error">{{ $t("desktop.station.measureFailed", { error: problem(measureError) }) }}</p>
         <Button variant="ghost" size="sm" class="self-start" data-testid="pair-open" @click="pairing.show('show')">
           <Plus :size="14" :stroke-width="1.75" aria-hidden="true" />{{ $t("desktop.pair.open") }}

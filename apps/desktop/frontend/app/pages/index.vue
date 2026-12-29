@@ -49,10 +49,10 @@ const panels = computed<PanelDef[]>(() => [
 
 <template>
   <main class="mx-auto flex min-h-dvh max-w-6xl flex-col gap-4 px-4 pt-4 pb-8 md:px-6">
-    <LinkPanel />
+    <ErrorBoundary :where="String($t('home.receive'))"><LinkPanel /></ErrorBoundary>
     <!-- In one column the Receive panel may be far down: a question shows here first.
          Panels are side by side from about 800px, the other start pages from lg. -->
-    <div :class="layout === 'panels' ? 'min-[50rem]:hidden' : 'lg:hidden'"><RequestList /></div>
+    <div :class="layout === 'panels' ? 'min-[50rem]:hidden' : 'lg:hidden'"><ErrorBoundary :where="String($t('home.receive'))"><RequestList /></ErrorBoundary></div>
     <Workspace app="desktop" :panels="panels" :show="show" :layouts="[...layouts]" @ready="tour('workspace')" @layout="layoutTour">
       <template #title>
         <header class="flex min-w-0 items-center gap-3 text-sail-text">
@@ -74,6 +74,6 @@ const panels = computed<PanelDef[]>(() => [
       </template>
     </Workspace>
     <p v-if="version" class="text-xs text-muted" data-testid="version">{{ $t("desktop.version", { version }) }}</p>
-    <ShellDialogs />
+    <ErrorBoundary :where="String($t('errors.dialog'))" corner><ShellDialogs /></ErrorBoundary>
   </main>
 </template>

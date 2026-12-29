@@ -4,6 +4,7 @@
 // shows each recipient.
 // Imports are explicit (not Nuxt auto-imports) so Vitest can mount it.
 import { useI18n } from "#imports";
+import ErrorBoundary from "@halyard/ui/app/components/ErrorBoundary.vue";
 import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import { useProblem } from "@halyard/ui/app/composables/useProblem";
 import TransferRow, { type RowRecipient } from "@halyard/ui/app/components/TransferRow.vue";
@@ -64,6 +65,7 @@ function recipients(t: TabTransfer): RowRecipient[] {
   <TransferTools v-if="tools.many" :list="tools" :actions="actions" clearable @act="(_, ids) => forget(ids.map(Number))" @clear="forget(tabTransfers.filter(ended).map((t) => t.id))" />
   <ul class="m-0 flex list-none flex-col gap-4 p-0">
     <li v-for="t in shown" :key="t.id" data-testid="tab-transfer" :data-stage="t.stage">
+      <ErrorBoundary :where="String($t('errors.transfer'))">
       <TransferRow
         :direction="t.direction"
         :what="what(t)"
@@ -85,6 +87,7 @@ function recipients(t: TabTransfer): RowRecipient[] {
         </template>
         <ErrorMessage v-if="t.stage === 'error'" plain :error="t.error" data-testid="transfer-error" />
       </TransferRow>
+      </ErrorBoundary>
     </li>
   </ul>
   <Button v-if="tools.shown.length < tools.matching.length" variant="secondary" size="sm" class="self-center" data-testid="more" @click="tools.more()">{{ $t("transferList.more") }}</Button>

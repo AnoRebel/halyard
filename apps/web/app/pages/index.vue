@@ -56,6 +56,6 @@ const panels = computed<PanelDef[]>(() => [
         <StartLayout :layout="layout" :panels="panels" :status="status" />
       </template>
     </Workspace>
-    <ServerNotice />
+    <ErrorBoundary :where="String($t('errors.startPage'))" corner><ServerNotice /></ErrorBoundary>
   </main>
 </template>

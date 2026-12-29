@@ -15,6 +15,6 @@ const { $t } = useI18n();
 
 <template>
   <ErrorBoundary :where="String($t('errors.page'))" :page="String(route.name ?? '')" :reset="route.fullPath"><NuxtPage /></ErrorBoundary>
-  <FolderAccess />
+  <ErrorBoundary :where="String($t('errors.dialog'))" corner><FolderAccess /></ErrorBoundary>
   <BackgroundErrors />
 </template>

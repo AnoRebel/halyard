@@ -12,6 +12,6 @@ const { $t } = useI18n();
 
 <template>
   <ErrorBoundary :where="String($t('errors.page'))" :page="String(route.name ?? '')" :reset="route.fullPath"><NuxtPage /></ErrorBoundary>
-  <UpdatePrompt />
+  <ErrorBoundary :where="String($t('update.available'))" corner><UpdatePrompt /></ErrorBoundary>
   <BackgroundErrors />
 </template>

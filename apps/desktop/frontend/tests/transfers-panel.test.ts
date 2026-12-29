@@ -1,5 +1,6 @@
 import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { defineComponent, h } from "vue";
 import DesktopTransfersPanel from "../app/components/DesktopTransfersPanel.vue";
 
 const core = vi.hoisted(() => ({ Sessions: vi.fn(), Pause: vi.fn(), Resume: vi.fn(), Cancel: vi.fn() }));
@@ -12,9 +13,9 @@ const paused = {
 };
 const done = { ...paused, id: "s2", state: "completed", peers: [{ ...paused.peers[0]!, state: "completed" }] };
 
-function panel() {
+function panel(stubs = {}) {
   const $t = (k: string, p?: Record<string, unknown>) => (p ? `${k} ${JSON.stringify(p)}` : k);
-  return mount(DesktopTransfersPanel, { global: { stubs: { DeviceMark: true, Teleport: true }, config: { globalProperties: { $t } } }, attachTo: document.body });
+  return mount(DesktopTransfersPanel, { global: { stubs: { DeviceMark: true, Teleport: true, ...stubs }, config: { globalProperties: { $t } } }, attachTo: document.body });
 }
 const button = (label: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(label));
 
@@ -63,6 +64,24 @@ describe("desktop Transfers panel", () => {
     expect(rows[0]!.find('[data-testid="cancel"]').exists()).toBe(true);
     expect(rows[1]!.find('[data-testid="cancel"]').exists()).toBe(false);
     expect(rows[0]!.find('[data-testid="anonymous"]').exists()).toBe(false);
+    w.unmount();
+  });
+
+  it("one transfer that can't be shown leaves the others usable", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const TransferRow = defineComponent({
+      props: ["what"],
+      setup: (p) => () => {
+        if (p.what === "bad.pdf") throw new Error("can't show it");
+        return h("p", p.what);
+      },
+    });
+    core.Sessions.mockResolvedValue([{ ...done, paths: ["/home/u/bad.pdf"] }, paused]);
+    const w = panel({ TransferRow });
+    await flushPromises();
+    const rows = w.findAll('[data-testid="session"]');
+    expect(rows[0]!.find('[data-testid="error-boundary"]').exists()).toBe(true);
+    expect(rows[1]!.text()).toContain("report.pdf");
     w.unmount();
   });
 

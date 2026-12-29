@@ -12,6 +12,10 @@ go under "Action required", which comes first in a version.
 
 - (web) The start screen can be turned off: **Settings → Appearance → Show the start screen when Halyard opens**. The same in the desktop and phone apps.
 
+### Fixed
+
+- (web) When something fails, less of the app stops with it: one transfer that can't be shown no longer takes the whole list away, and a failure in the top bar, a dialog or the update notice no longer replaces the page. The same in the desktop and phone apps, where each device and each part of a Settings section also runs on its own.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added

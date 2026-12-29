@@ -338,19 +338,19 @@ watch(
         <Button variant="ghost" size="sm" data-testid="back-to-workspace" @click="closeFull">
           <ArrowLeft :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("workspace.back") }}
         </Button>
-        <div class="ml-auto"><slot name="end" /></div>
+        <div class="ml-auto"><ErrorBoundary :where="String($t('errors.header'))" corner><slot name="end" /></ErrorBoundary></div>
       </div>
       <WorkspacePanel :panel="fullPanel" narrow solo class="flex-1" />
     </div>
 
     <template v-else>
       <div class="@container flex min-h-12 items-center gap-3">
-        <slot name="title" />
-        <div class="ml-auto flex items-center gap-2"><slot name="actions" /></div>
+        <ErrorBoundary :where="String($t('errors.header'))" corner><slot name="title" /></ErrorBoundary>
+        <div class="ml-auto flex items-center gap-2"><ErrorBoundary :where="String($t('errors.header'))" corner><slot name="actions" /></ErrorBoundary></div>
         <Menu :items="arrange" trigger-variant="ghost" data-testid="arrange" data-tour="arrange">
           <template #trigger><LayoutGrid :size="16" :stroke-width="1.75" aria-hidden="true" />{{ $t("workspace.arrange") }}</template>
         </Menu>
-        <slot name="end" />
+        <ErrorBoundary :where="String($t('errors.header'))" corner><slot name="end" /></ErrorBoundary>
       </div>
 
       <Transition name="ws-layout" mode="out-in" @after-enter="entered">

@@ -45,33 +45,33 @@ const panels = computed(() => [...["send", "receive", "transfers"].map((id) => (
     </header>
     <SettingsLayout v-model:section="section" :groups="groups">
       <template #general>
-        <StartupSettings />
+        <ErrorBoundary :where="String($t('desktop.settings.general'))"><StartupSettings /></ErrorBoundary>
         <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.quick.settings") }}</h3>
-        <QuickSettings />
+        <ErrorBoundary :where="String($t('desktop.quick.settings'))"><QuickSettings /></ErrorBoundary>
       </template>
       <template #appearance>
-        <AppearanceSettings />
-        <WindowSettings v-if="!phone" />
-        <ThemeSyncSettings />
+        <ErrorBoundary :where="String($t('desktop.appearance'))"><AppearanceSettings /></ErrorBoundary>
+        <ErrorBoundary :where="String($t('desktop.appearance'))"><WindowSettings v-if="!phone" /></ErrorBoundary>
+        <ErrorBoundary :where="String($t('desktop.appearance'))"><ThemeSyncSettings /></ErrorBoundary>
       </template>
       <template #workspace><WorkspaceSettings app="desktop" :panels="panels" :layouts="['hoist', 'log', 'station']" /></template>
       <template #updates>
-        <UpdateSettings @ready="tour('desktop-updates')" />
-        <ChangelogButton />
+        <ErrorBoundary :where="String($t('desktop.updatesTitle'))"><UpdateSettings @ready="tour('desktop-updates')" /></ErrorBoundary>
+        <ErrorBoundary :where="String($t('desktop.updatesTitle'))"><ChangelogButton /></ErrorBoundary>
       </template>
       <template #lock><LockSettings /></template>
       <template #receiving>
-        <ReceiveSettings />
-        <LimitSettings />
+        <ErrorBoundary :where="String($t('desktop.receive.settingsTitle'))"><ReceiveSettings /></ErrorBoundary>
+        <ErrorBoundary :where="String($t('desktop.limits.title'))"><LimitSettings /></ErrorBoundary>
         <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.visibility.title") }}</h3>
-        <VisibilitySettings />
+        <ErrorBoundary :where="String($t('desktop.visibility.title'))"><VisibilitySettings /></ErrorBoundary>
       </template>
       <template #background><BackgroundSettings /></template>
       <template #connections>
         <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.server.title") }}</h3>
-        <ServerSettings />
+        <ErrorBoundary :where="String($t('desktop.server.title'))"><ServerSettings /></ErrorBoundary>
         <h3 class="m-0 text-lg font-semibold">{{ $t("desktop.settings.measure") }}</h3>
-        <MeasureSettings />
+        <ErrorBoundary :where="String($t('desktop.settings.measure'))"><MeasureSettings /></ErrorBoundary>
       </template>
       <template #devices><DesktopDevicesPanel folders @manage="(s) => (section = s)" @ready="tour('desktop-devices')" /></template>
       <template #grants><GrantManager @ready="tour('desktop-grants')" /></template>
@@ -79,6 +79,6 @@ const panels = computed(() => [...["send", "receive", "transfers"].map((id) => (
       <template #plugins><PluginManager @ready="tour('desktop-plugins')" /></template>
       <template #stats><StatsView @ready="tour('desktop-stats')" /></template>
     </SettingsLayout>
-    <ShellDialogs />
+    <ErrorBoundary :where="String($t('errors.dialog'))" corner><ShellDialogs /></ErrorBoundary>
   </main>
 </template>

@@ -9,6 +9,7 @@
 // Narrow screens get one column. Imports are explicit so Vitest can mount it.
 import { computed } from "vue";
 import type { PanelDef } from "../composables/useWorkspace";
+import ErrorBoundary from "./ErrorBoundary.vue";
 import StatusStrip from "./StatusStrip.vue";
 import WorkspacePanel from "./WorkspacePanel.vue";
 
@@ -23,7 +24,7 @@ const transfers = computed(() => by.value.get("transfers"));
   <div v-if="layout === 'hoist'" class="grid gap-3 lg:grid-cols-12" data-testid="layout-hoist">
     <WorkspacePanel v-if="send" :panel="send" narrow solo class="min-h-[26rem] lg:col-span-8 lg:row-span-2" />
     <WorkspacePanel v-if="receive" :panel="receive" narrow solo class="min-h-64 lg:col-span-4" />
-    <StatusStrip class="self-start lg:col-span-4" :items="status" />
+    <ErrorBoundary :where="String($t('workspace.status.label'))" corner><StatusStrip class="self-start lg:col-span-4" :items="status" /></ErrorBoundary>
     <WorkspacePanel v-if="transfers" :panel="transfers" narrow solo class="min-h-64 lg:col-span-12" />
   </div>
 
@@ -32,7 +33,7 @@ const transfers = computed(() => by.value.get("transfers"));
       <WorkspacePanel v-if="send" :panel="send" narrow solo class="lg:col-span-7" />
       <WorkspacePanel v-if="receive" :panel="receive" narrow solo class="lg:col-span-5 lg:h-0 lg:min-h-full" />
     </div>
-    <StatusStrip :items="status" />
+    <ErrorBoundary :where="String($t('workspace.status.label'))" corner><StatusStrip :items="status" /></ErrorBoundary>
     <WorkspacePanel v-if="transfers" :panel="transfers" narrow solo class="min-h-[50dvh]" />
   </div>
 </template>

@@ -7,6 +7,7 @@ import { computed, nextTick, onMounted, ref, shallowRef, useTemplateRef, watch }
 import { useIntervalFn, useTimeoutFn } from "@vueuse/core";
 import { useI18n } from "#imports";
 import { useProblem } from "@halyard/ui/app/composables/useProblem";
+import ErrorBoundary from "@halyard/ui/app/components/ErrorBoundary.vue";
 import ErrorMessage from "@halyard/ui/app/components/ErrorMessage.vue";
 import TransferRow from "@halyard/ui/app/components/TransferRow.vue";
 import { useSpeedTrails } from "@halyard/ui/app/composables/useSpeedTrails";
@@ -187,6 +188,7 @@ const chooseMore = (s: SessionInfo) =>
   <ErrorMessage v-if="actionError" :error="actionError" data-testid="action-error" />
   <ul class="m-0 flex list-none flex-col gap-4 p-0">
     <li v-for="s in shown" :key="s.id" ref="rows" class="session" :class="{ 'is-marked': marked === s.id }" tabindex="-1" data-testid="session" :data-id="s.id" :data-state="s.state">
+      <ErrorBoundary :where="String($t('errors.transfer'))">
       <TransferRow
         :direction="s.direction === 'send' ? 'send' : 'receive'"
         :what="what(s)"
@@ -231,6 +233,7 @@ const chooseMore = (s: SessionInfo) =>
         <p v-else-if="waiting(s) && s.priority && s.priority !== 'normal'" class="m-0 text-xs text-muted">{{ $t(`desktop.transfers.priority.is.${s.priority}`) }}</p>
         <ErrorMessage v-if="s.error && ended(s) && s.state !== 'declined'" plain :error="s.error" data-testid="problems" />
       </TransferRow>
+      </ErrorBoundary>
     </li>
   </ul>
   <Button v-if="tools.shown.length < tools.matching.length" variant="secondary" size="sm" class="self-center" data-testid="more" @click="tools.more()">{{ $t("transferList.more") }}</Button>

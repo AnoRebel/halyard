@@ -8,6 +8,7 @@ import { X } from "@lucide/vue";
 import { Button } from "@crystal-neuo/vue";
 import { Events, Window } from "@wailsio/runtime";
 import { onBeforeUnmount, onMounted, ref } from "vue";
+import ErrorBoundary from "@halyard/ui/app/components/ErrorBoundary.vue";
 import { holdTours } from "@halyard/ui/app/utils/tour";
 import { Background } from "#bindings/mobile";
 import QuickSend from "../components/QuickSend.vue";
@@ -66,12 +67,12 @@ onKeyStroke("Escape", close);
           <X :size="16" :stroke-width="1.75" aria-hidden="true" /><span class="sr-only">{{ $t("desktop.quick.close") }}</span>
         </Button>
       </header>
-      <QuickSend @close="close" />
+      <ErrorBoundary :where="String($t('desktop.quick.title'))"><QuickSend @close="close" /></ErrorBoundary>
     </main>
   </div>
   <main v-else class="flex h-dvh flex-col p-4">
     <h1 class="sr-only">{{ $t("desktop.quick.title") }}</h1>
-    <QuickSend @close="close" />
+    <ErrorBoundary :where="String($t('desktop.quick.title'))"><QuickSend @close="close" /></ErrorBoundary>
   </main>
 </template>
 
