@@ -26,7 +26,7 @@ UI work follows `.impeccable.md` (users, personality: calm, precise, trustworthy
 ## Rules
 
 - Check the latest stable version online before adding or updating a dependency.
-  JS: caret ranges in Bun catalogs. TypeScript stays on 6.x until vue-tsc supports TS 7.
+  JS: caret ranges in Bun catalogs. TypeScript stays on 6.x where vue-tsc is used (web, desktop: catalog `tooling`) until it and typescript-eslint support TS 7; elsewhere it is 7.x (default catalog).
 - Frontend code (web, desktop, `packages/ui`) uses these instead of hand-written versions:
   VueUse for storage, media queries, clipboard, timers, listeners and resize observers
   (`lib/net.ts` protocol timeouts and the pre-paint script excepted); the date helper in

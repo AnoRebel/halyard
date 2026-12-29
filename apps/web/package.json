@@ -17,32 +17,32 @@
     "screenshots": "HALYARD_DOC_SHOTS=1 bun tests/e2e/looks.ts && HALYARD_DOC_SHOTS=1 bun tests/e2e/transfers.ts"
   },
   "dependencies": {
-    "@halyard/types": "workspace:*",
-    "@halyard/ui": "workspace:*",
-    "@lucide/vue": "^1.94.0",
-    "nuxt": "catalog:vue",
-    "vue": "catalog:vue",
-    "vue-router": "catalog:vue",
-    "@noble/ciphers": "^2.5.0",
-    "@noble/curves": "^2.5.1",
-    "hash-wasm": "^4.13.0",
     "@bokuweb/zstd-wasm": "^0.0.28",
     "@crystal-neuo/vue": "^4.12.3",
+    "@halyard/types": "workspace:*",
+    "@halyard/ui": "workspace:*",
+    "@lucide/vue": "^1.96.0",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.2",
+    "@tanstack/vue-form": "catalog:libs",
     "@vueuse/core": "catalog:libs",
+    "hash-wasm": "^4.13.0",
+    "nuxt": "catalog:vue",
     "valibot": "catalog:libs",
-    "@tanstack/vue-form": "catalog:libs"
+    "vue": "catalog:vue",
+    "vue-router": "catalog:vue"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@nuxt/eslint": "catalog:tooling",
     "@vite-pwa/nuxt": "^2.0.5",
-    "eslint": "catalog:tooling",
-    "typescript": "catalog:tooling",
-    "vitest": "catalog:testing",
-    "vue-tsc": "catalog:tooling",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vue/test-utils": "catalog:testing",
+    "eslint": "catalog:tooling",
     "happy-dom": "catalog:testing",
-    "@axe-core/playwright": "^4.14.1",
-    "playwright": "^1.66.1"
+    "playwright": "^1.66.1",
+    "typescript": "catalog:tooling",
+    "vitest": "catalog:testing",
+    "vue-tsc": "catalog:tooling"
   }
 }

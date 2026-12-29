@@ -14,26 +14,26 @@
     "bindings": "cd .. && wails3 generate bindings -clean=true -ts -d frontend/bindings"
   },
   "dependencies": {
+    "@crystal-neuo/vue": "^4.12.3",
     "@halyard/types": "workspace:*",
     "@halyard/ui": "workspace:*",
-    "@crystal-neuo/vue": "^4.12.3",
-    "@lucide/vue": "^1.94.0",
+    "@lucide/vue": "^1.96.0",
+    "@tanstack/vue-form": "catalog:libs",
+    "@vueuse/core": "catalog:libs",
     "@wailsio/runtime": "^3.2.0",
     "nuxt": "catalog:vue",
-    "vue": "catalog:vue",
-    "vue-router": "catalog:vue",
-    "@vueuse/core": "catalog:libs",
     "valibot": "catalog:libs",
-    "@tanstack/vue-form": "catalog:libs"
+    "vue": "catalog:vue",
+    "vue-router": "catalog:vue"
   },
   "devDependencies": {
     "@nuxt/eslint": "catalog:tooling",
-    "eslint": "catalog:tooling",
-    "typescript": "catalog:tooling",
-    "vitest": "catalog:testing",
-    "vue-tsc": "catalog:tooling",
     "@vitejs/plugin-vue": "^6.1.2",
     "@vue/test-utils": "catalog:testing",
-    "happy-dom": "catalog:testing"
+    "eslint": "catalog:tooling",
+    "happy-dom": "catalog:testing",
+    "typescript": "catalog:tooling",
+    "vitest": "catalog:testing",
+    "vue-tsc": "catalog:tooling"
   }
 }

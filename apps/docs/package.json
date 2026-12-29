@@ -12,14 +12,14 @@
     "check:offline": "bun scripts/check-offline-runtime.ts .output/public"
   },
   "dependencies": {
-    "@iconify-json/lucide": "^1.2.168",
-    "@nuxt/content": "^3.17.0",
+    "@iconify-json/lucide": "^1.2.170",
+    "@nuxt/content": "^3.17.1",
+    "@scalar/api-reference": "^1.89.0",
     "docus": "^5.15.1",
-    "nuxt": "catalog:",
-    "@scalar/api-reference": "^1.89.0"
+    "nuxt": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:",
-    "playwright": "^1.66.1"
+    "playwright": "^1.66.1",
+    "typescript": "catalog:"
   }
 }

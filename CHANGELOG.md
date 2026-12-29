@@ -14,6 +14,8 @@ go under "Action required", which comes first in a version.
 
 ### Fixed
 
+- (core) Sending with a one-time code works when the two devices are already paired. It failed with "matches 2 peers".
+- (core) Updated the libraries that carry transfers (QUIC, WebRTC), with their latest fixes, such as for recovering lost packets. Devices and servers on 0.4.0 and this version work together.
 - (web) When something fails, less of the app stops with it: one transfer that can't be shown no longer takes the whole list away, and a failure in the top bar, a dialog or the update notice no longer replaces the page. The same in the desktop and phone apps, where each device and each part of a Settings section also runs on its own.
 
 ## [0.4.0] - 2026-12-27
