@@ -152,8 +152,8 @@ func (s *Store) Find(ref string) (Peer, error) {
 	if err != nil {
 		return Peer{}, err
 	}
-	all := append(ps, s.temp...)
-	for _, c := range s.loadContacts() {
+	all := ps // a device known in more than one way counts once, as the paired one if it is
+	for _, c := range slices.Concat(s.temp, s.loadContacts()) {
 		if !slices.ContainsFunc(all, func(p Peer) bool { return p.ID == c.ID }) {
 			all = append(all, c)
 		}

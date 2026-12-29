@@ -87,3 +87,15 @@ func TestContacts(t *testing.T) {
 		t.Fatal("contact trusted for incoming connections")
 	}
 }
+
+// TestTrustPaired: a one-shot code used with a device that is paired already
+// leaves one device to find, the saved one with its name.
+func TestTrustPaired(t *testing.T) {
+	s := Open(t.TempDir())
+	key, _, _ := ed25519.GenerateKey(nil)
+	s.Put(Peer{ID: "abcd1111", Name: "laptop", Key: key})
+	s.Trust(Peer{ID: "abcd1111", Key: key})
+	if got, err := s.Find("abcd1111"); err != nil || got.Name != "laptop" {
+		t.Fatalf("Find = %+v, %v; want the paired laptop", got, err)
+	}
+}
