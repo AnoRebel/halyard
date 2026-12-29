@@ -41,7 +41,6 @@ require (
 	github.com/pion/webrtc/v4 v4.2.32 // indirect
 	github.com/quic-go/quic-go v0.67.0 // indirect
 	github.com/restic/chunker v0.6.0 // indirect
-	github.com/stretchr/objx v0.5.3 // indirect
 	github.com/tetratelabs/wazero v1.12.0 // indirect
 	github.com/wlynxg/anet v0.0.5 // indirect
 	github.com/zalando/go-keyring v0.2.9 // indirect
