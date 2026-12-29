@@ -106,7 +106,7 @@ to try it or help, issues and pull requests are very welcome: see
 **Linux**
 
 ```sh
-V=0.4.0; base=https://github.com/AnoRebel/halyard/releases/download/v$V
+V=0.5.0; base=https://github.com/AnoRebel/halyard/releases/download/v$V
 curl -fLO "$base/halyard-$V-linux-amd64" -fLO "$base/SHA256SUMS"
 sha256sum --ignore-missing -c SHA256SUMS
 install -Dm755 "halyard-$V-linux-amd64" ~/.local/bin/halyard
@@ -117,7 +117,7 @@ curl -fLO "$base/halyard-desktop-$V-linux-amd64.deb" && sudo apt install "./haly
 **macOS**
 
 ```sh
-V=0.4.0; base=https://github.com/AnoRebel/halyard/releases/download/v$V
+V=0.5.0; base=https://github.com/AnoRebel/halyard/releases/download/v$V
 curl -fLO "$base/halyard-$V-darwin-arm64" -fLO "$base/SHA256SUMS"
 shasum -a 256 --ignore-missing -c SHA256SUMS
 chmod +x "halyard-$V-darwin-arm64" && sudo mv "halyard-$V-darwin-arm64" /usr/local/bin/halyard
@@ -128,7 +128,7 @@ curl -fLO "$base/halyard-desktop-$V-darwin-arm64.app.zip" && ditto -x -k "halyar
 **Windows** (PowerShell)
 
 ```powershell
-$V = "0.4.0"; $dir = "$env:LOCALAPPDATA\Programs\Halyard"
+$V = "0.5.0"; $dir = "$env:LOCALAPPDATA\Programs\Halyard"
 New-Item -ItemType Directory -Force $dir | Out-Null
 Invoke-WebRequest "https://github.com/AnoRebel/halyard/releases/download/v$V/halyard-$V-windows-amd64.exe" -OutFile "$dir\halyard.exe"
 [Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";$dir", "User")
